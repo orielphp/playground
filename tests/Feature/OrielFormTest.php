@@ -33,6 +33,7 @@ it('renders the contact form envelope', function () {
 
                 return envelopeTreeHasType($tree, 'form')
                     && envelopeTreeHasType($tree, 'text-input')
+                    && envelopeTreeHasType($tree, 'select')
                     && envelopeTreeHasType($tree, 'textarea')
                     && envelopeTreeHasType($tree, 'checkbox');
             }),
@@ -43,19 +44,39 @@ it('returns validation errors for an invalid submission', function () {
     $this->from(route('oriel-form'))
         ->post(route('oriel-form.store'), [])
         ->assertRedirect(route('oriel-form'))
-        ->assertSessionHasErrors(['name', 'email', 'message']);
+        ->assertSessionHasErrors(['name', 'email', 'topic', 'message']);
 });
 
-it('redirects with a flash message on a valid submission', function () {
+it('flashes an Oriel notification on a valid submission', function () {
     $this->from(route('oriel-form'))
         ->post(route('oriel-form.store'), [
             'name' => 'Ada Lovelace',
             'email' => 'ada@example.com',
+            'topic' => 'sales',
             'message' => 'Hello there.',
             'subscribe' => true,
         ])
         ->assertRedirect(route('oriel-form'))
-        ->assertSessionHas('status');
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return count($notifications) === 1
+                && $notifications[0]['title'] === 'Message sent'
+                && $notifications[0]['status'] === 'success';
+        });
+});
+
+it('auto-shares the flashed notification to Inertia on the next request', function () {
+    $this->from(route('oriel-form'))->post(route('oriel-form.store'), [
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'topic' => 'support',
+        'message' => 'Hello there.',
+    ]);
+
+    $this->get(route('oriel-form'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('oriel.notifications', 1)
+            ->where('oriel.notifications.0.title', 'Message sent')
+            ->where('oriel.notifications.0.status', 'success'));
 });
 
 it('validates a single live field precognitively', function () {

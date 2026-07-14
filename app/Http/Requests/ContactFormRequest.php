@@ -20,6 +20,7 @@ class ContactFormRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
+            'topic' => ['required', 'string', 'in:sales,support,feedback'],
             'message' => ['required', 'string', 'max:2000'],
             'subscribe' => ['boolean'],
         ];

@@ -7,8 +7,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -31,6 +33,7 @@ class OrielFormController extends Controller
                         ->schema([
                             Form::make(route('oriel-form.store', absolute: false))
                                 ->submitLabel('Send message')
+                                ->resetOnSuccess()
                                 ->schema([
                                     TextInput::make('name')
                                         ->label('Your name')
@@ -40,6 +43,12 @@ class OrielFormController extends Controller
                                         ->label('Email address')
                                         ->placeholder('ada@example.com')
                                         ->helperText('We will only use this to reply.')
+                                        ->required()
+                                        ->live(),
+                                    Select::make('topic')
+                                        ->label('Topic')
+                                        ->placeholder('What is this about?')
+                                        ->options(['sales' => 'Sales', 'support' => 'Support', 'feedback' => 'Feedback'])
                                         ->required()
                                         ->live(),
                                     Textarea::make('message')
@@ -55,8 +64,7 @@ class OrielFormController extends Controller
         );
 
         return Inertia::render('OrielForm', [
-            'envelope' => $envelope->toArray(),
-            'status' => $request->session()->get('status'),
+            'envelope' => $envelope,
         ]);
     }
 
@@ -67,8 +75,12 @@ class OrielFormController extends Controller
         // validation), so this only executes on a real, valid submit.
         $request->validated();
 
-        return redirect()
-            ->route('oriel-form')
-            ->with('status', 'Thanks! Your message has been sent.');
+        Notification::make()
+            ->title('Message sent')
+            ->body('Thanks! We will reply within a day.')
+            ->success()
+            ->send();
+
+        return redirect()->route('oriel-form');
     }
 }
