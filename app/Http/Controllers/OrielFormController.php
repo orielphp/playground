@@ -9,10 +9,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -56,7 +56,7 @@ class OrielFormController extends Controller
                                         ->placeholder('How can we help?')
                                         ->rows(6)
                                         ->required(),
-                                    Checkbox::make('subscribe')
+                                    Toggle::make('subscribe')
                                         ->label('Keep me posted about product news'),
                                 ]),
                         ]),
