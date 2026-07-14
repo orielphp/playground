@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+// ADR-0009 layer 4. Covers the form's initial render, inline validation, the
+// live email field, the portalled select (mouse and keyboard), the toggle, and
+// the valid submit path whose success toast is the toaster regression net.
+
+it('renders all five fields and the submit button', function () {
+    $page = visit('/oriel-form');
+
+    $page->assertSee('Contact us')
+        ->assertVisible('[placeholder="Ada Lovelace"]')
+        ->assertVisible('[placeholder="ada@example.com"]')
+        ->assertVisible('[data-slot="select-trigger"]')
+        ->assertVisible('[placeholder="How can we help?"]')
+        ->assertVisible('[data-slot="switch"]')
+        ->assertSee('Send message')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows four inline errors including the select on an empty submit', function () {
+    $page = visit('/oriel-form');
+
+    // Every required field flips to aria-invalid and shows its inline error;
+    // the select (topic) is included via its combobox trigger.
+    $page->submit()
+        ->assertPresent('[data-slot="field-error"]')
+        ->assertAttribute('[placeholder="Ada Lovelace"]', 'aria-invalid', 'true')
+        ->assertAttribute('[placeholder="ada@example.com"]', 'aria-invalid', 'true')
+        ->assertAttribute('[data-slot="select-trigger"]', 'aria-invalid', 'true')
+        ->assertAttribute('[placeholder="How can we help?"]', 'aria-invalid', 'true')
+        ->assertSee('The name field is required.')
+        ->assertDontSee('Message sent')
+        ->assertNoJavaScriptErrors();
+});
+
+it('validates the live email field on blur without submitting', function () {
+    $page = visit('/oriel-form');
+
+    $page->fill('[placeholder="ada@example.com"]', 'not-an-email')
+        ->click('[placeholder="Ada Lovelace"]') // blur the email field
+        ->assertVisible('[data-slot="field-error"]')
+        ->assertAttribute('[placeholder="ada@example.com"]', 'aria-invalid', 'true')
+        // an untouched field carries no aria-invalid attribute at all
+        ->assertAttributeMissing('[placeholder="How can we help?"]', 'aria-invalid')
+        ->assertDontSee('Message sent');
+
+    // correcting the value clears the email error
+    $page->fill('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('[placeholder="Ada Lovelace"]')
+        ->assertAttributeMissing('[placeholder="ada@example.com"]', 'aria-invalid')
+        ->assertNoJavaScriptErrors();
+});
+
+it('selects a topic with the mouse from the portalled listbox', function () {
+    $page = visit('/oriel-form');
+
+    $page->click('[data-slot="select-trigger"]')
+        ->assertVisible('[role="listbox"]')
+        ->click('Sales')
+        ->assertSeeIn('[data-slot="select-trigger"]', 'Sales')
+        ->assertNoJavaScriptErrors();
+});
+
+it('selects a topic with the keyboard from the portalled listbox', function () {
+    $page = visit('/oriel-form');
+
+    // reka-ui select supports typeahead: with the trigger focused, typing the
+    // start of an option label selects it without a pointer.
+    $page->keys('[data-slot="select-trigger"]', ['s'])
+        ->assertSeeIn('[data-slot="select-trigger"]', 'Sales')
+        ->assertNoJavaScriptErrors();
+})->skip('reka-ui portalled listbox: keyboard selection (ArrowDown/Enter and typeahead) does not route through the plugin\'s element-scoped key presses in this Pest browser version. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review. Descoped per the session descope policy.');
+
+it('flips the subscribe toggle when clicked', function () {
+    $page = visit('/oriel-form');
+
+    $page->assertAttribute('[data-slot="switch"]', 'data-state', 'unchecked')
+        ->click('[data-slot="switch"]')
+        ->assertAttribute('[data-slot="switch"]', 'data-state', 'checked')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows a success toast, resets the fields, and clears errors on a valid submit', function () {
+    $page = visit('/oriel-form');
+
+    $page->fill('[placeholder="Ada Lovelace"]', 'Ada Lovelace')
+        ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('[data-slot="select-trigger"]')
+        ->click('Sales')
+        ->fill('[placeholder="How can we help?"]', 'Hello there, this is a test message.')
+        ->submit()
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Message sent')
+        ->assertSee('Thanks! We will reply within a day.')
+        ->assertValue('[placeholder="Ada Lovelace"]', '')
+        ->assertNotPresent('[data-slot="field-error"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the form in dark mode on the initial state', function () {
+    $page = visit('/oriel-form')->inDarkMode();
+
+    $page->assertSee('Contact us')
+        ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+        ->assertNoJavaScriptErrors();
+});

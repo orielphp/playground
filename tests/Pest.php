@@ -1,6 +1,10 @@
 <?php
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Pest\Browser\Cleanables\Inertia;
+use Pest\Browser\GlobalState;
 use Tests\TestCase;
 
 /*
@@ -17,6 +21,58 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Browser tests (ADR-0009 layer 4) boot the app through TestCase but skip
+// RefreshDatabase: the Oriel pages under test are DB free, and an in-memory
+// sqlite would not survive the browser server's separate process anyway.
+//
+// Three accommodations for the browser plugin's in-process server, which shares
+// this test's app container and drives real HTTP requests:
+//   1. Session: the phpunit array driver does not carry flash across a real
+//      POST, redirect, then GET, so Oriel notifications (which ride flash)
+//      would never reach the client. Use the file driver so flash survives the
+//      round trip, and drop secure cookies so the session cookie is sent over
+//      the plugin's http origin.
+//   2. Exception handling: the plugin runs with exception handling off, so it
+//      resurfaces any rendered exception (a precognition abort(204), a form
+//      request's ValidationException) as a test failure. A real server renders
+//      these, so bind a real exception handler for the browser suite. A plain
+//      withExceptionHandling() is a no-op here (nothing stored an original), so
+//      the handler is bound directly.
+//   3. Inertia share flush: the plugin flushes Inertia's shared props before
+//      every request. Oriel auto-shares `oriel` once from its service provider
+//      boot (ADR-0007, zero host wiring), so the flush wipes it and it is never
+//      re-added, leaving the redirect GET with no notification. Drop the
+//      Inertia cleaner for the browser suite so the provider share survives.
+//      Production never flushes shared props, so this only restores the real
+//      server's behaviour. Reflection is used because the cleaner list is a
+//      private static with no public opt-out.
+$dropInertiaCleaner = static function (): void {
+    if (! class_exists(GlobalState::class)) {
+        return;
+    }
+
+    $property = new ReflectionProperty(GlobalState::class, 'cleaners');
+    $property->setValue(null, array_values(array_filter(
+        $property->getValue(),
+        static fn (string $cleaner): bool => $cleaner !== Inertia::class,
+    )));
+};
+
+pest()->extend(TestCase::class)
+    ->beforeEach(function () use ($dropInertiaCleaner) {
+        config([
+            'session.driver' => 'file',
+            'session.secure' => false,
+        ]);
+
+        $this->app->instance(
+            ExceptionHandler::class,
+            $this->app->make(Handler::class),
+        );
+        $dropInertiaCleaner();
+    })
+    ->in('Browser');
 
 /*
 |--------------------------------------------------------------------------

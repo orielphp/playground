@@ -6,11 +6,12 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 - The ADRs and fixtures in the sibling `../oriel` repo. Fixtures are the spec. Never edit them or the protocol schema to make something pass. Stop and ask.
 
 ## Standing rules (project brief)
-3. Any UI-affecting change is visually self-verified before the report: agent-browser screenshots in light and dark, a critical composition review, fixes applied. Only irreducible judgment calls escalate.
+3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
 
 ## Green bar (all pass before any report)
-- `composer test` (clears config, then Pint check, PHPStan, and Pest), `npm run build`, `npm run types:check` (vue-tsc).
+- `composer test` (clears config, then Pint check, PHPStan, and Pest, excluding the Browser suite), `npm run build`, `npm run types:check` (vue-tsc).
+- `composer test:browser` (Vite build, then the Pest browser suite in `tests/Browser`) green before any report that touched a rendered page. See the testing layers in `../oriel/docs/adr/0009-testing-strategy.md`.
 
 ## Linked-package quirks (the renderer is `file:../oriel-vue3`)
 - Consumers use the built `dist`, never `src`. After changing renderer source, rebuild `oriel-vue3` (`npm run build`, or `npm run dev` for watch) before the playground sees it.
@@ -20,3 +21,4 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 
 ## Environment
 - PHP 8.5 only. Use Herd's `php85` for artisan, pest, and composer. Herd serves the site at `http://oriel-playground.test`. Do not use `artisan serve`.
+- Browser tests use the Pest browser plugin driving Playwright. Install the browser binaries once with `npx playwright install`. `composer test:browser` builds assets first so the suite runs against real built output, and it is kept out of plain `composer test` for speed.

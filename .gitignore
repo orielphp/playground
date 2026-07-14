@@ -1,4 +1,7 @@
 /.phpunit.cache
+/tests/Browser/Screenshots
+/test-results
+/playwright-report
 /bootstrap/ssr
 /node_modules
 /public/build
