@@ -4,7 +4,6 @@ use App\Http\Controllers\OrielCheckController;
 use App\Http\Controllers\OrielFormController;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::inertia('/', 'Welcome')->name('home');
 

@@ -39,7 +39,7 @@ export default defineConfig({
         // otherwise load two module instances. A second Inertia instance in
         // particular leaves OrielForm's useForm disconnected from the app's
         // page context (submit reads an undefined page url).
-        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3'],
+        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
     },
     optimizeDeps: {
         exclude: ['@oriel/vue3'],

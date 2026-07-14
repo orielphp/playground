@@ -37,7 +37,7 @@ class OrielCheckController extends Controller
         );
 
         return Inertia::render('OrielCheck', [
-            'envelope' => $envelope->toArray(),
+            'envelope' => $envelope,
         ]);
     }
 

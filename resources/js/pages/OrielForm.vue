@@ -2,11 +2,10 @@
 import { useAppearance } from '@/composables/useAppearance';
 import { Head } from '@inertiajs/vue3';
 import type { OrielEnvelope } from '@oriel/vue3';
-import { OrielRenderer } from '@oriel/vue3';
+import { OrielRenderer, OrielToaster } from '@oriel/vue3';
 
 defineProps<{
     envelope: OrielEnvelope;
-    status?: string | null;
 }>();
 
 const { resolvedAppearance, updateAppearance } = useAppearance();
@@ -30,16 +29,9 @@ function toggleAppearance(): void {
                 {{ resolvedAppearance === 'dark' ? 'Light' : 'Dark' }} mode
             </button>
 
-            <div
-                v-if="status"
-                data-testid="flash-status"
-                role="status"
-                class="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground"
-            >
-                {{ status }}
-            </div>
-
             <OrielRenderer :envelope="envelope" />
         </div>
     </div>
+
+    <OrielToaster :theme="resolvedAppearance" />
 </template>
