@@ -33,8 +33,11 @@ export default defineConfig({
         }),
     ],
     resolve: {
-        // The @oriel/vue3 symlink must not pull in a second Vue copy.
-        dedupe: ['vue'],
+        // The @oriel/vue3 symlink must not pull in second copies of vue or
+        // reka-ui: both this app's shadcn components and the linked package
+        // resolve them, and realpath resolution would otherwise load two
+        // module instances.
+        dedupe: ['vue', 'reka-ui'],
     },
     optimizeDeps: {
         exclude: ['@oriel/vue3'],
