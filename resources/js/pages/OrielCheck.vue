@@ -1,26 +1,35 @@
 <script setup lang="ts">
+import { useAppearance } from '@/composables/useAppearance';
 import { Head } from '@inertiajs/vue3';
-import { ORIEL_VUE_VERSION, OrielBadge } from '@oriel/vue3';
+import type { OrielEnvelope } from '@oriel/vue3';
+import { OrielRenderer } from '@oriel/vue3';
 
 defineProps<{
-    coreVersion: string;
+    envelope: OrielEnvelope;
 }>();
+
+const { resolvedAppearance, updateAppearance } = useAppearance();
+
+function toggleAppearance(): void {
+    updateAppearance(resolvedAppearance.value === 'dark' ? 'light' : 'dark');
+}
 </script>
 
 <template>
     <Head title="Oriel Check" />
 
-    <div class="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-8 text-foreground">
-        <h1 class="text-2xl font-semibold">Oriel link check</h1>
+    <div class="min-h-screen bg-background p-8 text-foreground">
+        <div class="mx-auto flex max-w-2xl flex-col gap-6">
+            <button
+                type="button"
+                data-testid="appearance-toggle"
+                class="self-end rounded-md border border-border px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
+                @click="toggleAppearance"
+            >
+                {{ resolvedAppearance === 'dark' ? 'Light' : 'Dark' }} mode
+            </button>
 
-        <dl class="grid grid-cols-[auto_auto] gap-x-6 gap-y-2 text-sm">
-            <dt class="font-medium text-muted-foreground">Core (oriel/oriel)</dt>
-            <dd data-testid="core-version">{{ coreVersion }}</dd>
-
-            <dt class="font-medium text-muted-foreground">Renderer (@oriel/vue3)</dt>
-            <dd data-testid="renderer-version">{{ ORIEL_VUE_VERSION }}</dd>
-        </dl>
-
-        <OrielBadge data-testid="oriel-badge">Rendered by @oriel/vue3</OrielBadge>
+            <OrielRenderer :envelope="envelope" />
+        </div>
     </div>
 </template>
