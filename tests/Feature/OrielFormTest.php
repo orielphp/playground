@@ -35,7 +35,7 @@ it('renders the contact form envelope', function () {
                     && envelopeTreeHasType($tree, 'text-input')
                     && envelopeTreeHasType($tree, 'select')
                     && envelopeTreeHasType($tree, 'textarea')
-                    && envelopeTreeHasType($tree, 'checkbox');
+                    && envelopeTreeHasType($tree, 'toggle');
             }),
         );
 });
