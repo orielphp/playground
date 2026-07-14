@@ -32,6 +32,8 @@ class OrielCheckController extends Controller
                             Text::make("Core (oriel/oriel): {$coreVersion}")->key('core-version'),
                             Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->key('renderer-version'),
                             Badge::make('Rendered by @oriel/vue3'),
+                            Badge::make('Danger')->color('danger'),
+                            Badge::make('Gray')->color('gray'),
                         ]),
                 ]),
         );
