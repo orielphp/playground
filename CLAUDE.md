@@ -1,0 +1,22 @@
+# oriel-playground
+
+A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers build an `Envelope` from the PHP builders and `Inertia::render` a thin page that hands it to `OrielRenderer`.
+
+## Read first
+- The ADRs and fixtures in the sibling `../oriel` repo. Fixtures are the spec. Never edit them or the protocol schema to make something pass. Stop and ask.
+
+## Standing rules (project brief)
+3. Any UI-affecting change is visually self-verified before the report: agent-browser screenshots in light and dark, a critical composition review, fixes applied. Only irreducible judgment calls escalate.
+4. Work directly on `main`. Never branch. Commit in logical units. Never push.
+
+## Green bar (all pass before any report)
+- `composer test` (clears config, then Pint check, PHPStan, and Pest), `npm run build`, `npm run types:check` (vue-tsc).
+
+## Linked-package quirks (the renderer is `file:../oriel-vue3`)
+- Consumers use the built `dist`, never `src`. After changing renderer source, rebuild `oriel-vue3` (`npm run build`, or `npm run dev` for watch) before the playground sees it.
+- When `oriel-vue3`'s own `package.json` dependencies change, re-run `npm install` here so the `file:` link re-resolves. A rebuild alone is not enough for dependency changes.
+- `vite.config.ts` dedupes `vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner` across the app and the linked renderer. A second `@inertiajs/vue3` instance breaks `useForm`'s page context. Any new shared renderer dep may need adding here.
+- New Inertia page: add it to the `null` layout switch in `resources/js/app.ts` (public Oriel pages have no auth user), and `npm run build` if the dev server is not running.
+
+## Environment
+- PHP 8.5 only. Use Herd's `php85` for artisan, pest, and composer. Herd serves the site at `http://oriel-playground.test`. Do not use `artisan serve`.
