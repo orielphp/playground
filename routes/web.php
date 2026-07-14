@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielCheckController;
 use App\Http\Controllers\OrielFormController;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
@@ -13,6 +14,10 @@ Route::get('oriel-form', [OrielFormController::class, 'show'])->name('oriel-form
 Route::post('oriel-form', [OrielFormController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-form.store');
+
+Route::get('oriel-actions', [OrielActionsController::class, 'show'])->name('oriel-actions');
+Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');
+Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->name('oriel-actions.reset');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Card;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Envelope;
+
+class OrielActionsController extends Controller
+{
+    public function show(Request $request): Response
+    {
+        $envelope = Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Card::make()
+                        ->header([
+                            Heading::make('Actions')->level(1),
+                        ])
+                        ->schema([
+                            Text::make('Trigger a server action. Each button posts to a route that flashes a notification and redirects back.'),
+                            Action::make('Send test notification')
+                                ->action(route('oriel-actions.notify', absolute: false)),
+                            Action::make('Reset demo data')
+                                ->action(route('oriel-actions.reset', absolute: false))
+                                ->color('danger')
+                                ->requiresConfirmation()
+                                ->modalHeading('Reset demo data?')
+                                ->modalDescription('This permanently clears the demo records and cannot be undone.')
+                                ->modalSubmitActionLabel('Reset')
+                                ->modalCancelActionLabel('Keep data'),
+                        ]),
+                ]),
+        );
+
+        return Inertia::render('OrielActions', [
+            'envelope' => $envelope,
+        ]);
+    }
+
+    public function notify(Request $request): RedirectResponse
+    {
+        Notification::make()
+            ->title('Test notification sent')
+            ->body('This is a demo notification raised by an action.')
+            ->success()
+            ->send();
+
+        return redirect()->route('oriel-actions');
+    }
+
+    public function reset(Request $request): RedirectResponse
+    {
+        // A demo action: there are no real records to clear, so this only
+        // proves the confirm to POST to flash to redirect round trip.
+        Notification::make()
+            ->title('Demo data reset')
+            ->body('The demo records have been restored to their defaults.')
+            ->warning()
+            ->send();
+
+        return redirect()->route('oriel-actions');
+    }
+}
