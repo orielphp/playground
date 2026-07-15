@@ -17,6 +17,7 @@ Route::post('oriel-form', [OrielFormController::class, 'store'])
 
 Route::get('oriel-actions', [OrielActionsController::class, 'show'])->name('oriel-actions');
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');
+Route::post('oriel-actions/info', [OrielActionsController::class, 'info'])->name('oriel-actions.info');
 Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->name('oriel-actions.reset');
 
 Route::middleware(['auth', 'verified'])->group(function () {

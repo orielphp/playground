@@ -33,7 +33,7 @@ it('renders the actions envelope with both action nodes', function () {
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(2);
+                expect($actions)->toHaveCount(3);
 
                 expect($actions[0]['props'])
                     ->toMatchArray([
@@ -45,11 +45,19 @@ it('renders the actions envelope with both action nodes', function () {
 
                 expect($actions[1]['props'])
                     ->toMatchArray([
+                        'label' => 'Send info notification',
+                        'action' => '/oriel-actions/info',
+                        'color' => 'success',
+                    ])
+                    ->not->toHaveKey('confirm');
+
+                expect($actions[2]['props'])
+                    ->toMatchArray([
                         'label' => 'Reset demo data',
                         'action' => '/oriel-actions/reset',
                         'color' => 'danger',
                     ]);
-                expect($actions[1]['props']['confirm'])->toMatchArray([
+                expect($actions[2]['props']['confirm'])->toMatchArray([
                     'heading' => 'Reset demo data?',
                     'submitLabel' => 'Reset',
                     'cancelLabel' => 'Keep data',
@@ -68,6 +76,17 @@ it('flashes a success notification and redirects from the notify action', functi
             return count($notifications) === 1
                 && $notifications[0]['title'] === 'Test notification sent'
                 && $notifications[0]['status'] === 'success';
+        });
+});
+
+it('flashes an info notification and redirects from the info action', function () {
+    $this->from(route('oriel-actions'))
+        ->post(route('oriel-actions.info'))
+        ->assertRedirect(route('oriel-actions'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return count($notifications) === 1
+                && $notifications[0]['title'] === 'Heads up'
+                && $notifications[0]['status'] === 'info';
         });
 });
 

@@ -11,7 +11,8 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 
 ## Green bar (all pass before any report)
 - `composer test` (clears config, then Pint check, PHPStan, and Pest, excluding the Browser suite), `npm run build`, `npm run types:check` (vue-tsc).
-- `composer test:browser` (Vite build, then the Pest browser suite in `tests/Browser`) green before any report that touched a rendered page. See the testing layers in `../oriel/docs/adr/0009-testing-strategy.md`.
+- `composer test:browser` (Vite build, then the Pest browser suite in `tests/Browser`) green before any report that touched a rendered page. Every page test asserts `assertNoAccessibilityIssues()` (axe, serious level) in both modes, per the ADR-0009 amendment, so a contrast regression fails the suite. See the testing layers in `../oriel/docs/adr/0009-testing-strategy.md`.
+- The host owns its token contrast: `--destructive` is tuned here (both modes) because the vendored reka-nova destructive is a soft text treatment and the stock red failed axe; `@oriel/vue3/oriel.css` supplies the reka variants, the content-scan path, and the `success` / `warning` / `info` palette in one import (ADR-0010).
 
 ## Linked-package quirks (the renderer is `file:../oriel-vue3`)
 - Consumers use the built `dist`, never `src`. After changing renderer source, rebuild `oriel-vue3` (`npm run build`, or `npm run dev` for watch) before the playground sees it.
