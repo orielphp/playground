@@ -3,12 +3,15 @@
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielCheckController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielUsersController;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
 Route::get('oriel-check', OrielCheckController::class)->name('oriel-check');
+
+Route::get('oriel-users', OrielUsersController::class)->name('oriel-users');
 
 Route::get('oriel-form', [OrielFormController::class, 'show'])->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])
