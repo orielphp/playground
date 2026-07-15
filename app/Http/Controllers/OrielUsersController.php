@@ -18,8 +18,8 @@ class OrielUsersController extends Controller
         $table = Table::make('users')
             ->query(User::query())
             ->columns([
-                TextColumn::make('name')->label('Name')->sortable(),
-                TextColumn::make('email')->label('Email'),
+                TextColumn::make('name')->label('Name')->sortable()->searchable(),
+                TextColumn::make('email')->label('Email')->searchable(),
                 TextColumn::make('created_at')->label('Registered')->dateTime('M j, Y')->sortable(),
             ])
             ->defaultSort('created_at', 'desc')

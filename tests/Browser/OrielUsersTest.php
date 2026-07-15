@@ -81,3 +81,42 @@ it('renders the users table in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('narrows the table as the search is typed and resets the page in the URL', function () {
+    seedThreeUsers();
+
+    // The DOM assertion auto-waits for the debounced reload, so the URL checks
+    // that follow run after the navigation has settled.
+    visit('/oriel-users')
+        ->type('[data-slot="table-search"] input', 'Alice')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
+        ->assertDontSee('Bob Brown')
+        ->assertQueryStringHas('search', 'Alice')
+        ->assertQueryStringHas('page', '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows a distinct no-results state whose reset restores the table', function () {
+    seedThreeUsers();
+
+    visit('/oriel-users')->inLightMode()
+        ->type('[data-slot="table-search"] input', 'zzznomatch')
+        ->assertSee('No records match')
+        ->assertNoAccessibilityIssues()
+        ->click('[data-slot="table-reset-filters"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Carol Clark')
+        ->assertQueryStringMissing('search')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reproduces a shared search and sort from the URL on a direct visit', function () {
+    seedThreeUsers();
+
+    // every seeded email shares the example.com domain, so this term matches all
+    // three; the name-ascending sort then puts Alice Adams first.
+    visit('/oriel-users?search=example.com&sort=name')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
+        ->assertQueryStringHas('search', 'example.com')
+        ->assertQueryStringHas('sort', 'name')
+        ->assertNoJavaScriptErrors();
+});
