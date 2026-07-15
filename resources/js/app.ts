@@ -18,6 +18,7 @@ createInertiaApp({
             case name === 'OrielCheck':
             case name === 'OrielForm':
             case name === 'OrielActions':
+            case name === 'OrielUsers':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
