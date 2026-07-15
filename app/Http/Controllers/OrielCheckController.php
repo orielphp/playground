@@ -29,11 +29,14 @@ class OrielCheckController extends Controller
                             Heading::make('Oriel link check')->level(1),
                         ])
                         ->schema([
-                            Text::make("Core (oriel/oriel): {$coreVersion}")->key('core-version'),
-                            Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->key('renderer-version'),
+                            Text::make("Core (oriel/oriel): {$coreVersion}")->color('gray')->key('core-version'),
+                            Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->color('gray')->key('renderer-version'),
                             Badge::make('Rendered by @oriel/vue3'),
-                            Badge::make('Danger')->color('danger'),
                             Badge::make('Gray')->color('gray'),
+                            Badge::make('Danger')->color('danger'),
+                            Badge::make('Success')->color('success'),
+                            Badge::make('Warning')->color('warning'),
+                            Badge::make('Info')->color('info'),
                         ]),
                 ]),
         );

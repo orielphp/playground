@@ -30,6 +30,9 @@ class OrielActionsController extends Controller
                             Text::make('Trigger a server action. Each button posts to a route that flashes a notification and redirects back.'),
                             Action::make('Send test notification')
                                 ->action(route('oriel-actions.notify', absolute: false)),
+                            Action::make('Send info notification')
+                                ->action(route('oriel-actions.info', absolute: false))
+                                ->color('success'),
                             Action::make('Reset demo data')
                                 ->action(route('oriel-actions.reset', absolute: false))
                                 ->color('danger')
@@ -53,6 +56,17 @@ class OrielActionsController extends Controller
             ->title('Test notification sent')
             ->body('This is a demo notification raised by an action.')
             ->success()
+            ->send();
+
+        return redirect()->route('oriel-actions');
+    }
+
+    public function info(Request $request): RedirectResponse
+    {
+        Notification::make()
+            ->title('Heads up')
+            ->body('This is an informational notification raised by a success-colored action.')
+            ->info()
             ->send();
 
         return redirect()->route('oriel-actions');

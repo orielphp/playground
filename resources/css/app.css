@@ -2,81 +2,19 @@
 
 @import 'tw-animate-css';
 
+/*
+ * The renderer's whole theming contract in one line (ADR-0010): it supplies the
+ * reka-nova state variants the vendored components depend on, registers the
+ * content-scan path into the built renderer, and adds the extended palette
+ * tokens. It replaces the hand-copied reka-nova variant layer and the manual
+ * @source into the renderer's dist that used to live here.
+ */
+@import '@oriel/vue3/oriel.css';
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
-@source '../../node_modules/@oriel/vue3/dist';
 
 @custom-variant dark (&:is(.dark *));
-
-/*
- * reka-nova custom-variant layer. The @oriel/vue3 renderer vendors its
- * shadcn-vue components under the reka-nova style, whose class names use the
- * data-checked / data-open shorthand variants (for example a switch track is
- * transparent until data-checked:bg-primary applies). Per ADR-0003 the package
- * ships class names only and the host provides the definitions those names
- * depend on. This playground's own components use the new-york-v4 data-[state]
- * convention, so these variants are purely additive here. Sourced verbatim
- * from shadcn-vue/dist/tailwind.css (reka-nova base).
- */
-@custom-variant data-open {
-    &:where([data-state="open"]),
-    &:where([data-open]:not([data-open="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-closed {
-    &:where([data-state="closed"]),
-    &:where([data-closed]:not([data-closed="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-checked {
-    &:where([data-state="checked"]),
-    &:where([data-checked]:not([data-checked="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-unchecked {
-    &:where([data-state="unchecked"]),
-    &:where([data-unchecked]:not([data-unchecked="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-selected {
-    &:where([data-selected="true"]) {
-        @slot;
-    }
-}
-
-@custom-variant data-disabled {
-    &:where([data-disabled="true"]),
-    &:where([data-disabled]:not([data-disabled="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-active {
-    &:where([data-state="active"]),
-    &:where([data-active]:not([data-active="false"])) {
-        @slot;
-    }
-}
-
-@custom-variant data-horizontal {
-    &:where([data-orientation="horizontal"]) {
-        @slot;
-    }
-}
-
-@custom-variant data-vertical {
-    &:where([data-orientation="vertical"]) {
-        @slot;
-    }
-}
 
 @theme inline {
     --font-sans:
@@ -175,7 +113,11 @@
     --muted-foreground: hsl(0 0% 45.1%);
     --accent: hsl(0 0% 96.1%);
     --accent-foreground: hsl(0 0% 9%);
-    --destructive: hsl(0 84.2% 60.2%);
+    /* Host-owned contrast tune (ADR-0010 D4): the vendored reka-nova destructive
+       is soft (bg-destructive/10 text-destructive), and the stock red failed
+       WCAG AA for the small badge/button text over its tint (~3.3:1). This
+       darker red clears it (~5.3:1). */
+    --destructive: oklch(0.5 0.22 27);
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(0 0% 92.8%);
     --input: hsl(0 0% 89.8%);
@@ -212,7 +154,9 @@
     --muted-foreground: hsl(0 0% 63.9%);
     --accent: hsl(0 0% 14.9%);
     --accent-foreground: hsl(0 0% 98%);
-    --destructive: hsl(0 84% 60%);
+    /* Dark counterpart (ADR-0010 D4): a brighter red so the soft destructive
+       text stays legible over its tint against the near-black surface (~5.3:1). */
+    --destructive: oklch(0.7 0.18 25);
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(0 0% 14.9%);
     --input: hsl(0 0% 14.9%);

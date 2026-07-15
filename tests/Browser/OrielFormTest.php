@@ -16,6 +16,7 @@ it('renders all five fields and the submit button', function () {
         ->assertVisible('[placeholder="How can we help?"]')
         ->assertVisible('[data-slot="switch"]')
         ->assertSee('Send message')
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
@@ -73,13 +74,24 @@ it('selects a topic with the keyboard from the portalled listbox', function () {
         ->assertNoJavaScriptErrors();
 })->skip('reka-ui portalled listbox: keyboard selection (ArrowDown/Enter and typeahead) does not route through the plugin\'s element-scoped key presses in this Pest browser version. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review. Descoped per the session descope policy.');
 
-it('flips the subscribe toggle when clicked', function () {
+it('flips the subscribe toggle and applies the reka-nova checked styling', function () {
     $page = visit('/oriel-form');
 
     $page->assertAttribute('[data-slot="switch"]', 'data-state', 'unchecked')
         ->click('[data-slot="switch"]')
         ->assertAttribute('[data-slot="switch"]', 'data-state', 'checked')
         ->assertNoJavaScriptErrors();
+
+    // The checked track background comes from the reka-nova data-checked:bg-primary
+    // variant, which the host has only because @oriel/vue3/oriel.css supplies it
+    // (ADR-0010 D2). Removing that single import leaves the variant uncompiled and
+    // the track transparent, so this computed-style check pins the import contract
+    // where the data-state assertion above (driven by reka-ui JS) cannot.
+    $trackBackground = $page->script(
+        "getComputedStyle(document.querySelector('[data-slot=\"switch\"]')).backgroundColor"
+    );
+
+    expect($trackBackground)->not->toBe('rgba(0, 0, 0, 0)');
 });
 
 it('shows a success toast, resets the fields, and clears errors on a valid submit', function () {
@@ -104,5 +116,6 @@ it('renders the form in dark mode on the initial state', function () {
 
     $page->assertSee('Contact us')
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

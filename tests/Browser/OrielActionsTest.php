@@ -5,11 +5,24 @@ declare(strict_types=1);
 // ADR-0009 layer 4. The notify and confirm scenarios are the integration
 // regression net for the toaster fix (a fresh remount must still toast) and
 // for the ADR-0008 action semantics (confirm gate, no effect on dismiss).
-it('renders both actions with the correct color variants', function () {
-    $page = visit('/oriel-actions');
+it('renders the three actions with the correct color surfaces', function () {
+    $page = visit('/oriel-actions')->inLightMode();
 
     $page->assertAttribute('internal:role=button[name="Send test notification"i]', 'data-variant', 'default')
         ->assertAttribute('internal:role=button[name="Reset demo data"i]', 'data-variant', 'destructive')
+        ->assertVisible('button.bg-success')
+        ->assertSeeIn('button.bg-success', 'Send info notification')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows an info toast when the success-colored action is fired', function () {
+    $page = visit('/oriel-actions');
+
+    $page->click('Send info notification')
+        ->assertVisible('[data-sonner-toast][data-type="info"]')
+        ->assertSee('Heads up')
+        ->assertSee('This is an informational notification raised by a success-colored action.')
         ->assertNoJavaScriptErrors();
 });
 
@@ -72,6 +85,8 @@ it('renders the actions page in dark mode', function () {
     $page = visit('/oriel-actions')->inDarkMode();
 
     $page->assertSee('Actions')
+        ->assertVisible('button.bg-success')
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
