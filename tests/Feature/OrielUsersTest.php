@@ -80,8 +80,8 @@ it('renders the users page from a live envelope with a table node', function () 
 
     expect($props['id'])->toBe('users')
         ->and($props['columns'])->toBe([
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true],
-            ['key' => 'email', 'label' => 'Email'],
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true],
             ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
         ]);
 });
@@ -144,4 +144,57 @@ it('serializes only the declared column keys and the row key', function () {
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')
         ->and($row)->not->toHaveKey('updated_at');
+});
+
+it('exposes a search control because name and email are searchable', function () {
+    seedThreeUsers();
+
+    expect(usersTableProps()['search'])->toBe(['enabled' => true]);
+});
+
+it('narrows the rows to those matching a searchable column', function () {
+    seedThreeUsers();
+
+    expect(array_column(usersTableProps('?search=ali')['rows'], 'name'))->toBe(['Alice']);
+});
+
+it('matches a searchable column partially and case-insensitively', function () {
+    seedThreeUsers();
+
+    // by email fragment, and case-insensitively by name
+    expect(array_column(usersTableProps('?search=b@example')['rows'], 'name'))->toBe(['Bob'])
+        ->and(array_column(usersTableProps('?search=ALICE')['rows'], 'name'))->toBe(['Alice']);
+});
+
+it('reflects the applied search term in the search prop value', function () {
+    seedThreeUsers();
+
+    expect(usersTableProps('?search=ali')['search'])->toBe(['enabled' => true, 'value' => 'ali']);
+});
+
+it('searches only across searchable columns, never a non-searchable one', function () {
+    seedThreeUsers();
+
+    // created_at is not searchable. Its raw value contains "2026", which no name
+    // or email carries, so a search for it must match nothing rather than leak
+    // the non-searchable column into the query.
+    expect(usersTableProps('?search=2026')['pagination']['total'])->toBe(0);
+});
+
+it('ignores a blank search term and lists every row', function () {
+    seedThreeUsers();
+
+    $props = usersTableProps('?search=');
+
+    expect($props['pagination']['total'])->toBe(3)
+        ->and($props['search'])->toBe(['enabled' => true]);
+});
+
+it('clamps the page after a search narrows the results', function () {
+    User::factory()->count(30)->create();
+    User::factory()->create(['name' => 'Zoltan', 'email' => 'zoltan@unique.test']);
+
+    // the distinctive email fragment matches one user; page 999 clamps to page 1
+    expect(usersTableProps('?search=unique.test&page=999')['pagination'])
+        ->toMatchArray(['page' => 1, 'total' => 1, 'lastPage' => 1]);
 });
