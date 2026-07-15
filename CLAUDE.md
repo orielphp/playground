@@ -19,6 +19,7 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 - When `oriel-vue3`'s own `package.json` dependencies change, re-run `npm install` here so the `file:` link re-resolves. A rebuild alone is not enough for dependency changes.
 - `vite.config.ts` dedupes `vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner` across the app and the linked renderer. A second `@inertiajs/vue3` instance breaks `useForm`'s page context. Any new shared renderer dep may need adding here.
 - New Inertia page: add it to the `null` layout switch in `resources/js/app.ts` (public Oriel pages have no auth user), and `npm run build` if the dev server is not running.
+- PHPStan caches its analysis per file. After editing linked package sources (the `../oriel` symlink, or a rebuilt `../oriel-vue3`), the cache can serve stale results for the `app/` files that reference the changed core symbols, so `composer types:check` reports outdated errors or a false green. Clear the cache first with `php85 vendor/bin/phpstan clear-result-cache` (the dedicated subcommand, there is no clear flag on `analyse`), then re-run `composer types:check`.
 
 ## Environment
 - PHP 8.5 only. Use Herd's `php85` for artisan, pest, and composer. Herd serves the site at `http://oriel-playground.test`. Do not use `artisan serve`.
