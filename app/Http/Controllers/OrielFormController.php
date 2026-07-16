@@ -81,6 +81,6 @@ class OrielFormController extends Controller
             ->success()
             ->send();
 
-        return redirect()->route('oriel-form');
+        return back();
     }
 }

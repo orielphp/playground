@@ -325,6 +325,33 @@ it('flashes a success notification and redirects back when a grouped reminder fi
         });
 });
 
+// Part 1: back() over to_route() is the table-state-preserving convention. A
+// real Inertia POST carries the pushState'd, query-bearing URL as its Referer,
+// and back() resolves through the Referer (the session previous URL is stale by
+// design for ajax GET navigations, so the Referer is the trustworthy source).
+// These pin the redirect Location keeping the full query when a Referer is
+// present; against the old redirect()->route() they fail on the bare Location.
+
+it('keeps the full table query string in the deactivate redirect when a Referer is present', function () {
+    $user = User::factory()->create();
+
+    $referer = route('oriel-users').'?filter%5Brole%5D=member&search=ada&page=2';
+
+    test()->withHeader('referer', $referer)
+        ->post('/oriel-users/'.$user->id.'/deactivate')
+        ->assertRedirect($referer);
+});
+
+it('keeps the full table query string in the reminder redirect when a Referer is present', function () {
+    $user = User::factory()->create();
+
+    $referer = route('oriel-users').'?filter%5Brole%5D=member&search=ada&page=2';
+
+    test()->withHeader('referer', $referer)
+        ->post('/oriel-users/'.$user->id.'/remind')
+        ->assertRedirect($referer);
+});
+
 it('offers the globally configured page-size options (ADR-0013 demo)', function () {
     User::factory()->create();
 
