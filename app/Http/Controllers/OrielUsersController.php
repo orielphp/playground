@@ -6,6 +6,7 @@ use App\Models\User;
 use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
@@ -26,6 +27,17 @@ class OrielUsersController extends Controller
             ])
             ->filters([
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
+            ])
+            ->recordActions([
+                Action::make('View')->url('/oriel-users/{key}'),
+                Action::make('Deactivate')
+                    ->action('/oriel-users/{key}/deactivate')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Deactivate this user?')
+                    ->modalDescription('They will lose access until an administrator reactivates them.')
+                    ->modalSubmitActionLabel('Yes, deactivate')
+                    ->modalCancelActionLabel('Keep active'),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No users yet')

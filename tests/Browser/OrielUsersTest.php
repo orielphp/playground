@@ -156,3 +156,36 @@ it('shows the no-results state when a filter matches nothing', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('navigates to the user detail page from the view row action', function () {
+    User::factory()->create(['name' => 'Zed Zephyr', 'email' => 'zed@example.com']);
+
+    visit('/oriel-users')->inLightMode()
+        ->click('View')
+        ->assertSee('Zed Zephyr')
+        ->assertSee('Email: zed@example.com')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('cancels the deactivate confirmation without making a request', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    visit('/oriel-users')
+        ->click('Deactivate')
+        ->assertSee('Deactivate this user?')
+        ->click('[data-slot="alert-dialog-cancel"]')
+        ->assertDontSee('was deactivated')
+        ->assertNoJavaScriptErrors();
+});
+
+it('deactivates after confirming and shows a warning toast', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    visit('/oriel-users')
+        ->click('Deactivate')
+        ->assertSee('Deactivate this user?')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertSee('Zed Zephyr was deactivated')
+        ->assertNoJavaScriptErrors();
+});

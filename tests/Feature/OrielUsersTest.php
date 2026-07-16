@@ -264,3 +264,38 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
         ->and($props['filters'][0]['value'])->toBe('admin')
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
+
+it('declares the view and deactivate row actions with the key placeholder', function () {
+    User::factory()->create();
+
+    $actions = usersTableProps()['recordActions'];
+
+    expect($actions)->toHaveCount(2)
+        ->and($actions[0])->toBe(['type' => 'action', 'props' => ['label' => 'View', 'url' => '/oriel-users/{key}']])
+        ->and($actions[1]['props']['action'])->toBe('/oriel-users/{key}/deactivate')
+        ->and($actions[1]['props']['color'])->toBe('danger')
+        ->and($actions[1]['props'])->toHaveKey('confirm');
+});
+
+it('renders a user detail page from the view route', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+    test()->get('/oriel-users/'.$user->id)
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('OrielUsers')
+            ->has('envelope'));
+});
+
+it('flashes a warning notification and redirects back when deactivating', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace']);
+
+    test()->from(route('oriel-users'))
+        ->post('/oriel-users/'.$user->id.'/deactivate')
+        ->assertRedirect(route('oriel-users'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications) use ($user): bool {
+            return count($notifications) === 1
+                && $notifications[0]['status'] === 'warning'
+                && str_contains($notifications[0]['title'], $user->name);
+        });
+});
