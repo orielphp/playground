@@ -24,13 +24,15 @@ class OrielUsersController extends Controller
                 TextColumn::make('name')->label('Name')->sortable()->searchable(),
                 TextColumn::make('email')->label('Email')->searchable(),
                 TextColumn::make('role')->label('Role'),
-                TextColumn::make('created_at')->label('Registered')->dateTime('M j, Y')->sortable(),
+                TextColumn::make('created_at')->label('Registered')
+                    ->formatStateUsing(fn ($state) => $state->diffForHumans())
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
             ])
+            ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
-                Action::make('View')->url('/oriel-users/{key}'),
                 ActionGroup::make([
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     ActionGroup::make([

@@ -41,7 +41,10 @@ class OrielActionsController extends Controller
                                 ->modalHeading('Reset demo data?')
                                 ->modalDescription('This permanently clears the demo records and cannot be undone.')
                                 ->modalSubmitActionLabel('Reset')
-                                ->modalCancelActionLabel('Keep data'),
+                                ->modalCancelActionLabel('Keep data')
+                                // ADR-0017 D3 demo: a page-level visible() closure, read at
+                                // serialization, omits this action's entire node when false.
+                                ->visible(fn () => config('playground.enable_reset_demo_data')),
                             Text::make('The same actions collect behind one trigger off a table, proving a group is not tied to a row.'),
                             ActionGroup::make([
                                 Action::make('Send test notification')
