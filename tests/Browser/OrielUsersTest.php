@@ -120,3 +120,39 @@ it('reproduces a shared search and sort from the URL on a direct visit', functio
         ->assertQueryStringHas('sort', 'name')
         ->assertNoJavaScriptErrors();
 });
+
+it('applies the role filter from the popover and narrows the table', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Role"]')
+        ->click('Admin')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
+        ->assertDontSee('Mel Member')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reproduces a shared filter from the URL and clears it with a reset', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    visit('/oriel-users?filter[role]=admin')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
+        ->assertDontSee('Mel Member')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[data-slot="table-filters-reset"]')
+        ->assertSee('Mel Member')
+        ->assertQueryStringMissing('filter')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows the no-results state when a filter matches nothing', function () {
+    User::factory()->count(2)->create();
+
+    visit('/oriel-users?filter[role]=admin')->inLightMode()
+        ->assertSee('No records match')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
