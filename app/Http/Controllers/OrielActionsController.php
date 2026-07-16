@@ -74,7 +74,7 @@ class OrielActionsController extends Controller
             ->success()
             ->send();
 
-        return redirect()->route('oriel-actions');
+        return back();
     }
 
     public function info(Request $request): RedirectResponse
@@ -85,7 +85,7 @@ class OrielActionsController extends Controller
             ->info()
             ->send();
 
-        return redirect()->route('oriel-actions');
+        return back();
     }
 
     public function reset(Request $request): RedirectResponse
@@ -98,6 +98,6 @@ class OrielActionsController extends Controller
             ->warning()
             ->send();
 
-        return redirect()->route('oriel-actions');
+        return back();
     }
 }

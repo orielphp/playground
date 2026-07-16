@@ -48,7 +48,7 @@ class OrielUserController extends Controller
             ->success()
             ->send();
 
-        return redirect()->route('oriel-users');
+        return back();
     }
 
     /**
@@ -63,6 +63,6 @@ class OrielUserController extends Controller
             ->warning()
             ->send();
 
-        return redirect()->route('oriel-users');
+        return back();
     }
 }

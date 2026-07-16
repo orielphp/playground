@@ -172,7 +172,7 @@ it('opens the row action group showing the reminder action and the danger sectio
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->assertSee('Send reminder')
         ->assertSee('Danger zone')
         ->assertSee('Deactivate')
@@ -185,7 +185,7 @@ it('sends a reminder from the group and shows a success toast', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Send reminder')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Reminder sent to Zed Zephyr')
@@ -196,7 +196,7 @@ it('cancels the grouped deactivate confirmation without making a request', funct
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-cancel"]')
@@ -208,7 +208,7 @@ it('deactivates from the group after confirming and shows a warning toast', func
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-action"]')
@@ -220,7 +220,7 @@ it('closes the row action menu with Escape', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->assertSee('Send reminder')
         ->keys('[data-slot="dropdown-menu-content"]', 'Escape')
         ->assertMissing('[data-slot="dropdown-menu-content"]')
@@ -231,7 +231,7 @@ it('renders the open row action menu in dark mode', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     withoutMotion(visit('/oriel-users')->inDarkMode())
-        ->click('[aria-label="Open menu"]')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->assertSee('Send reminder')
         ->assertSee('Danger zone')
         ->assertNoAccessibilityIssues()
@@ -304,5 +304,64 @@ it('renders active-filter chips in dark mode without accessibility issues', func
     visit('/oriel-users?filter[role]=admin')->inDarkMode()
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
         ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// Part 1 regression net (ADR-0016 brief): before this, the action tests above
+// asserted the dialog and the toast but never the URL or rows the action lands
+// on, so a row action silently dropping the table's query string shipped
+// undetected. These pin the post-action state. Twelve members all match the
+// search on their example.com email, spanning two pages at the default page
+// size of 10; one admin on another domain proves the role filter and the search
+// stay applied, because a dropped query string brings the admin back on page 1.
+
+it('preserves the filtered, searched, paginated state after a plain grouped row action', function () {
+    User::factory()->count(12)->sequence(fn ($sequence) => [
+        'name' => 'Team Member '.($sequence->index + 1),
+        'email' => 'member'.($sequence->index + 1).'@example.com',
+    ])->create();
+    User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
+
+    visit('/oriel-users?filter[role]=member&search=example.com&page=2')
+        // Arrival sanity: the scenario is genuinely filtered, searched, on page 2.
+        ->assertQueryStringHas('search', 'example.com')
+        ->assertQueryStringHas('page', '2')
+        ->assertSee('Team Member')
+        ->assertDontSee('Zoe Admin')
+        // Fire the plain "Send reminder" action from the row action group.
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Send reminder')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Reminder sent to Team Member')
+        // The regression: the action must land back on the same table state.
+        ->assertQueryStringHas('search', 'example.com')
+        ->assertQueryStringHas('page', '2')
+        ->assertDontSee('Zoe Admin')
+        ->assertNoJavaScriptErrors();
+});
+
+it('preserves the filtered, searched, paginated state after a confirmed row action', function () {
+    User::factory()->count(12)->sequence(fn ($sequence) => [
+        'name' => 'Team Member '.($sequence->index + 1),
+        'email' => 'member'.($sequence->index + 1).'@example.com',
+    ])->create();
+    User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
+
+    visit('/oriel-users?filter[role]=member&search=example.com&page=2')
+        ->assertQueryStringHas('search', 'example.com')
+        ->assertQueryStringHas('page', '2')
+        ->assertSee('Team Member')
+        ->assertDontSee('Zoe Admin')
+        // Fire the confirmed "Deactivate" action and confirm the dialog.
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Deactivate')
+        ->assertSee('Deactivate this user?')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast]')
+        ->assertSee('was deactivated')
+        // The regression: the confirmed action must also preserve the state.
+        ->assertQueryStringHas('search', 'example.com')
+        ->assertQueryStringHas('page', '2')
+        ->assertDontSee('Zoe Admin')
         ->assertNoJavaScriptErrors();
 });
