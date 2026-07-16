@@ -21,6 +21,31 @@ function envelopeTreeHasType(array $node, string $type): bool
     return false;
 }
 
+/**
+ * @param  array<string, mixed>  $node
+ * @return array<string, mixed>|null
+ */
+function findFirstNodeOfType(array $node, string $type): ?array
+{
+    if (($node['type'] ?? null) === $type) {
+        return $node;
+    }
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            $found = findFirstNodeOfType($child, $type);
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+    }
+
+    return null;
+}
+
 it('renders the contact form envelope', function () {
     $this->get(route('oriel-form'))
         ->assertOk()
@@ -36,6 +61,26 @@ it('renders the contact form envelope', function () {
                     && envelopeTreeHasType($tree, 'select')
                     && envelopeTreeHasType($tree, 'textarea')
                     && envelopeTreeHasType($tree, 'toggle');
+            }),
+        );
+});
+
+it('reads the topic select options from config through a closure, at serialization (ADR-0017 D2)', function () {
+    config(['playground.contact_topics' => ['billing' => 'Billing', 'careers' => 'Careers']]);
+
+    $this->get(route('oriel-form'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $tree = json_decode(json_encode($schema), associative: true);
+                $select = findFirstNodeOfType($tree, 'select');
+
+                expect($select['props']['options'])->toBe([
+                    ['value' => 'billing', 'label' => 'Billing'],
+                    ['value' => 'careers', 'label' => 'Careers'],
+                ]);
+
+                return true;
             }),
         );
 });

@@ -157,13 +157,62 @@ it('shows the no-results state when a filter matches nothing', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('navigates to the user detail page from the view row action', function () {
-    User::factory()->create(['name' => 'Zed Zephyr', 'email' => 'zed@example.com']);
+// ADR-0017 D5: the inline "View" row action is gone; the row itself
+// navigates instead, via recordUrl(). These pin the row/kebab interplay so a
+// future click-guard regression (accidentally treating the row-actions kebab
+// or a menu item as plain row content) fails loudly here first.
+
+it('navigates to the right user detail page when clicking the row', function () {
+    $user = User::factory()->create(['name' => 'Zed Zephyr', 'email' => 'zed@example.com']);
 
     visit('/oriel-users')->inLightMode()
-        ->click('View')
+        ->click(FIRST_NAME_CELL)
+        ->assertRoute('oriel-users.show', [$user])
         ->assertSee('Zed Zephyr')
         ->assertSee('Email: zed@example.com')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('does not navigate the row when clicking the row-actions kebab trigger', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->assertPathIs('/oriel-users')
+        ->assertNoJavaScriptErrors();
+});
+
+it('fires a menu item\'s own action without navigating the row it lives in', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+    User::factory()->create(['name' => 'Other User']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Send reminder')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        // Still on the listing, not routed to a user detail page: both rows
+        // are still visible, proof the row's own navigation never fired.
+        ->assertPathIs('/oriel-users')
+        ->assertSee('Zed Zephyr')
+        ->assertSee('Other User')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders relative registration dates from formatStateUsing', function () {
+    seedThreeUsers();
+
+    visit('/oriel-users')
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'ago')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders a navigable row in dark mode without accessibility issues', function () {
+    seedThreeUsers();
+
+    visit('/oriel-users')->inDarkMode()
+        ->assertVisible(FIRST_NAME_CELL.' a')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

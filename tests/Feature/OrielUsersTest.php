@@ -135,16 +135,35 @@ it('clamps the page above the last page and bounds the page size', function () {
         ->toMatchArray(['perPage' => 25, 'lastPage' => 2]);
 });
 
-it('serializes only the declared column keys and the row key', function () {
+it('serializes only the declared column keys and the reserved _key/_url pair', function () {
     seedThreeUsers();
 
     $row = usersTableProps()['rows'][0];
 
-    expect(array_keys($row))->toEqualCanonicalizing(['_key', 'name', 'email', 'role', 'created_at'])
+    expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', 'name', 'email', 'role', 'created_at'])
         ->and($row)->not->toHaveKey('password')
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')
         ->and($row)->not->toHaveKey('updated_at');
+});
+
+it('resolves _url per row to that user\'s detail route (ADR-0017 D5)', function () {
+    seedThreeUsers();
+
+    $props = usersTableProps();
+    $users = User::query()->get()->keyBy(fn ($user) => (string) $user->id);
+
+    foreach ($props['rows'] as $row) {
+        expect($row['_url'])->toBe(route('oriel-users.show', $users[$row['_key']], absolute: false));
+    }
+});
+
+it('formats created_at as a relative time using formatStateUsing (ADR-0017 D4)', function () {
+    test()->travelTo(now());
+
+    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
+
+    expect(usersTableProps()['rows'][0]['created_at'])->toBe('1 day ago');
 });
 
 it('exposes a search control because name and email are searchable', function () {
@@ -265,16 +284,17 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
 
-it('keeps view inline and groups the rest into a kebab with a danger section', function () {
+it('groups every row action into a kebab now that the row itself navigates (ADR-0017 D5)', function () {
     User::factory()->create();
 
     $actions = usersTableProps()['recordActions'];
 
-    expect($actions)->toHaveCount(2)
-        ->and($actions[0])->toBe(['type' => 'action', 'props' => ['label' => 'View', 'url' => '/oriel-users/{key}']])
-        ->and($actions[1]['type'])->toBe('action-group');
+    // The inline "View" action is gone: row click supersedes it (recordUrl()
+    // above). Only the kebab group remains.
+    expect($actions)->toHaveCount(1)
+        ->and($actions[0]['type'])->toBe('action-group');
 
-    $group = $actions[1];
+    $group = $actions[0];
 
     expect($group['props']['translations']['openMenu'])->toBe('Open menu')
         ->and($group['children'])->toHaveCount(2)

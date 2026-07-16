@@ -96,6 +96,44 @@ it('renders the actions envelope with both action nodes', function () {
         );
 });
 
+it('omits the standalone Reset demo data action when its config flag is disabled (ADR-0017 D3)', function () {
+    config(['playground.enable_reset_demo_data' => false]);
+
+    $this->get(route('oriel-actions'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
+
+                // Only the notify and info actions remain; the visible()
+                // closure resolved false and omitted the reset action's
+                // entire node, not just a prop on it.
+                expect($actions)->toHaveCount(2)
+                    ->and(array_column(array_column($actions, 'props'), 'label'))
+                    ->toBe(['Send test notification', 'Send info notification']);
+
+                return true;
+            }),
+        );
+});
+
+it('keeps the standalone Reset demo data action when its config flag is enabled (ADR-0017 D3)', function () {
+    config(['playground.enable_reset_demo_data' => true]);
+
+    $this->get(route('oriel-actions'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
+
+                expect($actions)->toHaveCount(3)
+                    ->and($actions[2]['props']['label'])->toBe('Reset demo data');
+
+                return true;
+            }),
+        );
+});
+
 it('renders a standalone page-level action group proving non-table usage', function () {
     $this->get(route('oriel-actions'))
         ->assertOk()

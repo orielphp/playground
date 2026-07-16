@@ -48,7 +48,9 @@ class OrielFormController extends Controller
                                     Select::make('topic')
                                         ->label('Topic')
                                         ->placeholder('What is this about?')
-                                        ->options(['sales' => 'Sales', 'support' => 'Support', 'feedback' => 'Feedback'])
+                                        // ADR-0017 D2 demo: config is read at serialization
+                                        // through this closure, not at construction.
+                                        ->options(fn () => config('playground.contact_topics'))
                                         ->required()
                                         ->live(),
                                     Textarea::make('message')
