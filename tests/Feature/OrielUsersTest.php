@@ -82,6 +82,7 @@ it('renders the users page from a live envelope with a table node', function () 
         ->and($props['columns'])->toBe([
             ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
             ['key' => 'email', 'label' => 'Email', 'searchable' => true],
+            ['key' => 'role', 'label' => 'Role'],
             ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
         ]);
 });
@@ -139,7 +140,7 @@ it('serializes only the declared column keys and the row key', function () {
 
     $row = usersTableProps()['rows'][0];
 
-    expect(array_keys($row))->toEqualCanonicalizing(['_key', 'name', 'email', 'created_at'])
+    expect(array_keys($row))->toEqualCanonicalizing(['_key', 'name', 'email', 'role', 'created_at'])
         ->and($row)->not->toHaveKey('password')
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')
@@ -197,4 +198,69 @@ it('clamps the page after a search narrows the results', function () {
     // the distinctive email fragment matches one user; page 999 clamps to page 1
     expect(usersTableProps('?search=unique.test&page=999')['pagination'])
         ->toMatchArray(['page' => 1, 'total' => 1, 'lastPage' => 1]);
+});
+
+it('exposes the role filter with its declared options', function () {
+    seedThreeUsers();
+
+    expect(usersTableProps()['filters'])->toBe([
+        [
+            'name' => 'role',
+            'label' => 'Role',
+            'options' => [
+                ['value' => 'admin', 'label' => 'Admin'],
+                ['value' => 'member', 'label' => 'Member'],
+            ],
+        ],
+    ]);
+});
+
+it('narrows the rows to the selected filter value', function () {
+    User::factory()->admin()->create(['name' => 'Ada']);
+    User::factory()->create(['name' => 'Bob']);
+
+    expect(array_column(usersTableProps('?filter[role]=admin')['rows'], 'name'))->toBe(['Ada']);
+});
+
+it('ignores an undeclared filter key', function () {
+    User::factory()->admin()->create(['name' => 'Ada']);
+    User::factory()->create(['name' => 'Bob']);
+
+    // status is not a declared filter, so it is dropped and every row remains
+    $props = usersTableProps('?filter[status]=active');
+
+    expect($props['pagination']['total'])->toBe(2)
+        ->and($props['filters'][0])->not->toHaveKey('value');
+});
+
+it('ignores a filter value that is not a declared option', function () {
+    User::factory()->admin()->create(['name' => 'Ada']);
+    User::factory()->create(['name' => 'Bob']);
+
+    // superuser is not one of the declared options, so the filter is not applied
+    $props = usersTableProps('?filter[role]=superuser');
+
+    expect($props['pagination']['total'])->toBe(2)
+        ->and($props['filters'][0])->not->toHaveKey('value');
+});
+
+it('reflects the applied filter value on the wire', function () {
+    User::factory()->admin()->create();
+
+    expect(usersTableProps('?filter[role]=admin')['filters'][0]['value'])->toBe('admin');
+});
+
+it('reproduces a combined search, filter, sort, and page from the URL', function () {
+    User::factory()->admin()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
+    User::factory()->admin()->create(['name' => 'Cara', 'email' => 'cara@example.com']);
+    User::factory()->create(['name' => 'Bob', 'email' => 'bob@example.com']);
+
+    // the search matches the shared email domain, the filter keeps only admins,
+    // and the sort orders the survivors by name
+    $props = usersTableProps('?search=example.com&filter[role]=admin&sort=name&per_page=25&page=1');
+
+    expect(array_column($props['rows'], 'name'))->toBe(['Ada', 'Cara'])
+        ->and($props['search'])->toBe(['enabled' => true, 'value' => 'example.com'])
+        ->and($props['filters'][0]['value'])->toBe('admin')
+        ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
