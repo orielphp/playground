@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Oriel\Oriel\Schema\Components\Table;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +25,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureOriel();
+    }
+
+    /**
+     * Demonstrates ADR-0013 global configuration: every table in the app offers
+     * this non-default set of page sizes without repeating the call per table. A
+     * per-table perPageOptions() would still override it.
+     */
+    protected function configureOriel(): void
+    {
+        Table::configureUsing(function (Table $table): void {
+            $table->perPageOptions([10, 25, 100]);
+        });
     }
 
     /**

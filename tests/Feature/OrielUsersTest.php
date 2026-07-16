@@ -299,3 +299,41 @@ it('flashes a warning notification and redirects back when deactivating', functi
                 && str_contains($notifications[0]['title'], $user->name);
         });
 });
+
+it('offers the globally configured page-size options (ADR-0013 demo)', function () {
+    User::factory()->create();
+
+    // AppServiceProvider registers Table::configureUsing(perPageOptions([10, 25, 100])),
+    // a non-default set, so the users table carries it without a per-table call.
+    expect(usersTableProps()['pagination']['perPageOptions'])->toBe([10, 25, 100]);
+});
+
+it('always carries the node-owned translated chrome strings (ADR-0014)', function () {
+    User::factory()->create();
+
+    expect(usersTableProps()['translations'])->toMatchArray([
+        'perPage' => 'Rows per page',
+        'search' => 'Search',
+        'filters' => 'Filters',
+        'clearFilters' => 'Clear filters',
+        'actions' => 'Actions',
+    ]);
+});
+
+it('resolves the table chrome through the app locale at serialization (ADR-0014)', function () {
+    // The cleanest proof: fake the loaded oriel:: translations for a locale and
+    // set it, then assert the serialized wire string changes with the locale. No
+    // published files are needed for the assertion.
+    app('translator')->addLines([
+        'tables.per_page' => 'Zeilen pro Seite',
+        'tables.search' => 'Suchen',
+    ], 'de', 'oriel');
+    app()->setLocale('de');
+
+    User::factory()->create();
+
+    expect(usersTableProps()['translations'])->toMatchArray([
+        'perPage' => 'Zeilen pro Seite',
+        'search' => 'Suchen',
+    ]);
+});

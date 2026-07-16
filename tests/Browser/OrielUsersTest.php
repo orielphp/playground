@@ -189,3 +189,62 @@ it('deactivates after confirming and shows a warning toast', function () {
         ->assertSee('Zed Zephyr was deactivated')
         ->assertNoJavaScriptErrors();
 });
+
+it('shows an active-filter chip and removes only that filter from its chip control', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    visit('/oriel-users')->inLightMode()
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Role"]')
+        ->click('Admin')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
+        ->assertDontSee('Mel Member')
+        ->assertNoAccessibilityIssues()
+        ->click('[data-slot="table-filter-chip-remove"]')
+        ->assertSee('Mel Member')
+        ->assertQueryStringMissing('filter')
+        ->assertQueryStringHas('page', '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('clears every filter from the chip row clear-all affordance', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    visit('/oriel-users?filter[role]=admin')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
+        ->assertDontSee('Mel Member')
+        ->click('[data-slot="table-clear-filters"]')
+        ->assertSee('Mel Member')
+        ->assertQueryStringMissing('filter')
+        ->assertNoJavaScriptErrors();
+});
+
+it('lays out the toolbar with search on the left and the filters group on the right', function () {
+    seedThreeUsers();
+
+    visit('/oriel-users')
+        ->assertVisible('[data-slot="table-search"]')
+        ->assertVisible('[data-slot="table-toolbar-actions"] [data-slot="table-filters-trigger"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('offers the globally configured page-size options in the selector', function () {
+    User::factory()->count(3)->create();
+
+    visit('/oriel-users')
+        ->click('[aria-label="Rows per page"]')
+        ->assertSee('100') // the non-default option from the configureUsing demo
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders active-filter chips in dark mode without accessibility issues', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    visit('/oriel-users?filter[role]=admin')->inDarkMode()
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
