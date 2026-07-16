@@ -14,6 +14,7 @@ Route::get('oriel-check', OrielCheckController::class)->name('oriel-check');
 
 Route::get('oriel-users', OrielUsersController::class)->name('oriel-users');
 Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
+Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
 Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deactivate'])->name('oriel-users.deactivate');
 
 Route::get('oriel-form', [OrielFormController::class, 'show'])->name('oriel-form');

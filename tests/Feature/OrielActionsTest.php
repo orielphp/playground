@@ -3,13 +3,19 @@
 use Inertia\Testing\AssertableInertia;
 
 /**
- * Every 'action' node in the tree, in document order.
+ * Every standalone 'action' node in the tree, in document order. Grouped
+ * actions are left out: they are asserted through their action-group node, so
+ * the walk does not descend into a group's subtree.
  *
  * @param  array<string, mixed>  $node
  * @return list<array<string, mixed>>
  */
 function actionNodesIn(array $node): array
 {
+    if (($node['type'] ?? null) === 'action-group') {
+        return [];
+    }
+
     $found = ($node['type'] ?? null) === 'action' ? [$node] : [];
 
     $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
@@ -17,6 +23,28 @@ function actionNodesIn(array $node): array
     foreach ($lists as $children) {
         foreach ($children as $child) {
             $found = [...$found, ...actionNodesIn($child)];
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * Every 'action-group' node in the tree, in document order (a top-level group
+ * before its nested section).
+ *
+ * @param  array<string, mixed>  $node
+ * @return list<array<string, mixed>>
+ */
+function actionGroupNodesIn(array $node): array
+{
+    $found = ($node['type'] ?? null) === 'action-group' ? [$node] : [];
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            $found = [...$found, ...actionGroupNodesIn($child)];
         }
     }
 
@@ -62,6 +90,38 @@ it('renders the actions envelope with both action nodes', function () {
                     'submitLabel' => 'Reset',
                     'cancelLabel' => 'Keep data',
                 ]);
+
+                return true;
+            }),
+        );
+});
+
+it('renders a standalone page-level action group proving non-table usage', function () {
+    $this->get(route('oriel-actions'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $groups = actionGroupNodesIn(json_decode(json_encode($schema), associative: true));
+
+                // The top-level "More actions" trigger group and its one section.
+                expect($groups)->toHaveCount(2);
+
+                $group = $groups[0];
+
+                expect($group['props']['label'])->toBe('More actions')
+                    ->and($group['props']['translations']['openMenu'])->toBe('Open menu')
+                    ->and($group['children'])->toHaveCount(2)
+                    ->and($group['children'][0]['props'])->toMatchArray([
+                        'label' => 'Send test notification',
+                        'action' => '/oriel-actions/notify',
+                    ])
+                    ->and($group['children'][1]['type'])->toBe('action-group')
+                    ->and($group['children'][1]['props']['label'])->toBe('Danger zone');
+
+                $reset = $group['children'][1]['children'][0];
+
+                expect($reset['props']['color'])->toBe('danger')
+                    ->and($reset['props'])->toHaveKey('confirm');
 
                 return true;
             }),

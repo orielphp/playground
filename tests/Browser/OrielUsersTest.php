@@ -168,10 +168,35 @@ it('navigates to the user detail page from the view row action', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('cancels the deactivate confirmation without making a request', function () {
+it('opens the row action group showing the reminder action and the danger section', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->assertSee('Danger zone')
+        ->assertSee('Deactivate')
+        ->assertVisible('[data-slot="dropdown-menu-separator"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('sends a reminder from the group and shows a success toast', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
+        ->click('[aria-label="Open menu"]')
+        ->click('Send reminder')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Reminder sent to Zed Zephyr')
+        ->assertNoJavaScriptErrors();
+});
+
+it('cancels the grouped deactivate confirmation without making a request', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    visit('/oriel-users')
+        ->click('[aria-label="Open menu"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-cancel"]')
@@ -179,16 +204,49 @@ it('cancels the deactivate confirmation without making a request', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('deactivates after confirming and shows a warning toast', function () {
+it('deactivates from the group after confirming and shows a warning toast', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     visit('/oriel-users')
+        ->click('[aria-label="Open menu"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertSee('Zed Zephyr was deactivated')
         ->assertNoJavaScriptErrors();
 });
+
+it('closes the row action menu with Escape', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    visit('/oriel-users')
+        ->click('[aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->keys('[data-slot="dropdown-menu-content"]', 'Escape')
+        ->assertMissing('[data-slot="dropdown-menu-content"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the open row action menu in dark mode', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click('[aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->assertSee('Danger zone')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('selects a grouped action with the keyboard from the portalled menu', function () {
+    User::factory()->create(['name' => 'Zed Zephyr']);
+
+    visit('/oriel-users')
+        ->keys('[aria-label="Open menu"]', 'Enter')
+        ->keys('[data-slot="dropdown-menu-content"]', 'ArrowDown')
+        ->keys('[data-slot="dropdown-menu-content"]', 'Enter')
+        ->assertVisible('[data-sonner-toast][data-type="success"]');
+})->skip('reka-ui portalled menu: keyboard selection (ArrowDown/Enter) does not route through the plugin\'s element-scoped key presses in this Pest browser version, the same wall as the OrielFormTest portalled-listbox precedent. The mouse path covers menu selection; keyboard is verified in the agent-browser visual review (Part F). Descoped per the session descope policy.');
 
 it('shows an active-filter chip and removes only that filter from its chip control', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
