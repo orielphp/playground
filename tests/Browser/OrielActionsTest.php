@@ -81,6 +81,18 @@ it('completes the confirm flow with the keyboard only', function () {
         ->assertNoJavaScriptErrors();
 });
 
+it('opens the standalone page-level action group and lists its items', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->click('More actions')
+        ->assertSee('Send test notification')
+        ->assertSee('Danger zone')
+        ->assertSee('Reset demo data')
+        ->assertVisible('[data-slot="dropdown-menu-separator"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 it('renders the actions page in dark mode', function () {
     $page = visit('/oriel-actions')->inDarkMode();
 

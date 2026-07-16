@@ -100,7 +100,26 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Zeroes CSS animation and transition durations on a browser page, so an axe
+ * pass on a freshly-opened overlay measures the settled colours rather than a
+ * mid-animation frame. A reka dropdown or dialog fades in over ~100ms, and axe
+ * honours the transient ancestor opacity, reading correct dark tokens as a
+ * washed-out low-contrast colour if it samples that frame. Injecting this before
+ * the overlay opens keeps the accessibility check on the real resting state.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function withoutMotion($page)
 {
-    // ..
+    $page->script(
+        "(() => { const s = document.createElement('style');"
+        ." s.textContent = '*,*::before,*::after{animation-duration:0s !important;animation-delay:0s !important;transition-duration:0s !important;transition-delay:0s !important}';"
+        .' document.head.appendChild(s); })()'
+    );
+
+    return $page;
 }

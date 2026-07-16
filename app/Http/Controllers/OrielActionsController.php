@@ -8,6 +8,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -41,6 +42,21 @@ class OrielActionsController extends Controller
                                 ->modalDescription('This permanently clears the demo records and cannot be undone.')
                                 ->modalSubmitActionLabel('Reset')
                                 ->modalCancelActionLabel('Keep data'),
+                            Text::make('The same actions collect behind one trigger off a table, proving a group is not tied to a row.'),
+                            ActionGroup::make([
+                                Action::make('Send test notification')
+                                    ->action(route('oriel-actions.notify', absolute: false)),
+                                ActionGroup::make([
+                                    Action::make('Reset demo data')
+                                        ->action(route('oriel-actions.reset', absolute: false))
+                                        ->color('danger')
+                                        ->requiresConfirmation()
+                                        ->modalHeading('Reset demo data?')
+                                        ->modalDescription('This permanently clears the demo records and cannot be undone.')
+                                        ->modalSubmitActionLabel('Reset')
+                                        ->modalCancelActionLabel('Keep data'),
+                                ])->label('Danger zone'),
+                            ])->label('More actions'),
                         ]),
                 ]),
         );

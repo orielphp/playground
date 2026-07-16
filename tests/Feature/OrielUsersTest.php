@@ -265,16 +265,28 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
 
-it('declares the view and deactivate row actions with the key placeholder', function () {
+it('keeps view inline and groups the rest into a kebab with a danger section', function () {
     User::factory()->create();
 
     $actions = usersTableProps()['recordActions'];
 
     expect($actions)->toHaveCount(2)
         ->and($actions[0])->toBe(['type' => 'action', 'props' => ['label' => 'View', 'url' => '/oriel-users/{key}']])
-        ->and($actions[1]['props']['action'])->toBe('/oriel-users/{key}/deactivate')
-        ->and($actions[1]['props']['color'])->toBe('danger')
-        ->and($actions[1]['props'])->toHaveKey('confirm');
+        ->and($actions[1]['type'])->toBe('action-group');
+
+    $group = $actions[1];
+
+    expect($group['props']['translations']['openMenu'])->toBe('Open menu')
+        ->and($group['children'])->toHaveCount(2)
+        ->and($group['children'][0]['props'])->toMatchArray(['label' => 'Send reminder', 'action' => '/oriel-users/{key}/remind'])
+        ->and($group['children'][1]['type'])->toBe('action-group')
+        ->and($group['children'][1]['props']['label'])->toBe('Danger zone');
+
+    $deactivate = $group['children'][1]['children'][0];
+
+    expect($deactivate['props']['action'])->toBe('/oriel-users/{key}/deactivate')
+        ->and($deactivate['props']['color'])->toBe('danger')
+        ->and($deactivate['props'])->toHaveKey('confirm');
 });
 
 it('renders a user detail page from the view route', function () {
@@ -296,6 +308,19 @@ it('flashes a warning notification and redirects back when deactivating', functi
         ->assertSessionHas('oriel::notifications', function (array $notifications) use ($user): bool {
             return count($notifications) === 1
                 && $notifications[0]['status'] === 'warning'
+                && str_contains($notifications[0]['title'], $user->name);
+        });
+});
+
+it('flashes a success notification and redirects back when a grouped reminder fires', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace']);
+
+    test()->from(route('oriel-users'))
+        ->post('/oriel-users/'.$user->id.'/remind')
+        ->assertRedirect(route('oriel-users'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications) use ($user): bool {
+            return count($notifications) === 1
+                && $notifications[0]['status'] === 'success'
                 && str_contains($notifications[0]['title'], $user->name);
         });
 });

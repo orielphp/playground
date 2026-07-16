@@ -36,6 +36,22 @@ class OrielUserController extends Controller
     }
 
     /**
+     * The "Send reminder" grouped row action target. A plain action inside the
+     * kebab: it flashes a success notification and redirects, proving a grouped
+     * action fires the same round trip as an inline one.
+     */
+    public function remind(User $user): RedirectResponse
+    {
+        Notification::make()
+            ->title('Reminder sent to '.$user->name)
+            ->body('This is a demo, so no email was sent.')
+            ->success()
+            ->send();
+
+        return redirect()->route('oriel-users');
+    }
+
+    /**
      * The "Deactivate" row action target. A demo action: it persists no change,
      * it only proves the confirm to POST to warning-toast to redirect round trip.
      */
