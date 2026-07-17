@@ -451,3 +451,90 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
         'search' => 'Suchen',
     ]);
 });
+
+// ADR-0019 bulk actions.
+
+it('carries a plain create action and a bulk deactivate in the toolbar (ADR-0019 D1)', function () {
+    User::factory()->create();
+
+    $toolbar = usersTableProps()['toolbarActions'];
+
+    expect($toolbar)->toHaveCount(2)
+        ->and($toolbar[0]['type'])->toBe('action')
+        ->and($toolbar[0]['props'])->toMatchArray(['label' => 'New user', 'action' => '/oriel-users'])
+        ->and($toolbar[0]['children'])->toHaveCount(3)
+        ->and($toolbar[1]['type'])->toBe('bulk-action')
+        ->and($toolbar[1]['props'])->toMatchArray([
+            'label' => 'Deactivate selected',
+            'action' => '/oriel-users/bulk-deactivate',
+            'color' => 'danger',
+        ])
+        ->and($toolbar[1]['props']['confirm'])->toBeTrue()
+        ->and($toolbar[1]['props']['modal']['description'])->toContain(':count');
+});
+
+it('pulls the selection chrome into the table translations when a bulk action exists (ADR-0019 D6)', function () {
+    User::factory()->create();
+
+    expect(usersTableProps()['translations'])->toMatchArray([
+        'selectedCount' => ':count selected',
+        'clearSelection' => 'Clear selection',
+        'selectRow' => 'Select row',
+        'selectPage' => 'Select all on this page',
+    ]);
+});
+
+it('creates a user, flashing a success notification and a closeModal effect (ADR-0019 D1)', function () {
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.store'), ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin'])
+        ->assertRedirect(route('oriel-users'));
+
+    expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
+
+    $effects = session('oriel::effects');
+    $notifications = session('oriel::notifications');
+
+    expect($effects)->toHaveCount(1)
+        ->and($effects[0]['type'])->toBe('close-modal')
+        ->and($notifications[0]['title'])->toContain('was created')
+        ->and($notifications[0]['status'])->toBe('success');
+});
+
+it('rejects a bulk deactivate carrying an unknown record key (security pin, ADR-0019 D7)', function () {
+    $user = User::factory()->create();
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate'), [
+            'records' => [(string) $user->id, '999999'],
+            'mode' => 'explicit',
+        ])
+        ->assertSessionHasErrors('records.1');
+
+    // Validation failed before any work, so nothing was flashed.
+    expect(session('oriel::notifications'))->toBeNull();
+});
+
+it('rejects a bulk deactivate with the deferred select-all mode (ADR-0019 D3)', function () {
+    $user = User::factory()->create();
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate'), [
+            'records' => [(string) $user->id],
+            'mode' => 'all',
+        ])
+        ->assertSessionHasErrors('mode');
+});
+
+it('flashes a warning notification carrying the validated count on a bulk deactivate (ADR-0019 D3)', function () {
+    $users = User::factory()->count(2)->create();
+    $keys = $users->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate'), ['records' => $keys, 'mode' => 'explicit'])
+        ->assertRedirect(route('oriel-users'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return count($notifications) === 1
+                && $notifications[0]['status'] === 'warning'
+                && str_contains($notifications[0]['title'], '2 users deactivated');
+        });
+});

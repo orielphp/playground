@@ -6,10 +6,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Card;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
@@ -60,6 +62,9 @@ class OrielActionsController extends Controller
                                         ->modalCancelActionLabel('Keep data'),
                                 ])->label('Danger zone'),
                             ])->label('More actions'),
+                            Text::make('A two-step modal chain (ADR-0018 effects): finishing the first modal flashes an open-modal effect that presents the second.'),
+                            Action::make('Start the two-step setup')
+                                ->action(route('oriel-actions.chain.start', absolute: false)),
                         ]),
                 ]),
         );
@@ -100,6 +105,83 @@ class OrielActionsController extends Controller
             ->body('The demo records have been restored to their defaults.')
             ->warning()
             ->send();
+
+        return back();
+    }
+
+    /**
+     * The first modal in the chain (ADR-0018 D6 demo). It is authored with the
+     * same vocabulary as a clicked modal action and handed to Effect::openModal,
+     * so it carries its field defaults inline and fetches no prefill.
+     */
+    private function chainStepOne(): Action
+    {
+        return Action::make('Step one')
+            ->action(route('oriel-actions.chain.one', absolute: false))
+            ->modalHeading('Step 1 of 2')
+            ->modalDescription('Name the project, then continue to the second step.')
+            ->modalSubmitActionLabel('Continue')
+            ->schema([
+                TextInput::make('project')->label('Project name')->required(),
+            ]);
+    }
+
+    /**
+     * The second modal, presented by the open-modal effect the first step flashes.
+     */
+    private function chainStepTwo(): Action
+    {
+        return Action::make('Step two')
+            ->action(route('oriel-actions.chain.two', absolute: false))
+            ->modalHeading('Step 2 of 2')
+            ->modalDescription('Confirm to finish the two-step setup.')
+            ->modalSubmitActionLabel('Finish')
+            ->schema([
+                TextInput::make('confirmation')->label('Type anything to confirm')->required(),
+            ]);
+    }
+
+    /**
+     * Opens the first modal of the chain through an effect, so the whole chain is
+     * driven server-side from one plain trigger.
+     */
+    public function chainStart(): RedirectResponse
+    {
+        Effect::openModal($this->chainStepOne())->send();
+
+        return back();
+    }
+
+    /**
+     * Step one's submit. On a valid submit it closes the first modal and flashes
+     * an open-modal effect carrying the second, so the client presents step two
+     * with no further click. A validation failure keeps step one open with errors.
+     */
+    public function chainOne(Request $request): RedirectResponse
+    {
+        $request->validate(['project' => ['required', 'string', 'min:2']]);
+
+        Effect::closeModal()->send();
+        Effect::openModal($this->chainStepTwo())->send();
+
+        return back();
+    }
+
+    /**
+     * Step two's submit. It closes the second modal, flashes a success
+     * notification, and redirects back, ending the chain.
+     */
+    public function chainTwo(Request $request): RedirectResponse
+    {
+        $request->validate(['confirmation' => ['required', 'string']]);
+
+        Notification::make()
+            ->title('Setup complete')
+            ->body('The two-step modal chain finished.')
+            ->success()
+            ->send();
+
+        Effect::closeModal()->send();
 
         return back();
     }

@@ -13,6 +13,8 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('oriel-check', OrielCheckController::class)->name('oriel-check');
 
 Route::get('oriel-users', OrielUsersController::class)->name('oriel-users');
+Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
+Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
 Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
 Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
@@ -27,6 +29,9 @@ Route::get('oriel-actions', [OrielActionsController::class, 'show'])->name('orie
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');
 Route::post('oriel-actions/info', [OrielActionsController::class, 'info'])->name('oriel-actions.info');
 Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->name('oriel-actions.reset');
+Route::post('oriel-actions/chain/start', [OrielActionsController::class, 'chainStart'])->name('oriel-actions.chain.start');
+Route::post('oriel-actions/chain/one', [OrielActionsController::class, 'chainOne'])->name('oriel-actions.chain.one');
+Route::post('oriel-actions/chain/two', [OrielActionsController::class, 'chainTwo'])->name('oriel-actions.chain.two');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

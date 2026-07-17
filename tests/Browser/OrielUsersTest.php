@@ -11,7 +11,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 // dataset per scenario. The first body cell selector pins row order.
 uses(RefreshDatabase::class);
 
-const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:first-child';
+// The selection checkbox column (ADR-0019) is the first cell, so the name is the
+// second; row navigation and the name assertions target it.
+const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(2)';
 
 function seedThreeUsers(): void
 {
@@ -486,6 +488,102 @@ it('renders the open edit modal in dark mode without accessibility issues', func
         ->click('Edit')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertSee('Edit user')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ADR-0019 bulk actions.
+
+const SELECT_PAGE = '[data-slot="table-select-page"]';
+const SELECTION_COUNT = '[data-slot="table-selection-count"]';
+const FIRST_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]';
+
+it('persists the selection across pages: a pick on page 1 and one on page 2 counts as two', function () {
+    User::factory()->count(15)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '1 selected')
+        ->click('[data-slot="pagination-next"]')
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->assertNoJavaScriptErrors();
+});
+
+it('selects the whole page from the header and shows indeterminate for a partial selection', function () {
+    User::factory()->count(3)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertAttribute(SELECT_PAGE, 'data-state', 'indeterminate')
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '3 selected')
+        ->assertNoJavaScriptErrors();
+});
+
+it('opens the bulk confirm and cancels without firing a request', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="bulk-action"]')
+        ->assertVisible('[role="alertdialog"]')
+        ->click('[data-slot="alert-dialog-cancel"]')
+        ->assertMissing('[role="alertdialog"]')
+        ->assertNotPresent('[data-sonner-toast]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('deactivates after confirming, toasts the count, and keeps the selection (ADR-0019 D2)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->click('[data-slot="bulk-action"]')
+        ->assertVisible('[role="alertdialog"]')
+        // The :count token is interpolated client side into the confirm copy.
+        ->assertSee('deactivate the 2 selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="warning"]')
+        ->assertSee('2 users deactivated')
+        // The selection persists across the redirect back (Filament-default parity).
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->assertNoJavaScriptErrors();
+});
+
+it('creates a user from the New user toolbar modal, closing it and showing the new row', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('New user')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Zora Newcomer')
+        ->fill('[data-slot="dialog-content"] input >> nth=1', 'zora@example.com')
+        ->click('Create user')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Zora Newcomer was created')
+        ->assertSee('zora@example.com')
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes accessibility with an active selection in light mode', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the selection affordances in dark mode without accessibility issues', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

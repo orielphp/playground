@@ -6,6 +6,8 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Effects\Effect;
@@ -105,6 +107,64 @@ class OrielUserController extends Controller
             ->send();
 
         Effect::closeModal()->send();
+
+        return back();
+    }
+
+    /**
+     * The "New user" toolbar action target (ADR-0019 D1): a modal-mode create
+     * form. It validates, creates the user, then flashes a success notification
+     * and a closeModal effect and redirects back, so the new row shows behind the
+     * closed modal by construction. Mirrors update()'s modal flow for a create.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'role' => ['required', 'in:admin,member'],
+        ]);
+
+        $user = User::create([
+            ...$data,
+            'password' => Hash::make(Str::random(40)),
+        ]);
+
+        Notification::make()
+            ->title($user->name.' was created')
+            ->success()
+            ->send();
+
+        Effect::closeModal()->send();
+
+        return back();
+    }
+
+    /**
+     * The "Deactivate selected" bulk action target (ADR-0019 D3, D7). It never
+     * trusts the client: every submitted key must identify a real user (existence
+     * is the security pin), and the count is derived from the validated keys, not
+     * from any client-sent count. Only the reserved _key values travel, under
+     * `records`, with the `mode` flag reserved for the deferred select-all. Like
+     * the single-row deactivate, this demo saves no change; it flashes a warning
+     * notification carrying the count and redirects back, and the selection
+     * persists across the redirect by construction (ADR-0019 D2).
+     */
+    public function deactivateBulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'records' => ['required', 'array', 'min:1'],
+            'records.*' => ['string', 'exists:users,id'],
+            'mode' => ['required', 'in:explicit'],
+        ]);
+
+        $count = count($validated['records']);
+
+        Notification::make()
+            ->title($count.' users deactivated')
+            ->body('This is a demo, so no change was saved.')
+            ->warning()
+            ->send();
 
         return back();
     }
