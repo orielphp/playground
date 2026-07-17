@@ -523,15 +523,19 @@ it('rejects a bulk deactivate carrying an unknown record key (security pin, ADR-
     expect(session('oriel::notifications'))->toBeNull();
 });
 
-it('rejects a bulk deactivate with the deferred select-all mode (ADR-0019 D3)', function () {
+it('rejects records travelling with mode=all (security pin, ADR-0022 D5)', function () {
     $user = User::factory()->create();
 
+    // mode=all resolves the set server side, so a records array must not ride
+    // along; it is prohibited rather than silently honoured.
     test()->from(route('oriel-users'))
         ->post(route('oriel-users.bulk-deactivate'), [
             'records' => [(string) $user->id],
             'mode' => 'all',
         ])
-        ->assertSessionHasErrors('mode');
+        ->assertSessionHasErrors('records');
+
+    expect(session('oriel::notifications'))->toBeNull();
 });
 
 it('flashes a warning notification carrying the validated count on a bulk deactivate (ADR-0019 D3)', function () {
@@ -545,6 +549,59 @@ it('flashes a warning notification carrying the validated count on a bulk deacti
             return count($notifications) === 1
                 && $notifications[0]['status'] === 'warning'
                 && str_contains($notifications[0]['title'], '2 users deactivated');
+        });
+});
+
+// ADR-0022 select all matching.
+
+/** 38 members and 12 admins: a page of 50 whose member subset is a real filter. */
+function seedFiftyUsers(): void
+{
+    User::factory()->count(38)->create();
+    User::factory()->admin()->count(12)->create();
+}
+
+it('resolves the server count for mode=all against the filtered query, not the page total (ADR-0022 D4)', function () {
+    seedFiftyUsers();
+
+    // The member filter rides on the bulk URL; the route re-resolves 38, not the
+    // 50-row page total, and the notification carries the server-derived count.
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', ['mode' => 'all'])
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return count($notifications) === 1
+                && $notifications[0]['status'] === 'warning'
+                && str_contains($notifications[0]['title'], '38 users deactivated');
+        });
+});
+
+it('ignores a non-whitelisted filter parameter when resolving mode=all (security pin, ADR-0022 D7)', function () {
+    seedFiftyUsers();
+
+    // The injected filter[secret] is dropped by the resolution whitelist, so the
+    // member filter still resolves 38, unchanged by the bogus parameter.
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member&filter[secret]=hack', ['mode' => 'all'])
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return str_contains($notifications[0]['title'], '38 users deactivated');
+        });
+});
+
+it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', function () {
+    seedFiftyUsers();
+
+    $excluded = User::query()->where('role', 'member')->take(3)
+        ->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', [
+            'mode' => 'all',
+            'deselected' => $excluded,
+        ])
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            // 38 members minus 3 excluded = 35.
+            return str_contains($notifications[0]['title'], '35 users deactivated');
         });
 });
 

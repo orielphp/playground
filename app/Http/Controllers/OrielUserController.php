@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Tables\UsersTable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -143,24 +144,33 @@ class OrielUserController extends Controller
     }
 
     /**
-     * The "Deactivate selected" bulk action target (ADR-0019 D3, D7). It never
-     * trusts the client: every submitted key must identify a real user (existence
-     * is the security pin), and the count is derived from the validated keys, not
-     * from any client-sent count. Only the reserved _key values travel, under
-     * `records`, with the `mode` flag reserved for the deferred select-all. Like
-     * the single-row deactivate, this demo saves no change; it flashes a warning
-     * notification carrying the count and redirects back, and the selection
-     * persists across the redirect by construction (ADR-0019 D2).
+     * The "Deactivate selected" bulk action target (ADR-0019 D3/D7, ADR-0022
+     * D2/D4/D5). It never trusts the client. In explicit mode every submitted key
+     * must identify a real user (existence is the security pin) and the count is
+     * the validated key count. In all mode the client sends no keys, only the
+     * exclude list and the table's query string on the URL; the route re-resolves
+     * the matching set through the shared UsersTable factory, subtracts the
+     * exclude list, and derives the count from that fresh resolution, never from
+     * any client-sent total (ADR-0022 D4 count honesty). A non-whitelisted filter
+     * parameter or an undeclared option value on the ride-along is ignored by the
+     * resolution, and the exclude keys are trusted as a whereKeyNot that can only
+     * shrink the set, so they need no existence check (ADR-0022 D5, D7). This demo
+     * saves no change; it flashes a warning carrying the count and redirects back,
+     * and the selection persists across the redirect (ADR-0019 D2).
      */
     public function deactivateBulk(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'records' => ['required', 'array', 'min:1'],
+            'mode' => ['required', 'in:explicit,all'],
+            'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
             'records.*' => ['string', 'exists:users,id'],
-            'mode' => ['required', 'in:explicit'],
+            'deselected' => ['array'],
+            'deselected.*' => ['string'],
         ]);
 
-        $count = count($validated['records']);
+        $count = $validated['mode'] === 'all'
+            ? $this->matchingCount($request, $validated['deselected'] ?? [])
+            : count($validated['records']);
 
         Notification::make()
             ->title($count.' users deactivated')
@@ -169,5 +179,29 @@ class OrielUserController extends Controller
             ->send();
 
         return back();
+    }
+
+    /**
+     * The count of users matching the table's current search and filters, minus
+     * the exclude list (ADR-0022). Resolved fresh from the shared table factory,
+     * so a non-whitelisted filter parameter on the ride-along is ignored and the
+     * count never trusts a client total. A real deactivation would chunkById over
+     * this same builder instead of counting; this demo only reports the number.
+     *
+     * @param  list<string>  $deselected
+     */
+    private function matchingCount(Request $request, array $deselected): int
+    {
+        $query = UsersTable::make()->filteredQuery($request);
+
+        if ($query === null) {
+            return 0;
+        }
+
+        if ($deselected !== []) {
+            $query->whereKeyNot($deselected);
+        }
+
+        return $query->count();
     }
 }
