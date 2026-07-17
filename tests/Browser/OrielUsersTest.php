@@ -573,6 +573,94 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0022 select all matching.
+
+const SELECT_ALL_MATCHING = '[data-slot="table-select-all-matching"]';
+
+/** 38 members and 12 admins, so a member filter resolves a real 38 across pages. */
+function seedFiftyUsersForBulk(): void
+{
+    User::factory()->count(38)->create();
+    User::factory()->admin()->count(12)->create();
+}
+
+it('offers select-all-matching, enters all mode, and the confirm cancels without a request (ADR-0022)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        // Filament-eager: the offer names the full filtered total, not the page.
+        ->assertSeeIn(SELECT_ALL_MATCHING, 'Select all 38')
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        ->assertNoAccessibilityIssues()
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Deactivate selected')
+        ->assertVisible('[role="alertdialog"]')
+        // The confirm interpolates the effective count, client shown (ADR-0022 D4).
+        ->assertSee('deactivate the 38 selected')
+        ->click('[data-slot="alert-dialog-cancel"]')
+        ->assertNotPresent('[data-sonner-toast]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('deactivates the full matching set and toasts the server-derived count (ADR-0022 D4)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Deactivate selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="warning"]')
+        // The server re-resolved 38 from the ride-along filter, not the page total.
+        ->assertSee('38 users deactivated')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps all mode and decrements the count when a row is unticked (except-list, ADR-0022 D3)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        // Unticking one row stays in all mode (the exclude list) and drops to 37,
+        // and the offer returns because not everything is selected.
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '37 selected')
+        ->assertVisible(SELECT_ALL_MATCHING)
+        ->assertNoJavaScriptErrors();
+});
+
+it('clears all mode when the filter changes (ADR-0022 D3)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        // Resetting the filter is a query change, which clears the selection in
+        // either mode, so the banner leaves entirely.
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[data-slot="table-filters-reset"]')
+        ->assertMissing('[data-slot="table-selection"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the all-selected banner in dark mode without accessibility issues (ADR-0022)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inDarkMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 it('opens the create modal instantly with no prefill request (ADR-0018 amendment A2)', function () {
     User::factory()->count(2)->create();
 
