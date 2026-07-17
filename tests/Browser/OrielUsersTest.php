@@ -573,6 +573,26 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
+it('fires the confirming entry inside the grouped "More bulk actions" section and toasts the count (ADR-0015 grouped bulk)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        // The grouped bulk actions render as a labelled section in the one menu.
+        ->assertSee('More bulk actions')
+        ->assertSee('Deactivate now')
+        // Fire the confirming entry inside the section.
+        ->click('Deactivate permanently')
+        ->assertVisible('[role="alertdialog"]')
+        ->assertSee('deactivate the 2 selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="warning"]')
+        ->assertSee('2 users deactivated')
+        ->assertNoJavaScriptErrors();
+});
+
 // ADR-0022 select all matching.
 
 const SELECT_ALL_MATCHING = '[data-slot="table-select-all-matching"]';
