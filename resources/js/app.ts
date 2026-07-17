@@ -2,6 +2,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import OrielDemoLayout from '@/layouts/OrielDemoLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 // vue-sonner's stylesheet is no longer imported here: @oriel/vue3/oriel.css
@@ -15,11 +16,12 @@ createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name === 'Welcome':
+                return null;
             case name === 'OrielCheck':
             case name === 'OrielForm':
             case name === 'OrielActions':
             case name === 'OrielUsers':
-                return null;
+                return OrielDemoLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
