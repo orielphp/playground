@@ -526,7 +526,8 @@ it('opens the bulk confirm and cancels without firing a request', function () {
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click(SELECT_PAGE)
-        ->click('[data-slot="bulk-action"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Deactivate selected')
         ->assertVisible('[role="alertdialog"]')
         ->click('[data-slot="alert-dialog-cancel"]')
         ->assertMissing('[role="alertdialog"]')
@@ -540,7 +541,8 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click(SELECT_PAGE)
         ->assertSeeIn(SELECTION_COUNT, '2 selected')
-        ->click('[data-slot="bulk-action"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Deactivate selected')
         ->assertVisible('[role="alertdialog"]')
         // The :count token is interpolated client side into the confirm copy.
         ->assertSee('deactivate the 2 selected')
