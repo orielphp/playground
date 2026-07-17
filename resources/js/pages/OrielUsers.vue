@@ -2,7 +2,7 @@
 import { useAppearance } from '@/composables/useAppearance';
 import { Head } from '@inertiajs/vue3';
 import type { OrielEnvelope } from '@oriel/vue3';
-import { OrielRenderer, OrielToaster } from '@oriel/vue3';
+import { OrielModalHost, OrielRenderer, OrielToaster } from '@oriel/vue3';
 
 defineProps<{
     envelope: OrielEnvelope;
@@ -33,5 +33,6 @@ function toggleAppearance(): void {
         </div>
     </div>
 
+    <OrielModalHost />
     <OrielToaster :theme="resolvedAppearance" />
 </template>

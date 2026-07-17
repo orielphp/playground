@@ -85,11 +85,12 @@ it('renders the actions envelope with both action nodes', function () {
                         'action' => '/oriel-actions/reset',
                         'color' => 'danger',
                     ]);
-                expect($actions[2]['props']['confirm'])->toMatchArray([
+                expect($actions[2]['props']['modal'])->toMatchArray([
                     'heading' => 'Reset demo data?',
                     'submitLabel' => 'Reset',
                     'cancelLabel' => 'Keep data',
                 ]);
+                expect($actions[2]['props']['confirm'])->toBeTrue();
 
                 return true;
             }),

@@ -414,3 +414,78 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertDontSee('Zoe Admin')
         ->assertNoJavaScriptErrors();
 });
+
+// ADR-0018 modal action mode. The kebab's "Edit" item opens a form modal
+// prefilled by a read-only fetch; a valid save closes it through a server
+// closeModal effect, toasts, and refreshes the row behind it by construction,
+// while an invalid save keeps it open with its errors.
+
+it('opens the prefilled edit modal from the kebab without navigating the row', function () {
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('Edit user')
+        ->assertPathIs('/oriel-users')
+        ->assertValue('[data-slot="dialog-content"] input >> nth=0', 'Carol Clark')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the edit modal open with an error when the name is cleared', function () {
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->clear('[data-slot="dialog-content"] input >> nth=0')
+        ->click('Save changes')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('The name field is required.')
+        ->assertNoJavaScriptErrors();
+});
+
+it('saves the edit, closes the modal, toasts, and shows the fresh name in the row', function () {
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Carol Renamed')
+        ->click('Save changes')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Carol Renamed was updated')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Carol Renamed')
+        ->assertNoJavaScriptErrors();
+});
+
+it('closes the edit modal with Escape without saving or toasting', function () {
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->keys('[data-slot="dialog-content"]', 'Escape')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertDontSee('was updated')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Carol Clark')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the open edit modal in dark mode without accessibility issues', function () {
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('Edit user')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
