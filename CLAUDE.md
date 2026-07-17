@@ -9,6 +9,10 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
 
+## Checkpoint protocol and breaking changes (2026-07-17)
+
+Batch design decisions that need the maintainer into one numbered sheet per checkpoint (each item: the question, two or three labelled options with one line trade offs, a recommendation, and any cross dependency stated). The maintainer replies once; ask any follow ups together, never serially. Additive stays the default before 1.0, but present a superior conflicting design as a labelled BREAKING option (what breaks, migration cost, ADR plan) rather than contorting the design or breaking silently, with Filament v5 shape as the tiebreaker. Full policy in `../oriel/docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17).
+
 ## Green bar (all pass before any report)
 - `composer test` (clears config, then Pint check, PHPStan, and Pest, excluding the Browser suite), `npm run build`, `npm run types:check` (vue-tsc).
 - `composer test:browser` (Vite build, then the Pest browser suite in `tests/Browser`) green before any report that touched a rendered page. Every page test asserts `assertNoAccessibilityIssues()` (axe, serious level) in both modes, per the ADR-0009 amendment, so a contrast regression fails the suite. See the testing layers in `../oriel/docs/adr/0009-testing-strategy.md`.
