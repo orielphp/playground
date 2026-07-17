@@ -454,12 +454,12 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
 
 // ADR-0019 bulk actions.
 
-it('carries a plain create action, a keepOpen create-another action, and a bulk deactivate in the toolbar (ADR-0019 D1, ADR-0021 keepOpen demo)', function () {
+it('carries a plain create action, a keepOpen create-another action, a bulk deactivate, and a grouped bulk menu in the toolbar (ADR-0019 D1, ADR-0021 keepOpen demo, ADR-0015 grouped bulk)', function () {
     User::factory()->create();
 
     $toolbar = usersTableProps()['toolbarActions'];
 
-    expect($toolbar)->toHaveCount(3)
+    expect($toolbar)->toHaveCount(4)
         ->and($toolbar[0]['type'])->toBe('action')
         ->and($toolbar[0]['props'])->toMatchArray(['label' => 'New user', 'action' => '/oriel-users'])
         ->and($toolbar[0]['children'])->toHaveCount(3)
@@ -480,7 +480,26 @@ it('carries a plain create action, a keepOpen create-another action, and a bulk 
             'color' => 'danger',
         ])
         ->and($toolbar[2]['props']['confirm'])->toBeTrue()
-        ->and($toolbar[2]['props']['modal']['description'])->toContain(':count');
+        ->and($toolbar[2]['props']['modal']['description'])->toContain(':count')
+        // The grouped bulk menu (ADR-0015): an action-group of bulk actions that
+        // renders as one labelled section, holding a plain entry and a confirming
+        // entry directly (the bulk menu renders one level of sections).
+        ->and($toolbar[3]['type'])->toBe('action-group')
+        ->and($toolbar[3]['props']['label'])->toBe('More bulk actions')
+        ->and($toolbar[3]['children'])->toHaveCount(2)
+        ->and($toolbar[3]['children'][0]['type'])->toBe('bulk-action')
+        ->and($toolbar[3]['children'][0]['props'])->toMatchArray([
+            'label' => 'Deactivate now',
+            'action' => '/oriel-users/bulk-deactivate',
+        ])
+        ->and($toolbar[3]['children'][0]['props'])->not->toHaveKey('confirm')
+        ->and($toolbar[3]['children'][1]['type'])->toBe('bulk-action')
+        ->and($toolbar[3]['children'][1]['props'])->toMatchArray([
+            'label' => 'Deactivate permanently',
+            'action' => '/oriel-users/bulk-deactivate',
+            'color' => 'danger',
+        ])
+        ->and($toolbar[3]['children'][1]['props']['confirm'])->toBeTrue();
 });
 
 it('pulls the selection chrome into the table translations when a bulk action exists (ADR-0019 D6)', function () {

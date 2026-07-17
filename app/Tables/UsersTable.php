@@ -110,6 +110,27 @@ final class UsersTable
                     ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
                     ->modalSubmitActionLabel('Deactivate')
                     ->modalCancelActionLabel('Keep active'),
+                // ADR-0015 grouped bulk actions demo: a toolbar ActionGroup of
+                // bulk actions renders as a labelled section inside the single
+                // "Bulk actions" menu (the toolbar funnels every bulk action,
+                // flat or grouped, into that one menu). The renderer's bulk menu
+                // supports one level of sections, so this group holds flat bulk
+                // actions directly, a plain one and a confirming one, rather than
+                // a further nested sub-group. Both reuse the bulk-deactivate demo
+                // endpoint, so they ride the same selection envelope and
+                // count-honest toast as the flat bulk action above.
+                ActionGroup::make([
+                    BulkAction::make('Deactivate now')
+                        ->action(route('oriel-users.bulk-deactivate', absolute: false)),
+                    BulkAction::make('Deactivate permanently')
+                        ->action(route('oriel-users.bulk-deactivate', absolute: false))
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Deactivate the selected users permanently?')
+                        ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
+                        ->modalSubmitActionLabel('Deactivate')
+                        ->modalCancelActionLabel('Keep active'),
+                ])->label('More bulk actions'),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No users yet')
