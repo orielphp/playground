@@ -8,6 +8,8 @@ use Inertia\Response;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
@@ -34,6 +36,16 @@ class OrielUsersController extends Controller
             ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
                 ActionGroup::make([
+                    Action::make('Edit')
+                        ->action('/oriel-users/{key}')
+                        ->method('put')
+                        ->modalHeading('Edit user')
+                        ->modalSubmitActionLabel('Save changes')
+                        ->schema([
+                            TextInput::make('name')->label('Name')->required(),
+                            TextInput::make('email')->label('Email')->required(),
+                            Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
+                        ]),
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     ActionGroup::make([
                         Action::make('Deactivate')

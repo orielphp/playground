@@ -297,12 +297,15 @@ it('groups every row action into a kebab now that the row itself navigates (ADR-
     $group = $actions[0];
 
     expect($group['props']['translations']['openMenu'])->toBe('Open menu')
-        ->and($group['children'])->toHaveCount(2)
-        ->and($group['children'][0]['props'])->toMatchArray(['label' => 'Send reminder', 'action' => '/oriel-users/{key}/remind'])
-        ->and($group['children'][1]['type'])->toBe('action-group')
-        ->and($group['children'][1]['props']['label'])->toBe('Danger zone');
+        ->and($group['children'])->toHaveCount(3)
+        ->and($group['children'][0]['props'])->toMatchArray(['label' => 'Edit', 'action' => '/oriel-users/{key}', 'method' => 'put'])
+        ->and($group['children'][0]['props']['modal']['heading'])->toBe('Edit user')
+        ->and($group['children'][0]['children'])->toHaveCount(3)
+        ->and($group['children'][1]['props'])->toMatchArray(['label' => 'Send reminder', 'action' => '/oriel-users/{key}/remind'])
+        ->and($group['children'][2]['type'])->toBe('action-group')
+        ->and($group['children'][2]['props']['label'])->toBe('Danger zone');
 
-    $deactivate = $group['children'][1]['children'][0];
+    $deactivate = $group['children'][2]['children'][0];
 
     expect($deactivate['props']['action'])->toBe('/oriel-users/{key}/deactivate')
         ->and($deactivate['props']['color'])->toBe('danger')
@@ -317,6 +320,45 @@ it('renders a user detail page from the view route', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('OrielUsers')
             ->has('envelope'));
+});
+
+it('returns the user field values as JSON for the modal prefill (ADR-0018 D3)', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin']);
+
+    test()->getJson('/oriel-users/'.$user->id)
+        ->assertOk()
+        ->assertExactJson(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin']);
+});
+
+it('updates the user and flashes a success notification and a closeModal effect (ADR-0018 D5)', function () {
+    $user = User::factory()->create(['name' => 'Ada', 'role' => 'member']);
+
+    test()->put('/oriel-users/'.$user->id, [
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'role' => 'admin',
+    ])->assertRedirect();
+
+    expect($user->fresh()->name)->toBe('Ada Lovelace')
+        ->and($user->fresh()->role)->toBe('admin');
+
+    $effects = session('oriel::effects');
+    $notifications = session('oriel::notifications');
+
+    expect($effects)->toHaveCount(1)
+        ->and($effects[0]['type'])->toBe('close-modal')
+        ->and($notifications)->toHaveCount(1)
+        ->and($notifications[0]['title'])->toContain('was updated');
+});
+
+it('keeps the modal open with errors and flashes no effect on an invalid update (ADR-0018 D5)', function () {
+    $user = User::factory()->create(['name' => 'Ada']);
+
+    test()->put('/oriel-users/'.$user->id, ['name' => '', 'email' => 'not-an-email', 'role' => 'admin'])
+        ->assertSessionHasErrors(['name', 'email']);
+
+    expect(session('oriel::effects'))->toBeNull()
+        ->and($user->fresh()->name)->toBe('Ada');
 });
 
 it('flashes a warning notification and redirects back when deactivating', function () {
