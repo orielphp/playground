@@ -48,7 +48,11 @@ class OrielUserController extends Controller
                 ]),
         );
 
-        return Inertia::render('OrielUsers', ['envelope' => $envelope]);
+        // ADR-0021: rendered through the shared OrielPage wire component now
+        // that the listing page migrated off its own dedicated one; nothing
+        // here is a Page subclass since this action needs the {user} route
+        // model binding a Page::__invoke(Request) signature has no room for.
+        return Inertia::render('OrielPage', ['envelope' => $envelope]);
     }
 
     /**

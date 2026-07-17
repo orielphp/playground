@@ -1,25 +1,28 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Pages;
 
 use App\Models\User;
-use Inertia\Inertia;
-use Inertia\Response;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Heading;
-use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
-use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
-class OrielUsersController extends Controller
+class OrielUsersPage extends Page
 {
-    public function __invoke(): Response
+    protected static ?string $title = 'Oriel Users';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
     {
         // The "New user" toolbar modal declares no prefill (ADR-0018 amendment
         // A2), so it opens instantly on its schema defaults and fires no fetch.
@@ -81,6 +84,21 @@ class OrielUsersController extends Controller
                         TextInput::make('email')->label('Email')->required(),
                         Select::make('role')->label('Role')->options(fn () => ['admin' => 'Admin', 'member' => 'Member'])->default('member'),
                     ]),
+                // ADR-0021 D-demo: a second, additive create action proving
+                // keepOpen() (the renderer resets the form instead of closing the
+                // modal on success). "New user" above stays close-on-success by
+                // default so its existing regression coverage is untouched; this
+                // one demos the create-another loop side by side with it.
+                Action::make('Quick add')
+                    ->action(route('oriel-users.store', absolute: false))
+                    ->modalHeading('Quick add user')
+                    ->modalSubmitActionLabel('Create another')
+                    ->keepOpen()
+                    ->schema([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('email')->label('Email')->required(),
+                        Select::make('role')->label('Role')->options(fn () => ['admin' => 'Admin', 'member' => 'Member'])->default('member'),
+                    ]),
                 // A bulk action, revealed once a row is selected: it posts the
                 // selected keys to a route that validates every one (ADR-0019 D7).
                 BulkAction::make('Deactivate selected')
@@ -96,15 +114,9 @@ class OrielUsersController extends Controller
             ->emptyStateHeading('No users yet')
             ->emptyStateDescription('Seed the database to see the table in action.');
 
-        $envelope = Envelope::make(
-            Stack::make()
-                ->gap(6)
-                ->schema([
-                    Heading::make('Users')->level(1),
-                    $table,
-                ]),
-        );
-
-        return Inertia::render('OrielUsers', ['envelope' => $envelope]);
+        return [
+            Heading::make('Users')->level(1),
+            $table,
+        ];
     }
 }

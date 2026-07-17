@@ -52,7 +52,7 @@ it('renders the oriel check page from a live envelope', function () {
     $response->assertOk();
 
     $response->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('OrielCheck')
+        ->component('OrielPage')
         ->where('envelope.protocol', 1)
         ->where('envelope.schema.type', 'stack')
         ->where('envelope.schema', fn ($schema) => treeContainsType(

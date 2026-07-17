@@ -50,7 +50,7 @@ it('renders the contact form envelope', function () {
     $this->get(route('oriel-form'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('OrielForm')
+            ->component('OrielPage')
             ->where('envelope.protocol', 1)
             ->where('envelope.schema.type', 'stack')
             ->where('envelope.schema', function ($schema) {
