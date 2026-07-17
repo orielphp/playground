@@ -168,38 +168,39 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * Step one's submit. On a valid submit it closes the first modal and flashes
-     * an open-modal effect carrying the second, so the client presents step two
-     * with no further click. A validation failure keeps step one open with errors.
+     * Step one's submit. On a valid submit it flashes an open-modal effect
+     * carrying the second step; the client closes step one on success by default
+     * (ADR-0018 amendment A1), so the flashed open nets one modal, step two, with
+     * no further click and no closeModal effect. A validation failure fires
+     * onError, keeping step one open with its errors.
      */
     public function chainOne(Request $request): RedirectResponse
     {
         $request->validate(['project' => ['required', 'string', 'min:2']]);
 
-        Effect::closeModal()->send();
         Effect::openModal($this->chainStepTwo())->send();
 
         return back();
     }
 
     /**
-     * Step two's submit. On a valid submit it closes the second modal and flashes
-     * an open-modal effect carrying the third, so the client presents step three
-     * with no further click, proving the chain has no fixed depth.
+     * Step two's submit. It flashes an open-modal effect carrying the third step;
+     * the client closes step two on success, so step three presents with no
+     * further click, proving the chain has no fixed depth (ADR-0018 amendment A1).
      */
     public function chainTwo(Request $request): RedirectResponse
     {
         $request->validate(['confirmation' => ['required', 'string']]);
 
-        Effect::closeModal()->send();
         Effect::openModal($this->chainStepThree())->send();
 
         return back();
     }
 
     /**
-     * Step three's submit. It closes the final modal, flashes a success
-     * notification, and redirects back, ending the chain.
+     * Step three's submit. It flashes a success notification and redirects back;
+     * the client closes the final modal on success (ADR-0018 amendment A1),
+     * ending the chain with no closeModal effect.
      */
     public function chainThree(Request $request): RedirectResponse
     {
@@ -210,8 +211,6 @@ class OrielActionsController extends Controller
             ->body('The three-step modal chain finished.')
             ->success()
             ->send();
-
-        Effect::closeModal()->send();
 
         return back();
     }

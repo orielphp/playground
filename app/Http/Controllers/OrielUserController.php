@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -84,12 +83,14 @@ class OrielUserController extends Controller
     }
 
     /**
-     * The "Edit" modal action target (ADR-0018 D5). It validates, mutates, then
-     * flashes a success notification and a closeModal effect and redirects back.
-     * A validation failure takes Laravel's ordinary redirect-back-with-errors
-     * path and flashes no effect, so the modal stays open with its errors. The
-     * redirect back refreshes the table props, so the edited row shows the new
-     * value by construction, with no dedicated refresh effect.
+     * The "Edit" modal action target (ADR-0018 amendment A1). It validates,
+     * mutates, flashes a success notification, and redirects back. It sends no
+     * closeModal effect: the client closes the modal on a successful submit by
+     * default, and a validation failure takes Laravel's ordinary
+     * redirect-back-with-errors path, which fires Inertia's onError, so the modal
+     * stays open with its errors. The redirect back refreshes the table props, so
+     * the edited row shows the new value by construction. This handler carries no
+     * modal-specific code, so the same shape serves a page form or a dialog.
      */
     public function update(Request $request, User $user): RedirectResponse
     {
@@ -106,16 +107,15 @@ class OrielUserController extends Controller
             ->success()
             ->send();
 
-        Effect::closeModal()->send();
-
         return back();
     }
 
     /**
      * The "New user" toolbar action target (ADR-0019 D1): a modal-mode create
-     * form. It validates, creates the user, then flashes a success notification
-     * and a closeModal effect and redirects back, so the new row shows behind the
-     * closed modal by construction. Mirrors update()'s modal flow for a create.
+     * form. It validates, creates the user, flashes a success notification, and
+     * redirects back, so the new row shows behind the modal the client closes on
+     * success (ADR-0018 amendment A1). Like update() it sends no closeModal effect
+     * and carries no modal-specific code.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -134,8 +134,6 @@ class OrielUserController extends Controller
             ->title($user->name.' was created')
             ->success()
             ->send();
-
-        Effect::closeModal()->send();
 
         return back();
     }

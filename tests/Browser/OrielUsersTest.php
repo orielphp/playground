@@ -432,6 +432,9 @@ it('opens the prefilled edit modal from the kebab without navigating the row', f
         ->assertSee('Edit user')
         ->assertPathIs('/oriel-users')
         ->assertValue('[data-slot="dialog-content"] input >> nth=0', 'Carol Clark')
+        // The declared prefill fired a GET to the row's own url (ADR-0018
+        // amendment A2): the resource timing log carries a fetch to /oriel-users/<id>.
+        ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /\/oriel-users\/[0-9]+/.test(e.name); }).length >= 1", true)
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -551,6 +554,20 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertSee('2 users deactivated')
         // The selection persists across the redirect back (Filament-default parity).
         ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->assertNoJavaScriptErrors();
+});
+
+it('opens the create modal instantly with no prefill request (ADR-0018 amendment A2)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('New user')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The create action declares no prefill, so opening it fires no fetch:
+        // the resource timing log shows no XHR/fetch to a user record url, and
+        // the form is immediately editable on its schema defaults (name empty).
+        ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /\/oriel-users\/[0-9]+/.test(e.name); }).length", 0)
+        ->assertValue('[data-slot="dialog-content"] input >> nth=0', '')
         ->assertNoJavaScriptErrors();
 });
 
