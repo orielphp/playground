@@ -3,16 +3,15 @@ name: tests
 on:
   push:
     branches:
-      - develop
       - main
-      - master
-      - workos
   pull_request:
     branches:
-      - develop
       - main
-      - master
-      - workos
+  # Nightly, so a green playground catches drift in the sibling packages even on
+  # days with no playground push (the deferred cross-repo CI of ADR-0009).
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,9 +24,38 @@ jobs:
         php-version: ['8.5']
 
     steps:
-      - name: Checkout code
+      # The three repos are laid out as sibling subdirectories of the workspace,
+      # exactly as they sit locally (ADR-0001 topology). This lets the committed
+      # composer `path` repo (../oriel) and the npm `file:../oriel-vue3` link
+      # resolve on CI with no manifest changes and no composer.local.json.
+      - name: Checkout playground
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          path: oriel-playground
+          persist-credentials: false
+
+      # Cross-repo note: the default GITHUB_TOKEN is scoped to THIS repo only, so
+      # it cannot read a different private repo. While orielphp/oriel and
+      # orielphp/vue3 are private this checkout needs a PAT in
+      # secrets.ORIEL_CHECKOUT_TOKEN (which breaks the zero-secret goal); once
+      # those two repos are public, the default token is sufficient. See the
+      # CI section of the playground CLAUDE.md for the human blocker.
+      - name: Checkout oriel (core package)
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: orielphp/oriel
+          ref: main
+          path: oriel
+          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Checkout oriel-vue3 (renderer)
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: orielphp/vue3
+          ref: main
+          path: oriel-vue3
+          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
 
       - name: Setup PHP
@@ -42,23 +70,49 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install Node Dependencies
-        run: npm i
+      # The renderer is consumed as its built dist (never src), so build it before
+      # the playground resolves the file: link (playground CLAUDE.md linked-package
+      # quirk).
+      - name: Build renderer
+        working-directory: oriel-vue3
+        run: |
+          npm install
+          npm run build
 
-      - name: Install Dependencies
+      - name: Install PHP dependencies
+        working-directory: oriel-playground
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
-      - name: Copy Environment File
+      - name: Install Node dependencies
+        working-directory: oriel-playground
+        run: npm install
+
+      - name: Copy environment file
+        working-directory: oriel-playground
         run: cp .env.example .env
 
-      - name: Generate Application Key
+      - name: Generate application key
+        working-directory: oriel-playground
         run: php artisan key:generate
 
-      - name: Build Assets
+      - name: Build assets
+        working-directory: oriel-playground
         run: npm run build
 
-      - name: Run Type Analysis
+      - name: Type analysis
+        working-directory: oriel-playground
         run: composer types:check
 
-      - name: Tests
-        run: php artisan test
+      - name: Tests (feature and unit)
+        working-directory: oriel-playground
+        run: php artisan test --exclude-testsuite=Browser
+
+      # Browser suite runs last against the real built assets. No retries: we want
+      # a true flake signal recorded, not masked.
+      - name: Install Playwright browsers
+        working-directory: oriel-playground
+        run: npx playwright install --with-deps
+
+      - name: Browser tests
+        working-directory: oriel-playground
+        run: php artisan test --testsuite=Browser
