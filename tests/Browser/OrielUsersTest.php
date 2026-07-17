@@ -48,6 +48,22 @@ it('cycles a sortable header between ascending and descending and updates the UR
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0021 D5 regression: the users page's URL-state visits (sort/search/
+// filter/paginate) now scope themselves to `only: ['envelope']` through the
+// envelope prop name OrielPage provides, instead of reloading every Inertia
+// prop. The Name column above already pins the sort round trip; this exercises
+// the other sortable column (Registered/created_at) through the same
+// envelope-scoped partial path so a regression there fails loudly here too.
+it('sorts by the Registered column through the envelope-scoped partial reload after the OrielPage migration', function () {
+    seedThreeUsers();
+
+    visit('/oriel-users')
+        ->click('Registered')
+        ->assertQueryStringHas('sort', 'created_at')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams') // ascending: oldest first
+        ->assertNoJavaScriptErrors();
+});
+
 it('paginates to the next page and reflects it in the URL', function () {
     User::factory()->count(15)->create();
 
@@ -584,6 +600,37 @@ it('creates a user from the New user toolbar modal, closing it and showing the n
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Zora Newcomer was created')
         ->assertSee('zora@example.com')
+        ->assertNoJavaScriptErrors();
+});
+
+// The Quick add action demos keepOpen (ADR-0021 Part 0b): a successful submit
+// resets the form for the next entry instead of closing the modal, and the
+// dismiss closes through the unified animated path (ADR-0018 unified close
+// amendment; assertMissing polls, so it absorbs the deferred removal).
+it('keeps the Quick add modal open across two saves and closes it on Escape (ADR-0021 keepOpen demo)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('Quick add')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'First Newcomer')
+        ->fill('[data-slot="dialog-content"] input >> nth=1', 'first@example.com')
+        ->click('Create another')
+        // keepOpen holds the modal open and the form resets to blank for the next.
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertValue('[data-slot="dialog-content"] input >> nth=0', '')
+        ->assertSee('First Newcomer')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Second Newcomer')
+        ->fill('[data-slot="dialog-content"] input >> nth=1', 'second@example.com')
+        ->click('Create another')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('Second Newcomer')
+        // Escape dismisses the still-open modal through the animated close path.
+        ->keys('[data-slot="dialog-content"]', 'Escape')
+        ->assertMissing('[data-slot="dialog-content"]')
+        // Both created users remain in the table behind the dismissed modal.
+        ->assertSee('First Newcomer')
+        ->assertSee('Second Newcomer')
         ->assertNoJavaScriptErrors();
 });
 

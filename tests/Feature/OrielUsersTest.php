@@ -57,7 +57,7 @@ function usersTableProps(string $query = ''): array
     test()->get('/oriel-users'.$query)
         ->assertOk()
         ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
-            $page->component('OrielUsers');
+            $page->component('OrielPage');
             $schema = json_decode(json_encode($page->toArray()['props']['envelope']['schema']), associative: true);
             $captured = tableProps($schema);
         });
@@ -318,7 +318,7 @@ it('renders a user detail page from the view route', function () {
     test()->get('/oriel-users/'.$user->id)
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('OrielUsers')
+            ->component('OrielPage')
             ->has('envelope'));
 });
 
@@ -454,23 +454,33 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
 
 // ADR-0019 bulk actions.
 
-it('carries a plain create action and a bulk deactivate in the toolbar (ADR-0019 D1)', function () {
+it('carries a plain create action, a keepOpen create-another action, and a bulk deactivate in the toolbar (ADR-0019 D1, ADR-0021 keepOpen demo)', function () {
     User::factory()->create();
 
     $toolbar = usersTableProps()['toolbarActions'];
 
-    expect($toolbar)->toHaveCount(2)
+    expect($toolbar)->toHaveCount(3)
         ->and($toolbar[0]['type'])->toBe('action')
         ->and($toolbar[0]['props'])->toMatchArray(['label' => 'New user', 'action' => '/oriel-users'])
         ->and($toolbar[0]['children'])->toHaveCount(3)
-        ->and($toolbar[1]['type'])->toBe('bulk-action')
-        ->and($toolbar[1]['props'])->toMatchArray([
+        ->and($toolbar[0]['props']['modal'])->not->toHaveKey('keepOpen')
+        // The additive "Quick add" action demos keepOpen() (ADR-0021): the
+        // renderer resets the form instead of closing the modal on success.
+        ->and($toolbar[1]['type'])->toBe('action')
+        ->and($toolbar[1]['props'])->toMatchArray(['label' => 'Quick add', 'action' => '/oriel-users'])
+        ->and($toolbar[1]['props']['modal'])->toMatchArray([
+            'heading' => 'Quick add user',
+            'submitLabel' => 'Create another',
+            'keepOpen' => true,
+        ])
+        ->and($toolbar[2]['type'])->toBe('bulk-action')
+        ->and($toolbar[2]['props'])->toMatchArray([
             'label' => 'Deactivate selected',
             'action' => '/oriel-users/bulk-deactivate',
             'color' => 'danger',
         ])
-        ->and($toolbar[1]['props']['confirm'])->toBeTrue()
-        ->and($toolbar[1]['props']['modal']['description'])->toContain(':count');
+        ->and($toolbar[2]['props']['confirm'])->toBeTrue()
+        ->and($toolbar[2]['props']['modal']['description'])->toContain(':count');
 });
 
 it('pulls the selection chrome into the table translations when a bulk action exists (ADR-0019 D6)', function () {
@@ -536,4 +546,37 @@ it('flashes a warning notification carrying the validated count on a bulk deacti
                 && $notifications[0]['status'] === 'warning'
                 && str_contains($notifications[0]['title'], '2 users deactivated');
         });
+});
+
+// ADR-0021 D5: OrielPage provides the 'envelope' prop name so a table's own
+// URL-state visits can scope an Inertia partial reload to just that prop. The
+// version travels with the initial Inertia visit's response header, so it is
+// captured rather than guessed, then replayed on the partial request.
+
+it('scopes a partial Inertia reload to only the envelope prop, dropping title (ADR-0021 D5)', function () {
+    User::factory()->create();
+
+    // A real partial reload is an XHR carrying X-Inertia: true, so Inertia
+    // answers with the raw JSON body directly rather than the HTML-wrapped
+    // 'app' view assertInertia() expects (it asserts a 'page' view variable
+    // that only the non-XHR, full-page response carries). The version comes
+    // back on that same 409-turned-200 header regardless, so it is captured
+    // from an ordinary Inertia visit rather than guessed.
+    $initial = $this->get('/oriel-users', ['X-Inertia' => 'true']);
+    $version = $initial->headers->get('X-Inertia-Version');
+
+    $partial = $this->get('/oriel-users', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) $version,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => 'envelope',
+    ]);
+
+    $partial->assertOk();
+
+    $page = $partial->json();
+
+    expect($page['component'])->toBe('OrielPage')
+        ->and($page['props'])->toHaveKey('envelope')
+        ->and($page['props'])->not->toHaveKey('title');
 });
