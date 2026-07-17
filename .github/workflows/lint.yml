@@ -3,49 +3,77 @@ name: linter
 on:
   push:
     branches:
-      - develop
       - main
-      - master
-      - workos
   pull_request:
     branches:
-      - develop
       - main
-      - master
-      - workos
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      # Siblings recreated so the composer path repo and the npm file: link
+      # resolve (see tests.yml for the cross-repo token note).
+      - name: Checkout playground
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          path: oriel-playground
+          persist-credentials: false
+
+      - name: Checkout oriel (core package)
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: orielphp/oriel
+          ref: main
+          path: oriel
+          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Checkout oriel-vue3 (renderer)
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: orielphp/vue3
+          ref: main
+          path: oriel-vue3
+          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
 
-      - name: Install Dependencies
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '22'
+
+      - name: Build renderer
+        working-directory: oriel-vue3
         run: |
-          composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+          npm install
+          npm run build
+
+      - name: Install dependencies
+        working-directory: oriel-playground
+        run: |
+          composer install -q --no-ansi --no-interaction --no-progress --prefer-dist
           npm install
 
-      - name: Run Pint
-        run: composer lint
+      # Non-mutating gates only (the :check variants), so CI reports style drift
+      # rather than silently rewriting it.
+      - name: Pint (PHP style)
+        working-directory: oriel-playground
+        run: composer lint:check
 
-      - name: Format Frontend
-        run: npm run format
+      - name: Prettier (frontend format)
+        working-directory: oriel-playground
+        run: npm run format:check
 
-      - name: Lint Frontend
-        run: npm run lint
-
-      # - name: Commit Changes
-      #   uses: stefanzweifel/git-auto-commit-action@v7
-      #   with:
-      #     commit_message: fix code style
-      #     commit_options: '--no-verify'
+      - name: ESLint (frontend)
+        working-directory: oriel-playground
+        run: npm run lint:check

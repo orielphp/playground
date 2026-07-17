@@ -22,6 +22,12 @@ Group design decisions that need the maintainer by dependency and resolve them i
 - `composer test:browser` (Vite build, then the Pest browser suite in `tests/Browser`) green before any report that touched a rendered page. Every page test asserts `assertNoAccessibilityIssues()` (axe, serious level) in both modes, per the ADR-0009 amendment, so a contrast regression fails the suite. See the testing layers in `../oriel/docs/adr/0009-testing-strategy.md`.
 - The host owns its token contrast: `--destructive` is tuned here (both modes) because the vendored reka-nova destructive is a soft text treatment and the stock red failed axe; `@oriel/vue3/oriel.css` supplies the reka variants, the content-scan path, and the `success` / `warning` / `info` palette in one import (ADR-0010).
 
+## Continuous integration
+
+CI mirrors the local green bar. A local green that fails CI is a CI bug to fix, not a gate to skip. The workflows recreate the three repos as sibling subdirectories of the runner workspace (playground in its own subdir, plus `oriel` and `oriel-vue3` beside it), so the committed `../oriel` composer path repo and the `file:../oriel-vue3` npm link resolve on CI exactly as they do locally, with no manifest changes and no `composer.local.json`.
+
+Cross-repo blocker: the default `GITHUB_TOKEN` is scoped to this repo alone and cannot read a different private repo. While `orielphp/oriel` and `orielphp/vue3` are private, the sibling checkouts need a PAT in `secrets.ORIEL_CHECKOUT_TOKEN` (which breaks the zero-secret goal), or those two repos must be made public. Until then the workflows are actionlint-clean but cannot pass on GitHub.
+
 ## Linked-package quirks (the renderer is `file:../oriel-vue3`)
 - Consumers use the built `dist`, never `src`. After changing renderer source, rebuild `oriel-vue3` (`npm run build`, or `npm run dev` for watch) before the playground sees it.
 - When `oriel-vue3`'s own `package.json` dependencies change, re-run `npm install` here so the `file:` link re-resolves. A rebuild alone is not enough for dependency changes.
