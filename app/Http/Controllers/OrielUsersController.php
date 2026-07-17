@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -18,8 +21,17 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 class OrielUsersController extends Controller
 {
-    public function __invoke(): Response
+    public function __invoke(Request $request): Response|JsonResponse
     {
+        // The "New user" toolbar modal (ADR-0019 D1) prefills from this route,
+        // the same content-negotiation pattern the edit modal uses on the show
+        // route (ADR-0018 D3): a create form starts empty, so a JSON request
+        // returns empty defaults. A normal Inertia visit is not a JSON request,
+        // so it falls through and renders the page.
+        if ($request->wantsJson()) {
+            return response()->json((object) []);
+        }
+
         $table = Table::make('users')
             ->query(User::query())
             ->columns([
@@ -58,6 +70,30 @@ class OrielUsersController extends Controller
                             ->modalCancelActionLabel('Keep active'),
                     ])->label('Danger zone'),
                 ]),
+            ])
+            ->toolbarActions([
+                // A plain toolbar action, always visible: a modal-mode create form
+                // that closes the CRUD loop (ADR-0019 D1). Role options come from a
+                // closure to exercise ADR-0017 serialization-time closures.
+                Action::make('New user')
+                    ->action(route('oriel-users.store', absolute: false))
+                    ->modalHeading('New user')
+                    ->modalSubmitActionLabel('Create user')
+                    ->schema([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('email')->label('Email')->required(),
+                        Select::make('role')->label('Role')->options(fn () => ['admin' => 'Admin', 'member' => 'Member'])->default('member'),
+                    ]),
+                // A bulk action, revealed once a row is selected: it posts the
+                // selected keys to a route that validates every one (ADR-0019 D7).
+                BulkAction::make('Deactivate selected')
+                    ->action(route('oriel-users.bulk-deactivate', absolute: false))
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Deactivate selected users?')
+                    ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
+                    ->modalSubmitActionLabel('Deactivate')
+                    ->modalCancelActionLabel('Keep active'),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No users yet')

@@ -51,7 +51,7 @@ function actionGroupNodesIn(array $node): array
     return $found;
 }
 
-it('renders the actions envelope with both action nodes', function () {
+it('renders the actions envelope with its standalone action nodes', function () {
     $this->get(route('oriel-actions'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -61,7 +61,7 @@ it('renders the actions envelope with both action nodes', function () {
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(3);
+                expect($actions)->toHaveCount(4);
 
                 expect($actions[0]['props'])
                     ->toMatchArray([
@@ -92,6 +92,18 @@ it('renders the actions envelope with both action nodes', function () {
                 ]);
                 expect($actions[2]['props']['confirm'])->toBeTrue();
 
+                // The chain demo's plain trigger (ADR-0018 D6). It opens the
+                // first modal through a server effect, so it carries no modal
+                // chrome of its own on the page node.
+                expect($actions[3]['props'])
+                    ->toMatchArray([
+                        'label' => 'Start the two-step setup',
+                        'action' => '/oriel-actions/chain/start',
+                    ])
+                    ->not->toHaveKey('confirm')
+                    ->not->toHaveKey('color')
+                    ->not->toHaveKey('modal');
+
                 return true;
             }),
         );
@@ -106,12 +118,12 @@ it('omits the standalone Reset demo data action when its config flag is disabled
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                // Only the notify and info actions remain; the visible()
-                // closure resolved false and omitted the reset action's
-                // entire node, not just a prop on it.
-                expect($actions)->toHaveCount(2)
+                // The notify, info, and chain-start actions remain; the
+                // visible() closure resolved false and omitted the reset
+                // action's entire node, not just a prop on it.
+                expect($actions)->toHaveCount(3)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
-                    ->toBe(['Send test notification', 'Send info notification']);
+                    ->toBe(['Send test notification', 'Send info notification', 'Start the two-step setup']);
 
                 return true;
             }),
@@ -127,8 +139,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(3)
-                    ->and($actions[2]['props']['label'])->toBe('Reset demo data');
+                expect($actions)->toHaveCount(4)
+                    ->and($actions[2]['props']['label'])->toBe('Reset demo data')
+                    ->and($actions[3]['props']['label'])->toBe('Start the two-step setup');
 
                 return true;
             }),
