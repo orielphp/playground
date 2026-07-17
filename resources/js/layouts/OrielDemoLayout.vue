@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useAppearance } from '@/composables/useAppearance';
 import { Link, usePage } from '@inertiajs/vue3';
 import { OrielModalHost, OrielToaster } from '@oriel/vue3';
 import { computed } from 'vue';
+import { useAppearance } from '@/composables/useAppearance';
 
 // The shared demo nav (N1): one top bar across the four Oriel pages, the single
 // home for the appearance toggle (retired from every page), and the single

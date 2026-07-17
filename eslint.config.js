@@ -1,8 +1,17 @@
 import stylistic from '@stylistic/eslint-plugin';
-import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
+import { configureVueProject, defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import prettier from 'eslint-config-prettier/flat';
 import importPlugin from 'eslint-plugin-import';
 import vue from 'eslint-plugin-vue';
+
+// @vue/eslint-config-typescript's groupVueFiles() runs a project-root `**/*.vue`
+// crawl at config-load time, independent of the lint target. Left unscoped it
+// walks the composer path-repo symlink (vendor/oriel/oriel) into oriel's own
+// Testbench self-referential vendor loop and crashes with ENAMETOOLONG. Scoping
+// the crawl root to the app's source keeps it out of vendor entirely. The
+// ignores block below cannot prevent this: groupVueFiles forwards ignores as
+// absolute paths while fast-glob walks relative entries, so they never match.
+configureVueProject({ rootDir: 'resources/js' });
 
 const controlStatements = [
     'if',
