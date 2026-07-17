@@ -97,7 +97,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // chrome of its own on the page node.
                 expect($actions[3]['props'])
                     ->toMatchArray([
-                        'label' => 'Start the two-step setup',
+                        'label' => 'Start the three-step setup',
                         'action' => '/oriel-actions/chain/start',
                     ])
                     ->not->toHaveKey('confirm')
@@ -123,7 +123,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // action's entire node, not just a prop on it.
                 expect($actions)->toHaveCount(3)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
-                    ->toBe(['Send test notification', 'Send info notification', 'Start the two-step setup']);
+                    ->toBe(['Send test notification', 'Send info notification', 'Start the three-step setup']);
 
                 return true;
             }),
@@ -141,7 +141,7 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
 
                 expect($actions)->toHaveCount(4)
                     ->and($actions[2]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[3]['props']['label'])->toBe('Start the two-step setup');
+                    ->and($actions[3]['props']['label'])->toBe('Start the three-step setup');
 
                 return true;
             }),

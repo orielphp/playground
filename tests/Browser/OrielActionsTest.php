@@ -135,19 +135,23 @@ it('opens the standalone page-level action group and lists its items', function 
         ->assertNoJavaScriptErrors();
 });
 
-it('advances a two-step modal chain through a flashed open-modal effect', function () {
-    // ADR-0018 D6: finishing step one flashes an open-modal effect that presents
-    // step two, proving the effects channel drives a chained modal end to end.
+it('advances a three-step modal chain through flashed open-modal effects', function () {
+    // ADR-0018 D6: finishing each step flashes an open-modal effect that presents
+    // the next, proving the effects channel drives a chain of unbounded depth.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
-    $page->click('Start the two-step setup')
+    $page->click('Start the three-step setup')
         ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Step 1 of 2')
+        ->assertSee('Step 1 of 3')
         ->fill('[data-slot="dialog-content"] input >> nth=0', 'Demo project')
         ->click('Continue')
-        ->assertSee('Step 2 of 2')
+        ->assertSee('Step 2 of 3')
         ->assertVisible('[data-slot="dialog-content"]')
         ->fill('[data-slot="dialog-content"] input >> nth=0', 'confirmed')
+        ->click('Continue')
+        ->assertSee('Step 3 of 3')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'acknowledged')
         ->click('Finish')
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
