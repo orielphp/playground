@@ -136,8 +136,9 @@ it('opens the standalone page-level action group and lists its items', function 
 });
 
 it('advances a three-step modal chain through flashed open-modal effects', function () {
-    // ADR-0018 D6: finishing each step flashes an open-modal effect that presents
-    // the next, proving the effects channel drives a chain of unbounded depth.
+    // ADR-0018 D6 + amendment A1: finishing each step flashes an open-modal effect
+    // that presents the next; the client closes the current step on success (no
+    // closeModal effect), so each step nets one open modal and the chain advances.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->click('Start the three-step setup')

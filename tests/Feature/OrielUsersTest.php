@@ -330,7 +330,7 @@ it('returns the user field values as JSON for the modal prefill (ADR-0018 D3)', 
         ->assertExactJson(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin']);
 });
 
-it('updates the user and flashes a success notification and a closeModal effect (ADR-0018 D5)', function () {
+it('updates the user and flashes a success notification with no closeModal effect (ADR-0018 amendment A1)', function () {
     $user = User::factory()->create(['name' => 'Ada', 'role' => 'member']);
 
     test()->put('/oriel-users/'.$user->id, [
@@ -342,11 +342,11 @@ it('updates the user and flashes a success notification and a closeModal effect 
     expect($user->fresh()->name)->toBe('Ada Lovelace')
         ->and($user->fresh()->role)->toBe('admin');
 
-    $effects = session('oriel::effects');
     $notifications = session('oriel::notifications');
 
-    expect($effects)->toHaveCount(1)
-        ->and($effects[0]['type'])->toBe('close-modal')
+    // The client closes the modal on a successful submit now, so the handler
+    // sends no effect at all (ADR-0018 amendment A1).
+    expect(session('oriel::effects'))->toBeNull()
         ->and($notifications)->toHaveCount(1)
         ->and($notifications[0]['title'])->toContain('was updated');
 });
@@ -484,18 +484,17 @@ it('pulls the selection chrome into the table translations when a bulk action ex
     ]);
 });
 
-it('creates a user, flashing a success notification and a closeModal effect (ADR-0019 D1)', function () {
+it('creates a user, flashing a success notification with no closeModal effect (ADR-0018 amendment A1)', function () {
     test()->from(route('oriel-users'))
         ->post(route('oriel-users.store'), ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin'])
         ->assertRedirect(route('oriel-users'));
 
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
 
-    $effects = session('oriel::effects');
     $notifications = session('oriel::notifications');
 
-    expect($effects)->toHaveCount(1)
-        ->and($effects[0]['type'])->toBe('close-modal')
+    // The client closes the create modal on success, so no effect is flashed.
+    expect(session('oriel::effects'))->toBeNull()
         ->and($notifications[0]['title'])->toContain('was created')
         ->and($notifications[0]['status'])->toBe('success');
 });

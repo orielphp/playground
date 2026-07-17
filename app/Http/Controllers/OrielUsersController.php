@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -21,17 +19,12 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 class OrielUsersController extends Controller
 {
-    public function __invoke(Request $request): Response|JsonResponse
+    public function __invoke(): Response
     {
-        // The "New user" toolbar modal (ADR-0019 D1) prefills from this route,
-        // the same content-negotiation pattern the edit modal uses on the show
-        // route (ADR-0018 D3): a create form starts empty, so a JSON request
-        // returns empty defaults. A normal Inertia visit is not a JSON request,
-        // so it falls through and renders the page.
-        if ($request->wantsJson()) {
-            return response()->json((object) []);
-        }
-
+        // The "New user" toolbar modal declares no prefill (ADR-0018 amendment
+        // A2), so it opens instantly on its schema defaults and fires no fetch.
+        // There is nothing to serve on wantsJson here any more: the empty-defaults
+        // route the always-fetch behaviour needed is gone.
         $table = Table::make('users')
             ->query(User::query())
             ->columns([
@@ -53,6 +46,10 @@ class OrielUsersController extends Controller
                         ->method('put')
                         ->modalHeading('Edit user')
                         ->modalSubmitActionLabel('Save changes')
+                        // Prefill the row's values from the show route on open
+                        // (ADR-0018 amendment A2); the bare marker reuses the
+                        // action url, content-negotiated to JSON.
+                        ->prefill()
                         ->schema([
                             TextInput::make('name')->label('Name')->required(),
                             TextInput::make('email')->label('Email')->required(),
