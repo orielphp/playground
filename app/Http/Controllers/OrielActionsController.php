@@ -62,8 +62,8 @@ class OrielActionsController extends Controller
                                         ->modalCancelActionLabel('Keep data'),
                                 ])->label('Danger zone'),
                             ])->label('More actions'),
-                            Text::make('A two-step modal chain (ADR-0018 effects): finishing the first modal flashes an open-modal effect that presents the second.'),
-                            Action::make('Start the two-step setup')
+                            Text::make('A three-step modal chain (ADR-0018 effects): finishing each modal flashes an open-modal effect that presents the next, so the chain has no fixed depth.'),
+                            Action::make('Start the three-step setup')
                                 ->action(route('oriel-actions.chain.start', absolute: false)),
                         ]),
                 ]),
@@ -118,8 +118,8 @@ class OrielActionsController extends Controller
     {
         return Action::make('Step one')
             ->action(route('oriel-actions.chain.one', absolute: false))
-            ->modalHeading('Step 1 of 2')
-            ->modalDescription('Name the project, then continue to the second step.')
+            ->modalHeading('Step 1 of 3')
+            ->modalDescription('Name the project, then continue to the next step.')
             ->modalSubmitActionLabel('Continue')
             ->schema([
                 TextInput::make('project')->label('Project name')->required(),
@@ -133,11 +133,26 @@ class OrielActionsController extends Controller
     {
         return Action::make('Step two')
             ->action(route('oriel-actions.chain.two', absolute: false))
-            ->modalHeading('Step 2 of 2')
-            ->modalDescription('Confirm to finish the two-step setup.')
-            ->modalSubmitActionLabel('Finish')
+            ->modalHeading('Step 2 of 3')
+            ->modalDescription('Confirm, then continue to the final step.')
+            ->modalSubmitActionLabel('Continue')
             ->schema([
                 TextInput::make('confirmation')->label('Type anything to confirm')->required(),
+            ]);
+    }
+
+    /**
+     * The third and final modal, presented by the open-modal effect the second step flashes.
+     */
+    private function chainStepThree(): Action
+    {
+        return Action::make('Step three')
+            ->action(route('oriel-actions.chain.three', absolute: false))
+            ->modalHeading('Step 3 of 3')
+            ->modalDescription('Confirm to finish the three-step setup.')
+            ->modalSubmitActionLabel('Finish')
+            ->schema([
+                TextInput::make('acknowledgement')->label('Type anything to finish')->required(),
             ]);
     }
 
@@ -168,16 +183,31 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * Step two's submit. It closes the second modal, flashes a success
-     * notification, and redirects back, ending the chain.
+     * Step two's submit. On a valid submit it closes the second modal and flashes
+     * an open-modal effect carrying the third, so the client presents step three
+     * with no further click, proving the chain has no fixed depth.
      */
     public function chainTwo(Request $request): RedirectResponse
     {
         $request->validate(['confirmation' => ['required', 'string']]);
 
+        Effect::closeModal()->send();
+        Effect::openModal($this->chainStepThree())->send();
+
+        return back();
+    }
+
+    /**
+     * Step three's submit. It closes the final modal, flashes a success
+     * notification, and redirects back, ending the chain.
+     */
+    public function chainThree(Request $request): RedirectResponse
+    {
+        $request->validate(['acknowledgement' => ['required', 'string']]);
+
         Notification::make()
             ->title('Setup complete')
-            ->body('The two-step modal chain finished.')
+            ->body('The three-step modal chain finished.')
             ->success()
             ->send();
 

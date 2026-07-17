@@ -32,6 +32,7 @@ Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->na
 Route::post('oriel-actions/chain/start', [OrielActionsController::class, 'chainStart'])->name('oriel-actions.chain.start');
 Route::post('oriel-actions/chain/one', [OrielActionsController::class, 'chainOne'])->name('oriel-actions.chain.one');
 Route::post('oriel-actions/chain/two', [OrielActionsController::class, 'chainTwo'])->name('oriel-actions.chain.two');
+Route::post('oriel-actions/chain/three', [OrielActionsController::class, 'chainThree'])->name('oriel-actions.chain.three');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
