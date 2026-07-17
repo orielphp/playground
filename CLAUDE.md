@@ -5,6 +5,9 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 ## Read first
 - The ADRs and fixtures in the sibling `../oriel` repo. Fixtures are the spec. Never edit them or the protocol schema to make something pass. Stop and ask.
 
+## Tools
+Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka-ui, Inertia, vue-sonner, spatie). Use the web only for what context7 cannot serve, such as GitHub source trees and live demo sites.
+
 ## Standing rules (project brief)
 3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
