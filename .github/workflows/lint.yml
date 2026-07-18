@@ -64,14 +64,15 @@ jobs:
           composer install -q --no-ansi --no-interaction --no-progress --prefer-dist
           npm install
 
-      # Non-mutating gates only (the :check variants), matching the local green
-      # bar (composer test runs Pint, npm run lint:check runs ESLint). Prettier
-      # format:check is deliberately not gated here: it is not in the green bar
-      # and there is pre-existing formatting drift, so gating it would fail CI on
-      # code unrelated to a change. Run `npm run format` locally to tidy.
+      # Non-mutating gates only (the :check variants), so CI reports style drift
+      # rather than silently rewriting it.
       - name: Pint (PHP style)
         working-directory: oriel-playground
         run: composer lint:check
+
+      - name: Prettier (frontend format)
+        working-directory: oriel-playground
+        run: npm run format:check
 
       - name: ESLint (frontend)
         working-directory: oriel-playground
