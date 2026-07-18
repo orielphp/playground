@@ -81,10 +81,36 @@ it('renders the users page from a live envelope with a table node', function () 
     expect($props['id'])->toBe('users')
         ->and($props['columns'])->toBe([
             ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
-            ['key' => 'email', 'label' => 'Email', 'searchable' => true],
-            ['key' => 'role', 'label' => 'Role'],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30],
+            ['key' => 'role', 'label' => 'Role', 'badge' => true],
+            ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon'],
+            ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'circular' => true],
             ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
         ]);
+});
+
+it('serializes the ADR-0024 display columns with structured cells', function () {
+    User::factory()->admin()->create(['name' => 'Ada Lovelace', 'subscribed' => true]);
+
+    $props = usersTableProps();
+    $columns = collect($props['columns'])->keyBy('key');
+
+    // The column definitions carry the type discriminators and static config.
+    expect($columns['role'])->toMatchArray(['badge' => true])
+        ->and($columns['subscribed'])->toMatchArray(['type' => 'icon'])
+        ->and($columns['avatar'])->toMatchArray(['type' => 'image', 'circular' => true]);
+
+    $row = $props['rows'][0];
+
+    // Per-record decoration rides the structured cell (ADR-0024 D2): role is a
+    // colored badge value, subscribed a boolean icon, avatar an image whose alt
+    // is the record's name and whose source is the hermetic data URI. A plain
+    // text column stays scalar so existing behaviour is unchanged.
+    expect($row['role'])->toBe(['value' => 'admin', 'color' => 'success'])
+        ->and($row['subscribed'])->toBe(['icon' => 'circle-check', 'color' => 'success', 'label' => 'Yes'])
+        ->and($row['avatar']['alt'])->toBe('Ada Lovelace')
+        ->and($row['avatar']['value'])->toStartWith('data:image/svg+xml;base64,')
+        ->and($row['name'])->toBe('Ada Lovelace');
 });
 
 it('applies the default sort of created_at descending', function () {
@@ -140,7 +166,7 @@ it('serializes only the declared column keys and the reserved _key/_url pair', f
 
     $row = usersTableProps()['rows'][0];
 
-    expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', 'name', 'email', 'role', 'created_at'])
+    expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', 'name', 'email', 'role', 'subscribed', 'avatar', 'created_at'])
         ->and($row)->not->toHaveKey('password')
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')

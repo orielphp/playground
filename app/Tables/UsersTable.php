@@ -3,6 +3,8 @@
 namespace App\Tables;
 
 use App\Models\User;
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -30,8 +32,21 @@ final class UsersTable
             ->query(User::query())
             ->columns([
                 TextColumn::make('name')->label('Name')->sortable()->searchable(),
-                TextColumn::make('email')->label('Email')->searchable(),
-                TextColumn::make('role')->label('Role'),
+                // email carries a limit() so a long address truncates in the cell
+                // (ADR-0024 D4); the full value stays on the wire.
+                TextColumn::make('email')->label('Email')->searchable()->limit(30),
+                // role is a badge whose color maps from the record (ADR-0024 D4);
+                // the color rides each cell, the badge flag rides the column.
+                TextColumn::make('role')->label('Role')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'admin' ? 'success' : 'gray'),
+                // a boolean IconColumn (ADR-0024 D5): true renders circle-check in
+                // success, false circle-x in danger, each with an sr-only label.
+                IconColumn::make('subscribed')->label('Subscribed'),
+                // an ImageColumn (ADR-0024 D5): a circular avatar with the user's
+                // name as required alt text, sourced from a hermetic data URI.
+                ImageColumn::make('avatar')->label('Avatar')->circular()
+                    ->alt(fn (User $user): string => $user->name),
                 TextColumn::make('created_at')->label('Registered')
                     ->formatStateUsing(fn ($state) => $state->diffForHumans())
                     ->sortable(),

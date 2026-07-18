@@ -6,10 +6,12 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -19,6 +21,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $name
  * @property string $email
  * @property string $role
+ * @property bool $subscribed
+ * @property-read string $avatar
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -46,6 +50,42 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'subscribed' => 'boolean',
         ];
+    }
+
+    /**
+     * A deterministic, hermetic initials avatar as an inline SVG data URI, so
+     * the ADR-0024 ImageColumn demo renders without any network fetch (the
+     * browser suite stays offline and stable). Derived purely from the name:
+     * the initials and a hue hashed from the name.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function avatar(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->avatarDataUri());
+    }
+
+    private function avatarDataUri(): string
+    {
+        /** @var Collection<int, string> $parts */
+        $parts = Collection::make(explode(' ', trim($this->name)))
+            ->filter()
+            ->map(fn (string $part): string => mb_substr($part, 0, 1));
+
+        $initials = mb_strtoupper($parts->take(2)->implode(''));
+        $hue = (int) (crc32($this->name) % 360);
+
+        $svg = sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">'
+            .'<rect width="72" height="72" fill="hsl(%d 55%% 45%%)"/>'
+            .'<text x="36" y="36" dy="0.35em" font-family="sans-serif" font-size="30" fill="#ffffff" text-anchor="middle">%s</text>'
+            .'</svg>',
+            $hue,
+            htmlspecialchars($initials, ENT_QUOTES),
+        );
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 }

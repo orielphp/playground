@@ -26,9 +26,9 @@ class UserSeeder extends Seeder
 
         // A few fixed, easily searchable accounts for demos and manual checks.
         $fixed = [
-            ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin', 'months' => 9],
-            ['name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'admin', 'months' => 6],
-            ['name' => 'Alan Turing', 'email' => 'alan@example.com', 'role' => 'member', 'months' => 3],
+            ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin', 'months' => 9, 'subscribed' => true],
+            ['name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'admin', 'months' => 6, 'subscribed' => false],
+            ['name' => 'Alan Turing', 'email' => 'alan@example.com', 'role' => 'member', 'months' => 3, 'subscribed' => true],
         ];
 
         foreach ($fixed as $person) {
@@ -36,6 +36,7 @@ class UserSeeder extends Seeder
                 'name' => $person['name'],
                 'email' => $person['email'],
                 'role' => $person['role'],
+                'subscribed' => $person['subscribed'],
                 'created_at' => now()->subMonths($person['months'])->subDays($faker->numberBetween(0, 27)),
             ]);
         }
