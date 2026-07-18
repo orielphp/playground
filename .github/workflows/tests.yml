@@ -15,9 +15,6 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        php-version: ['8.5']
 
     steps:
       # The three repos are laid out as sibling subdirectories of the workspace,
@@ -30,12 +27,11 @@ jobs:
           path: oriel-playground
           persist-credentials: false
 
-      # Cross-repo note: the default GITHUB_TOKEN is scoped to THIS repo only, so
-      # it cannot read a different private repo. While orielphp/oriel and
-      # orielphp/vue3 are private this checkout needs a PAT in
-      # secrets.ORIEL_CHECKOUT_TOKEN (which breaks the zero-secret goal); once
-      # those two repos are public, the default token is sufficient. See the
-      # CI section of the playground CLAUDE.md for the human blocker.
+      # Cross-repo note: the default GITHUB_TOKEN is scoped to THIS repo only and
+      # cannot read a different private repo. orielphp/oriel and orielphp/vue3 are
+      # private, so the token fallback below resolves to the ORIEL_CHECKOUT_TOKEN
+      # secret (a fine-grained read-only PAT). See the CI section of the playground
+      # CLAUDE.md (ADR-0023 amendment).
       - name: Checkout oriel (core package)
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -57,7 +53,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: ${{ matrix.php-version }}
+          php-version: '8.5'
           tools: composer:v2
           coverage: xdebug
 
