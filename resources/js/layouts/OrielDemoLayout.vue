@@ -32,7 +32,10 @@ function toggleAppearance(): void {
 <template>
     <div class="min-h-screen bg-background text-foreground">
         <header class="border-b border-border">
-            <nav class="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3" aria-label="Demo pages">
+            <nav
+                class="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3"
+                aria-label="Demo pages"
+            >
                 <span class="mr-4 font-semibold">Oriel</span>
                 <Link
                     v-for="item in NAV"
