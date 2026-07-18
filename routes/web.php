@@ -17,6 +17,7 @@ Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
 Route::get('oriel-users', OrielUsersPage::class)->name('oriel-users');
 Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
 Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
+Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'changeRoleBulk'])->name('oriel-users.bulk-change-role');
 Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
 Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
