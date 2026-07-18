@@ -127,3 +127,61 @@ it('renders the profile form in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ADR-0027 D4 DatePicker stabilization: native() polarity and the dark calendar.
+
+it('renders the native input by default and the vendored calendar for native(false) (ADR-0027 D4 polarity)', function () {
+    $page = visit('/oriel-profile');
+
+    // birthday declares no native flag, so it renders the browser's native date
+    // input (the default). reminder is native(false), so it renders the calendar
+    // popover trigger, not a native date input: the two modes are distinct.
+    $page->assertVisible('input[type="date"]')
+        ->assertVisible('[data-slot="popover-trigger"]')
+        // Exactly one native date input on the page (birthday); the calendar field
+        // carries no native date input of its own.
+        ->assertScript("document.querySelectorAll('input[type=\"date\"]').length", 1)
+        ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 1)
+        // Opening the trigger reveals the vendored calendar, confirming native(false)
+        // elected it rather than the input.
+        ->click('[data-slot="popover-trigger"]')
+        ->assertVisible('[data-slot="calendar"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the selected calendar day legible on hover and passes axe with the calendar open in dark mode (ADR-0027 stabilization)', function () {
+    // Compares the selected day's computed background against a resolved
+    // var(--primary) probe, robust to whatever colour space the token computes to.
+    // The buggy dark hover fell to the ghost accent fill (dark-on-dark under the
+    // dark primary-foreground text); the correct fill is the light primary surface.
+    $selectedDayFill = <<<'JS'
+        (function () {
+            var cell = document.querySelector('[data-slot="calendar-cell-trigger"][data-selected]');
+            if (!cell) return 'no-selected-cell';
+            var probe = document.createElement('div');
+            probe.style.backgroundColor = 'var(--primary)';
+            document.body.appendChild(probe);
+            var primary = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            var bg = getComputedStyle(cell).backgroundColor;
+            return bg === primary ? 'primary' : ('other:' + bg);
+        })()
+    JS;
+
+    // withoutMotion so the popover opens instantly at full opacity: axe must scan
+    // the settled calendar, not the fade-in transient, whose partial opacity blends
+    // the day text toward the background and trips a false contrast failure
+    // (ADR-0009 open-state rule, the same reason the column manager test uses it).
+    $page = withoutMotion(visit('/oriel-profile')->inDarkMode());
+
+    $page->click('[data-slot="popover-trigger"]')
+        ->assertVisible('[data-slot="calendar"]')
+        // Axe on the open, settled calendar in dark mode (ADR-0009 open-state rule).
+        ->assertNoAccessibilityIssues()
+        // Select today, then hover the selected day: it must keep the light primary
+        // surface under its dark text, not fall to the dark ghost-hover fill.
+        ->click('[data-slot="calendar-cell-trigger"][data-today]')
+        ->hover('[data-slot="calendar-cell-trigger"][data-selected]')
+        ->assertScript($selectedDayFill, 'primary')
+        ->assertNoJavaScriptErrors();
+});
