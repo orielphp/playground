@@ -7,10 +7,6 @@ on:
   pull_request:
     branches:
       - main
-  # Nightly, so a green playground catches drift in the sibling packages even on
-  # days with no playground push (the deferred cross-repo CI of ADR-0009).
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
