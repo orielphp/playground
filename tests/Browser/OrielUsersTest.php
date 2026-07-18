@@ -35,6 +35,52 @@ it('renders the users table with headers and the default descending order', func
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0024 column display breadth. The cell columns are (with the leading
+// selection checkbox) name=2, email=3, role=4, subscribed=5, avatar=6.
+
+it('renders the display columns: a role badge, a boolean icon per row, and an avatar with alt', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin', 'email' => 'ada@example.com', 'subscribed' => true, 'created_at' => now()]);
+    User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'subscribed' => false, 'created_at' => now()->subDay()]);
+
+    visit('/oriel-users')->inLightMode()
+        ->assertSee('Subscribed')
+        ->assertSee('Avatar')
+        // role renders as a badge pill carrying the role text
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4) [data-slot="badge"]', 'admin')
+        // subscribed renders the true icon on the subscribed row and the false
+        // icon on the unsubscribed one (ADR-0024 boolean IconColumn)
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) .lucide-circle-check')
+        ->assertVisible('[data-slot="table-body"] tr:nth-child(2) td:nth-child(5) .lucide-circle-x')
+        // avatar renders an image carrying the per-record alt (axe gates this)
+        ->assertAttribute('[data-slot="table-body"] tr:first-child td:nth-child(6) img', 'alt', 'Ada Admin')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('truncates a long email to the column limit with an ellipsis', function () {
+    User::factory()->create([
+        'name' => 'Longmail User',
+        'email' => 'an.extremely.long.address@really-long-domain.example.com',
+        'created_at' => now(),
+    ]);
+
+    // limit(30) truncates the displayed value in the renderer; the first 30
+    // characters plus an ellipsis show in the email cell.
+    visit('/oriel-users')->inLightMode()
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(3)', 'an.extremely.long.address@real…')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the display columns in dark mode without accessibility issues', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin', 'subscribed' => true]);
+    User::factory()->create(['name' => 'Mel Member', 'subscribed' => false]);
+
+    visit('/oriel-users')->inDarkMode()
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(6) img')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 it('cycles a sortable header between ascending and descending and updates the URL', function () {
     seedThreeUsers();
 

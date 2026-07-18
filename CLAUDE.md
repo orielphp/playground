@@ -11,6 +11,7 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 ## Standing rules (project brief)
 3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
+5. Features ship with their docs, and any change that closes or moves a Filament parity gap updates the matching row(s) in `../oriel/docs/filament-parity.md` (the parity report lives in the core repo) in the same session.
 
 ## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)
 
