@@ -29,6 +29,8 @@ CI mirrors the local green bar. A local green that fails CI is a CI bug to fix, 
 
 Cross-repo blocker: the default `GITHUB_TOKEN` is scoped to this repo alone and cannot read a different private repo. While `orielphp/oriel` and `orielphp/vue3` are private, the sibling checkouts need a PAT in `secrets.ORIEL_CHECKOUT_TOKEN` (which breaks the zero-secret goal), or those two repos must be made public. Until then the workflows are actionlint-clean but cannot pass on GitHub.
 
+Push order across the repos: `oriel` first, then `oriel-vue3`, then this playground, because CI checks out sibling `main`s at run time, so a stale sibling can red a run that was green locally. On such a red, read the sibling SHAs the run checked out before treating it as a regression, then re-run once the siblings are consistent (ADR-0023 amendment 2026-07-18).
+
 ## Linked-package quirks (the renderer is `file:../oriel-vue3`)
 - Consumers use the built `dist`, never `src`. After changing renderer source, rebuild `oriel-vue3` (`npm run build`, or `npm run dev` for watch) before the playground sees it.
 - When `oriel-vue3`'s own `package.json` dependencies change, re-run `npm install` here so the `file:` link re-resolves. A rebuild alone is not enough for dependency changes.
