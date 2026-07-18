@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielUserController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielProfilePage;
 use App\Pages\OrielUsersPage;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +29,11 @@ Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-form.store');
+
+Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
+Route::post('oriel-profile', [OrielProfileController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-profile.store');
 
 Route::get('oriel-actions', OrielActionsPage::class)->name('oriel-actions');
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');

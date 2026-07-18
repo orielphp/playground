@@ -123,3 +123,55 @@ function withoutMotion($page)
 
     return $page;
 }
+
+/**
+ * Whether an envelope node tree contains a node of the given type, walking
+ * children and every slot region. Shared by the form envelope tests.
+ *
+ * @param  array<string, mixed>  $node
+ */
+function envelopeTreeHasType(array $node, string $type): bool
+{
+    if (($node['type'] ?? null) === $type) {
+        return true;
+    }
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            if (envelopeTreeHasType($child, $type)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The first node of the given type in an envelope tree, or null.
+ *
+ * @param  array<string, mixed>  $node
+ * @return array<string, mixed>|null
+ */
+function findFirstNodeOfType(array $node, string $type): ?array
+{
+    if (($node['type'] ?? null) === $type) {
+        return $node;
+    }
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            $found = findFirstNodeOfType($child, $type);
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+    }
+
+    return null;
+}
