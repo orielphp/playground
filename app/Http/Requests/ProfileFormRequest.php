@@ -24,6 +24,7 @@ class ProfileFormRequest extends FormRequest
     {
         return [
             'birthday' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:2025-12-31'],
+            'reminder' => ['nullable', 'date_format:Y-m-d'],
             'contact_preference' => ['required', 'in:email,phone,none'],
             'interests' => ['array'],
             'interests.*' => ['string', 'in:news,offers,research'],

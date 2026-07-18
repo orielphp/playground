@@ -39,6 +39,15 @@ class OrielProfilePage extends Page
                                 ->minDate('1900-01-01')
                                 ->maxDate('2025-12-31')
                                 ->required(),
+                            // The polarity counterpart (ADR-0027 D4): native(false)
+                            // elects the vendored calendar, so the native input above
+                            // and the calendar popover here demo both render modes.
+                            // Optional, so it never gates the happy submit.
+                            DatePicker::make('reminder')
+                                ->label('Reminder date')
+                                ->placeholder('Pick a date')
+                                ->native(false)
+                                ->displayFormat('d/m/Y'),
                             Radio::make('contact_preference')
                                 ->label('Preferred contact')
                                 ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
