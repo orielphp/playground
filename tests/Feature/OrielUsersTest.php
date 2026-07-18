@@ -80,12 +80,12 @@ it('renders the users page from a live envelope with a table node', function () 
 
     expect($props['id'])->toBe('users')
         ->and($props['columns'])->toBe([
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
-            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30],
-            ['key' => 'role', 'label' => 'Role', 'badge' => true],
-            ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon'],
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'reorderable' => true],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'reorderable' => true, 'limit' => 30],
+            ['key' => 'role', 'label' => 'Role', 'toggleable' => true, 'badge' => true],
+            ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
             ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'circular' => true],
-            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
+            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true, 'reorderable' => true],
         ]);
 });
 
@@ -480,12 +480,12 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
 
 // ADR-0019 bulk actions.
 
-it('carries a plain create action, a keepOpen create-another action, a bulk deactivate, and a grouped bulk menu in the toolbar (ADR-0019 D1, ADR-0021 keepOpen demo, ADR-0015 grouped bulk)', function () {
+it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and grouped bulk toolbar actions (ADR-0019 D1, ADR-0021 keepOpen, ADR-0026 bulk form, ADR-0015 grouped bulk)', function () {
     User::factory()->create();
 
     $toolbar = usersTableProps()['toolbarActions'];
 
-    expect($toolbar)->toHaveCount(4)
+    expect($toolbar)->toHaveCount(5)
         ->and($toolbar[0]['type'])->toBe('action')
         ->and($toolbar[0]['props'])->toMatchArray(['label' => 'New user', 'action' => '/oriel-users'])
         ->and($toolbar[0]['children'])->toHaveCount(3)
@@ -507,25 +507,37 @@ it('carries a plain create action, a keepOpen create-another action, a bulk deac
         ])
         ->and($toolbar[2]['props']['confirm'])->toBeTrue()
         ->and($toolbar[2]['props']['modal']['description'])->toContain(':count')
+        // The "Change role" bulk FORM action (ADR-0026): a schema'd bulk action
+        // carrying a role select, no confirm, posting to its own route.
+        ->and($toolbar[3]['type'])->toBe('bulk-action')
+        ->and($toolbar[3]['props'])->toMatchArray([
+            'label' => 'Change role',
+            'action' => '/oriel-users/bulk-change-role',
+        ])
+        ->and($toolbar[3]['props'])->not->toHaveKey('confirm')
+        ->and($toolbar[3]['props']['modal']['description'])->toContain(':count')
+        ->and($toolbar[3]['children'])->toHaveCount(1)
+        ->and($toolbar[3]['children'][0]['type'])->toBe('select')
+        ->and($toolbar[3]['children'][0]['props']['name'])->toBe('role')
         // The grouped bulk menu (ADR-0015): an action-group of bulk actions that
         // renders as one labelled section, holding a plain entry and a confirming
         // entry directly (the bulk menu renders one level of sections).
-        ->and($toolbar[3]['type'])->toBe('action-group')
-        ->and($toolbar[3]['props']['label'])->toBe('More bulk actions')
-        ->and($toolbar[3]['children'])->toHaveCount(2)
-        ->and($toolbar[3]['children'][0]['type'])->toBe('bulk-action')
-        ->and($toolbar[3]['children'][0]['props'])->toMatchArray([
+        ->and($toolbar[4]['type'])->toBe('action-group')
+        ->and($toolbar[4]['props']['label'])->toBe('More bulk actions')
+        ->and($toolbar[4]['children'])->toHaveCount(2)
+        ->and($toolbar[4]['children'][0]['type'])->toBe('bulk-action')
+        ->and($toolbar[4]['children'][0]['props'])->toMatchArray([
             'label' => 'Deactivate now',
             'action' => '/oriel-users/bulk-deactivate',
         ])
-        ->and($toolbar[3]['children'][0]['props'])->not->toHaveKey('confirm')
-        ->and($toolbar[3]['children'][1]['type'])->toBe('bulk-action')
-        ->and($toolbar[3]['children'][1]['props'])->toMatchArray([
+        ->and($toolbar[4]['children'][0]['props'])->not->toHaveKey('confirm')
+        ->and($toolbar[4]['children'][1]['type'])->toBe('bulk-action')
+        ->and($toolbar[4]['children'][1]['props'])->toMatchArray([
             'label' => 'Deactivate permanently',
             'action' => '/oriel-users/bulk-deactivate',
             'color' => 'danger',
         ])
-        ->and($toolbar[3]['children'][1]['props']['confirm'])->toBeTrue();
+        ->and($toolbar[4]['children'][1]['props']['confirm'])->toBeTrue();
 });
 
 it('pulls the selection chrome into the table translations when a bulk action exists (ADR-0019 D6)', function () {
@@ -648,6 +660,108 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
             // 38 members minus 3 excluded = 35.
             return str_contains($notifications[0]['title'], '35 users deactivated');
         });
+});
+
+// ADR-0025 column manager: the opt-in flags ride the column definitions and the
+// manager chrome (including the reorder announcements) rides the translations bag.
+
+it('carries the column manager flags on the users table columns (ADR-0025)', function () {
+    User::factory()->create();
+
+    $columns = collect(usersTableProps()['columns'])->keyBy('key');
+
+    expect($columns['name'])->toHaveKey('reorderable', true)
+        ->and($columns['email'])->toHaveKey('reorderable', true)
+        ->and($columns['created_at'])->toHaveKey('reorderable', true)
+        ->and($columns['role'])->toHaveKey('toggleable', true)
+        ->and($columns['role'])->not->toHaveKey('reorderable')
+        ->and($columns['subscribed'])->toHaveKey('toggleable', true)
+        ->and($columns['subscribed'])->toHaveKey('toggledHiddenByDefault', true)
+        ->and($columns['avatar'])->not->toHaveKey('reorderable')
+        ->and($columns['avatar'])->not->toHaveKey('toggleable');
+});
+
+it('emits the column manager chrome, including the reorder announcements, in the translations bag (ADR-0025 D6)', function () {
+    User::factory()->create();
+
+    expect(usersTableProps()['translations'])->toHaveKeys([
+        'columnManager',
+        'columnManagerReset',
+        'toggleColumn',
+        'reorderColumn',
+        'reorderGrabbed',
+        'reorderMoved',
+        'reorderDropped',
+        'reorderCancelled',
+    ]);
+});
+
+// ADR-0026 bulk form modal: the "Change role" bulk action posts the role field
+// merged with the selection envelope (records/mode/deselected) in one body.
+
+it('changes the role of an explicit selection and toasts the count (ADR-0026 D2)', function () {
+    $users = User::factory()->count(3)->create(['role' => 'member']);
+    $ids = $users->take(2)->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-change-role'), [
+            'mode' => 'explicit',
+            'records' => $ids,
+            'role' => 'admin',
+        ])
+        ->assertRedirect(route('oriel-users'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return $notifications[0]['status'] === 'success'
+                && str_contains($notifications[0]['title'], '2 users updated to admin');
+        });
+
+    expect(User::whereKey($ids)->where('role', 'admin')->count())->toBe(2)
+        ->and(User::query()->where('role', 'member')->count())->toBe(1);
+});
+
+it('changes the role of the matching set except the deselected in all mode (ADR-0022, ADR-0026)', function () {
+    User::factory()->count(4)->create(['role' => 'member']);
+    $keep = [(string) User::query()->orderBy('id')->firstOrFail()->id];
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-change-role'), [
+            'mode' => 'all',
+            'deselected' => $keep,
+            'role' => 'admin',
+        ])
+        ->assertRedirect();
+
+    expect(User::query()->where('role', 'admin')->count())->toBe(3)
+        ->and(User::whereKey($keep)->where('role', 'member')->count())->toBe(1);
+});
+
+it('rejects an invalid role on the change-role bulk action, keeping the modal open (ADR-0026)', function () {
+    $user = User::factory()->create(['role' => 'member']);
+
+    // The redirect-back-with-errors path fires the client onError, which keeps
+    // the modal open; nothing is changed or flashed.
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-change-role'), [
+            'mode' => 'explicit',
+            'records' => [(string) $user->id],
+            'role' => 'superadmin',
+        ])
+        ->assertSessionHasErrors('role');
+
+    expect($user->fresh()->role)->toBe('member')
+        ->and(session('oriel::notifications'))->toBeNull();
+});
+
+it('rejects records travelling with mode=all on the change-role bulk action (security pin, ADR-0022 D5)', function () {
+    $user = User::factory()->create(['role' => 'member']);
+
+    test()->from(route('oriel-users'))
+        ->post(route('oriel-users.bulk-change-role'), [
+            'mode' => 'all',
+            'records' => [(string) $user->id],
+            'role' => 'admin',
+        ])
+        ->assertSessionHasErrors('records');
 });
 
 // ADR-0021 D5: OrielPage provides the 'envelope' prop name so a table's own

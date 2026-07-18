@@ -31,25 +31,32 @@ final class UsersTable
         return Table::make('users')
             ->query(User::query())
             ->columns([
-                TextColumn::make('name')->label('Name')->sortable()->searchable(),
+                // The content columns opt into reorderable (ADR-0025 D2), so each
+                // carries a header grip handle; name stays sortable too, so its
+                // header shows both the sort control and the grip.
+                TextColumn::make('name')->label('Name')->sortable()->searchable()->reorderable(),
                 // email carries a limit() so a long address truncates in the cell
                 // (ADR-0024 D4); the full value stays on the wire.
-                TextColumn::make('email')->label('Email')->searchable()->limit(30),
+                TextColumn::make('email')->label('Email')->searchable()->limit(30)->reorderable(),
                 // role is a badge whose color maps from the record (ADR-0024 D4);
-                // the color rides each cell, the badge flag rides the column.
+                // toggleable lets a user hide it from the column manager (ADR-0025).
                 TextColumn::make('role')->label('Role')
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'admin' ? 'success' : 'gray'),
-                // a boolean IconColumn (ADR-0024 D5): true renders circle-check in
-                // success, false circle-x in danger, each with an sr-only label.
-                IconColumn::make('subscribed')->label('Subscribed'),
+                    ->color(fn (string $state): string => $state === 'admin' ? 'success' : 'gray')
+                    ->toggleable(),
+                // a boolean IconColumn (ADR-0024 D5). toggledHiddenByDefault starts
+                // it hidden; the column manager reveals it (ADR-0025 D1).
+                IconColumn::make('subscribed')->label('Subscribed')->toggleable(isToggledHiddenByDefault: true),
                 // an ImageColumn (ADR-0024 D5): a circular avatar with the user's
-                // name as required alt text, sourced from a hermetic data URI.
+                // name as required alt text. Explicitly fixed() (ADR-0025 D2), so
+                // it is pinned in place and carries no grip handle.
                 ImageColumn::make('avatar')->label('Avatar')->circular()
-                    ->alt(fn (User $user): string => $user->name),
+                    ->alt(fn (User $user): string => $user->name)
+                    ->fixed(),
                 TextColumn::make('created_at')->label('Registered')
                     ->formatStateUsing(fn ($state) => $state->diffForHumans())
-                    ->sortable(),
+                    ->sortable()
+                    ->reorderable(),
             ])
             ->filters([
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
@@ -125,6 +132,24 @@ final class UsersTable
                     ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
                     ->modalSubmitActionLabel('Deactivate')
                     ->modalCancelActionLabel('Keep active'),
+                // ADR-0026 end-to-end demo: a bulk action that opens a FORM modal
+                // to collect a new role, then posts the field merged with the same
+                // selection envelope (records/mode/deselected) in one body. The
+                // core reserved-key guard keeps a field from shadowing those keys,
+                // and :count in the description interpolates against the live
+                // selection. Unlike the deactivate demo, this one saves the change
+                // so the new role shows on the table behind the closed modal.
+                BulkAction::make('Change role')
+                    ->action(route('oriel-users.bulk-change-role', absolute: false))
+                    ->modalHeading('Change role')
+                    ->modalDescription('Set the role of the :count selected users.')
+                    ->modalSubmitActionLabel('Change role')
+                    ->schema([
+                        // No default, so the form opens with no role preselected: a
+                        // deliberate choice is required, and a blank submit fails
+                        // validation and keeps the modal open (ADR-0018/0026).
+                        Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
+                    ]),
                 // ADR-0015 grouped bulk actions demo: a toolbar ActionGroup of
                 // bulk actions renders as a labelled section inside the single
                 // "Bulk actions" menu (the toolbar funnels every bulk action,

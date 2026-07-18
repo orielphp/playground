@@ -182,6 +182,58 @@ class OrielUserController extends Controller
     }
 
     /**
+     * The "Change role" bulk FORM action target (ADR-0026 D2). The submitted
+     * `role` field arrives merged with the same selection envelope the deactivate
+     * route validates, in one request body, so it validates alongside mode,
+     * records, and deselected. It applies the same never-trust-the-client
+     * resolution: explicit mode updates the validated keys, all mode re-resolves
+     * the matching set through the shared factory, subtracts the exclude list,
+     * and derives the count from that fresh resolution. Unlike the deactivate
+     * demo it persists the change, so the new role shows on the table the client
+     * reveals behind the closed modal; the selection persists across the redirect
+     * (ADR-0019 D2). An invalid role redirects back with errors, which fires the
+     * client onError and keeps the modal open (ADR-0018).
+     */
+    public function changeRoleBulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'role' => ['required', 'in:admin,member'],
+            'mode' => ['required', 'in:explicit,all'],
+            'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
+            'records.*' => ['string', 'exists:users,id'],
+            'deselected' => ['array'],
+            'deselected.*' => ['string'],
+        ]);
+
+        $role = $validated['role'];
+
+        if ($validated['mode'] === 'all') {
+            $query = UsersTable::make()->filteredQuery($request);
+
+            if ($query === null) {
+                return back();
+            }
+
+            if (($validated['deselected'] ?? []) !== []) {
+                $query->whereKeyNot($validated['deselected']);
+            }
+
+            $count = $query->count();
+            $query->update(['role' => $role]);
+        } else {
+            $count = count($validated['records']);
+            User::whereKey($validated['records'])->update(['role' => $role]);
+        }
+
+        Notification::make()
+            ->title($count.' users updated to '.$role)
+            ->success()
+            ->send();
+
+        return back();
+    }
+
+    /**
      * The count of users matching the table's current search and filters, minus
      * the exclude list (ADR-0022). Resolved fresh from the shared table factory,
      * so a non-whitelisted filter parameter on the ride-along is ignored and the

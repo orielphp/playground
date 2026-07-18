@@ -43,6 +43,13 @@ it('renders the display columns: a role badge, a boolean icon per row, and an av
     User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'subscribed' => false, 'created_at' => now()->subDay()]);
 
     visit('/oriel-users')->inLightMode()
+        // subscribed is toggledHiddenByDefault (ADR-0025); reveal it through the
+        // column manager so the boolean IconColumn renders for this ADR-0024
+        // display-column check, restoring the full declared column order. The
+        // manager stays open through the axe scan (its open state is axe-clean,
+        // covered by its own test), avoiding the closing overlay's transient.
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->click('[data-column-key="subscribed"]')
         ->assertSee('Subscribed')
         ->assertSee('Avatar')
         // role renders as a badge pill carrying the role text
@@ -76,7 +83,9 @@ it('renders the display columns in dark mode without accessibility issues', func
     User::factory()->create(['name' => 'Mel Member', 'subscribed' => false]);
 
     visit('/oriel-users')->inDarkMode()
-        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(6) img')
+        // subscribed is hidden by default (ADR-0025), so the avatar is column 5
+        // (checkbox, name, email, role, avatar).
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) img')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -804,6 +813,173 @@ it('renders the selection affordances in dark mode without accessibility issues'
     withoutMotion(visit('/oriel-users')->inDarkMode())
         ->click(SELECT_PAGE)
         ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ADR-0025 column manager.
+
+const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
+const ROLE_HEADER = '[data-oriel-col-key="role"]';
+const SUBSCRIBED_HEADER = '[data-oriel-col-key="subscribed"]';
+const REORDER_LIVE = '[data-slot="table-reorder-live"]';
+
+it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)', function () {
+    seedThreeUsers();
+
+    $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        // name is the first reorderable column initially (col 2, after the checkbox).
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
+        ->keys($nameHandle, 'Space')
+        ->assertSee('Grabbed Name. Position 1 of 3')
+        ->keys($nameHandle, 'ArrowRight')
+        ->assertSee('Moved Name to position 2 of 3')
+        ->keys($nameHandle, 'Space')
+        ->assertSee('Dropped Name at position 2 of 3')
+        // email is now the leading reorderable column, name the second.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Name')
+        ->assertNoJavaScriptErrors();
+});
+
+it('cancels a keyboard reorder with Escape, restoring the original order (ADR-0025 D5)', function () {
+    seedThreeUsers();
+
+    $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->keys($nameHandle, 'Space')
+        ->keys($nameHandle, 'ArrowRight')
+        ->keys($nameHandle, 'Escape')
+        ->assertSee('Reordering cancelled. Name returned to position 1 of 3')
+        // name is back in the leading reorderable slot.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
+        ->assertNoJavaScriptErrors();
+});
+
+it('hides a column from the manager, persists it across a reload, and resets (ADR-0025 D1/D4)', function () {
+    seedThreeUsers();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->assertVisible(ROLE_HEADER)
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->click('[data-column-key="role"]')
+        ->assertMissing(ROLE_HEADER)
+        // reload: the localStorage preference rehydrates, so role stays hidden.
+        ->refresh()
+        ->assertMissing(ROLE_HEADER)
+        // reset restores the declared defaults.
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->click('[data-slot="table-column-manager-reset"]')
+        ->assertVisible(ROLE_HEADER)
+        ->assertNoJavaScriptErrors();
+});
+
+it('reveals a hidden-by-default column through the manager (ADR-0025 D1)', function () {
+    seedThreeUsers();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        // subscribed is toggledHiddenByDefault, so it starts absent.
+        ->assertMissing(SUBSCRIBED_HEADER)
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->click('[data-column-key="subscribed"]')
+        ->assertVisible(SUBSCRIBED_HEADER)
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes accessibility with the column manager open, in light and dark modes (ADR-0009/0025)', function () {
+    seedThreeUsers();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->assertVisible('[data-slot="table-column-manager"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click(COLUMN_MANAGER_TRIGGER)
+        ->assertVisible('[data-slot="table-column-manager"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('reorders a column by real pointer drag', function () {
+    seedThreeUsers();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->drag('[data-oriel-col-key="name"] [data-oriel-reorder-handle]', '[data-oriel-col-key="created_at"]')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
+        ->assertNoJavaScriptErrors();
+})->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
+
+// ADR-0026 bulk form modals.
+
+const CHANGE_ROLE_SUBMIT = '[data-slot="dialog-content"] button[type="submit"]';
+
+it('opens the Change role form modal, keeps it open on a blank submit, then changes the role and toasts the count (ADR-0026)', function () {
+    User::factory()->count(3)->create(['role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '3 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // :count interpolates against the live selection (ADR-0026 D1).
+        ->assertSee('Set the role of the 3 selected users')
+        // a blank submit fails validation and keeps the modal open (ADR-0018).
+        ->click(CHANGE_ROLE_SUBMIT)
+        ->assertVisible('[data-slot="dialog-content"]')
+        // choosing a role and submitting closes the modal and toasts the count.
+        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
+        ->click('Admin')
+        ->click(CHANGE_ROLE_SUBMIT)
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('3 users updated to admin')
+        // the rows behind the closed modal now show the new role.
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4)', 'admin')
+        ->assertNoJavaScriptErrors();
+});
+
+it('changes the role of the full matching set in all mode and toasts the server count (ADR-0022/0026)', function () {
+    seedFiftyUsersForBulk();
+
+    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('Set the role of the 38 selected users')
+        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
+        ->click('Admin')
+        ->click(CHANGE_ROLE_SUBMIT)
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        // the server re-resolved 38 from the ride-along filter, not the page total.
+        ->assertSee('38 users updated to admin')
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes accessibility with the Change role form modal open, in light and dark modes (ADR-0009/0026)', function () {
+    User::factory()->count(3)->create(['role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
