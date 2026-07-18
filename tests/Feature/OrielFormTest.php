@@ -2,49 +2,7 @@
 
 use Inertia\Testing\AssertableInertia;
 
-function envelopeTreeHasType(array $node, string $type): bool
-{
-    if (($node['type'] ?? null) === $type) {
-        return true;
-    }
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            if (envelopeTreeHasType($child, $type)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
-/**
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function findFirstNodeOfType(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = findFirstNodeOfType($child, $type);
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
+// envelopeTreeHasType() and findFirstNodeOfType() are shared helpers in Pest.php.
 
 it('renders the contact form envelope', function () {
     $this->get(route('oriel-form'))

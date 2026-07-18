@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Pages;
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Card;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Heading;
+
+class OrielProfilePage extends Page
+{
+    protected static ?string $title = 'Oriel Profile';
+
+    /**
+     * A second Oriel form page (ADR-0027 D10) exercising all five new fields
+     * with realistic semantics, proving Page reuse alongside the contact form.
+     *
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Card::make()
+                ->header([
+                    Heading::make('Your profile')->level(1),
+                ])
+                ->schema([
+                    Form::make(route('oriel-profile.store', absolute: false))
+                        ->submitLabel('Save profile')
+                        ->schema([
+                            DatePicker::make('birthday')
+                                ->label('Birthday')
+                                ->minDate('1900-01-01')
+                                ->maxDate('2025-12-31')
+                                ->required(),
+                            Radio::make('contact_preference')
+                                ->label('Preferred contact')
+                                ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
+                                ->descriptions([
+                                    'none' => 'We will keep your profile but never reach out.',
+                                ])
+                                ->default('email')
+                                ->inline(),
+                            CheckboxList::make('interests')
+                                ->label('Interests')
+                                ->options(['news' => 'Product news', 'offers' => 'Offers', 'research' => 'Research invites'])
+                                ->columns(2),
+                            TagsInput::make('skills')
+                                ->label('Skills')
+                                ->placeholder('Add a skill and press Enter')
+                                ->suggestions(['PHP', 'Vue', 'Laravel', 'TypeScript'])
+                                // A live compound field (ADR-0027 D2): Precognition
+                                // validates the whole skills array on each change.
+                                ->live(),
+                            KeyValue::make('metadata')
+                                ->label('Metadata')
+                                ->keyLabel('Property')
+                                ->valueLabel('Detail')
+                                ->reorderable(),
+                        ]),
+                ]),
+        ];
+    }
+}
