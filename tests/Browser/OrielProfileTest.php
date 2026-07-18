@@ -59,6 +59,43 @@ it('adds and removes a key-value row', function () {
         ->assertNoJavaScriptErrors();
 });
 
+it('scopes a duplicate key to the offending row and leaves the field otherwise normal (ADR-0027 D8)', function () {
+    $page = visit('/oriel-profile');
+
+    // Two metadata rows; the second repeats the first key, so it is the duplicate.
+    $page->click('Add row')->click('Add row');
+
+    // Both key inputs share the aria-label, so fill through native input events
+    // (a direct fill would trip Playwright strict mode on the duplicate match).
+    $page->script(<<<'JS'
+        (function () {
+            document.querySelectorAll('[aria-label="Property"]').forEach(function (input) {
+                input.value = 'role';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        })()
+    JS);
+
+    // Exactly one key input, the offending second row, carries the invalid
+    // treatment; the first row's key input stays normal.
+    $page->assertScript("document.querySelectorAll('[aria-label=\"Property\"][aria-invalid=\"true\"]').length", 1)
+        // The duplicate message is inline on the offending row: the invalid key
+        // input is described by an element carrying the duplicate text.
+        ->assertScript(<<<'JS'
+            (function () {
+                var input = document.querySelector('[aria-label="Property"][aria-invalid="true"]');
+                if (!input) return 'no-invalid-input';
+                var describedby = input.getAttribute('aria-describedby');
+                var message = describedby && document.getElementById(describedby.trim().split(/\s+/).pop());
+                return message ? message.textContent.trim() : 'none';
+            })()
+        JS, 'Keys must be unique.')
+        // The field group as a whole stays normal: a client-known duplicate is a
+        // per-row condition, not a whole-field invalid state.
+        ->assertScript("document.querySelector('[aria-label=\"Property\"]').closest('[role=\"group\"]').hasAttribute('aria-invalid')", false)
+        ->assertNoJavaScriptErrors();
+});
+
 it('selects a contact preference by clicking its option', function () {
     $page = visit('/oriel-profile');
 
