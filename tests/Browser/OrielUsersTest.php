@@ -859,6 +859,49 @@ it('cancels a keyboard reorder with Escape, restoring the original order (ADR-00
         ->assertNoJavaScriptErrors();
 });
 
+it('keeps focus on the grabbed grip while arrowing across a fixed column, and restores it on Escape (ADR-0025 D5)', function () {
+    seedThreeUsers();
+
+    $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
+
+    // Reads the column key of the currently focused reorder handle, or a marker
+    // when focus has left a handle entirely. The grabbed grip must keep focus
+    // after every arrow press, or a keyboard user is stranded mid-reorder.
+    $focusedHandleColumn = <<<'JS'
+        (function () {
+            var active = document.activeElement;
+            if (!active) return 'none';
+            if (!active.closest('[data-oriel-reorder-handle]')) return 'not-a-handle';
+            var col = active.closest('[data-oriel-col-key]');
+            return col ? col.getAttribute('data-oriel-col-key') : 'no-column';
+        })()
+    JS;
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        // Grab name (the leading reorderable), then step it right twice: the first
+        // step swaps it with email; the second carries it past the fixed role and
+        // avatar columns into created_at's slot (the hop-over, ADR-0025 D2).
+        ->keys($nameHandle, 'Space')
+        ->assertScript($focusedHandleColumn, 'name')
+        ->keys($nameHandle, 'ArrowRight')
+        ->assertScript($focusedHandleColumn, 'name')
+        ->keys($nameHandle, 'ArrowRight')
+        // Focus must still ride the grabbed grip after crossing the fixed columns.
+        ->assertScript($focusedHandleColumn, 'name')
+        // Order landed: email leads, created_at took the second reorderable slot,
+        // name is last, announced on the reorderable-slot basis (position 3 of 3).
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Registered')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(6)', 'Name')
+        ->assertSee('Moved Name to position 3 of 3')
+        // Escape restores the declared order and returns focus to name's grip.
+        ->keys($nameHandle, 'Escape')
+        ->assertScript($focusedHandleColumn, 'name')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
+        ->assertSee('Reordering cancelled. Name returned to position 1 of 3')
+        ->assertNoJavaScriptErrors();
+});
+
 it('hides a column from the manager, persists it across a reload, and resets (ADR-0025 D1/D4)', function () {
     seedThreeUsers();
 
