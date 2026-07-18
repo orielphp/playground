@@ -60,6 +60,13 @@ export default defineConfigWithVueTs(
                 'error',
                 {
                     groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
+                    // Wayfinder generates @/actions and @/routes at build time and they are
+                    // gitignored, so a lint run without a prior build (e.g. CI's linter job)
+                    // cannot resolve them and would mis-group them as external. Pin every @/**
+                    // alias to the internal group by pattern so import/order stays deterministic
+                    // whether or not the generated modules exist on disk.
+                    pathGroups: [{ pattern: '@/**', group: 'internal' }],
+                    pathGroupsExcludedImportTypes: [],
                     alphabetize: { order: 'asc', caseInsensitive: true },
                 },
             ],
