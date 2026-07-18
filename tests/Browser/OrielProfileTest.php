@@ -46,6 +46,23 @@ it('adds a tag with Enter and removes it with its delete button', function () {
         ->assertNoJavaScriptErrors();
 });
 
+it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping focus (ADR-0027 D7)', function () {
+    $page = visit('/oriel-profile');
+
+    $skills = '[placeholder="Add a skill and press Enter"]';
+
+    // Focus the input so the suggestion list appears, then click a suggestion.
+    $page->click($skills)
+        ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
+        ->click('[data-oriel-tag-suggestion="PHP"]')
+        // A removable pill exists immediately, added verbatim with no separator.
+        ->assertVisible('[aria-label="Remove PHP"]')
+        // Focus stays in the input and the input is clear (no comma was typed).
+        ->assertScript("document.activeElement === document.querySelector('{$skills}')", true)
+        ->assertScript("document.querySelector('{$skills}').value", '')
+        ->assertNoJavaScriptErrors();
+});
+
 it('adds and removes a key-value row', function () {
     $page = visit('/oriel-profile');
 
