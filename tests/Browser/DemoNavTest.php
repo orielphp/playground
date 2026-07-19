@@ -21,6 +21,14 @@ it('marks the current page in the nav with an active state', function () {
         ->assertNoJavaScriptErrors();
 });
 
+it('navigates to the Profile page and marks it active', function () {
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->click(NAV.' >> text=Profile')
+        ->assertPathIs('/oriel-profile')
+        ->assertAttribute(NAV.' >> text=Profile', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
+});
+
 it('toggles the appearance for the whole layout from the nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
