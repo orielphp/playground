@@ -79,13 +79,14 @@ it('renders the users page from a live envelope with a table node', function () 
     $props = usersTableProps();
 
     expect($props['id'])->toBe('users')
+        ->and($props)->toHaveKey('reorderableColumns', true)
         ->and($props['columns'])->toBe([
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'reorderable' => true],
-            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'reorderable' => true, 'limit' => 30],
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30],
             ['key' => 'role', 'label' => 'Role', 'toggleable' => true, 'badge' => true],
             ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
-            ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'circular' => true],
-            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true, 'reorderable' => true],
+            ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'fixed' => true, 'circular' => true],
+            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
         ]);
 });
 
@@ -668,16 +669,21 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
 it('carries the column manager flags on the users table columns (ADR-0025)', function () {
     User::factory()->create();
 
-    $columns = collect(usersTableProps()['columns'])->keyBy('key');
+    $props = usersTableProps();
+    $columns = collect($props['columns'])->keyBy('key');
 
-    expect($columns['name'])->toHaveKey('reorderable', true)
-        ->and($columns['email'])->toHaveKey('reorderable', true)
-        ->and($columns['created_at'])->toHaveKey('reorderable', true)
+    // The table opts into reordering at the table level; every column is
+    // reorderable (carries no fixed flag) except avatar, which is fixed().
+    expect($props)->toHaveKey('reorderableColumns', true)
+        ->and($columns['name'])->not->toHaveKey('fixed')
+        ->and($columns['email'])->not->toHaveKey('fixed')
+        ->and($columns['created_at'])->not->toHaveKey('fixed')
         ->and($columns['role'])->toHaveKey('toggleable', true)
-        ->and($columns['role'])->not->toHaveKey('reorderable')
+        ->and($columns['role'])->not->toHaveKey('fixed')
         ->and($columns['subscribed'])->toHaveKey('toggleable', true)
         ->and($columns['subscribed'])->toHaveKey('toggledHiddenByDefault', true)
-        ->and($columns['avatar'])->not->toHaveKey('reorderable')
+        ->and($columns['subscribed'])->not->toHaveKey('fixed')
+        ->and($columns['avatar'])->toHaveKey('fixed', true)
         ->and($columns['avatar'])->not->toHaveKey('toggleable');
 });
 

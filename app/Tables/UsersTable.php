@@ -30,14 +30,16 @@ final class UsersTable
         // A2), so it opens instantly on its schema defaults and fires no fetch.
         return Table::make('users')
             ->query(User::query())
+            // The table opts into column reordering (ADR-0025 table-level
+            // amendment), so every column carries a header grip except the ones
+            // pinned with fixed(); name stays sortable too, so its header shows
+            // both the sort control and the grip.
+            ->reorderableColumns()
             ->columns([
-                // The content columns opt into reorderable (ADR-0025 D2), so each
-                // carries a header grip handle; name stays sortable too, so its
-                // header shows both the sort control and the grip.
-                TextColumn::make('name')->label('Name')->sortable()->searchable()->reorderable(),
+                TextColumn::make('name')->label('Name')->sortable()->searchable(),
                 // email carries a limit() so a long address truncates in the cell
                 // (ADR-0024 D4); the full value stays on the wire.
-                TextColumn::make('email')->label('Email')->searchable()->limit(30)->reorderable(),
+                TextColumn::make('email')->label('Email')->searchable()->limit(30),
                 // role is a badge whose color maps from the record (ADR-0024 D4);
                 // toggleable lets a user hide it from the column manager (ADR-0025).
                 TextColumn::make('role')->label('Role')
@@ -48,15 +50,15 @@ final class UsersTable
                 // it hidden; the column manager reveals it (ADR-0025 D1).
                 IconColumn::make('subscribed')->label('Subscribed')->toggleable(isToggledHiddenByDefault: true),
                 // an ImageColumn (ADR-0024 D5): a circular avatar with the user's
-                // name as required alt text. Explicitly fixed() (ADR-0025 D2), so
-                // it is pinned in place and carries no grip handle.
+                // name as required alt text. fixed() (ADR-0025 table-level
+                // amendment) pins it to the logical start edge, so it renders
+                // first and carries no grip handle.
                 ImageColumn::make('avatar')->label('Avatar')->circular()
                     ->alt(fn (User $user): string => $user->name)
                     ->fixed(),
                 TextColumn::make('created_at')->label('Registered')
                     ->formatStateUsing(fn ($state) => $state->diffForHumans())
-                    ->sortable()
-                    ->reorderable(),
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
