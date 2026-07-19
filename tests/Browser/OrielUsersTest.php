@@ -283,14 +283,16 @@ it('renders relative registration dates from formatStateUsing', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('renders a navigable row in dark mode without accessibility issues', function () {
+it('anchors the row link on the Name cell, not the pinned avatar, and passes axe in dark mode', function () {
     seedThreeUsers();
 
     visit('/oriel-users')->inDarkMode()
-        // The row link wraps the first visible column, which is now the pinned
-        // avatar cell (column 2) since avatar is fixed() (ADR-0025 table-level
-        // amendment); a click anywhere in the row still navigates.
-        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(2) a')
+        // The row's real <a> link rides the first visible TEXT column (Name, the
+        // third cell), not the pinned avatar image at cell two: a text link is
+        // announced and reached far better by assistive tech (ADR-0017 D5
+        // amendment 2026-07-19). A click anywhere in the row still navigates.
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(3) a')
+        ->assertNotPresent('[data-slot="table-body"] tr:first-child td:nth-child(2) a')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
