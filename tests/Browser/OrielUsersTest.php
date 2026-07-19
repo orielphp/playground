@@ -830,17 +830,21 @@ it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)',
     $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
 
     withoutMotion(visit('/oriel-users')->inLightMode())
-        // name is the first reorderable column initially (col 2, after the checkbox).
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
-        ->keys($nameHandle, 'Space')
-        ->assertSee('Grabbed Name. Position 1 of 3')
-        ->keys($nameHandle, 'ArrowRight')
-        ->assertSee('Moved Name to position 2 of 3')
-        ->keys($nameHandle, 'Space')
-        ->assertSee('Dropped Name at position 2 of 3')
-        // email is now the leading reorderable column, name the second.
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
+        // avatar is fixed(), so it pins to the start edge (col 2, after the
+        // checkbox); name leads the contiguous reorderable run at col 3. The run
+        // is the four visible non-fixed columns: name, email, role, Registered.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Avatar')
         ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Name')
+        ->keys($nameHandle, 'Space')
+        ->assertSee('Grabbed Name. Position 1 of 4')
+        ->keys($nameHandle, 'ArrowRight')
+        ->assertSee('Moved Name to position 2 of 4')
+        ->keys($nameHandle, 'Space')
+        ->assertSee('Dropped Name at position 2 of 4')
+        // email now leads the run, name follows; avatar still pinned at col 2.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Avatar')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(4)', 'Name')
         ->assertNoJavaScriptErrors();
 });
 
@@ -853,13 +857,13 @@ it('cancels a keyboard reorder with Escape, restoring the original order (ADR-00
         ->keys($nameHandle, 'Space')
         ->keys($nameHandle, 'ArrowRight')
         ->keys($nameHandle, 'Escape')
-        ->assertSee('Reordering cancelled. Name returned to position 1 of 3')
-        // name is back in the leading reorderable slot.
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
+        ->assertSee('Reordering cancelled. Name returned to position 1 of 4')
+        // name is back leading the run, at col 3 behind the pinned avatar.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Name')
         ->assertNoJavaScriptErrors();
 });
 
-it('keeps focus on the grabbed grip while arrowing across a fixed column, and restores it on Escape (ADR-0025 D5)', function () {
+it('moves a column into a position the old per-column model forbade, keeping focus on the grip (ADR-0025 table-level amendment)', function () {
     seedThreeUsers();
 
     $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
@@ -878,27 +882,30 @@ it('keeps focus on the grabbed grip while arrowing across a fixed column, and re
     JS;
 
     withoutMotion(visit('/oriel-users')->inLightMode())
-        // Grab name (the leading reorderable), then step it right twice: the first
-        // step swaps it with email; the second carries it past the fixed role and
-        // avatar columns into created_at's slot (the hop-over, ADR-0025 D2).
+        // Grab name and step it right twice through the contiguous run. role is
+        // reorderable now (table-level model), so name lands BETWEEN role and
+        // Registered: a slot the old per-column model forbade, where role was a
+        // fixed anchor name could only hop over. The run total is 4, not 3.
         ->keys($nameHandle, 'Space')
         ->assertScript($focusedHandleColumn, 'name')
         ->keys($nameHandle, 'ArrowRight')
         ->assertScript($focusedHandleColumn, 'name')
         ->keys($nameHandle, 'ArrowRight')
-        // Focus must still ride the grabbed grip after crossing the fixed columns.
+        // Focus must still ride the grabbed grip after the contiguous move.
         ->assertScript($focusedHandleColumn, 'name')
-        // Order landed: email leads, created_at took the second reorderable slot,
-        // name is last, announced on the reorderable-slot basis (position 3 of 3).
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Registered')
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(6)', 'Name')
-        ->assertSee('Moved Name to position 3 of 3')
+        // Landed order: avatar pinned (col 2), then Email, Role, Name, Registered.
+        // name sits immediately after role, which shifted left as it was displaced.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Avatar')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(4)', 'Role')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(5)', 'Name')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(6)', 'Registered')
+        ->assertSee('Moved Name to position 3 of 4')
         // Escape restores the declared order and returns focus to name's grip.
         ->keys($nameHandle, 'Escape')
         ->assertScript($focusedHandleColumn, 'name')
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Name')
-        ->assertSee('Reordering cancelled. Name returned to position 1 of 3')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Name')
+        ->assertSee('Reordering cancelled. Name returned to position 1 of 4')
         ->assertNoJavaScriptErrors();
 });
 
@@ -952,8 +959,10 @@ it('reorders a column by real pointer drag', function () {
     seedThreeUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
+        // Drag name to created_at's slot in the contiguous run; avatar stays
+        // pinned at col 2, so email leads the run at col 3 afterwards.
         ->drag('[data-oriel-col-key="name"] [data-oriel-reorder-handle]', '[data-oriel-col-key="created_at"]')
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Email')
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
         ->assertNoJavaScriptErrors();
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
 
