@@ -13,6 +13,7 @@ const NAV = [
     { href: '/oriel-form', label: 'Form' },
     { href: '/oriel-actions', label: 'Actions' },
     { href: '/oriel-users', label: 'Users' },
+    { href: '/oriel-profile', label: 'Profile' },
 ];
 
 const page = usePage();
