@@ -67,7 +67,13 @@ class OrielProfilePage extends Page
                             TagsInput::make('skills')
                                 ->label('Skills')
                                 ->placeholder('Add a skill and press Enter')
-                                ->suggestions(['PHP', 'Vue', 'Laravel', 'TypeScript'])
+                                // Enough candidates to overflow the listbox, so the
+                                // browser suite can prove it scrolls past ~8 rather
+                                // than growing the form (ADR-0027 listbox amendment).
+                                ->suggestions([
+                                    'PHP', 'Vue', 'Laravel', 'TypeScript', 'JavaScript', 'Python', 'Go',
+                                    'Rust', 'Ruby', 'Java', 'Kotlin', 'Swift', 'React', 'Tailwind CSS',
+                                ])
                                 // A live compound field (ADR-0027 D2): Precognition
                                 // validates the whole skills array on each change.
                                 ->live(),

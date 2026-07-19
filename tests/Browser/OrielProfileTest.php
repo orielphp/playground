@@ -63,6 +63,69 @@ it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping 
         ->assertNoJavaScriptErrors();
 });
 
+it('commits an arbitrary typed skill that is not among the suggestions (free text preserved)', function () {
+    $skills = '[placeholder="Add a skill and press Enter"]';
+
+    // A plain Enter commits the literal typed text, even though the list is open,
+    // so a value outside the suggestion set is never lost (ADR-0027 listbox amendment).
+    visit('/oriel-profile')
+        ->fill($skills, 'Elixir')
+        ->keys($skills, ['Enter'])
+        ->assertVisible('[aria-label="Remove Elixir"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('commits the highlighted suggestion when Enter follows arrow-key roving', function () {
+    $skills = '[placeholder="Add a skill and press Enter"]';
+
+    // Roving into the list with ArrowDown then pressing Enter takes the highlighted
+    // suggestion rather than free text (the other half of the conditional-Enter glue).
+    visit('/oriel-profile')
+        ->click($skills)
+        ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
+        ->keys($skills, ['ArrowDown'])
+        ->keys($skills, ['Enter'])
+        ->assertVisible('[aria-label="Remove Vue"]')
+        ->assertNoJavaScriptErrors();
+})->skip('reka-ui combobox: arrow-key roving does not route through the Pest browser plugin\'s element-scoped key presses in this version, the same limitation recorded for the radio group and select typeahead. The keyboard-commit path is covered by the renderer unit test (form-field-wave.test.ts "commits the highlighted suggestion when Enter follows arrow-key roving") and verified live in the agent-browser visual review. Descoped per the session descope policy.');
+
+it('scrolls the suggestions listbox past its height cap rather than growing the form', function () {
+    $skills = '[placeholder="Add a skill and press Enter"]';
+
+    // Fourteen suggestions overflow the height-capped listbox, so its scrollable
+    // viewport content is taller than its visible box instead of stretching the page.
+    withoutMotion(visit('/oriel-profile'))
+        ->click($skills)
+        ->assertVisible('[data-oriel-tag-listbox]')
+        ->assertScript(<<<'JS'
+            (function () {
+                var box = document.querySelector('[data-oriel-tag-listbox]');
+                if (!box) return 'no-listbox';
+                var viewport = box.querySelector('[data-reka-combobox-viewport]') || box;
+                return viewport.scrollHeight > viewport.clientHeight + 1;
+            })()
+        JS, true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes axe with the suggestions listbox open and settled, in light and dark', function () {
+    $skills = '[placeholder="Add a skill and press Enter"]';
+
+    // withoutMotion so the listbox opens instantly at full opacity: axe scans the
+    // settled, open listbox, not the fade-in transient (ADR-0009 open-state rule).
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->click($skills)
+        ->assertVisible('[data-oriel-tag-listbox]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-profile')->inDarkMode())
+        ->click($skills)
+        ->assertVisible('[data-oriel-tag-listbox]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 it('adds and removes a key-value row', function () {
     $page = visit('/oriel-profile');
 
