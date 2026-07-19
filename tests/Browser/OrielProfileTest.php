@@ -239,3 +239,42 @@ it('keeps the selected calendar day legible on hover and passes axe with the cal
         ->assertScript($selectedDayFill, 'primary')
         ->assertNoJavaScriptErrors();
 });
+
+it('reaches a far-past date through the month and year dropdowns in three interactions (ADR-0027 date amendment)', function () {
+    // The reminder field uses captionLayout('month-and-year'), so the caption
+    // carries month and year <select> dropdowns. A 1990 date is three interactions
+    // away: open the calendar, pick the year, pick a day, instead of hundreds of
+    // prev-month presses. The year <select> is the one holding a 1990 option.
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        // 1: open the calendar.
+        ->click('[data-slot="popover-trigger"]')
+        ->assertVisible('[data-slot="calendar"]')
+        // 2: jump to 1990 through the year dropdown (the second caption select;
+        // the month select is first).
+        ->select('[data-slot="calendar"] [data-slot="native-select"] >> nth=1', '1990')
+        // 3: pick a day (15 is always in-month, never an adjacent-month spill).
+        ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("15")')
+        // the form received a 1990 Y-m-d, shown formatted on the trigger.
+        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"]').textContent.includes('1990')", true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('scopes color-scheme onto the native date input so its picker follows the theme (ADR-0027 date amendment)', function () {
+    // The native birthday input carries scheme-light dark:scheme-dark, so the OS
+    // date picker chrome renders dark in dark mode with zero host CSS. Reads the
+    // computed color-scheme rather than the class, proving the utility resolved.
+    $inputScheme = <<<'JS'
+        (function () {
+            var input = document.querySelector('input[type="date"]');
+            return input ? getComputedStyle(input).colorScheme : 'no-input';
+        })()
+    JS;
+
+    withoutMotion(visit('/oriel-profile')->inDarkMode())
+        ->assertScript($inputScheme, 'dark')
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->assertScript($inputScheme, 'light')
+        ->assertNoJavaScriptErrors();
+});

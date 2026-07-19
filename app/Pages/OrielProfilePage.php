@@ -47,6 +47,10 @@ class OrielProfilePage extends Page
                                 ->label('Reminder date')
                                 ->placeholder('Pick a date')
                                 ->native(false)
+                                // Month and year dropdowns in the caption (ADR-0027
+                                // date amendment), so a far-off date is a couple of
+                                // clicks away rather than many prev/next presses.
+                                ->captionLayout('month-and-year')
                                 ->displayFormat('d/m/Y'),
                             Radio::make('contact_preference')
                                 ->label('Preferred contact')
