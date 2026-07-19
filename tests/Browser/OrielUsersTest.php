@@ -11,9 +11,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 // dataset per scenario. The first body cell selector pins row order.
 uses(RefreshDatabase::class);
 
-// The selection checkbox column (ADR-0019) is the first cell, so the name is the
-// second; row navigation and the name assertions target it.
-const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(2)';
+// The selection checkbox column (ADR-0019) is the first cell and avatar is fixed()
+// so it pins to the second (ADR-0025 table-level amendment); the name is the third.
+// Row navigation and the name assertions target it.
+const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(3)';
 
 function seedThreeUsers(): void
 {
@@ -35,8 +36,9 @@ it('renders the users table with headers and the default descending order', func
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0024 column display breadth. The cell columns are (with the leading
-// selection checkbox) name=2, email=3, role=4, subscribed=5, avatar=6.
+// ADR-0024 column display breadth. With the leading selection checkbox and avatar
+// pinned to the start (fixed(), ADR-0025 table-level amendment), and subscribed
+// revealed, the cell columns are avatar=2, name=3, email=4, role=5, subscribed=6.
 
 it('renders the display columns: a role badge, a boolean icon per row, and an avatar with alt', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin', 'email' => 'ada@example.com', 'subscribed' => true, 'created_at' => now()]);
@@ -53,13 +55,13 @@ it('renders the display columns: a role badge, a boolean icon per row, and an av
         ->assertSee('Subscribed')
         ->assertSee('Avatar')
         // role renders as a badge pill carrying the role text
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4) [data-slot="badge"]', 'admin')
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(5) [data-slot="badge"]', 'admin')
         // subscribed renders the true icon on the subscribed row and the false
         // icon on the unsubscribed one (ADR-0024 boolean IconColumn)
-        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) .lucide-circle-check')
-        ->assertVisible('[data-slot="table-body"] tr:nth-child(2) td:nth-child(5) .lucide-circle-x')
-        // avatar renders an image carrying the per-record alt (axe gates this)
-        ->assertAttribute('[data-slot="table-body"] tr:first-child td:nth-child(6) img', 'alt', 'Ada Admin')
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(6) .lucide-circle-check')
+        ->assertVisible('[data-slot="table-body"] tr:nth-child(2) td:nth-child(6) .lucide-circle-x')
+        // avatar is pinned to the start (fixed()), so its image cell is column 2
+        ->assertAttribute('[data-slot="table-body"] tr:first-child td:nth-child(2) img', 'alt', 'Ada Admin')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -74,7 +76,7 @@ it('truncates a long email to the column limit with an ellipsis', function () {
     // limit(30) truncates the displayed value in the renderer; the first 30
     // characters plus an ellipsis show in the email cell.
     visit('/oriel-users')->inLightMode()
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(3)', 'an.extremely.long.address@real…')
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4)', 'an.extremely.long.address@real…')
         ->assertNoJavaScriptErrors();
 });
 
@@ -83,9 +85,9 @@ it('renders the display columns in dark mode without accessibility issues', func
     User::factory()->create(['name' => 'Mel Member', 'subscribed' => false]);
 
     visit('/oriel-users')->inDarkMode()
-        // subscribed is hidden by default (ADR-0025), so the avatar is column 5
-        // (checkbox, name, email, role, avatar).
-        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) img')
+        // avatar is fixed(), so it pins to column 2 (checkbox, avatar, name, email,
+        // role), with subscribed hidden by default (ADR-0025 table-level amendment).
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(2) img')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -285,7 +287,10 @@ it('renders a navigable row in dark mode without accessibility issues', function
     seedThreeUsers();
 
     visit('/oriel-users')->inDarkMode()
-        ->assertVisible(FIRST_NAME_CELL.' a')
+        // The row link wraps the first visible column, which is now the pinned
+        // avatar cell (column 2) since avatar is fixed() (ADR-0025 table-level
+        // amendment); a click anywhere in the row still navigates.
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(2) a')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -991,8 +996,9 @@ it('opens the Change role form modal, keeps it open on a blank submit, then chan
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('3 users updated to admin')
-        // the rows behind the closed modal now show the new role.
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4)', 'admin')
+        // the rows behind the closed modal now show the new role (role is column 5:
+        // checkbox, avatar, name, email, role).
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(5)', 'admin')
         ->assertNoJavaScriptErrors();
 });
 
