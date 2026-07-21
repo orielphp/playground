@@ -9,6 +9,7 @@ use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielProfilePage;
 use App\Pages\OrielUsersPage;
+use App\Resources\ProjectResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,10 @@ Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('or
 Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
 Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deactivate'])->name('oriel-users.deactivate');
+
+// ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
+// from one call, pathed under /oriel-projects to match the demo prefix style.
+ProjectResource::routes('oriel-projects');
 
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])
