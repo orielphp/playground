@@ -1,0 +1,27 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Project;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * @extends Factory<Project>
+ */
+class ProjectFactory extends Factory
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'name' => Str::ucfirst(implode(' ', (array) $this->faker->unique()->words(3))),
+            'status' => $this->faker->randomElement(['planned', 'active', 'done']),
+            'due_date' => $this->faker->dateTimeBetween('now', '+6 months')->format('Y-m-d'),
+            'description' => $this->faker->sentence(12),
+            'tags' => $this->faker->randomElements(['sdui', 'laravel', 'vue', 'wire', 'demo', 'internal'], $this->faker->numberBetween(0, 3)),
+        ];
+    }
+}
