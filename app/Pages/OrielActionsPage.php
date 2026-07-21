@@ -6,8 +6,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 class OrielActionsPage extends Page
@@ -20,10 +19,7 @@ class OrielActionsPage extends Page
     protected function content(): array
     {
         return [
-            Card::make()
-                ->header([
-                    Heading::make('Actions')->level(1),
-                ])
+            Section::make('Actions')
                 ->schema([
                     Text::make('Trigger a server action. Each button posts to a route that flashes a notification and redirects back.'),
                     Action::make('Send test notification')

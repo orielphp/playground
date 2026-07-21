@@ -24,6 +24,36 @@ it('renders the profile form envelope with all five new fields', function () {
         );
 });
 
+it('lays the profile out with grid, section, and fieldset nodes carrying spans (ADR-0028)', function () {
+    $this->get(route('oriel-profile'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $tree = json_decode(json_encode($schema), associative: true);
+
+                expect(envelopeTreeHasType($tree, 'grid'))->toBeTrue()
+                    ->and(envelopeTreeHasType($tree, 'section'))->toBeTrue()
+                    ->and(envelopeTreeHasType($tree, 'fieldset'))->toBeTrue();
+
+                // Grid::make() sits at its wire default (2, lg-up), so the
+                // columns prop minimises off the wire entirely.
+                $grid = findFirstNodeOfType($tree, 'grid');
+                expect($grid['props'] ?? [])->not->toHaveKey('columns');
+
+                // columnSpanFull() serializes as the one object form with no
+                // bare equivalent.
+                $fieldset = findFirstNodeOfType($tree, 'fieldset');
+                expect($fieldset['props']['label'])->toBe('Expertise')
+                    ->and($fieldset['props']['columnSpan'])->toBe(['default' => 'full']);
+
+                $tags = findFirstNodeOfType($tree, 'tags-input');
+                expect($tags['props']['columnSpan'])->toBe(['default' => 'full']);
+
+                return true;
+            }),
+        );
+});
+
 it('round-trips the compound defaults on the wire', function () {
     $this->get(route('oriel-profile'))
         ->assertOk()

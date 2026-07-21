@@ -4,13 +4,12 @@ namespace App\Pages;
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
-use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 
 class OrielFormPage extends Page
 {
@@ -22,10 +21,7 @@ class OrielFormPage extends Page
     protected function content(): array
     {
         return [
-            Card::make()
-                ->header([
-                    Heading::make('Contact us')->level(1),
-                ])
+            Section::make('Contact us')
                 ->schema([
                     Form::make(route('oriel-form.store', absolute: false))
                         ->submitLabel('Send message')
