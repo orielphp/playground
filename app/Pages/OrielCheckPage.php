@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\File;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Badge;
-use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 class OrielCheckPage extends Page
@@ -24,10 +23,7 @@ class OrielCheckPage extends Page
         $rendererVersion = $this->rendererVersion();
 
         return [
-            Card::make()
-                ->header([
-                    Heading::make('Oriel link check')->level(1),
-                ])
+            Section::make('Oriel link check')
                 ->schema([
                     Text::make("Core (oriel/oriel): {$coreVersion}")->color('gray')->key('core-version'),
                     Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->color('gray')->key('renderer-version'),
