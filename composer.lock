@@ -3017,7 +3017,7 @@
             "dist": {
                 "type": "path",
                 "url": "../oriel",
-                "reference": "dddc48b656f07fd7939d2c776084cb0aab0b7bed"
+                "reference": "dd739bfe6a82d9663ee81902fb69f557243961c3"
             },
             "require": {
                 "illuminate/contracts": "^12.0||^13.0",
