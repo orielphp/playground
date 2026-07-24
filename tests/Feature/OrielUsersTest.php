@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Team;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
@@ -246,19 +247,46 @@ it('clamps the page after a search narrows the results', function () {
         ->toMatchArray(['page' => 1, 'total' => 1, 'lastPage' => 1]);
 });
 
-it('exposes the role filter with its declared options', function () {
+it('exposes the four declared filters with their per-type wire shapes (ADR-0030 D7)', function () {
     seedThreeUsers();
+    $team = Team::create(['name' => 'Platform']);
 
-    expect(usersTableProps()['filters'])->toBe([
-        [
-            'name' => 'role',
-            'label' => 'Role',
-            'options' => [
-                ['value' => 'admin', 'label' => 'Admin'],
-                ['value' => 'member', 'label' => 'Member'],
-            ],
+    $filters = usersTableProps()['filters'];
+
+    // The multiple() role select keeps the ADR-0012 shape plus the flag.
+    expect($filters[0])->toBe([
+        'name' => 'role',
+        'label' => 'Role',
+        'options' => [
+            ['value' => 'admin', 'label' => 'Admin'],
+            ['value' => 'member', 'label' => 'Member'],
         ],
-    ]);
+        'multiple' => true,
+    ])
+        // The ternary carries its own labels and no options array.
+        ->and($filters[1])->toBe([
+            'name' => 'verified',
+            'label' => 'Verified',
+            'type' => 'ternary',
+            'trueLabel' => 'Verified users',
+            'falseLabel' => 'Not verified users',
+            'placeholder' => 'All users',
+        ])
+        // The base filter is presentation only: its closure never serializes.
+        ->and($filters[2])->toBe([
+            'name' => 'recent',
+            'label' => 'Recent signups',
+            'type' => 'base',
+            'toggle' => true,
+        ])
+        // The relationship select resolves its options at serialization.
+        ->and($filters[3])->toBe([
+            'name' => 'team',
+            'label' => 'Team',
+            'options' => [
+                ['value' => (string) $team->id, 'label' => 'Platform'],
+            ],
+        ]);
 });
 
 it('narrows the rows to the selected filter value', function () {
@@ -290,10 +318,51 @@ it('ignores a filter value that is not a declared option', function () {
         ->and($props['filters'][0])->not->toHaveKey('value');
 });
 
-it('reflects the applied filter value on the wire', function () {
+it('reflects the applied filter value list on the wire', function () {
     User::factory()->admin()->create();
 
-    expect(usersTableProps('?filter[role]=admin')['filters'][0]['value'])->toBe('admin');
+    expect(usersTableProps('?filter[role]=admin')['filters'][0]['value'])->toBe(['admin']);
+});
+
+it('applies a multiple role filter as whereIn and drops unknown members (security pin, ADR-0030 D2)', function () {
+    User::factory()->admin()->create(['name' => 'Ada']);
+    User::factory()->create(['name' => 'Bob']);
+    User::factory()->create(['name' => 'Cara', 'role' => 'editor']);
+
+    // Both declared members apply; the undeclared editor value is dropped from
+    // the comma list while the valid remainder still narrows.
+    expect(array_column(usersTableProps('?filter[role]=admin,member')['rows'], 'name'))->toBe(['Ada', 'Bob'])
+        ->and(array_column(usersTableProps('?filter[role]=admin,editor')['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[role]=admin,editor')['filters'][0]['value'])->toBe(['admin']);
+});
+
+it('resolves the nullable ternary through all three states (ADR-0030 D3)', function () {
+    User::factory()->create(['name' => 'Ada']);
+    User::factory()->unverified()->create(['name' => 'Bob']);
+
+    expect(array_column(usersTableProps('?filter[verified]=1')['rows'], 'name'))->toBe(['Ada'])
+        ->and(array_column(usersTableProps('?filter[verified]=0')['rows'], 'name'))->toBe(['Bob'])
+        ->and(usersTableProps()['pagination']['total'])->toBe(2)
+        ->and(usersTableProps('?filter[verified]=maybe')['pagination']['total'])->toBe(2);
+});
+
+it('applies the base filter closure on its activation token only (ADR-0030 D1)', function () {
+    User::factory()->create(['name' => 'Ada', 'created_at' => now()->subDays(3)]);
+    User::factory()->create(['name' => 'Bob', 'created_at' => now()->subMonths(3)]);
+
+    expect(array_column(usersTableProps('?filter[recent]=1')['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[recent]=yes')['pagination']['total'])->toBe(2);
+});
+
+it('applies the relationship filter as whereHas on the team key (ADR-0030 D4)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    $design = Team::create(['name' => 'Design']);
+    User::factory()->create(['name' => 'Ada', 'team_id' => $platform->id]);
+    User::factory()->create(['name' => 'Bob', 'team_id' => $design->id]);
+    User::factory()->create(['name' => 'Cara']);
+
+    expect(array_column(usersTableProps('?filter[team]='.$platform->id)['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[team]=999')['pagination']['total'])->toBe(3);
 });
 
 it('reproduces a combined search, filter, sort, and page from the URL', function () {
@@ -307,7 +376,7 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
 
     expect(array_column($props['rows'], 'name'))->toBe(['Ada', 'Cara'])
         ->and($props['search'])->toBe(['enabled' => true, 'value' => 'example.com'])
-        ->and($props['filters'][0]['value'])->toBe('admin')
+        ->and($props['filters'][0]['value'])->toBe(['admin'])
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
 
@@ -660,6 +729,47 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             // 38 members minus 3 excluded = 35.
             return str_contains($notifications[0]['title'], '35 users deactivated');
+        });
+});
+
+// ADR-0030: the new filter types inherit mode=all resolution by construction,
+// because filteredQuery() is the one applier rendering and resolution share.
+
+it('inherits the request-time closure filter in mode=all resolution (ADR-0030 inheritance pin)', function () {
+    User::factory()->count(3)->create(['created_at' => now()->subDays(3)]);
+    User::factory()->count(5)->create(['created_at' => now()->subMonths(3)]);
+
+    // The custom Filter's query closure runs inside the bulk route's
+    // re-resolution: 3 recent users, not the 8-row page total.
+    test()->from(route('users.index'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[recent]=1', ['mode' => 'all'])
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return str_contains($notifications[0]['title'], '3 users deactivated');
+        });
+});
+
+it('drops unknown multi-value members in mode=all resolution (security pin, ADR-0030 D2)', function () {
+    seedFiftyUsers();
+
+    // The undeclared superuser member is dropped while the valid remainder
+    // still narrows: 38 members, exactly as filter[role]=member alone.
+    test()->from(route('users.index'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member,superuser', ['mode' => 'all'])
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return str_contains($notifications[0]['title'], '38 users deactivated');
+        });
+});
+
+it('resolves mode=all through the relationship filter as whereHas (ADR-0030 D4)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    User::factory()->count(4)->create(['team_id' => $platform->id]);
+    User::factory()->count(6)->create();
+
+    test()->from(route('users.index'))
+        ->post(route('oriel-users.bulk-deactivate').'?filter[team]='.$platform->id, ['mode' => 'all'])
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            return str_contains($notifications[0]['title'], '4 users deactivated');
         });
 });
 

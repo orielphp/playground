@@ -4,6 +4,7 @@ namespace App\Resources;
 
 use App\Models\User;
 use App\Resources\Pages\ListUsers;
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -15,7 +16,9 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
  * The "resources with modal editing" demo (ADR-0029 amendment): getPages()
@@ -79,8 +82,25 @@ class UserResource extends Resource
                     ->formatStateUsing(fn ($state) => $state->diffForHumans())
                     ->sortable(),
             ])
+            // The ADR-0030 filter breadth demo: a multiple() select (whereIn,
+            // per-value chips), the documented v5 nullable ternary on
+            // email_verified_at, a base filter whose request-time query closure
+            // runs at render and at bulk mode=all resolution alike, and a
+            // relationship select resolving its team options at serialization.
             ->filters([
-                SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
+                SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple(),
+                TernaryFilter::make('verified')
+                    ->label('Verified')
+                    ->attribute('email_verified_at')
+                    ->nullable()
+                    ->trueLabel('Verified users')
+                    ->falseLabel('Not verified users')
+                    ->placeholder('All users'),
+                Filter::make('recent')
+                    ->label('Recent signups')
+                    ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
+                    ->toggle(),
+                SelectFilter::make('team')->relationship('team', 'name'),
             ])
             ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
