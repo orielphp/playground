@@ -263,6 +263,10 @@ it('renders the native input by default and the vendored calendar for native(fal
         // field declares no placeholder (the empty trigger otherwise names
         // neither itself nor the calendar dialog, an axe serious failure).
         ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"]').getAttribute('aria-label')", 'Reminder date')
+        // The calendar-mode trigger always carries a decorative calendar icon
+        // (ADR-0027 date amendment), so this placeholder-less empty trigger is
+        // never a blank outline button; the accessible name stays the label.
+        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"] svg').getAttribute('aria-hidden')", 'true')
         // Opening the trigger reveals the vendored calendar, confirming native(false)
         // elected it rather than the input.
         ->click('[data-slot="popover-trigger"]')
