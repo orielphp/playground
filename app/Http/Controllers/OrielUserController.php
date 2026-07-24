@@ -35,6 +35,7 @@ class OrielUserController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'team_id' => $user->team_id,
             ]);
         }
 
@@ -103,6 +104,9 @@ class OrielUserController extends Controller
             'name' => ['required', 'string', 'min:2'],
             'email' => ['required', 'email'],
             'role' => ['required', 'in:admin,member'],
+            // The ADR-0031 security stance: the preloaded options never create
+            // trust; a submitted team must exist.
+            'team_id' => ['nullable', 'integer', 'exists:teams,id'],
         ]);
 
         $user->update($data);

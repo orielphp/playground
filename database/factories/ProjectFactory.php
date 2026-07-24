@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Project;
+use App\Support\StackOptions;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,7 @@ class ProjectFactory extends Factory
             'due_date' => $this->faker->dateTimeBetween('now', '+6 months')->format('Y-m-d'),
             'description' => $this->faker->sentence(12),
             'tags' => $this->faker->randomElements(['sdui', 'laravel', 'vue', 'wire', 'demo', 'internal'], $this->faker->numberBetween(0, 3)),
+            'stack' => $this->faker->randomElements(array_keys(StackOptions::POPULAR), $this->faker->numberBetween(0, 3)),
         ];
     }
 }

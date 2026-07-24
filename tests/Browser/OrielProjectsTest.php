@@ -152,3 +152,88 @@ it('passes axe on the edit screen in both modes', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ADR-0031: the select breadth on the resource screens — the stack multiple()
+// chips, the owner relationship search through the resource options route,
+// and the edit-value guarantee with zero option fetches.
+
+it('renders stack chips from the record, removes one, adds one from the list, and round-trips the save (ADR-0031 D4)', function () {
+    seedTwoProjects();
+
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+    $project->update(['stack' => ['laravel', 'vue']]);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertVisible('[data-oriel-select-chip="laravel"]')
+        ->assertVisible('[data-oriel-select-chip="vue"]')
+        // Remove one chip through its interpolated aria.
+        ->click('[aria-label="Remove Vue"]')
+        ->assertMissing('[data-oriel-select-chip="vue"]')
+        // Add one from the browse-all list (static options show while the
+        // query is empty, E2).
+        ->click('[data-oriel-select="stack"] input')
+        ->click('[data-oriel-select-option="pest"]')
+        ->assertVisible('[data-oriel-select-chip="pest"]')
+        ->submit()
+        ->assertPathIs('/oriel-projects')
+        ->assertSee('Saved')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->refresh()->stack)->toBe(['laravel', 'pest']);
+});
+
+it('renders the truncated-preload owner label with zero option fetches (ADR-0031 D5)', function () {
+    seedTwoProjects();
+    App\Models\User::factory()->count(6)->create();
+    $owner = App\Models\User::factory()->create(['name' => 'Amara Okafor']);
+
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+    $project->update(['owner_id' => $owner->id]);
+
+    visit("/oriel-projects/{$project->id}/edit")->inLightMode()
+        // The single combobox input displays the selected pair's label, which
+        // rode selectedOptions because the optionsLimit(5) preload missed it.
+        ->assertValue('[data-oriel-select="owner_id"] input', 'Amara Okafor')
+        // Zero option fetches: the label came from the wire, not the endpoint.
+        ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /options/.test(e.name); }).length", 0)
+        ->assertNoJavaScriptErrors();
+});
+
+it('searches owners through the resource options route, picks a result, and saves it (ADR-0031 D1/D2)', function () {
+    seedTwoProjects();
+    App\Models\User::factory()->count(6)->create();
+    $priya = App\Models\User::factory()->create(['name' => 'Priya Verma']);
+
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->fill('[data-oriel-select="owner_id"] input', 'priya')
+        // The debounced fetch lands and the result replaces the list (the
+        // assertion's own retry rides out the 1000ms default debounce).
+        ->assertVisible('[data-oriel-select-option="'.$priya->id.'"]')
+        ->click('[data-oriel-select-option="'.$priya->id.'"]')
+        ->assertValue('[data-oriel-select="owner_id"] input', 'Priya Verma')
+        ->submit()
+        ->assertPathIs('/oriel-projects')
+        ->assertSee('Saved')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->refresh()->owner_id)->toBe($priya->id);
+});
+
+it('passes axe with the stack and owner lists open (settled) in both modes (ADR-0031)', function () {
+    seedTwoProjects();
+    App\Models\User::factory()->count(3)->create();
+
+    withoutMotion(visit('/oriel-projects/create')->inLightMode())
+        ->click('[data-oriel-select="stack"] input')
+        ->assertVisible('[data-oriel-select-listbox]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-projects/create')->inDarkMode())
+        ->click('[data-oriel-select="owner_id"] input')
+        ->assertVisible('[data-oriel-select-listbox]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

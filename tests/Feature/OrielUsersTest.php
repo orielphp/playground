@@ -279,13 +279,15 @@ it('exposes the four declared filters with their per-type wire shapes (ADR-0030 
             'type' => 'base',
             'toggle' => true,
         ])
-        // The relationship select resolves its options at serialization.
+        // The relationship select resolves its options at serialization; it
+        // is searchable (ADR-0031 D7), so the popover renders the combobox.
         ->and($filters[3])->toBe([
             'name' => 'team',
             'label' => 'Team',
             'options' => [
                 ['value' => (string) $team->id, 'label' => 'Platform'],
             ],
+            'searchable' => true,
         ]);
 });
 
@@ -396,7 +398,7 @@ it('groups every row action into a kebab now that the row itself navigates (ADR-
         ->and($group['children'])->toHaveCount(3)
         ->and($group['children'][0]['props'])->toMatchArray(['label' => 'Edit', 'action' => '/oriel-users/{key}', 'method' => 'put'])
         ->and($group['children'][0]['props']['modal']['heading'])->toBe('Edit user')
-        ->and($group['children'][0]['children'])->toHaveCount(3)
+        ->and($group['children'][0]['children'])->toHaveCount(4)
         ->and($group['children'][1]['props'])->toMatchArray(['label' => 'Send reminder', 'action' => '/oriel-users/{key}/remind'])
         ->and($group['children'][2]['type'])->toBe('action-group')
         ->and($group['children'][2]['props']['label'])->toBe('Danger zone');
@@ -423,7 +425,7 @@ it('returns the user field values as JSON for the modal prefill (ADR-0018 D3)', 
 
     test()->getJson('/oriel-users/'.$user->id)
         ->assertOk()
-        ->assertExactJson(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin']);
+        ->assertExactJson(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin', 'team_id' => $user->team_id]);
 });
 
 it('updates the user and flashes a success notification with no closeModal effect (ADR-0018 amendment A1)', function () {
@@ -931,4 +933,67 @@ it('carries the collapsed about-section on the wire (ADR-0028)', function () {
                 return true;
             }),
         );
+});
+
+it('serializes the modal Team relationship select against the table model (ADR-0031 D6)', function () {
+    $team = Team::create(['name' => 'Platform']);
+    Team::create(['name' => 'Design']);
+    User::factory()->create(['team_id' => $team->id]);
+
+    $actions = usersTableProps()['recordActions'];
+    $teamSelect = $actions[0]['children'][0]['children'][3];
+
+    expect($teamSelect['type'])->toBe('select')
+        ->and($teamSelect['props']['name'])->toBe('team_id')
+        // The preload resolves through the table's User model at
+        // serialization; the template carries the pairs, so the prefilled
+        // team_id maps to its label client-side with zero option fetches.
+        ->and(collect($teamSelect['props']['options'])->pluck('label')->all())->toBe(['Platform', 'Design'])
+        // A plain (non-searchable) relationship select carries no combobox
+        // chrome and no optionsUrl: the template stays lean.
+        ->and($teamSelect['props'])->not->toHaveKeys(['optionsUrl', 'searchable']);
+});
+
+it('marks the team filter searchable on the wire with the filter combobox chrome (ADR-0031 D7)', function () {
+    Team::create(['name' => 'Platform']);
+    User::factory()->create();
+
+    $table = usersTableProps();
+    $team = collect($table['filters'])->firstWhere('name', 'team');
+
+    expect($team['searchable'])->toBeTrue()
+        ->and($team)->not->toHaveKey('optionsUrl')
+        ->and($table['translations'])->toMatchArray([
+            'filterSearchPrompt' => 'Start typing to search…',
+            'filterLoading' => 'Loading…',
+            'filterNoResults' => 'No results found',
+            'filterNoOptions' => 'No options',
+        ]);
+});
+
+it('rejects a team outside teams on update (ADR-0031 SECURITY PIN)', function () {
+    $user = User::factory()->create(['team_id' => null]);
+
+    test()->from('/oriel-users')->put('/oriel-users/'.$user->id, [
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'role' => 'admin',
+        'team_id' => 9999,
+    ])->assertSessionHasErrors(['team_id']);
+
+    expect($user->refresh()->team_id)->toBeNull();
+});
+
+it('updates the team through the modal edit round-trip', function () {
+    $team = Team::create(['name' => 'Platform']);
+    $user = User::factory()->create(['team_id' => null]);
+
+    test()->put('/oriel-users/'.$user->id, [
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'role' => 'admin',
+        'team_id' => $team->id,
+    ])->assertSessionHasNoErrors();
+
+    expect($user->refresh()->team_id)->toBe($team->id);
 });

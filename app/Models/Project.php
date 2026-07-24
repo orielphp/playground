@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Project extends Model
 {
@@ -25,6 +26,19 @@ class Project extends Model
         return [
             'due_date' => 'date:Y-m-d',
             'tags' => 'array',
+            'stack' => 'array',
         ];
+    }
+
+    /**
+     * The ADR-0031 relationship select demo: the resource form resolves the
+     * owner options through this relation, and its options route serves the
+     * name search.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
     }
 }

@@ -289,14 +289,33 @@ it('narrows through the team relationship filter (ADR-0030 D4)', function () {
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
     User::factory()->create(['name' => 'Nia Nowhere']);
 
+    // The team filter is searchable (ADR-0031 D7), so its control is the
+    // popover combobox: a filter input over press-button option rows.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Team"]')
-        ->click('Platform')
+        ->click('[data-oriel-filter-option="'.$platform->id.'"]')
         ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
         ->assertDontSee('Nia Nowhere')
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Team: Platform')
+        ->assertNoJavaScriptErrors();
+});
+
+it('narrows the searchable team filter options by the typed query before applying (ADR-0031 D7)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    $design = Team::create(['name' => 'Design']);
+    User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
+    User::factory()->create(['name' => 'Des Designer', 'team_id' => $design->id]);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->assertVisible('[data-oriel-filter-option="'.$design->id.'"]')
+        ->fill('[data-oriel-filter-search-input]', 'plat')
+        ->assertMissing('[data-oriel-filter-option="'.$design->id.'"]')
+        ->click('[data-oriel-filter-option="'.$platform->id.'"]')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
+        ->assertDontSee('Des Designer')
         ->assertNoJavaScriptErrors();
 });
 
@@ -1147,5 +1166,55 @@ it('passes accessibility with the Change role form modal open, in light and dark
         ->click('Change role')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ADR-0031 D6: the Team relationship select inside the edit modal template.
+// The options rode the serialized template (preload through the table model),
+// so the prefilled team renders its label with zero option-route fetches.
+
+it('shows the prefilled team label in the edit modal with zero option fetches (ADR-0031 D6)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    Team::create(['name' => 'Design']);
+    User::factory()->create(['name' => 'Carol Clark', 'team_id' => $platform->id]);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The team select trigger shows the prefilled team's label, mapped
+        // client-side from the preloaded options.
+        ->assertSeeIn('[data-slot="dialog-content"]', 'Platform')
+        // The prefill GET hit the record url, but nothing fetched options.
+        ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /options/.test(e.name); }).length", 0)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('changes the team through the modal, saves, and shows the new team on reopen (ADR-0031 D6)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    Team::create(['name' => 'Design']);
+    $user = User::factory()->create(['name' => 'Carol Clark', 'team_id' => $platform->id]);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The plain listbox select: open the team trigger and pick Design.
+        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"] >> nth=1')
+        ->click('[data-slot="select-content"] >> text=Design')
+        ->click('Save changes')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+
+    expect($user->refresh()->team->name)->toBe('Design');
+
+    // Reopen: the fresh prefill carries the new team and its label renders.
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSeeIn('[data-slot="dialog-content"]', 'Design')
         ->assertNoJavaScriptErrors();
 });

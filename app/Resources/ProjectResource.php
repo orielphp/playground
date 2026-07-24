@@ -5,6 +5,7 @@ namespace App\Resources;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
+use App\Support\StackOptions;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -58,6 +59,17 @@ class ProjectResource extends Resource
                             ->placeholder('Pick a date')
                             ->native(false)
                             ->captionLayout('month-and-year'),
+                        // ADR-0031 D6: a searchable relationship select. The
+                        // options preload at serialization (deliberately capped
+                        // low so the edit-value whereIn fallback is exercised on
+                        // a real record), and searchable() rides the resource's
+                        // own options route — no app controller needed.
+                        Select::make('owner_id')
+                            ->label('Owner')
+                            ->placeholder('Search people')
+                            ->relationship('owner', 'name')
+                            ->searchable()
+                            ->optionsLimit(5),
                     ]),
                 Section::make('Details')
                     ->description('Context for whoever picks it up')
@@ -67,6 +79,19 @@ class ProjectResource extends Resource
                             ->label('Tags')
                             ->placeholder('Add a tag')
                             ->suggestions(['sdui', 'laravel', 'vue', 'wire', 'demo', 'internal']),
+                        // ADR-0031 D4/D1: a multiple() select over the popular
+                        // subset, with the generic optionsUrl endpoint serving
+                        // typed searches across the full catalogue (the
+                        // static-shows-when-empty semantic, E2). The in: rule in
+                        // the FormRequest is what accepts a value — the endpoint
+                        // never creates trust.
+                        Select::make('stack')
+                            ->label('Stack')
+                            ->placeholder('Add a technology')
+                            ->options(StackOptions::POPULAR)
+                            ->multiple()
+                            ->searchDebounce(300)
+                            ->optionsUrl(fn (): string => route('oriel-projects.stack-options', absolute: false)),
                     ]),
             ]),
         ]);
