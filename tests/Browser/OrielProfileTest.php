@@ -259,6 +259,10 @@ it('renders the native input by default and the vendored calendar for native(fal
         // carries no native date input of its own.
         ->assertScript("document.querySelectorAll('input[type=\"date\"]').length", 1)
         ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 1)
+        // The trigger's accessible name is the FIELD LABEL even though this
+        // field declares no placeholder (the empty trigger otherwise names
+        // neither itself nor the calendar dialog, an axe serious failure).
+        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"]').getAttribute('aria-label')", 'Reminder date')
         // Opening the trigger reveals the vendored calendar, confirming native(false)
         // elected it rather than the input.
         ->click('[data-slot="popover-trigger"]')

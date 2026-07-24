@@ -48,9 +48,12 @@ class OrielProfilePage extends Page
                                             // elects the vendored calendar, so the native input above
                                             // and the calendar popover here demo both render modes.
                                             // Optional, so it never gates the happy submit.
+                                            // No placeholder, deliberately: the popover trigger's
+                                            // accessible name comes from the field label, so an
+                                            // empty calendar-mode field needs no placeholder to
+                                            // stay named (the axe dialog-name contract).
                                             DatePicker::make('reminder')
                                                 ->label('Reminder date')
-                                                ->placeholder('Pick a date')
                                                 ->native(false)
                                                 // Month and year dropdowns in the caption (ADR-0027
                                                 // date amendment), so a far-off date is a couple of

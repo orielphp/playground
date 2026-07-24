@@ -1,15 +1,22 @@
 <?php
 
-namespace App\Pages;
+namespace App\Resources\Pages;
 
-use App\Tables\UsersTable;
-use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
-class OrielUsersPage extends Page
+/**
+ * The users index page, repointed from getPages(): the generic ListRecords
+ * content is reshaped to keep the demo chrome the hand-built page carried
+ * (the "Users" heading under the "Oriel Users" title, and the collapsed
+ * about-section whose client-only open state the browser suite proves
+ * survives a table interaction's partial reload, ADR-0028 L5). The table
+ * itself comes through the same getTable() accessor the bulk routes use.
+ */
+class ListUsers extends ListRecords
 {
     protected static ?string $title = 'Oriel Users';
 
@@ -18,21 +25,17 @@ class OrielUsersPage extends Page
      */
     protected function content(): array
     {
-        // The table definition is shared with the bulk route through a plain
-        // factory (ADR-0022 D2), so the page that renders it and the route that
-        // re-resolves "select all matching" cannot drift.
+        $resource = $this->resource($this->request());
+
         return [
             Heading::make('Users')->level(1),
-            // A collapsed sibling section (ADR-0028 L5): its open state is
-            // client-only, so the browser suite proves it survives a table
-            // interaction's partial reload on this same page.
             Section::make('About this table')
                 ->description('What this demo exercises')
                 ->collapsed()
                 ->schema([
                     Text::make('Sorting, searching, filters, selection, and the column manager, all driven by the wire envelope.'),
                 ]),
-            UsersTable::make(),
+            $resource::getTable(),
         ];
     }
 }

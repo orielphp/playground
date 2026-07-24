@@ -1,8 +1,10 @@
 <?php
 
-namespace App\Tables;
+namespace App\Resources;
 
 use App\Models\User;
+use App\Resources\Pages\ListUsers;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -11,24 +13,38 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The one users table definition, shared by the page that renders it and the
- * bulk route that re-resolves its matching set (ADR-0022 D2). This is the plain
- * factory convention: no package machinery and no endpoint discovery, just one
- * place that builds the Table so the two consumers cannot drift. The bulk route
- * calls make()->filteredQuery($request) to resolve "select all matching" against
- * the same search and filters the page rendered.
+ * The "resources with modal editing" demo (ADR-0029 amendment): getPages()
+ * keeps only the index, so routes() registers a single route and neither
+ * FormRequest is required. Every mutation stays an app route exactly as on
+ * the hand-built page this replaced: the edit and create modals, the bulk
+ * envelope endpoints, and the show page all live in routes/web.php with
+ * their own handlers. The bulk routes re-resolve "select all matching"
+ * through UserResource::getTable() (ADR-0022 via the blessed accessor), the
+ * same definition the page renders, so the two cannot drift.
  */
-final class UsersTable
+class UserResource extends Resource
 {
-    public static function make(): Table
+    protected static ?string $model = User::class;
+
+    /**
+     * Unused on an index-only resource: the edit and create forms are the
+     * modal schemas declared on the table's actions below.
+     */
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function table(Table $table): Table
     {
         // The "New user" toolbar modal declares no prefill (ADR-0018 amendment
         // A2), so it opens instantly on its schema defaults and fires no fetch.
-        return Table::make('users')
+        return $table
             ->query(User::query())
             // The table opts into column reordering (ADR-0025 table-level
             // amendment), so every column carries a header grip except the ones
@@ -36,24 +52,27 @@ final class UsersTable
             // both the sort control and the grip.
             ->reorderableColumns()
             ->columns([
-                TextColumn::make('name')->label('Name')->sortable()->searchable(),
+                // name, email, role, and subscribed carry no label(): the
+                // header derives from the key at serialization (ADR-0024
+                // amendment), matching what the explicit labels used to say.
+                TextColumn::make('name')->sortable()->searchable(),
                 // email carries a limit() so a long address truncates in the cell
                 // (ADR-0024 D4); the full value stays on the wire.
-                TextColumn::make('email')->label('Email')->searchable()->limit(30),
+                TextColumn::make('email')->searchable()->limit(30),
                 // role is a badge whose color maps from the record (ADR-0024 D4);
                 // toggleable lets a user hide it from the column manager (ADR-0025).
-                TextColumn::make('role')->label('Role')
+                TextColumn::make('role')
                     ->badge()
                     ->color(fn (string $state): string => $state === 'admin' ? 'success' : 'gray')
                     ->toggleable(),
                 // a boolean IconColumn (ADR-0024 D5). toggledHiddenByDefault starts
                 // it hidden; the column manager reveals it (ADR-0025 D1).
-                IconColumn::make('subscribed')->label('Subscribed')->toggleable(isToggledHiddenByDefault: true),
+                IconColumn::make('subscribed')->toggleable(isToggledHiddenByDefault: true),
                 // an ImageColumn (ADR-0024 D5): a circular avatar with the user's
                 // name as required alt text. fixed() (ADR-0025 table-level
                 // amendment) pins it to the logical start edge, so it renders
                 // first and carries no grip handle.
-                ImageColumn::make('avatar')->label('Avatar')->circular()
+                ImageColumn::make('avatar')->circular()
                     ->alt(fn (User $user): string => $user->name)
                     ->fixed(),
                 TextColumn::make('created_at')->label('Registered')
@@ -177,5 +196,10 @@ final class UsersTable
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No users yet')
             ->emptyStateDescription('Seed the database to see the table in action.');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListUsers::class];
     }
 }
