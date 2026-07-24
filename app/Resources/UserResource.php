@@ -100,7 +100,9 @@ class UserResource extends Resource
                     ->label('Recent signups')
                     ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
                     ->toggle(),
-                SelectFilter::make('team')->relationship('team', 'name'),
+                // searchable() (ADR-0031 D7): the popover control becomes the
+                // combobox, filtering the preloaded team options client-side.
+                SelectFilter::make('team')->relationship('team', 'name')->searchable(),
             ])
             ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
@@ -118,6 +120,12 @@ class UserResource extends Resource
                             TextInput::make('name')->label('Name')->required(),
                             TextInput::make('email')->label('Email')->required(),
                             Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
+                            // ADR-0031 D6 in a modal template: the relationship
+                            // resolves against the table's query model at
+                            // serialization, so the options ride the template
+                            // and the prefilled team_id maps to its label
+                            // client-side with zero option fetches.
+                            Select::make('team_id')->label('Team')->relationship('team', 'name'),
                         ]),
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     ActionGroup::make([

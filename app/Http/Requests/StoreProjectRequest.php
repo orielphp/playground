@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Support\StackOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreProjectRequest extends FormRequest
 {
@@ -24,6 +26,12 @@ class StoreProjectRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'tags' => ['array', 'max:8'],
             'tags.*' => ['string', 'max:50'],
+            // The ADR-0031 security stance, pinned: async options never create
+            // trust. The owner must exist, and every stack member must be in
+            // the server-side catalogue, no matter what any endpoint offered.
+            'owner_id' => ['nullable', 'integer', 'exists:users,id'],
+            'stack' => ['array', 'max:10'],
+            'stack.*' => ['string', Rule::in(array_keys(StackOptions::ALL))],
         ];
     }
 }

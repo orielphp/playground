@@ -4,6 +4,7 @@ use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielUserController;
+use App\Http\Controllers\StackOptionsController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
@@ -32,6 +33,10 @@ Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deact
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
 ProjectResource::routes('oriel-projects');
+
+// ADR-0031: the generic async options endpoint demo — an ordinary app route
+// the stack multiple() select queries through its explicit optionsUrl().
+Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
 
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])
