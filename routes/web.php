@@ -8,8 +8,8 @@ use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielProfilePage;
-use App\Pages\OrielUsersPage;
 use App\Resources\ProjectResource;
+use App\Resources\UserResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
@@ -17,7 +17,10 @@ Route::inertia('/', 'Welcome')->name('home');
 
 Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
 
-Route::get('oriel-users', OrielUsersPage::class)->name('oriel-users');
+// ADR-0029 amendment: an index-only resource (modal editing). This registers
+// just users.index at /oriel-users; every mutation below stays a plain app
+// route, which is the documented "resources with modal editing" pattern.
+UserResource::routes('oriel-users');
 Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
 Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
 Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'changeRoleBulk'])->name('oriel-users.bulk-change-role');

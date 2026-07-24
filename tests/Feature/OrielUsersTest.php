@@ -391,9 +391,9 @@ it('keeps the modal open with errors and flashes no effect on an invalid update 
 it('flashes a warning notification and redirects back when deactivating', function () {
     $user = User::factory()->create(['name' => 'Ada Lovelace']);
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post('/oriel-users/'.$user->id.'/deactivate')
-        ->assertRedirect(route('oriel-users'))
+        ->assertRedirect(route('users.index'))
         ->assertSessionHas('oriel::notifications', function (array $notifications) use ($user): bool {
             return count($notifications) === 1
                 && $notifications[0]['status'] === 'warning'
@@ -404,9 +404,9 @@ it('flashes a warning notification and redirects back when deactivating', functi
 it('flashes a success notification and redirects back when a grouped reminder fires', function () {
     $user = User::factory()->create(['name' => 'Ada Lovelace']);
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post('/oriel-users/'.$user->id.'/remind')
-        ->assertRedirect(route('oriel-users'))
+        ->assertRedirect(route('users.index'))
         ->assertSessionHas('oriel::notifications', function (array $notifications) use ($user): bool {
             return count($notifications) === 1
                 && $notifications[0]['status'] === 'success'
@@ -424,7 +424,7 @@ it('flashes a success notification and redirects back when a grouped reminder fi
 it('keeps the full table query string in the deactivate redirect when a Referer is present', function () {
     $user = User::factory()->create();
 
-    $referer = route('oriel-users').'?filter%5Brole%5D=member&search=ada&page=2';
+    $referer = route('users.index').'?filter%5Brole%5D=member&search=ada&page=2';
 
     test()->withHeader('referer', $referer)
         ->post('/oriel-users/'.$user->id.'/deactivate')
@@ -434,7 +434,7 @@ it('keeps the full table query string in the deactivate redirect when a Referer 
 it('keeps the full table query string in the reminder redirect when a Referer is present', function () {
     $user = User::factory()->create();
 
-    $referer = route('oriel-users').'?filter%5Brole%5D=member&search=ada&page=2';
+    $referer = route('users.index').'?filter%5Brole%5D=member&search=ada&page=2';
 
     test()->withHeader('referer', $referer)
         ->post('/oriel-users/'.$user->id.'/remind')
@@ -553,9 +553,9 @@ it('pulls the selection chrome into the table translations when a bulk action ex
 });
 
 it('creates a user, flashing a success notification with no closeModal effect (ADR-0018 amendment A1)', function () {
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.store'), ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin'])
-        ->assertRedirect(route('oriel-users'));
+        ->assertRedirect(route('users.index'));
 
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
 
@@ -570,7 +570,7 @@ it('creates a user, flashing a success notification with no closeModal effect (A
 it('rejects a bulk deactivate carrying an unknown record key (security pin, ADR-0019 D7)', function () {
     $user = User::factory()->create();
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate'), [
             'records' => [(string) $user->id, '999999'],
             'mode' => 'explicit',
@@ -586,7 +586,7 @@ it('rejects records travelling with mode=all (security pin, ADR-0022 D5)', funct
 
     // mode=all resolves the set server side, so a records array must not ride
     // along; it is prohibited rather than silently honoured.
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate'), [
             'records' => [(string) $user->id],
             'mode' => 'all',
@@ -600,9 +600,9 @@ it('flashes a warning notification carrying the validated count on a bulk deacti
     $users = User::factory()->count(2)->create();
     $keys = $users->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate'), ['records' => $keys, 'mode' => 'explicit'])
-        ->assertRedirect(route('oriel-users'))
+        ->assertRedirect(route('users.index'))
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return count($notifications) === 1
                 && $notifications[0]['status'] === 'warning'
@@ -624,7 +624,7 @@ it('resolves the server count for mode=all against the filtered query, not the p
 
     // The member filter rides on the bulk URL; the route re-resolves 38, not the
     // 50-row page total, and the notification carries the server-derived count.
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', ['mode' => 'all'])
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
@@ -639,7 +639,7 @@ it('ignores a non-whitelisted filter parameter when resolving mode=all (security
 
     // The injected filter[secret] is dropped by the resolution whitelist, so the
     // member filter still resolves 38, unchanged by the bogus parameter.
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member&filter[secret]=hack', ['mode' => 'all'])
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return str_contains($notifications[0]['title'], '38 users deactivated');
@@ -652,7 +652,7 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
     $excluded = User::query()->where('role', 'member')->take(3)
         ->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', [
             'mode' => 'all',
             'deselected' => $excluded,
@@ -709,13 +709,13 @@ it('changes the role of an explicit selection and toasts the count (ADR-0026 D2)
     $users = User::factory()->count(3)->create(['role' => 'member']);
     $ids = $users->take(2)->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-change-role'), [
             'mode' => 'explicit',
             'records' => $ids,
             'role' => 'admin',
         ])
-        ->assertRedirect(route('oriel-users'))
+        ->assertRedirect(route('users.index'))
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return $notifications[0]['status'] === 'success'
                 && str_contains($notifications[0]['title'], '2 users updated to admin');
@@ -729,7 +729,7 @@ it('changes the role of the matching set except the deselected in all mode (ADR-
     User::factory()->count(4)->create(['role' => 'member']);
     $keep = [(string) User::query()->orderBy('id')->firstOrFail()->id];
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-change-role'), [
             'mode' => 'all',
             'deselected' => $keep,
@@ -746,7 +746,7 @@ it('rejects an invalid role on the change-role bulk action, keeping the modal op
 
     // The redirect-back-with-errors path fires the client onError, which keeps
     // the modal open; nothing is changed or flashed.
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-change-role'), [
             'mode' => 'explicit',
             'records' => [(string) $user->id],
@@ -761,7 +761,7 @@ it('rejects an invalid role on the change-role bulk action, keeping the modal op
 it('rejects records travelling with mode=all on the change-role bulk action (security pin, ADR-0022 D5)', function () {
     $user = User::factory()->create(['role' => 'member']);
 
-    test()->from(route('oriel-users'))
+    test()->from(route('users.index'))
         ->post(route('oriel-users.bulk-change-role'), [
             'mode' => 'all',
             'records' => [(string) $user->id],

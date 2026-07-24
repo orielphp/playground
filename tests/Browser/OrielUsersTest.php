@@ -31,6 +31,9 @@ it('renders the users table with headers and the default descending order', func
         ->assertSee('Name')
         ->assertSee('Email')
         ->assertSee('Registered')
+        // email declares no label() (ADR-0024 amendment): its header is the
+        // server-derived sentence-case headline of the key.
+        ->assertSeeIn('[data-slot="table-head"]:nth-child(4)', 'Email')
         ->assertSeeIn(FIRST_NAME_CELL, 'Carol Clark') // created_at descending
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();

@@ -53,8 +53,8 @@ class ProjectResource extends Resource
                             ->required(),
                         DatePicker::make('due_date')
                             ->label('Due date')
-                            // The placeholder doubles as the popover trigger's
-                            // accessible name while no date is chosen (axe).
+                            // Visual hint only: the popover trigger's accessible
+                            // name comes from the field label, never from this.
                             ->placeholder('Pick a date')
                             ->native(false)
                             ->captionLayout('month-and-year'),
@@ -77,8 +77,11 @@ class ProjectResource extends Resource
         return $table
             ->query(Project::query())
             ->columns([
-                TextColumn::make('name')->label('Name')->searchable()->sortable(),
-                TextColumn::make('status')->label('Status')
+                // name and status carry no label(): the header derives from the
+                // key at serialization (ADR-0024 amendment). Due keeps its
+                // label, since "Due date" would derive otherwise.
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'active' => 'success',

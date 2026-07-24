@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Tables\UsersTable;
+use App\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -149,7 +149,7 @@ class OrielUserController extends Controller
      * must identify a real user (existence is the security pin) and the count is
      * the validated key count. In all mode the client sends no keys, only the
      * exclude list and the table's query string on the URL; the route re-resolves
-     * the matching set through the shared UsersTable factory, subtracts the
+     * the matching set through the shared UserResource::getTable() accessor, subtracts the
      * exclude list, and derives the count from that fresh resolution, never from
      * any client-sent total (ADR-0022 D4 count honesty). A non-whitelisted filter
      * parameter or an undeclared option value on the ride-along is ignored by the
@@ -187,7 +187,7 @@ class OrielUserController extends Controller
      * route validates, in one request body, so it validates alongside mode,
      * records, and deselected. It applies the same never-trust-the-client
      * resolution: explicit mode updates the validated keys, all mode re-resolves
-     * the matching set through the shared factory, subtracts the exclude list,
+     * the matching set through the shared table accessor, subtracts the exclude list,
      * and derives the count from that fresh resolution. Unlike the deactivate
      * demo it persists the change, so the new role shows on the table the client
      * reveals behind the closed modal; the selection persists across the redirect
@@ -208,7 +208,7 @@ class OrielUserController extends Controller
         $role = $validated['role'];
 
         if ($validated['mode'] === 'all') {
-            $query = UsersTable::make()->filteredQuery($request);
+            $query = UserResource::getTable()->filteredQuery($request);
 
             if ($query === null) {
                 return back();
@@ -235,7 +235,7 @@ class OrielUserController extends Controller
 
     /**
      * The count of users matching the table's current search and filters, minus
-     * the exclude list (ADR-0022). Resolved fresh from the shared table factory,
+     * the exclude list (ADR-0022). Resolved fresh from the resource's shared table accessor,
      * so a non-whitelisted filter parameter on the ride-along is ignored and the
      * count never trusts a client total. A real deactivation would chunkById over
      * this same builder instead of counting; this demo only reports the number.
@@ -244,7 +244,7 @@ class OrielUserController extends Controller
      */
     private function matchingCount(Request $request, array $deselected): int
     {
-        $query = UsersTable::make()->filteredQuery($request);
+        $query = UserResource::getTable()->filteredQuery($request);
 
         if ($query === null) {
             return 0;
