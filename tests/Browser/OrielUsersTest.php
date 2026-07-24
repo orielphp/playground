@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -199,16 +200,118 @@ it('reproduces a shared search and sort from the URL on a direct visit', functio
         ->assertNoJavaScriptErrors();
 });
 
-it('applies the role filter from the popover and narrows the table', function () {
+it('buffers the role filter until Apply, then narrows in one navigation (ADR-0030 D5)', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
 
+    // Deferred by default: ticking the checkbox changes nothing until Apply.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Role"]')
         ->click('Admin')
+        ->assertSee('Mel Member')
+        ->assertQueryStringMissing('filter')
+        ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
         ->assertDontSee('Mel Member')
+        ->assertQueryStringHas('page', '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('applies two role members as per-value chips and narrows on one chip removal (ADR-0030 D4)', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+    User::factory()->create(['name' => 'Edna Editor', 'role' => 'editor']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('Admin')
+        ->click('Member')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Member')
+        ->assertDontSee('Edna Editor')
+        // Removing just the Admin chip narrows to the remaining member value.
+        ->click('[aria-label="Remove Role: Admin filter"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Mel Member')
+        ->assertDontSee('Ada Admin')
+        ->assertQueryStringHas('page', '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('cycles the nullable ternary through its three states (ADR-0030 D3)', function () {
+    User::factory()->create(['name' => 'Vera Verified']);
+    User::factory()->unverified()->create(['name' => 'Ursula Unverified']);
+
+    // True: verified users only.
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Verified"]')
+        ->click('Verified users')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Vera Verified')
+        ->assertDontSee('Ursula Unverified')
+        // False: the whereNull branch.
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Verified"]')
+        ->click('Not verified users')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Ursula Unverified')
+        ->assertDontSee('Vera Verified')
+        // Blank: back to every row.
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Verified"]')
+        ->click('All users')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSee('Vera Verified')
+        ->assertSee('Ursula Unverified')
+        ->assertNoJavaScriptErrors();
+});
+
+it('applies the base filter from its switch and shows a label-only chip (ADR-0030 D1)', function () {
+    User::factory()->create(['name' => 'Rita Recent', 'created_at' => now()->subDays(2)]);
+    User::factory()->create(['name' => 'Olga Old', 'created_at' => now()->subMonths(4)]);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[data-slot="table-filter-toggle"]')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Rita Recent')
+        ->assertDontSee('Olga Old')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Recent signups')
+        // The bracket parameter defeats assertQueryStringHas's parsing; the
+        // raw URL check pins the '1' activation token instead.
+        ->assertScript("window.location.search.includes('filter%5Brecent%5D=1')", true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('narrows through the team relationship filter (ADR-0030 D4)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
+    User::factory()->create(['name' => 'Nia Nowhere']);
+
+    visit('/oriel-users')
+        ->click('[data-slot="table-filters-trigger"]')
+        ->click('[aria-label="Team"]')
+        ->click('Platform')
+        ->click('[data-slot="table-filters-apply"]')
+        ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
+        ->assertDontSee('Nia Nowhere')
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Team: Platform')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the open filters popover accessible in both modes (ADR-0030 D6)', function () {
+    seedThreeUsers();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-filters-trigger"]')
+        ->assertVisible('[data-slot="table-filters-apply"]')
+        ->assertNoAccessibilityIssues();
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click('[data-slot="table-filters-trigger"]')
+        ->assertVisible('[data-slot="table-filters-apply"]')
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
@@ -386,8 +489,8 @@ it('shows an active-filter chip and removes only that filter from its chip contr
 
     visit('/oriel-users')->inLightMode()
         ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Role"]')
         ->click('Admin')
+        ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
         ->assertDontSee('Mel Member')
         ->assertNoAccessibilityIssues()
