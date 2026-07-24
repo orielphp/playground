@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Project;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 // ADR-0009 layer 4 for ADR-0029: the resource screens (List, Create, Edit)
@@ -184,8 +185,8 @@ it('renders stack chips from the record, removes one, adds one from the list, an
 
 it('renders the truncated-preload owner label with zero option fetches (ADR-0031 D5)', function () {
     seedTwoProjects();
-    App\Models\User::factory()->count(6)->create();
-    $owner = App\Models\User::factory()->create(['name' => 'Amara Okafor']);
+    User::factory()->count(6)->create();
+    $owner = User::factory()->create(['name' => 'Amara Okafor']);
 
     $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
     $project->update(['owner_id' => $owner->id]);
@@ -201,8 +202,8 @@ it('renders the truncated-preload owner label with zero option fetches (ADR-0031
 
 it('searches owners through the resource options route, picks a result, and saves it (ADR-0031 D1/D2)', function () {
     seedTwoProjects();
-    App\Models\User::factory()->count(6)->create();
-    $priya = App\Models\User::factory()->create(['name' => 'Priya Verma']);
+    User::factory()->count(6)->create();
+    $priya = User::factory()->create(['name' => 'Priya Verma']);
 
     $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
 
@@ -223,7 +224,7 @@ it('searches owners through the resource options route, picks a result, and save
 
 it('passes axe with the stack and owner lists open (settled) in both modes (ADR-0031)', function () {
     seedTwoProjects();
-    App\Models\User::factory()->count(3)->create();
+    User::factory()->count(3)->create();
 
     withoutMotion(visit('/oriel-projects/create')->inLightMode())
         ->click('[data-oriel-select="stack"] input')
