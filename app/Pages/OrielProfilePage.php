@@ -9,20 +9,26 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
-use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
-use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\Text;
 
 class OrielProfilePage extends Page
 {
     protected static ?string $title = 'Oriel Profile';
 
     /**
-     * The ADR-0028 layout flagship: the five ADR-0027 fields relaid on a
-     * two-column grid, with sections grouping the halves, a full-width
-     * fieldset for the free-form entries, and columnSpanFull() proving the
-     * span vocabulary end to end.
+     * The layout flagship: the ADR-0027 fields grouped under Tabs (ADR-0032
+     * T1), each panel laying its own fields out on the ADR-0028 grid.
+     *
+     * The tabs matter for more than presentation here. `skills` is validated
+     * (max 5 items, each at most 30 characters) and lives in the THIRD tab, so
+     * a failed submit has to reveal and mark a tab the user is not looking at.
+     * That is the ADR-0032 T2 contract, and this page is what the browser suite
+     * drives to prove it.
      *
      * @return array<Component>
      */
@@ -30,22 +36,35 @@ class OrielProfilePage extends Page
     {
         return [
             Section::make('Your profile')
-                ->description('Grid, sections, and a fieldset laying out the ADR-0027 fields')
+                ->description('Tabs and grids laying out the ADR-0027 fields')
+                ->aside([
+                    Text::make('Validation lives on the server. A failure in a tab you are not looking at still reveals itself.'),
+                ])
                 ->schema([
                     Form::make(route('oriel-profile.store', absolute: false))
                         ->submitLabel('Save profile')
                         ->schema([
-                            Grid::make()
-                                ->schema([
-                                    Section::make('Dates')
+                            Tabs::make('Profile sections')
+                                // The active tab rides the URL, so a link to a
+                                // failing tab reproduces the view (ADR-0032 T3).
+                                ->persistTabInQueryString()
+                                // These tabs already sit inside a Section, so the
+                                // contained surface would draw a card inside a
+                                // card. contained() is for tabs standing alone.
+                                ->contained(false)
+                                ->tabs([
+                                    // The columnOrder demo (ADR-0032 F2): the
+                                    // reminder is DECLARED first but ordered
+                                    // second, so the visible order differs from
+                                    // the declaration order at every width. The
+                                    // required field reads first, which is why
+                                    // you would reach for order in the first
+                                    // place.
+                                    Tab::make('Dates')
+                                        ->icon('circle-check')
                                         ->schema([
-                                            DatePicker::make('birthday')
-                                                ->label('Birthday')
-                                                ->minDate('1900-01-01')
-                                                ->maxDate('2025-12-31')
-                                                ->required(),
                                             // The polarity counterpart (ADR-0027 D4): native(false)
-                                            // elects the vendored calendar, so the native input above
+                                            // elects the vendored calendar, so the native input below
                                             // and the calendar popover here demo both render modes.
                                             // Optional, so it never gates the happy submit.
                                             // No placeholder, deliberately: the popover trigger's
@@ -59,25 +78,43 @@ class OrielProfilePage extends Page
                                                 // date amendment), so a far-off date is a couple of
                                                 // clicks away rather than many prev/next presses.
                                                 ->captionLayout('month-and-year')
-                                                ->displayFormat('d/m/Y'),
+                                                ->displayFormat('d/m/Y')
+                                                ->columnOrder(['default' => 2]),
+                                            DatePicker::make('birthday')
+                                                ->label('Birthday')
+                                                ->minDate('1900-01-01')
+                                                ->maxDate('2025-12-31')
+                                                ->required()
+                                                ->columnOrder(['default' => 1]),
                                         ]),
-                                    Section::make('Preferences')
+                                    Tab::make('Preferences')
+                                        ->columns(1)
                                         ->schema([
-                                            Radio::make('contact_preference')
-                                                ->label('Preferred contact')
-                                                ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
-                                                ->descriptions([
-                                                    'none' => 'We will keep your profile but never reach out.',
-                                                ])
-                                                ->default('email')
-                                                ->inline(),
-                                            CheckboxList::make('interests')
-                                                ->label('Interests')
-                                                ->options(['news' => 'Product news', 'offers' => 'Offers', 'research' => 'Research invites'])
-                                                ->columns(2),
+                                            // The Flex row (ADR-0032 F1): two
+                                            // panels side by side from md up,
+                                            // stacked below it, with the
+                                            // narrower one opted out of growing
+                                            // so the radio group takes the
+                                            // slack.
+                                            Flex::make([
+                                                Radio::make('contact_preference')
+                                                    ->label('Preferred contact')
+                                                    ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
+                                                    ->descriptions([
+                                                        'none' => 'We will keep your profile but never reach out.',
+                                                    ])
+                                                    ->default('email'),
+                                                CheckboxList::make('interests')
+                                                    ->label('Interests')
+                                                    ->options(['news' => 'Product news', 'offers' => 'Offers', 'research' => 'Research invites'])
+                                                    ->grow(false),
+                                            ])->from('md'),
                                         ]),
-                                    Fieldset::make('Expertise')
-                                        ->columnSpanFull()
+                                    // The T2 target: skills is validated and
+                                    // lives here, in a tab that is not the
+                                    // default, so a failed submit must reveal
+                                    // and mark this tab.
+                                    Tab::make('Expertise')
                                         ->schema([
                                             TagsInput::make('skills')
                                                 ->label('Skills')

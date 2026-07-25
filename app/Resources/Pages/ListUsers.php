@@ -29,11 +29,19 @@ class ListUsers extends ListRecords
 
         return [
             Heading::make('Users')->level(1),
+            // persistCollapsed() (ADR-0032 P1) with an explicit key(), so the
+            // stored preference survives a reword of the heading rather than
+            // being silently forgotten.
             Section::make('About this table')
+                ->key('users-about')
                 ->description('What this demo exercises')
                 ->collapsed()
+                ->persistCollapsed()
                 ->schema([
                     Text::make('Sorting, searching, filters, selection, and the column manager, all driven by the wire envelope.'),
+                ])
+                ->footer([
+                    Text::make('Your open or closed choice here is remembered across visits.'),
                 ]),
             $resource::getTable(),
         ];
