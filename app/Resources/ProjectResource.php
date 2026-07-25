@@ -122,6 +122,12 @@ class ProjectResource extends Resource
                 // and the server checks that name against its own list.
                 ToggleColumn::make('is_featured')
                     ->label('Featured')
+                    // alignCenter is the centred half of the ADR-0024 note dated
+                    // 2026-07-25: a header follows its column's alignment, which
+                    // this demonstrates in the other direction from budget's
+                    // alignEnd. A switch centred under a centred header is also
+                    // simply how a boolean column reads.
+                    ->alignCenter()
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch'),
                 // ADR-0033 C2: an inline select over static options. Those
                 // declared options ARE the server-side whitelist; a value
@@ -176,7 +182,14 @@ class ProjectResource extends Resource
                     ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
                     ->copyable()
                     ->copyMessage('Copied the colour'),
-                TextColumn::make('due_date')->label('Due')->date()->sortable(),
+                // The two columns below start hidden (2026-07-25). Nine columns
+                // needed 1081px in a 992px content well, so the demo was clipped
+                // at every viewport; due and Owner are the widest pair whose
+                // demos nothing else depends on, and hiding them by default both
+                // fits the table and puts the ADR-0025 column manager on this
+                // page, where it was previously absent. Both stay one click away.
+                TextColumn::make('due_date')->label('Due')->date()->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 // ADR-0033 L1: a per-cell link, resolved per record. The row
                 // anchor stays on name because this column claimed its own, so
                 // the two links coexist with no nesting. A project with no
@@ -186,7 +199,8 @@ class ProjectResource extends Resource
                     ->formatStateUsing(fn (mixed $state, Project $record): string => $record->owner->name ?? '—')
                     ->url(fn (Project $record): ?string => $record->owner === null
                         ? null
-                        : '/oriel-users?search='.urlencode($record->owner->name)),
+                        : '/oriel-users?search='.urlencode($record->owner->name))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 // ADR-0033 L2: a per-cell action. A full Action node, so the
                 // confirmation dialog and the danger colour come from the
                 // existing machinery rather than a cell-sized reimplementation.
