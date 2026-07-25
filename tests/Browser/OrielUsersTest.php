@@ -506,7 +506,10 @@ it('shows an active-filter chip and removes only that filter from its chip contr
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
 
-    visit('/oriel-users')->inLightMode()
+    // withoutMotion so applying the filter dismisses the popover instantly: axe
+    // must scan the settled page, not the popover's fade-out frame, whose
+    // transient opacity reads as a contrast failure on content that is leaving.
+    withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-filters-trigger"]')
         ->click('Admin')
         ->click('[data-slot="table-filters-apply"]')
