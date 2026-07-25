@@ -47,6 +47,70 @@ class OrielActionsController extends Controller
     }
 
     /**
+     * ADR-0035 N6: a notification carrying actions. One url action and one
+     * confirming action, deliberately, because between them they prove the whole
+     * reused machinery: an in-toast button is a real Action node rendered by the
+     * same OrielAction a page renders, so navigation, the hoisted confirmation
+     * dialog, the danger colour, and the Inertia dispatch all arrive with no
+     * toast-specific code. Persistent, because a toast holding a decision has no
+     * business timing out while the reader is reading it.
+     */
+    public function notifyWithActions(): RedirectResponse
+    {
+        Notification::make()
+            ->title('Project archived')
+            ->body('It has left the active list.')
+            ->warning()
+            ->persistent()
+            ->actions([
+                Action::make('View projects')->url(route('projects.index', absolute: false)),
+                Action::make('Undo')
+                    ->action(route('oriel-actions.notify', absolute: false))
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Undo the archive?')
+                    ->modalDescription('The project returns to the active list.')
+                    ->modalSubmitActionLabel('Undo it')
+                    ->modalCancelActionLabel('Leave it archived'),
+            ])
+            ->send();
+
+        return back();
+    }
+
+    /**
+     * A persistent notification with an explicit icon and icon colour (ADR-0035
+     * N1a/N1c): it stays until dismissed, and the icon comes from the renderer's
+     * curated registry rather than the status glyph.
+     */
+    public function notifyPersistent(): RedirectResponse
+    {
+        Notification::make()
+            ->title('Import still running')
+            ->body('This stays until you dismiss it.')
+            ->icon('circle-alert')
+            ->iconColor('info')
+            ->persistent()
+            ->send();
+
+        return back();
+    }
+
+    /**
+     * The predictable-id demo (ADR-0035 N1b). Two sends under ONE id in one
+     * request: the second replaces the first in place rather than stacking a
+     * second toast, which is what makes a chosen id worth reaching for. The old
+     * behaviour dropped the second payload silently.
+     */
+    public function notifyReplace(): RedirectResponse
+    {
+        Notification::make('import-progress')->title('Import: 1 of 2 files')->info()->send();
+        Notification::make('import-progress')->title('Import: 2 of 2 files done')->success()->send();
+
+        return back();
+    }
+
+    /**
      * The first modal in the chain (ADR-0018 D6 demo). It is authored with the
      * same vocabulary as a clicked modal action and handed to Effect::openModal,
      * so it carries its field defaults inline and fetches no prefill.

@@ -1,5 +1,6 @@
 <?php
 
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -61,7 +62,9 @@ it('renders the actions envelope with its standalone action nodes', function () 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(4);
+                // Four before ADR-0035; the notification-breadth and Part B
+                // demo sections added five more standalone actions.
+                expect($actions)->toHaveCount(9);
 
                 expect($actions[0]['props'])
                     ->toMatchArray([
@@ -94,8 +97,9 @@ it('renders the actions envelope with its standalone action nodes', function () 
 
                 // The chain demo's plain trigger (ADR-0018 D6). It opens the
                 // first modal through a server effect, so it carries no modal
-                // chrome of its own on the page node.
-                expect($actions[3]['props'])
+                // chrome of its own on the page node. It sits last now, behind
+                // the ADR-0035 notification and Part B demo sections.
+                expect($actions[8]['props'])
                     ->toMatchArray([
                         'label' => 'Start the three-step setup',
                         'action' => '/oriel-actions/chain/start',
@@ -118,12 +122,21 @@ it('omits the standalone Reset demo data action when its config flag is disabled
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                // The notify, info, and chain-start actions remain; the
-                // visible() closure resolved false and omitted the reset
-                // action's entire node, not just a prop on it.
-                expect($actions)->toHaveCount(3)
+                // Everything but the reset action remains; the visible()
+                // closure resolved false and omitted that action's entire node,
+                // not just a prop on it.
+                expect($actions)->toHaveCount(8)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
-                    ->toBe(['Send test notification', 'Send info notification', 'Start the three-step setup']);
+                    ->toBe([
+                        'Send test notification',
+                        'Send info notification',
+                        'Notify with actions',
+                        'Notify persistently with an icon',
+                        'Notify twice under one id',
+                        'Open a modal whose prefill expires',
+                        'Open a modal whose prefill is throttled',
+                        'Start the three-step setup',
+                    ]);
 
                 return true;
             }),
@@ -139,9 +152,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(4)
+                expect($actions)->toHaveCount(9)
                     ->and($actions[2]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[3]['props']['label'])->toBe('Start the three-step setup');
+                    ->and($actions[8]['props']['label'])->toBe('Start the three-step setup');
 
                 return true;
             }),
@@ -221,4 +234,135 @@ it('auto-shares the flashed notification to Inertia after an action', function (
             ->has('oriel.notifications', 1)
             ->where('oriel.notifications.0.title', 'Test notification sent')
             ->where('oriel.notifications.0.status', 'success'));
+});
+
+// ---- ADR-0035: the notification breadth on the wire ----
+
+it('flashes a persistent notification carrying two action nodes', function () {
+    $this->from(route('oriel-actions'))
+        ->post(route('oriel-actions.notify-with-actions'))
+        ->assertRedirect(route('oriel-actions'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            $payload = $notifications[0];
+            $actions = $payload['actions'];
+
+            // N1a: persistence rides the duration field as the v5 sentinel.
+            expect($payload['duration'])->toBe('persistent')
+                ->and($payload['status'])->toBe('warning');
+
+            // N3a: each action is a real Action node, so the confirming one
+            // carries the same hoisted modal chrome a row action would, and N3c
+            // stamps the toast's link default onto both.
+            expect($actions)->toHaveCount(2)
+                ->and($actions[0]['type'])->toBe('action')
+                ->and($actions[0]['props'])->toMatchArray([
+                    'label' => 'View projects',
+                    'url' => '/oriel-projects',
+                    'variant' => 'link',
+                ])
+                ->and($actions[1]['props'])->toMatchArray([
+                    'label' => 'Undo',
+                    'action' => '/oriel-actions/notify',
+                    'color' => 'danger',
+                    'confirm' => true,
+                    'variant' => 'link',
+                ])
+                ->and($actions[1]['props']['modal'])->toMatchArray([
+                    'heading' => 'Undo the archive?',
+                    'submitLabel' => 'Undo it',
+                    'cancelLabel' => 'Leave it archived',
+                ]);
+
+            return true;
+        });
+});
+
+it('flashes a persistent notification with an icon and an icon colour', function () {
+    $this->from(route('oriel-actions'))
+        ->post(route('oriel-actions.notify-persistent'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            expect($notifications[0])->toMatchArray([
+                'title' => 'Import still running',
+                'duration' => 'persistent',
+                'icon' => 'circle-alert',
+                'iconColor' => 'info',
+            ])->and($notifications[0])->not->toHaveKey('status');
+
+            return true;
+        });
+});
+
+it('flashes two notifications under one predictable id, in order', function () {
+    // N1b: the server stacks both, unchanged; the client is what collapses them
+    // onto one toast by replacing it in place. Keeping both on the wire is what
+    // lets the renderer own that decision.
+    $this->from(route('oriel-actions'))
+        ->post(route('oriel-actions.notify-replace'))
+        ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
+            expect($notifications)->toHaveCount(2)
+                ->and(array_column($notifications, 'id'))->toBe(['import-progress', 'import-progress'])
+                ->and(array_column($notifications, 'title'))->toBe(['Import: 1 of 2 files', 'Import: 2 of 2 files done']);
+
+            return true;
+        });
+});
+
+it('keeps the shared bag on a partial reload scoped to the envelope', function () {
+    // ADR-0035 N2a in the app, not just the package: the flash survives to the
+    // scoped visit, which ADR-0021 D5 assumed and never tested. assertInertia
+    // cannot drive a partial, so this reads the JSON response directly.
+    $this->from(route('oriel-actions'))->post(route('oriel-actions.notify'));
+
+    $body = $this->get(route('oriel-actions'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => Inertia::getVersion(),
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->json();
+
+    expect(array_keys($body['props']))->toContain('oriel', 'envelope')
+        ->and($body['props']['oriel']['notifications'])->toHaveCount(1)
+        ->and($body['props']['oriel']['notifications'][0]['title'])->toBe('Test notification sent');
+});
+
+it('shares the toast chrome and the non-visit failure strings', function () {
+    $this->get(route('oriel-actions'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('oriel.toasts.container', 'Notifications')
+            ->has('oriel.errors.expired')
+            ->has('oriel.errors.throttled'));
+});
+
+it('answers the Part B demo endpoints with the statuses the surfaces classify', function () {
+    $this->get(route('oriel-actions.failing', ['status' => 401]))
+        ->assertStatus(401)
+        ->assertJson(['message' => 'Unauthenticated.']);
+
+    $throttled = $this->get(route('oriel-actions.failing', ['status' => 429]));
+
+    $throttled->assertStatus(429);
+
+    // Retry-After is what the options fetch backs off against, so its presence
+    // is part of the contract rather than decoration.
+    expect($throttled->headers->get('Retry-After'))->toBe('30');
+});
+
+it('points the prefill demos at the failing endpoint', function () {
+    $this->get(route('oriel-actions'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
+                $prefills = array_values(array_filter(array_map(
+                    fn (array $action): mixed => $action['props']['modal']['prefill'] ?? null,
+                    $actions,
+                )));
+
+                expect($prefills)->toBe([
+                    '/oriel-actions/failing/401',
+                    '/oriel-actions/failing/429',
+                ]);
+
+                return true;
+            }));
 });

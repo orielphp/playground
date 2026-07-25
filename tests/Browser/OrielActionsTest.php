@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+// The ADR-0035 demo's url action navigates to the projects list, which queries
+// the database, so this file opts into RefreshDatabase like the resource suites.
+uses(RefreshDatabase::class);
+
 // ADR-0009 layer 4. The notify and confirm scenarios are the integration
 // regression net for the toaster fix (a fresh remount must still toast) and
 // for the ADR-0008 action semantics (confirm gate, no effect on dismiss).
@@ -167,5 +173,144 @@ it('renders the actions page in dark mode', function () {
         ->assertVisible('button.bg-success')
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
         ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0035: the notification breadth, in a real browser ----
+
+it('keeps a persistent toast up while a timed one leaves', function () {
+    // The one property a persistent toast has that no presence assertion covers:
+    // it is still there after the default duration has passed, while a plain one
+    // beside it is not.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Notify persistently with an icon')
+        ->assertVisible('[data-sonner-toast]')
+        ->assertSee('Import still running');
+
+    $page->click('Send test notification')
+        ->assertSee('Test notification sent')
+        // vue-sonner's default is 4s; well past it the timed toast has gone and
+        // the persistent one has not.
+        ->wait(6)
+        ->assertDontSee('Test notification sent')
+        ->assertSee('Import still running')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders a registered icon on a notification that names one', function () {
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Notify persistently with an icon')
+        ->assertVisible('[data-sonner-toast] [data-icon] .lucide-circle-alert')
+        ->assertNoJavaScriptErrors();
+});
+
+it('replaces the toast in place when a predictable id repeats', function () {
+    // ADR-0035 N1b, the behaviour change. Two sends under one id in one request:
+    // one toast, showing the second payload. Before this the second was dropped.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Notify twice under one id')
+        ->assertSee('Import: 2 of 2 files done')
+        ->assertDontSee('Import: 1 of 2 files')
+        ->assertNoJavaScriptErrors();
+
+    expect($page->script('document.querySelectorAll("[data-sonner-toast]").length'))->toBe(1);
+});
+
+it('navigates from a url action inside a toast', function () {
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Notify with actions')
+        ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0')
+        ->assertSee('Project archived')
+        // The action is a real Action node rendered by OrielAction, so its click
+        // is the same Inertia visit a page action makes.
+        ->click('[data-sonner-toast] [data-description] button >> nth=0')
+        ->assertPathIs('/oriel-projects')
+        ->assertNoJavaScriptErrors();
+});
+
+it('confirms then dispatches from an action inside a toast, and dismisses it', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->click('Notify with actions')
+        ->assertSee('Project archived')
+        ->click('[data-sonner-toast] [data-description] button >> nth=1')
+        // The hoisted ADR-0015 confirmation, inherited for free because an
+        // in-toast action is a full Action node (N3a).
+        ->assertSee('Undo the archive?')
+        ->click('[data-slot="alert-dialog-action"]')
+        // The handler flashes its own notification, and the action's toast closed
+        // on dispatch, so exactly one toast is on screen (N3b).
+        ->assertSee('Test notification sent')
+        ->assertDontSee('Project archived')
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes axe with a persistent action-bearing toast open, in both modes', function () {
+    // Settled, per the ADR-0009 amendment: the toast is opened under
+    // withoutMotion and asserted after it has arrived, never mid-transition.
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Notify with actions')
+        ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-actions')->inDarkMode())
+        ->click('Notify with actions')
+        ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the toast action out of the tab order, inside the polite live region', function () {
+    // ADR-0035 N4b: the ARIA reality decides. vue-sonner keeps its container at
+    // tabIndex -1 and reachable by its hotkey, so an in-toast action is announced
+    // but never tabbed to, which is why it must not be the only route to an
+    // operation. Asserted rather than assumed, because it is a documented
+    // limitation of the affordance.
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->click('Notify with actions')
+        ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0');
+
+    $aria = $page->script(<<<'JS'
+        (() => {
+            const region = document.querySelector('section[aria-live="polite"]');
+            const button = document.querySelector('[data-sonner-toast] [data-description] button');
+
+            return [region.getAttribute('tabindex'), region.contains(button), region.getAttribute('aria-label')];
+        })()
+    JS);
+
+    expect($aria[0])->toBe('-1')
+        ->and($aria[1])->toBeTrue()
+        ->and($aria[2])->toContain('Notifications');
+});
+
+// ---- ADR-0035 Part B: the non-visit failure treatments ----
+
+it('says the session expired when a modal prefill comes back 401', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->click('Open a modal whose prefill expires')
+        // Both surfaces speak: the modal shows its fetch-error state, because the
+        // form genuinely has no values, and the toast says which failure it was.
+        // Before Part B this looked exactly like a broken endpoint.
+        ->assertSee('This form could not be loaded.')
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Your session has expired')
+        ->assertNoJavaScriptErrors();
+});
+
+it('says to wait when a modal prefill comes back 429', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->click('Open a modal whose prefill is throttled')
+        ->assertSee('This form could not be loaded.')
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Too many requests')
         ->assertNoJavaScriptErrors();
 });

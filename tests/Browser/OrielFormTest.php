@@ -119,3 +119,50 @@ it('renders the form in dark mode on the initial state', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0035 Part B: the async options fetch stops swallowing a failure ----
+
+it('says the session expired when an options fetch comes back 401', function () {
+    // The realistic non-visit failure on this surface: an options endpoint behind
+    // an expired session used to look exactly like "no matches", so the reader
+    // kept typing at a list that could never answer.
+    $page = withoutMotion(visit('/oriel-form')->inLightMode());
+
+    $page->click('[data-oriel-select="expired_options"] input')
+        ->fill('[data-oriel-select="expired_options"] input', 'any')
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Your session has expired')
+        // Not wedged: the combobox is still open and still usable.
+        ->assertVisible('[data-oriel-select="expired_options"] input')
+        ->assertNoJavaScriptErrors();
+});
+
+it('says to wait when an options fetch comes back 429, and stops asking', function () {
+    $page = withoutMotion(visit('/oriel-form')->inLightMode());
+
+    $page->click('[data-oriel-select="throttled_options"] input')
+        ->fill('[data-oriel-select="throttled_options"] input', 'any')
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Too many requests')
+        ->assertNoJavaScriptErrors();
+
+    // The cool-off is what keeps a per-keystroke endpoint from holding its own
+    // rate-limit window shut: further typing raises no second request, so no
+    // second toast arrives either.
+    $page->fill('[data-oriel-select="throttled_options"] input', 'anything else');
+
+    expect($page->script('document.querySelectorAll("[data-sonner-toast]").length'))->toBe(1);
+});
+
+it('renders an action-bearing toast in dark mode', function () {
+    // The toast surface and its in-toast action are their own dark-mode target:
+    // the action inherits the toast's foreground, which differs per mode.
+    $page = withoutMotion(visit('/oriel-actions')->inDarkMode());
+
+    $page->click('Notify with actions')
+        ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+        ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0')
+        ->assertSee('Project archived')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

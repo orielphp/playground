@@ -500,6 +500,25 @@ it('runs the column rules and answers with an inline notification bag', function
         ->and($response->json('oriel.notifications.0.status'))->toBe('danger');
 });
 
+it('keeps the inline bag out of the flash channel, so the two paths cannot double up', function (): void {
+    // ADR-0035 N2(iii): the cell edit delivers its notification inline, and the
+    // renderer's one seen-id map dedupes across both transports. The half that
+    // has to hold on the SERVER is that an inline bag never also flashes: if it
+    // did, the same notification would arrive twice with two different ids and no
+    // client-side dedupe could tell they were the same thing.
+    $project = Project::factory()->create(['code' => 'AB-123']);
+
+    $response = $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'code',
+        'value' => 'WAY-TOO-LONG-FOR-EIGHT',
+    ]);
+
+    expect($response->json('oriel.notifications'))->toHaveCount(1);
+
+    $this->assertEmpty(session('oriel::notifications', []));
+});
+
 /**
  * ---- The CSRF blind spot (ADR-0033 amendment, 2026-07-25) ----
  *

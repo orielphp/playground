@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
@@ -62,6 +63,19 @@ Route::get('oriel-actions', OrielActionsPage::class)->name('oriel-actions');
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');
 Route::post('oriel-actions/info', [OrielActionsController::class, 'info'])->name('oriel-actions.info');
 Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->name('oriel-actions.reset');
+// ADR-0035 N6: the notification-breadth demos (actions in a toast, persistent
+// plus icon, and a repeated predictable id replacing its toast in place).
+Route::post('oriel-actions/notify-with-actions', [OrielActionsController::class, 'notifyWithActions'])->name('oriel-actions.notify-with-actions');
+Route::post('oriel-actions/notify-persistent', [OrielActionsController::class, 'notifyPersistent'])->name('oriel-actions.notify-persistent');
+Route::post('oriel-actions/notify-replace', [OrielActionsController::class, 'notifyReplace'])->name('oriel-actions.notify-replace');
+
+// ADR-0035 Part B: endpoints that fail on purpose, so the non-visit failure
+// semantics are demonstrable and drivable. A prefill fetch and an options fetch
+// that answer 401 (expired) and 429 (throttled, with Retry-After) are the only
+// honest way to show what each surface does about them.
+Route::get('oriel-actions/failing/{status}', FailingEndpointController::class)
+    ->whereIn('status', ['401', '429', '500'])
+    ->name('oriel-actions.failing');
 Route::post('oriel-actions/chain/start', [OrielActionsController::class, 'chainStart'])->name('oriel-actions.chain.start');
 Route::post('oriel-actions/chain/one', [OrielActionsController::class, 'chainOne'])->name('oriel-actions.chain.one');
 Route::post('oriel-actions/chain/two', [OrielActionsController::class, 'chainTwo'])->name('oriel-actions.chain.two');

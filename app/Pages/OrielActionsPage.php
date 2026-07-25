@@ -6,6 +6,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -53,6 +54,49 @@ class OrielActionsPage extends Page
                                 ->modalCancelActionLabel('Keep data'),
                         ])->label('Danger zone'),
                     ])->label('More actions'),
+                ]),
+            // ADR-0035 N6: the notification breadth, demonstrated where the
+            // existing notification demos already live.
+            Section::make('Notifications')
+                ->description('The ADR-0035 breadth: actions in a toast, a persistent toast, an icon, and a predictable id')
+                ->schema([
+                    Text::make('A toast can carry up to two actions, and they are real Action nodes: the confirming one below opens the same hoisted dialog a row action does, and firing either dismisses its toast so the handler\'s own notification stands alone.'),
+                    Action::make('Notify with actions')
+                        ->action(route('oriel-actions.notify-with-actions', absolute: false)),
+                    Text::make('A persistent toast stays until it is dismissed, and icon() draws from the renderer\'s curated registry rather than the status glyph.'),
+                    Action::make('Notify persistently with an icon')
+                        ->action(route('oriel-actions.notify-persistent', absolute: false))
+                        ->color('gray'),
+                    Text::make('Two sends under one predictable id: the second replaces the toast in place instead of stacking a second one.'),
+                    Action::make('Notify twice under one id')
+                        ->action(route('oriel-actions.notify-replace', absolute: false))
+                        ->color('gray'),
+                ]),
+            // ADR-0035 Part B: what a non-visit call does when it fails. The
+            // prefill fetch is the one demonstrable here; the options fetch has
+            // its own pair on the form page, where a Select can host it.
+            Section::make('Non-visit failure semantics')
+                ->description('A modal prefill fetch that cannot succeed, and what it says about why')
+                ->schema([
+                    Text::make('A prefill fetch that comes back 401 or 419 has not been rejected, it has not been seen. The modal still shows its fetch-error state, because the form genuinely has no values, and a toast now says which failure it was instead of leaving an expired session looking like a broken endpoint.'),
+                    Action::make('Open a modal whose prefill expires')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->prefill(route('oriel-actions.failing', ['status' => 401], absolute: false))
+                        ->modalHeading('Edit the thing')
+                        ->schema([
+                            TextInput::make('name')->label('Name'),
+                        ]),
+                    Action::make('Open a modal whose prefill is throttled')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->prefill(route('oriel-actions.failing', ['status' => 429], absolute: false))
+                        ->modalHeading('Edit the thing')
+                        ->color('gray')
+                        ->schema([
+                            TextInput::make('name')->label('Name'),
+                        ]),
+                ]),
+            Section::make('Modal chains')
+                ->schema([
                     Text::make('A three-step modal chain (ADR-0018 effects): finishing each modal flashes an open-modal effect that presents the next, so the chain has no fixed depth.'),
                     Action::make('Start the three-step setup')
                         ->action(route('oriel-actions.chain.start', absolute: false)),
