@@ -4,6 +4,8 @@ use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielUserController;
+use App\Http\Controllers\ProjectArchiveController;
+use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\StackOptionsController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
@@ -33,6 +35,14 @@ Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deact
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
 ProjectResource::routes('oriel-projects');
+
+// ADR-0033: the app-owned inline-cell edit endpoint. Every editable column on
+// the projects table posts here; the body says which column, and the handler
+// checks that name against the table's own declared list before writing
+// anything (D2). The cell action's archive route is an ordinary Inertia visit
+// (L2b), unlike the edit above, which deliberately does not navigate.
+Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell');
+Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
 
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().

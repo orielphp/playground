@@ -7,7 +7,10 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
 use App\Support\StackOptions;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -105,15 +108,69 @@ class ProjectResource extends Resource
                 // name and status carry no label(): the header derives from the
                 // key at serialization (ADR-0024 amendment). Due keeps its
                 // label, since "Due date" would derive otherwise.
+                // name stays a plain TextColumn on purpose: it is the row's
+                // link to the edit page, and an editable column cannot carry
+                // that anchor (a control inside a navigating <a> is unusable,
+                // ADR-0033 L1).
                 TextColumn::make('name')->searchable()->sortable(),
-                TextColumn::make('status')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'active' => 'success',
-                        'done' => 'gray',
-                        default => 'info',
+                // ADR-0033 C1: an inline switch. Every editable column posts to
+                // the one app-owned cell route; the body carries which column,
+                // and the server checks that name against its own list.
+                ToggleColumn::make('is_featured')
+                    ->label('Featured')
+                    ->updateStateUsing('/oriel-projects/{key}/cell', 'patch'),
+                // ADR-0033 C2: an inline select over static options. Those
+                // declared options ARE the server-side whitelist; a value
+                // outside them is refused before any rule runs.
+                SelectColumn::make('status')
+                    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+                    ->selectablePlaceholder(false)
+                    ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
+                    ->rules(['required'])
+                    // A per-record decoration on an editable column is what
+                    // makes the ADR-0033 D4 response shape earn itself: this
+                    // closure runs on the server, so the client cannot derive
+                    // the new tooltip after an edit. The handler returns the
+                    // re-serialized cell and the decoration updates with the
+                    // value instead of going stale until the next navigation.
+                    ->tooltip(fn (mixed $state): string => match ($state) {
+                        'active' => 'In flight right now',
+                        'done' => 'Finished and closed out',
+                        default => 'Not started yet',
                     }),
+                // ADR-0033 C2: an inline text input. rules() here is the D2b
+                // divergence in use; ADR-0005 still holds for forms, where the
+                // FormRequest remains the sole authority.
+                TextInputColumn::make('code')
+                    ->label('Code')
+                    ->placeholder('AB-123')
+                    ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
+                    ->rules(['nullable', 'string', 'max:8']),
                 TextColumn::make('due_date')->label('Due')->date()->sortable(),
+                // ADR-0033 L1: a per-cell link, resolved per record. The row
+                // anchor stays on name because this column claimed its own, so
+                // the two links coexist with no nesting. A project with no
+                // owner resolves null and that one cell renders unlinked.
+                TextColumn::make('owner_id')
+                    ->label('Owner')
+                    ->formatStateUsing(fn (mixed $state, Project $record): string => $record->owner->name ?? '—')
+                    ->url(fn (Project $record): ?string => $record->owner === null
+                        ? null
+                        : '/oriel-users?search='.urlencode($record->owner->name)),
+                // ADR-0033 L2: a per-cell action. A full Action node, so the
+                // confirmation dialog and the danger colour come from the
+                // existing machinery rather than a cell-sized reimplementation.
+                TextColumn::make('archived_at')
+                    ->label('Archive')
+                    ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Archive' : 'Archived')
+                    ->action(
+                        Action::make('Archive this project')
+                            ->action('/oriel-projects/{key}/archive')
+                            ->color('danger')
+                            ->requiresConfirmation()
+                            ->modalHeading('Archive this project?')
+                            ->modalDescription('It disappears from the active list. You can restore it later.'),
+                    ),
             ])
             ->recordActions([
                 // The R5 opt-in Delete one-liner: the destroy route with the
