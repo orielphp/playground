@@ -9,7 +9,7 @@ A Laravel, Inertia v3, and Vue 3 app that dogfoods Oriel end to end. Controllers
 Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka-ui, Inertia, vue-sonner, spatie). Use the web only for what context7 cannot serve, such as GitHub source trees and live demo sites.
 
 ## Standing rules (project brief)
-3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
+3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate. And (c): when a wire flag changes LAYOUT (`contained`, `scrollable`, `collapsed`, footer/aside, flex direction), the test asserts computed geometry, meaning resolved padding, scroll extents, track counts, or painted positions, never presence. Presence and axe both pass on a visually broken box, which is exactly how the tabs list came to paint a scrollbar beside a list that fits and a collapsed section came to sit flush on its own bottom edge.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
 5. Features ship with their docs, and any change that closes or moves a Filament parity gap updates the matching row(s) in `../oriel/docs/filament-parity.md` (the parity report lives in the core repo) in the same session.
 
@@ -29,6 +29,8 @@ Group design decisions that need the maintainer by dependency and resolve them i
 A session's baseline is that HEAD equals origin/main and the latest CI run on origin is green, both confirmed read-only through gh. Local suites do not run at session start to prove a baseline. Two exceptions only: a repo with unpushed commits runs its local suite once at session start, and a session that will touch UI runs the playground browser suite lazily, immediately before the first UI-affecting change. Mid-session red attribution compares against the session-start commit on demand (stash the in-progress work), never via pre-runs. The end-of-session full green remains the completion bar.
 
 The Cowork in-app browser pane is approval-blocked on *.test, so the rule 3 visual self-review runs on agent-browser; the capability table is retired to a one-line sanity check when a genuinely new surface appears.
+
+Two agent-browser flags the visual review needs. Resizing is `agent-browser set viewport <w> <h>`, a subcommand of `set`, not a top-level `viewport` or `resize` (those report "Unknown command" and silently leave you reviewing at 1280, which is what made the ADR-0032 flex reflow look unverifiable; it reflows to `column` at 390 and `row` at 1280, confirmed both ways). And headless Chromium hides native scrollbars by default, so a scrollbar defect is invisible in a screenshot unless the session launches with `--hide-scrollbars false`; the Pest browser suite cannot pass that flag, which is why scrollbar regressions are caught through scroll extents rather than pixels.
 
 ## Continuous integration
 

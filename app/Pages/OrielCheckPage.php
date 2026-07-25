@@ -23,7 +23,13 @@ class OrielCheckPage extends Page
         $rendererVersion = $this->rendererVersion();
 
         return [
+            // The geometry control for the collapsible section: a heading and a
+            // body, no footer() and no aside(), so the collapsed and expanded
+            // padding here is what the users page's footer-bearing section is
+            // measured against. Open by default, so the page still reports the
+            // link versions and the palette at a glance.
             Section::make('Oriel link check')
+                ->collapsible()
                 ->schema([
                     Text::make("Core (oriel/oriel): {$coreVersion}")->color('gray')->key('core-version'),
                     Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->color('gray')->key('renderer-version'),
