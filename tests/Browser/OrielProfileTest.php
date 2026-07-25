@@ -7,18 +7,28 @@ declare(strict_types=1);
 // key-value add/remove rows, radio selection, server-side date bounds, the
 // aggregated child-key error under a compound field (D2), a live compound field,
 // and axe in both modes.
+//
+// ADR-0032 regrouped this form under Tabs, so a field now sits in a panel that
+// is rendered but hidden until its tab is active (unmountOnHide is off). Tests
+// that drive a field outside the default Dates tab open its panel through the
+// ?tab= parameter persistTabInQueryString() already provides, which keeps the
+// interaction on a visible control and exercises the T3 restore path for free.
 
 it('renders all five new fields and the submit button', function () {
-    $page = visit('/oriel-profile');
+    $page = withoutMotion(visit('/oriel-profile'));
 
+    // Each field is now behind its own tab, so the smoke test walks the three
+    // panels rather than expecting everything visible at once.
     $page->assertSee('Your profile')
         ->assertVisible('input[type="date"]')
-        ->assertVisible('[data-slot="radio-group"]')
-        ->assertVisible('[aria-label="Product news"]')
-        ->assertVisible('[placeholder="Add a skill and press Enter"]')
-        ->assertSee('Add row')
         ->assertSee('Save profile')
         ->assertNoAccessibilityIssues()
+        ->click('[data-oriel-tab-trigger="preferences"]')
+        ->assertVisible('[data-slot="radio-group"]')
+        ->assertVisible('[aria-label="Product news"]')
+        ->click('[data-oriel-tab-trigger="expertise"]')
+        ->assertVisible('[placeholder="Add a skill and press Enter"]')
+        ->assertSee('Add row')
         ->assertNoJavaScriptErrors();
 });
 
@@ -35,7 +45,7 @@ it('submits the profile happily and shows the success toast', function () {
 });
 
 it('adds a tag with Enter and removes it with its delete button', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=expertise');
 
     $page->fill('[placeholder="Add a skill and press Enter"]', 'PHP')
         ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
@@ -47,7 +57,7 @@ it('adds a tag with Enter and removes it with its delete button', function () {
 });
 
 it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping focus (ADR-0027 D7)', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=expertise');
 
     $skills = '[placeholder="Add a skill and press Enter"]';
 
@@ -68,7 +78,7 @@ it('commits an arbitrary typed skill that is not among the suggestions (free tex
 
     // A plain Enter commits the literal typed text, even though the list is open,
     // so a value outside the suggestion set is never lost (ADR-0027 listbox amendment).
-    visit('/oriel-profile')
+    visit('/oriel-profile?tab=expertise')
         ->fill($skills, 'Elixir')
         ->keys($skills, ['Enter'])
         ->assertVisible('[aria-label="Remove Elixir"]')
@@ -80,7 +90,7 @@ it('commits the highlighted suggestion when Enter follows arrow-key roving', fun
 
     // Roving into the list with ArrowDown then pressing Enter takes the highlighted
     // suggestion rather than free text (the other half of the conditional-Enter glue).
-    visit('/oriel-profile')
+    visit('/oriel-profile?tab=expertise')
         ->click($skills)
         ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
         ->keys($skills, ['ArrowDown'])
@@ -94,7 +104,7 @@ it('scrolls the suggestions listbox past its height cap rather than growing the 
 
     // Fourteen suggestions overflow the height-capped listbox, so its scrollable
     // viewport content is taller than its visible box instead of stretching the page.
-    withoutMotion(visit('/oriel-profile'))
+    withoutMotion(visit('/oriel-profile?tab=expertise'))
         ->click($skills)
         ->assertVisible('[data-oriel-tag-listbox]')
         ->assertScript(<<<'JS'
@@ -113,13 +123,13 @@ it('passes axe with the suggestions listbox open and settled, in light and dark'
 
     // withoutMotion so the listbox opens instantly at full opacity: axe scans the
     // settled, open listbox, not the fade-in transient (ADR-0009 open-state rule).
-    withoutMotion(visit('/oriel-profile')->inLightMode())
+    withoutMotion(visit('/oriel-profile?tab=expertise')->inLightMode())
         ->click($skills)
         ->assertVisible('[data-oriel-tag-listbox]')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 
-    withoutMotion(visit('/oriel-profile')->inDarkMode())
+    withoutMotion(visit('/oriel-profile?tab=expertise')->inDarkMode())
         ->click($skills)
         ->assertVisible('[data-oriel-tag-listbox]')
         ->assertNoAccessibilityIssues()
@@ -127,7 +137,7 @@ it('passes axe with the suggestions listbox open and settled, in light and dark'
 });
 
 it('adds and removes a key-value row', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=expertise');
 
     $page->assertNotPresent('[aria-label="Property"]')
         ->click('Add row')
@@ -140,7 +150,7 @@ it('adds and removes a key-value row', function () {
 });
 
 it('scopes a duplicate key to the offending row and leaves the field otherwise normal (ADR-0027 D8)', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=expertise');
 
     // Two metadata rows; the second repeats the first key, so it is the duplicate.
     $page->click('Add row')->click('Add row');
@@ -177,7 +187,7 @@ it('scopes a duplicate key to the offending row and leaves the field otherwise n
 });
 
 it('selects a contact preference by clicking its option', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=preferences');
 
     // The default (email) starts checked; clicking another option moves it.
     $page->assertPresent('[data-slot="radio-group-item"][data-state="checked"]')
@@ -199,20 +209,23 @@ it('enforces the date bounds on the server', function () {
 });
 
 it('aggregates a child-key error under the skills field (ADR-0027 D2)', function () {
-    $page = visit('/oriel-profile');
+    $page = withoutMotion(visit('/oriel-profile?tab=expertise'));
 
     // A tag over the 30-character limit fails skills.* max, keyed skills.0, and
     // the renderer aggregates that dotted child error under the one skills field.
-    $page->fill('input[type="date"]', '1990-05-01')
-        ->fill('[placeholder="Add a skill and press Enter"]', str_repeat('a', 40))
+    $page->fill('[placeholder="Add a skill and press Enter"]', str_repeat('a', 40))
         ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Escape'])
+        // The date input is in the Dates panel, present but hidden from here.
+        ->click('[data-oriel-tab-trigger="dates"]')
+        ->fill('input[type="date"]', '1990-05-01')
         ->submit()
         ->assertSee('30 characters')
         ->assertNoJavaScriptErrors();
 });
 
 it('validates the live skills field without a full submit', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=expertise');
 
     // skills is live(): adding tags triggers a precognitive validate of the
     // field. Precognition scopes validate-only to the named key, so the parent
@@ -230,7 +243,7 @@ it('validates the live skills field without a full submit', function () {
 });
 
 it('navigates the radio group with the arrow keys', function () {
-    $page = visit('/oriel-profile');
+    $page = visit('/oriel-profile?tab=preferences');
 
     $page->keys('[data-slot="radio-group-item"]', ['ArrowDown'])
         ->assertNoJavaScriptErrors();

@@ -20,7 +20,7 @@ it('renders the profile grid two columns wide at desktop width', function () {
     $page = visit('/oriel-profile')->resize(1280, 900);
 
     $tracks = $page->script(
-        "getComputedStyle(document.querySelector('form .grid')).gridTemplateColumns.split(' ').length"
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"dates\"] .grid')).gridTemplateColumns.split(' ').length"
     );
 
     expect($tracks)->toBe(2);
@@ -30,17 +30,21 @@ it('stacks the profile grid at a narrow width', function () {
     $page = visit('/oriel-profile')->resize(390, 844);
 
     $tracks = $page->script(
-        "getComputedStyle(document.querySelector('form .grid')).gridTemplateColumns.split(' ').length"
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"dates\"] .grid')).gridTemplateColumns.split(' ').length"
     );
 
     expect($tracks)->toBe(1);
 });
 
-it('spans the fieldset across the full grid width', function () {
+it('spans a full-width field across the whole grid', function () {
+    // The profile's fieldset moved into a Tab when ADR-0032 regrouped the form,
+    // so the full-span assertion now rides the skills field inside the Expertise
+    // tab, which stays mounted (unmountOnHide is off) and so has resolved styles
+    // even while another tab is active.
     $page = visit('/oriel-profile')->resize(1280, 900);
 
     $gridColumn = $page->script(
-        "getComputedStyle(document.querySelector('form .grid fieldset').parentElement).gridColumn"
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"expertise\"] .grid > div')).gridColumn"
     );
 
     expect($gridColumn)->toContain('1 / -1');
@@ -98,6 +102,191 @@ it('renders the profile layout dark without regressions', function () {
         ->assertSee('Dates')
         ->assertSee('Preferences')
         ->assertSee('Expertise')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+/*
+ * ADR-0032. The centrepiece is the hidden-tab error contract (T2): an invalid
+ * submit whose only failure sits in a tab the user is not looking at must
+ * activate that tab, mark its trigger, and show the field's error. Alongside it:
+ * tab keyboard navigation per the APG pattern, the URL and localStorage
+ * persistence surfaces, the flex row's reflow, and the reordered grid.
+ */
+
+const TAB_EXPERTISE = '[data-oriel-tab-trigger="expertise"]';
+
+const TAB_DATES = '[data-oriel-tab-trigger="dates"]';
+
+const OVERLONG_SKILL = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+it('activates and marks the erroring tab on an invalid submit (ADR-0032 T2)', function () {
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode());
+
+    // The failure is planted in Expertise, the third tab, while Dates is active.
+    $page->assertAttribute(TAB_DATES, 'aria-selected', 'true')
+        ->click(TAB_EXPERTISE)
+        ->fill('[placeholder="Add a skill and press Enter"]', OVERLONG_SKILL)
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Escape'])
+        ->click(TAB_DATES)
+        ->assertAttribute(TAB_DATES, 'aria-selected', 'true')
+        // A valid birthday, so skills is the only thing wrong.
+        ->fill('input[type="date"]', '1990-05-01')
+        ->submit()
+        // The contract, in three parts.
+        ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'true')
+        ->assertVisible(TAB_EXPERTISE.' [data-oriel-tab-error]')
+        ->assertSee('30 characters')
+        ->assertNoJavaScriptErrors();
+});
+
+it('conveys the tab error as text, not colour alone, and stays accessible', function () {
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode());
+
+    $page->click(TAB_EXPERTISE)
+        ->fill('[placeholder="Add a skill and press Enter"]', OVERLONG_SKILL)
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Escape'])
+        // The date input sits in the Dates panel, which is present but hidden
+        // while Expertise is active, so switch back before filling it.
+        ->click(TAB_DATES)
+        ->fill('input[type="date"]', '1990-05-01')
+        ->submit()
+        ->assertVisible(TAB_EXPERTISE.' [data-oriel-tab-error]');
+
+    // WCAG 1.4.1: the marker is not colour alone. aria-describedby points at
+    // sr-only text, because ARIA 1.2 deprecates aria-invalid on role="tab".
+    $described = $page->script(
+        "(() => { const t = document.querySelector('[data-oriel-tab-trigger=\"expertise\"]');"
+        .' const id = t.getAttribute("aria-describedby");'
+        .' return id ? document.getElementById(id)?.textContent?.trim() : null; })()'
+    );
+
+    expect($described)->toBe('Contains errors');
+
+    // The marked-error state is its own settled axe target.
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('leaves a manual tab switch alone after a failed submit', function () {
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode());
+
+    $page->click(TAB_EXPERTISE)
+        ->fill('[placeholder="Add a skill and press Enter"]', OVERLONG_SKILL)
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
+        ->keys('[placeholder="Add a skill and press Enter"]', ['Escape'])
+        // The date input sits in the hidden Dates panel; switch back to fill it.
+        ->click(TAB_DATES)
+        ->fill('input[type="date"]', '1990-05-01')
+        ->submit()
+        ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'true')
+        // The user deliberately looks elsewhere. The mark stays; the activation
+        // does not fight them, because revealing fires on a CHANGE of the
+        // failing set, not on every render.
+        ->click(TAB_DATES)
+        ->assertAttribute(TAB_DATES, 'aria-selected', 'true')
+        ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'false')
+        ->assertVisible(TAB_EXPERTISE.' [data-oriel-tab-error]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reproduces the active tab from the URL and writes it without a history entry', function () {
+    $page = withoutMotion(visit('/oriel-profile'));
+
+    $page->click(TAB_EXPERTISE)
+        ->assertQueryStringHas('tab', 'expertise');
+
+    // A direct visit to the parameter opens that tab (T3).
+    withoutMotion(visit('/oriel-profile?tab=preferences'))
+        ->assertAttribute('[data-oriel-tab-trigger="preferences"]', 'aria-selected', 'true')
+        ->assertNoJavaScriptErrors();
+});
+
+it('navigates the tab list with the arrow keys per the APG pattern', function () {
+    $page = withoutMotion(visit('/oriel-profile'));
+
+    $page->keys(TAB_DATES, ['ArrowRight'])
+        ->assertAttribute('[data-oriel-tab-trigger="preferences"]', 'aria-selected', 'true')
+        ->keys('[data-oriel-tab-trigger="preferences"]', ['ArrowRight'])
+        ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'true')
+        // The APG requires wrapping: past the last tab, focus returns to the
+        // first. reka's TabsList defaults loop to true, so this is its own
+        // behaviour rather than something Oriel configures.
+        ->keys(TAB_EXPERTISE, ['ArrowRight'])
+        ->assertAttribute(TAB_DATES, 'aria-selected', 'true')
+        ->assertNoJavaScriptErrors();
+});
+
+it('remembers a collapsed section across a full reload (ADR-0032 P1)', function () {
+    seedThreeUsers();
+
+    // refresh(), not a second visit(): the plugin gives every visit() a clean
+    // storage context, which would wipe the very key this test exists to prove
+    // survives a reload.
+    $page = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    // Declared collapsed, so opening it is the non-default state that persists.
+    $page->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
+        ->click(SECTION_TRIGGER)
+        ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'true')
+        ->refresh()
+        ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'true')
+        ->assertSee('all driven by the wire envelope')
+        // Returning it to the declared state clears the key, so the next reload
+        // is back to the author's default rather than to a stored "open".
+        ->click(SECTION_TRIGGER)
+        ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
+        ->refresh()
+        ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reflows the flex row from stacked to side by side across two widths', function () {
+    $page = withoutMotion(visit('/oriel-profile')->resize(390, 844));
+
+    $page->click('[data-oriel-tab-trigger="preferences"]');
+
+    $narrow = $page->script(
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] .flex')).flexDirection"
+    );
+
+    expect($narrow)->toBe('column');
+
+    $page->resize(1280, 900);
+
+    $wide = $page->script(
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] .flex')).flexDirection"
+    );
+
+    expect($wide)->toBe('row');
+});
+
+it('renders the reordered date fields in an order that differs from the markup', function () {
+    $page = withoutMotion(visit('/oriel-profile')->resize(1280, 900));
+
+    // The reminder is first in the DOM, second on screen. Comparing DOM index
+    // against painted position is the only assertion that proves order() works
+    // rather than that the markup happened to be in that sequence.
+    $positions = $page->script(
+        "(() => { const items = [...document.querySelectorAll('[data-oriel-tab-panel=\"dates\"] .grid > div')];"
+        .' return items.map((item) => ({'
+        .' order: getComputedStyle(item).order,'
+        .' left: Math.round(item.getBoundingClientRect().left) })); })()'
+    );
+
+    expect($positions[0]['order'])->toBe('2')
+        ->and($positions[1]['order'])->toBe('1')
+        ->and($positions[1]['left'])->toBeLessThan($positions[0]['left']);
+});
+
+it('passes accessibility over the tabbed profile in dark mode', function () {
+    withoutMotion(visit('/oriel-profile')->inDarkMode())
+        ->assertSee('Dates')
+        ->assertNoAccessibilityIssues()
+        ->click(TAB_EXPERTISE)
+        ->assertSee('Skills')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

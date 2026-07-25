@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 // envelopeTreeHasType() and findFirstNodeOfType() are declared in
@@ -24,34 +25,96 @@ it('renders the profile form envelope with all five new fields', function () {
         );
 });
 
-it('lays the profile out with grid, section, and fieldset nodes carrying spans (ADR-0028)', function () {
+it('groups the profile under tabs carrying keys, chrome, and the URL opt-in (ADR-0032)', function () {
     $this->get(route('oriel-profile'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                expect(envelopeTreeHasType($tree, 'grid'))->toBeTrue()
-                    ->and(envelopeTreeHasType($tree, 'section'))->toBeTrue()
-                    ->and(envelopeTreeHasType($tree, 'fieldset'))->toBeTrue();
+                expect(envelopeTreeHasType($tree, 'tabs'))->toBeTrue()
+                    ->and(envelopeTreeHasType($tree, 'tab'))->toBeTrue()
+                    ->and(envelopeTreeHasType($tree, 'section'))->toBeTrue();
 
-                // Grid::make() sits at its wire default (2, lg-up), so the
-                // columns prop minimises off the wire entirely.
-                $grid = findFirstNodeOfType($tree, 'grid');
-                expect($grid['props'] ?? [])->not->toHaveKey('columns');
+                $tabs = findFirstNodeOfType($tree, 'tabs');
 
-                // columnSpanFull() serializes as the one object form with no
-                // bare equivalent.
-                $fieldset = findFirstNodeOfType($tree, 'fieldset');
-                expect($fieldset['props']['label'])->toBe('Expertise')
-                    ->and($fieldset['props']['columnSpan'])->toBe(['default' => 'full']);
+                // The label names the tablist, the URL opt-in carries v5's
+                // default parameter name, and the error-marker chrome is always
+                // present because whether a tab will fail is unknowable here.
+                expect($tabs['props']['label'])->toBe('Profile sections')
+                    ->and($tabs['props']['tabQueryStringKey'])->toBe('tab')
+                    ->and($tabs['props']['translations'])->toBe(['hasErrors' => 'Contains errors']);
 
-                $tags = findFirstNodeOfType($tree, 'tags-input');
-                expect($tags['props']['columnSpan'])->toBe(['default' => 'full']);
+                // activeTab is at its default of 1, so it minimises off the wire.
+                expect($tabs['props'])->not->toHaveKey('activeTab');
+
+                // Each tab's identity is a slug of its label, derived at
+                // serialization; Expertise is deliberately NOT the first tab.
+                expect(array_column($tabs['children'], 'key'))->toBe(['dates', 'preferences', 'expertise']);
 
                 return true;
             }),
         );
+});
+
+it('emits the flex row and the reordered date fields (ADR-0032 F1/F2)', function () {
+    $this->get(route('oriel-profile'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $tree = json_decode(json_encode($schema), associative: true);
+
+                $flex = findFirstNodeOfType($tree, 'flex');
+                expect($flex['props']['from'])->toBe('md');
+
+                // align and verticalAlignment sit at their wire defaults, so
+                // they minimise off entirely; only the opted-out child emits
+                // grow, since growing is the default.
+                expect($flex['props'])->not->toHaveKey('align')
+                    ->and($flex['props'])->not->toHaveKey('verticalAlignment')
+                    ->and($flex['children'][0]['props'])->not->toHaveKey('grow')
+                    ->and($flex['children'][1]['props']['grow'])->toBeFalse();
+
+                // The reminder is declared first but ordered second, so the
+                // visible order differs from the declaration order.
+                $dates = findFirstNodeOfType($tree, 'tabs')['children'][0]['children'];
+                expect(array_column(array_column($dates, 'props'), 'name'))->toBe(['reminder', 'birthday'])
+                    ->and($dates[0]['props']['columnOrder'])->toBe(['default' => 2])
+                    ->and($dates[1]['props']['columnOrder'])->toBe(['default' => 1]);
+
+                return true;
+            }),
+        );
+});
+
+it('persists the users about-section collapse and carries its footer region', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/oriel-users')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $tree = json_decode(json_encode($schema), associative: true);
+                $section = findFirstNodeOfType($tree, 'section');
+
+                expect($section['key'])->toBe('users-about')
+                    ->and($section['props']['collapsible'])->toBeTrue()
+                    ->and($section['props']['collapsed'])->toBeTrue()
+                    ->and($section['props']['persistCollapsed'])->toBeTrue()
+                    ->and($section['slots']['footer'][0]['type'])->toBe('text');
+
+                return true;
+            }),
+        );
+});
+
+it('returns a validation error for a field in a non-default tab', function () {
+    // The T2 server half: skills lives in the third tab, so this failure is one
+    // the client has to reveal rather than leave hidden.
+    $this->post(route('oriel-profile.store'), [
+        'birthday' => '1990-05-01',
+        'contact_preference' => 'email',
+        'skills' => [str_repeat('a', 40)],
+    ])->assertSessionHasErrors('skills.0');
 });
 
 it('round-trips the compound defaults on the wire', function () {
