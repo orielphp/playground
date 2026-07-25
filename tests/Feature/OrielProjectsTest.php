@@ -4,6 +4,8 @@ use App\Models\Project;
 use App\Models\User;
 use App\Resources\ProjectResource;
 use App\Support\StackOptions;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -496,6 +498,72 @@ it('runs the column rules and answers with an inline notification bag', function
         // ADR-0033 D4: a non-navigating request carries its own notification,
         // because a flash would surface later on an unrelated page.
         ->and($response->json('oriel.notifications.0.status'))->toBe('danger');
+});
+
+/**
+ * ---- The CSRF blind spot (ADR-0033 amendment, 2026-07-25) ----
+ *
+ * Laravel disables CSRF verification for the whole testing environment
+ * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs
+ * the kernel in-process under the CLI SAPI, so BOTH suites are inside that
+ * exemption. That is why a renderer sending no token at all shipped green and
+ * 419'd on the first real click.
+ *
+ * These two re-enable the middleware for one request by binding a subclass
+ * that reports it is not running unit tests, which is the only mechanism here
+ * that exercises the real check. They prove the endpoint's requirement, not
+ * the renderer's compliance: the client half is asserted in the renderer's own
+ * suite (tests/cellEdit.test.ts), and only live verification covers both at
+ * once.
+ */
+function projectEnforceCsrf(): void
+{
+    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+}
+
+it('refuses a cell edit that carries no CSRF token, once the middleware is really running', function (): void {
+    projectEnforceCsrf();
+
+    $project = Project::factory()->create(['is_featured' => false]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'is_featured',
+        'value' => true,
+    ])->assertStatus(419);
+
+    expect($project->fresh()->is_featured)->toBeFalse();
+});
+
+it('accepts the same edit when it carries the token the renderer sends', function (): void {
+    projectEnforceCsrf();
+
+    $project = Project::factory()->create(['is_featured' => false]);
+
+    // X-XSRF-TOKEN is the header Inertia's HTTP client sets from the cookie,
+    // and Laravel decrypts it before comparing. What the browser's cookie
+    // holds is the encrypted, prefixed session token, so that is what this
+    // reconstructs rather than a plain X-CSRF-TOKEN shortcut: the header the
+    // renderer really sends is the one worth proving.
+    $this->startSession();
+
+    $encrypter = app('encrypter');
+    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
+
+    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false))
+        ->patchJson("/oriel-projects/{$project->id}/cell", [
+            'key' => (string) $project->id,
+            'column' => 'is_featured',
+            'value' => true,
+        ])->assertOk();
+
+    expect($project->fresh()->is_featured)->toBeTrue();
 });
 
 it('archives through the cell action as an ordinary Inertia visit', function (): void {
