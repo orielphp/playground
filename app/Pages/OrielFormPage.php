@@ -52,6 +52,22 @@ class OrielFormPage extends Page
                                 ->required(),
                             Toggle::make('subscribe')
                                 ->label('Keep me posted about product news'),
+                            // ADR-0035 Part B: the async options fetch is the
+                            // non-visit call a rate limiter realistically
+                            // catches, because it fires per keystroke. These two
+                            // demonstrate what it does about an expired session
+                            // and about a throttle: it says which one happened
+                            // and stays usable either way, and on a throttle it
+                            // waits out Retry-After instead of hammering a
+                            // window that is already shut.
+                            Select::make('expired_options')
+                                ->label('Options behind an expired session')
+                                ->placeholder('Type to search')
+                                ->optionsUrl(fn (): string => route('oriel-actions.failing', ['status' => 401], absolute: false)),
+                            Select::make('throttled_options')
+                                ->label('Options behind a throttle')
+                                ->placeholder('Type to search')
+                                ->optionsUrl(fn (): string => route('oriel-actions.failing', ['status' => 429], absolute: false)),
                         ]),
                 ]),
         ];
