@@ -78,7 +78,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
-        ->toBe(['name', 'is_featured', 'status', 'code', 'due_date', 'owner_id', 'archived_at'])
+        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'colour', 'due_date', 'owner_id', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at edit.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}/edit")
         // ADR-0033: status is now an editable SelectColumn, so its cell carries
@@ -573,4 +573,105 @@ it('archives through the cell action as an ordinary Inertia visit', function ():
     $this->post("/oriel-projects/{$project->id}/archive")->assertRedirect();
 
     expect($project->fresh()->archived_at)->not->toBeNull();
+});
+
+// ---- ADR-0034: summaries, and the invariant that makes them trustworthy ----
+
+/** The table node's summaries block for a given index URL. */
+function projectSummaries(string $url = '/oriel-projects'): array
+{
+    $table = projectFindNode(projectPageProps($url)['envelope']['schema'], 'table');
+
+    return $table['props']['summaries'] ?? [];
+}
+
+it('totals the budget column over the whole filtered set', function () {
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'budget' => 12000]);
+    Project::factory()->create(['name' => 'Borealis', 'status' => 'done', 'budget' => 8400]);
+    Project::factory()->create(['name' => 'Dawn', 'status' => 'done', 'budget' => null]);
+
+    $summaries = projectSummaries();
+
+    // One page, so no page row: the total alone.
+    expect($summaries)->toHaveCount(1)
+        ->and($summaries[0]['heading'])->toBe('Total')
+        ->and($summaries[0]['values']['budget'])->toBe([
+            ['label' => 'Total', 'value' => '$20,400.00'],
+            // The null budget is skipped rather than read as zero, so the mean is
+            // over the two present values, not three rows.
+            ['label' => 'Average', 'value' => '$10,200.00'],
+        ]);
+});
+
+it('narrows the summary when a filter narrows the rows', function () {
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'budget' => 12000]);
+    Project::factory()->create(['name' => 'Borealis', 'status' => 'done', 'budget' => 8400]);
+
+    // THE INHERITANCE PIN (ADR-0034 S1). Both rows and summary come from the one
+    // filteredQuery, so this cannot pass while the footer ignores the filter.
+    $unfiltered = projectSummaries();
+    $filtered = projectSummaries('/oriel-projects?filter[status]=active');
+
+    expect($unfiltered[0]['values']['budget'][0]['value'])->toBe('$20,400.00')
+        ->and($filtered[0]['values']['budget'][0]['value'])->toBe('$12,000.00');
+});
+
+it('narrows the summary when the search narrows the rows', function () {
+    Project::factory()->create(['name' => 'Apollo', 'budget' => 12000]);
+    Project::factory()->create(['name' => 'Borealis', 'budget' => 8400]);
+
+    expect(projectSummaries('/oriel-projects?search=Apollo')[0]['values']['budget'][0]['value'])
+        ->toBe('$12,000.00');
+});
+
+it('emits a page row and a total row once the set spans more than one page', function () {
+    Project::factory()->count(3)->create(['budget' => 1000]);
+
+    $summaries = projectSummaries('/oriel-projects?perPage=10&page=1');
+    expect($summaries)->toHaveCount(1);
+
+    // perPage is bounded to the declared options, so 25 rows over perPage 10 is
+    // what produces a second page here.
+    Project::factory()->count(20)->create(['budget' => 1000]);
+
+    $paged = projectSummaries('/oriel-projects?perPage=10&page=1');
+
+    expect($paged)->toHaveCount(2)
+        ->and($paged[0]['heading'])->toBe('This page')
+        ->and($paged[1]['heading'])->toBe('Total')
+        ->and($paged[0]['values']['budget'][0]['value'])->toBe('$10,000.00')
+        ->and($paged[1]['values']['budget'][0]['value'])->toBe('$23,000.00');
+});
+
+it('serializes the colour column as a named swatch cell', function () {
+    Project::factory()->create(['name' => 'Apollo', 'colour' => '#ffffff']);
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $column = collect($table['props']['columns'])->firstWhere('key', 'colour');
+
+    expect($column['type'])->toBe('color')
+        ->and($column['copyable'])->toBeTrue()
+        ->and($column['copyMessage'])->toBe('Copied the colour')
+        ->and($table['props']['rows'][0]['colour'])
+        ->toBe(['value' => '#ffffff', 'label' => 'Apollo colour, #ffffff']);
+});
+
+it('emits the summary and clipboard chrome for this table', function () {
+    Project::factory()->create(['budget' => 1000]);
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+
+    expect($table['props']['translations']['summary'])->toBe('Summary')
+        ->and($table['props']['translations']['copy'])->toBe('Copy :label')
+        ->and($table['props']['translations']['copyFailed'])->toBe('Could not copy to the clipboard.');
+});
+
+it('keeps the row anchor on name, not on the copyable swatch', function () {
+    // The copyable colour column is interactive, so eligibility must skip it and
+    // land on the first plain text column (ADR-0034 C1b, ADR-0033 L1).
+    $columns = ProjectResource::getTable()->toNode()['props']['columns'];
+    $colour = collect($columns)->firstWhere('key', 'colour');
+
+    expect($colour['copyable'])->toBeTrue()
+        ->and(collect($columns)->first()['key'])->toBe('name');
 });

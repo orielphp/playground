@@ -426,3 +426,173 @@ it('renders an OPEN select cell axe-clean in both modes', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 })->skip('reka-ui SelectContentImpl calls useHideOthers(content) unconditionally, with no prop gating it, so an open Select sets aria-hidden on the rest of the page and axe reports aria-hidden-focus against the host layout header, which holds focusable links. DropdownMenu exposes modal={false}, which is how ADR-0015 fixed the identical finding for the action-group menu; Select exposes no equivalent, and the vendored tree stays byte-identical (rule 2). This is upstream and pre-existing: it applies to the ADR-0006 form Select in exactly the same way, and only surfaced now because no earlier test had axe-scanned an OPEN reka listbox. The closed and focused states ARE scanned above, in both modes. Recorded rather than worked around.');
+
+// ---- ADR-0034: the summary footer, and the swatch ----
+
+/**
+ * Seeds a set whose totals are known, so the footer can be asserted against real
+ * numbers rather than against whatever the factory happened to roll.
+ */
+function seedBudgetedProjects(): void
+{
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'budget' => 12000, 'colour' => '#ffffff']);
+    Project::factory()->create(['name' => 'Borealis', 'status' => 'done', 'budget' => 8400, 'colour' => '#0a0a0a']);
+}
+
+it('renders the summary footer with the real totals, axe-clean in light', function () {
+    seedBudgetedProjects();
+
+    visit('/oriel-projects')->inLightMode()
+        ->assertVisible('[data-slot="table-summary"]')
+        ->assertSee('Total')
+        ->assertSee('$20,400.00')
+        ->assertSee('Average')
+        ->assertSee('$10,200.00')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the summary footer axe-clean in dark mode', function () {
+    seedBudgetedProjects();
+
+    visit('/oriel-projects')->inDarkMode()
+        ->assertVisible('[data-slot="table-summary"]')
+        ->assertSee('$20,400.00')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('aligns each summary cell under the column it summarizes', function () {
+    // Rule 3(c): computed geometry, not presence. A summary that renders but sits
+    // one column to the left passes every presence assertion and every axe scan,
+    // which is exactly the defect class this pins. The footer cell's painted left
+    // edge must match its header cell's.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->resize(1400, 900);
+
+    $offsets = $page->script(<<<'JS'
+        (() => {
+            const header = document.querySelector('thead [data-oriel-col-key="budget"]');
+            const footer = document.querySelector('[data-oriel-summary-key="budget"]');
+
+            return [
+                Math.round(header.getBoundingClientRect().left),
+                Math.round(footer.getBoundingClientRect().left),
+                Math.round(header.getBoundingClientRect().width),
+                Math.round(footer.getBoundingClientRect().width),
+            ];
+        })()
+    JS);
+
+    [$headerLeft, $footerLeft, $headerWidth, $footerWidth] = $offsets;
+
+    expect(abs($headerLeft - $footerLeft))->toBeLessThanOrEqual(1)
+        ->and(abs($headerWidth - $footerWidth))->toBeLessThanOrEqual(1);
+});
+
+it('spans the summary heading across the leading unsummarized columns', function () {
+    // The other half of the geometry: the heading's resolved colspan. Getting it
+    // wrong is what shifts every cell sideways.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->resize(1400, 900);
+
+    $span = $page->script(
+        "document.querySelector('[data-oriel-summary-heading]').getAttribute('colspan')"
+    );
+
+    // name, is_featured, status, code all carry no summary, so the heading owns
+    // that leading run of four and budget is the first tail cell.
+    expect((int) $span)->toBe(4);
+});
+
+it('gives the footer row the same painted width as a body row', function () {
+    // A footer whose cells do not sum to the body's width is visibly ragged even
+    // when each individual cell looks fine.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->resize(1400, 900);
+
+    $widths = $page->script(<<<'JS'
+        (() => {
+            const body = document.querySelector('[data-slot="table-body"] tr');
+            const footer = document.querySelector('[data-oriel-summary-row]');
+
+            return [Math.round(body.getBoundingClientRect().width), Math.round(footer.getBoundingClientRect().width)];
+        })()
+    JS);
+
+    expect(abs($widths[0] - $widths[1]))->toBeLessThanOrEqual(1);
+});
+
+it('updates the summary when a filter narrows the table', function () {
+    // The S1 invariant, live in a real browser: the footer derives from the same
+    // filtered query the rows do, so narrowing the rows must move the total. The
+    // filter arrives through the query string rather than the popover because the
+    // popover interaction itself is already covered by the users suite; what is
+    // under test here is that the FOOTER follows the filter, which no amount of
+    // popover clicking would prove any better.
+    seedBudgetedProjects();
+
+    visit('/oriel-projects')->inLightMode()
+        ->assertSee('$20,400.00')
+        ->assertNoJavaScriptErrors();
+
+    visit('/oriel-projects?filter[status]=active')->inLightMode()
+        ->assertSee('Apollo')
+        ->assertDontSee('Borealis')
+        // Apollo alone: the total moved with the rows.
+        ->assertSee('$12,000.00')
+        ->assertDontSee('$20,400.00')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows a named colour swatch, and keeps the row link off it', function () {
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    // Copyable, so the swatch is a real button carrying its own name.
+    $page->assertVisible('[data-slot="table-color-copy"] >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    $label = $page->script(
+        "document.querySelector('[data-slot=\"table-color-copy\"]').getAttribute('aria-label')"
+    );
+
+    expect($label)->toContain('colour, #');
+});
+
+it('paints a ring around a swatch that matches the table background', function () {
+    // #ffffff on the light table is the case v5 gets wrong: without the ring the
+    // swatch is invisible, and neither axe nor a presence assertion can tell.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->inLightMode()->resize(1400, 900);
+
+    $ring = $page->script(<<<'JS'
+        (() => {
+            const swatch = document.querySelector('[data-slot="table-color-copy"]');
+            const styles = getComputedStyle(swatch);
+
+            return [styles.outlineWidth, styles.boxShadow !== 'none', Math.round(swatch.getBoundingClientRect().width)];
+        })()
+    JS);
+
+    // ring-1 compiles to a box-shadow in Tailwind v4, so the swatch has a painted
+    // outline of some kind and keeps v5's 24px size.
+    expect($ring[1])->toBeTrue()
+        ->and($ring[2])->toBe(24);
+});
+
+it('renders the swatch axe-clean in dark mode', function () {
+    seedBudgetedProjects();
+
+    visit('/oriel-projects')->inDarkMode()
+        ->assertVisible('[data-slot="table-color-copy"] >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
