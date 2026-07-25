@@ -346,8 +346,19 @@ it('navigates through a cell link while the row link still works elsewhere', fun
     $project = seedEditableProject();
     $project->update(['owner_id' => $owner->id]);
 
-    // The cell link goes to its own destination, not the row's.
-    visit('/oriel-projects')->inLightMode()
+    // Owner starts hidden (the 2026-07-25 demo-width change), so the cell link
+    // is revealed through the column manager first. That the reveal restores a
+    // working per-cell anchor is itself worth pinning: a hidden column's cell
+    // decorations have to survive being re-added.
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->click('[data-slot="table-column-manager-trigger"]')
+        ->click('[data-column-key="owner_id"]')
+        // Close the manager before clicking into the table: the dropdown is
+        // non-modal, so it does not block pointer events, but it does overlay the
+        // first rows.
+        ->click('[data-slot="table-column-manager-trigger"]')
+        ->assertVisible('[data-slot="table-cell-link"] >> nth=0')
+        // The cell link goes to its own destination, not the row's.
         ->click('[data-slot="table-cell-link"] >> nth=0')
         ->assertPathIs('/oriel-users')
         ->assertNoJavaScriptErrors();
@@ -595,4 +606,93 @@ it('renders the swatch axe-clean in dark mode', function () {
         ->assertVisible('[data-slot="table-color-copy"] >> nth=0')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0024 note (2026-07-25): a header follows its column's alignment ----
+
+it('right-aligns an alignEnd column header with its own cells', function () {
+    // Rule 3(c): computed geometry, not presence. ADR-0024 D4 applied alignment
+    // to the body cells only, so an alignEnd column painted a right-aligned
+    // number under a left-aligned header, and the ADR-0034 footer then put a
+    // right-aligned total under it too, leaving the header the only thing in the
+    // column pointing the other way. Presence and axe both pass on that.
+    // Filament v5 aligns the header cell with the column (fi-align-end sets
+    // text-end on the header cell and justify-end on its sort button), so the
+    // painted text boxes of header, body, and summary must share a right edge.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->resize(1400, 900);
+
+    $edges = $page->script(<<<'JS'
+        (() => {
+            // The painted text box, not the element box: a Range over the text
+            // nodes is what tells alignment apart, since the cell element spans
+            // the full column width whichever way its content is aligned.
+            const textRight = (element) => {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+
+                return Math.round(range.getBoundingClientRect().right);
+            };
+
+            const header = document.querySelector('thead [data-oriel-col-key="budget"]');
+            // Body cells carry no key attribute, so the column is located by the
+            // header cell's own index, which survives a hidden column.
+            const body = document.querySelector('[data-slot="table-body"] tr').cells[header.cellIndex];
+            const summary = document.querySelector('[data-oriel-summary-key="budget"]');
+
+            return [
+                textRight(header.querySelector('button') ?? header),
+                textRight(body),
+                textRight(summary),
+                Math.round(header.getBoundingClientRect().right),
+                Math.round(parseFloat(getComputedStyle(header).paddingRight)),
+            ];
+        })()
+    JS);
+
+    [$headerText, $bodyText, $summaryText, $cellRight, $paddingRight] = $edges;
+
+    // Header text sits where the body's does, and both sit on the cell's own
+    // padding edge rather than somewhere inside it.
+    expect(abs($headerText - $bodyText))->toBeLessThanOrEqual(2)
+        ->and(abs($headerText - $summaryText))->toBeLessThanOrEqual(2)
+        ->and(abs($headerText - ($cellRight - $paddingRight)))->toBeLessThanOrEqual(2);
+});
+
+it('centers an alignCenter column header over its own cells', function () {
+    // The other direction. A boolean column is narrow, so its header label very
+    // nearly fills the cell and a painted-centre comparison alone cannot tell
+    // centred from left-aligned; the resolved text-align of the header cell
+    // against its body cell is what discriminates here, and the painted centres
+    // then confirm the label and the switch really do line up.
+    seedBudgetedProjects();
+
+    $page = visit('/oriel-projects')->resize(1400, 900);
+
+    $centres = $page->script(<<<'JS'
+        (() => {
+            const centre = (element) => {
+                const rect = element.getBoundingClientRect();
+
+                return Math.round(rect.left + rect.width / 2);
+            };
+
+            const header = document.querySelector('thead [data-oriel-col-key="is_featured"]');
+            const body = document.querySelector('[data-slot="table-body"] tr').cells[header.cellIndex];
+
+            return [
+                getComputedStyle(header).textAlign,
+                getComputedStyle(body).textAlign,
+                centre(header.querySelector('span, button') ?? header),
+                centre(body.querySelector('button') ?? body),
+            ];
+        })()
+    JS);
+
+    [$headerAlign, $bodyAlign, $headerLabel, $bodyControl] = $centres;
+
+    expect($headerAlign)->toBe('center')
+        ->and($bodyAlign)->toBe('center')
+        ->and(abs($headerLabel - $bodyControl))->toBeLessThanOrEqual(2);
 });
