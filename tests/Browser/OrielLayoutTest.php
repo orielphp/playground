@@ -290,3 +290,186 @@ it('passes accessibility over the tabbed profile in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+/*
+ * Stabilisation of two ADR-0032 layout defects. Both passed presence checks and
+ * axe while looking wrong, so every assertion below is on computed geometry:
+ * what the box actually resolves to, not what is in the DOM.
+ *
+ * Tabs: `scrollable` makes the list a horizontal scroller, and CSS Overflow §3
+ * promotes the untouched y axis to `auto` along with it, so the vendored
+ * trigger's 1px underline overhang became a full-height scrollbar beside a list
+ * that fits. Section: the vendored card hands its bottom padding to a footer
+ * through a :has() presence selector, which a v-show footer satisfied while
+ * collapsed and contributing no height.
+ */
+
+const TAB_LIST = '[data-slot="tabs-list"]';
+
+/** Probe the tab list's two scroll axes by trying to move each one. */
+function tabListScroll(): string
+{
+    return "(() => { const l = document.querySelector('".TAB_LIST."');"
+        .' l.scrollTop = 999; const top = l.scrollTop; l.scrollTop = 0;'
+        .' l.scrollLeft = 999; const left = l.scrollLeft; l.scrollLeft = 0;'
+        .' return { scrollWidth: l.scrollWidth, clientWidth: l.clientWidth,'
+        .' scrollHeight: l.scrollHeight, clientHeight: l.clientHeight,'
+        .' topReached: top, leftReached: left,'
+        .' scrollbarWidth: getComputedStyle(l).scrollbarWidth }; })()';
+}
+
+/** The section card's own vertical rhythm, in resolved pixels. */
+function sectionBoxes(): string
+{
+    return '(() => { const card = document.querySelector(\'[data-slot="card"]\');'
+        .' const cs = getComputedStyle(card); const rect = card.getBoundingClientRect();'
+        .' const q = (slot) => card.querySelector(`:scope > [data-slot="${slot}"]`);'
+        .' const header = q("card-header"), content = q("card-content"), footer = q("card-footer");'
+        .' const box = (el) => el && getComputedStyle(el).display !== "none"'
+        .' ? el.getBoundingClientRect() : null;'
+        .' const h = box(header), c = box(content), f = box(footer);'
+        .' return { paddingTop: parseFloat(cs.paddingTop), paddingBottom: parseFloat(cs.paddingBottom),'
+        .' height: Math.round(rect.height),'
+        .' lastVisibleToCardBottom: Math.round(rect.bottom - (f ?? c ?? h).bottom),'
+        .' contentToCardBottom: c ? Math.round(rect.bottom - c.bottom) : null,'
+        .' footerVisible: f !== null }; })()';
+}
+
+it('leaves the tab list unscrollable on its vertical axis when the tabs fit', function () {
+    // The reported bug, measured: the list fits horizontally, yet the y axis
+    // scrolls by the trigger underline's 1px, which is what paints a full-height
+    // scrollbar down the side of a 32px strip.
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(1280, 900);
+
+    $scroll = $page->script(tabListScroll());
+
+    // Nothing overflows on either axis, so no bar can be laid out on either.
+    // The vertical pixel came from the vendored trigger's underline, and
+    // scrollHeight is the measurement that catches it coming back.
+    expect($scroll['scrollWidth'])->toBe($scroll['clientWidth'])
+        ->and($scroll['scrollHeight'])->toBe($scroll['clientHeight'])
+        ->and($scroll['topReached'])->toBe(0)
+        ->and($scroll['leftReached'])->toBe(0);
+});
+
+it('still scrolls the tab list horizontally when it genuinely overflows', function () {
+    // A narrow viewport rather than an extra-tabs fixture, so the honest case is
+    // the shipped demo at a width a phone actually reaches.
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(280, 844);
+
+    $scroll = $page->script(tabListScroll());
+
+    expect($scroll['scrollWidth'])->toBeGreaterThan($scroll['clientWidth'])
+        ->and($scroll['leftReached'])->toBeGreaterThan(0)
+        // The x axis scrolls; the y axis has nothing to scroll and could not
+        // show a bar if it did, and the chrome stays off because a classic 15px
+        // bar takes half of the h-8 strip and crushes the triggers with it.
+        ->and($scroll['scrollHeight'])->toBe($scroll['clientHeight'])
+        ->and($scroll['topReached'])->toBe(0)
+        ->and($scroll['scrollbarWidth'])->toBe('none');
+});
+
+it('reaches every tab with the arrow keys while the list is overflowing', function () {
+    // The ADR-0032 keyboard contract has to survive the scroll treatment: with
+    // the chrome hidden, the arrow keys are the accessible way across, so the
+    // last tab must both activate AND be scrolled inside the list's box.
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(280, 844);
+
+    $page->keys(TAB_DATES, ['ArrowRight'])
+        ->assertAttribute('[data-oriel-tab-trigger="preferences"]', 'aria-selected', 'true')
+        ->keys('[data-oriel-tab-trigger="preferences"]', ['ArrowRight'])
+        ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'true');
+
+    $visible = $page->script(
+        "(() => { const l = document.querySelector('".TAB_LIST."');"
+        ." const t = document.querySelector('".TAB_EXPERTISE."');"
+        .' const lr = l.getBoundingClientRect(), tr = t.getBoundingClientRect();'
+        .' return Math.round(tr.right) <= Math.round(lr.right) + 1'
+        .' && Math.round(tr.left) >= Math.round(lr.left) - 1; })()'
+    );
+
+    expect($visible)->toBeTrue();
+
+    $page->keys(TAB_EXPERTISE, ['ArrowRight'])
+        ->assertAttribute(TAB_DATES, 'aria-selected', 'true')
+        ->assertNoJavaScriptErrors();
+});
+
+it('pads the collapsed section symmetrically even though it carries a footer', function () {
+    seedThreeUsers();
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    // Collapsed: the card is a tight header-only box with matching padding top
+    // and bottom, and no footer band contributing to it.
+    $collapsed = $page->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
+        ->script(sectionBoxes());
+
+    expect($collapsed['paddingBottom'])->toBe($collapsed['paddingTop'])
+        ->and($collapsed['paddingBottom'])->toBeGreaterThan(0)
+        ->and($collapsed['lastVisibleToCardBottom'])->toBe($collapsed['paddingBottom'])
+        ->and($collapsed['footerVisible'])->toBeFalse();
+
+    // Expanded: the footer band takes the bottom edge and keeps its own rhythm,
+    // so the card hands its bottom padding over rather than doubling up.
+    $expanded = $page->click(SECTION_TRIGGER)
+        ->assertSee('all driven by the wire envelope')
+        ->script(sectionBoxes());
+
+    expect($expanded['footerVisible'])->toBeTrue()
+        ->and($expanded['paddingBottom'])->toBe(0)
+        ->and($expanded['lastVisibleToCardBottom'])->toBe(0)
+        ->and($expanded['contentToCardBottom'])->toBeGreaterThan(0)
+        ->and($expanded['height'])->toBeGreaterThan($collapsed['height']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('pads the collapsed section symmetrically with a footer in dark mode', function () {
+    seedThreeUsers();
+
+    $page = withoutMotion(visit('/oriel-users')->inDarkMode());
+
+    $collapsed = $page->script(sectionBoxes());
+
+    expect($collapsed['paddingBottom'])->toBe($collapsed['paddingTop'])
+        ->and($collapsed['lastVisibleToCardBottom'])->toBe($collapsed['paddingBottom']);
+
+    $expanded = $page->click(SECTION_TRIGGER)
+        ->assertSee('all driven by the wire envelope')
+        ->script(sectionBoxes());
+
+    expect($expanded['footerVisible'])->toBeTrue()
+        ->and($expanded['lastVisibleToCardBottom'])->toBe(0);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('pads a footerless collapsible section the same way in both modes', function (string $mode) {
+    // The control: the check page's section has no footer and no aside, so its
+    // padding is what the footer-bearing one is measured against. The fix must
+    // not move it.
+    $page = withoutMotion($mode === 'dark'
+        ? visit('/oriel-check')->inDarkMode()
+        : visit('/oriel-check')->inLightMode());
+
+    $expanded = $page->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'true')
+        ->script(sectionBoxes());
+
+    expect($expanded['paddingBottom'])->toBe($expanded['paddingTop'])
+        ->and($expanded['paddingBottom'])->toBeGreaterThan(0)
+        ->and($expanded['contentToCardBottom'])->toBe($expanded['paddingBottom'])
+        ->and($expanded['footerVisible'])->toBeFalse();
+
+    $collapsed = $page->click(SECTION_TRIGGER)
+        ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
+        ->script(sectionBoxes());
+
+    expect($collapsed['paddingBottom'])->toBe($expanded['paddingBottom'])
+        ->and($collapsed['lastVisibleToCardBottom'])->toBe($collapsed['paddingBottom'])
+        ->and($collapsed['height'])->toBeLessThan($expanded['height']);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
