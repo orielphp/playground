@@ -156,7 +156,13 @@
     --accent-foreground: hsl(0 0% 98%);
     /* Dark counterpart (ADR-0010 D4): a brighter red so the soft destructive
        text stays legible over its tint against the near-black surface (~5.3:1). */
-    --destructive: oklch(0.7 0.18 25);
+    /* ADR-0033: raised from 0.7 to 0.74. At 0.7 the soft destructive text
+       cleared 4.5:1 on the resting row, but a NAVIGABLE row also paints
+       dark:hover:bg-muted/50 under the pointer, and on that lifted background
+       the same text measured 4.47:1. Pre-existing rather than introduced here:
+       it took the first axe scan performed with the pointer resting inside a
+       row to see it, which is what the ADR-0033 editable-cell test does. */
+    --destructive: oklch(0.74 0.18 25);
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(0 0% 14.9%);
     --input: hsl(0 0% 14.9%);

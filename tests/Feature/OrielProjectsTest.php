@@ -75,11 +75,14 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     $table = projectFindNode($schema, 'table');
 
     expect($table['props']['id'])->toBe('projects')
-        ->and(collect($table['props']['columns'])->pluck('key')->all())->toBe(['name', 'status', 'due_date'])
+        ->and(collect($table['props']['columns'])->pluck('key')->all())
+        ->toBe(['name', 'is_featured', 'status', 'code', 'due_date', 'owner_id', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at edit.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}/edit")
-        // The status badge decorates the cell per ADR-0024.
-        ->and($table['props']['rows'][0]['status'])->toBe(['value' => 'active', 'color' => 'success']);
+        // ADR-0033: status is now an editable SelectColumn, so its cell carries
+        // the raw stored value (never the label) plus its per-record tooltip.
+        ->and($table['props']['rows'][0]['status'])
+        ->toBe(['value' => 'active', 'tooltip' => 'In flight right now']);
 
     // The auto Create action (author declared no toolbar actions).
     $toolbar = $table['props']['toolbarActions'];
@@ -331,4 +334,175 @@ it('stores owner and stack when they pass the FormRequest', function () {
 
     expect($project->owner_id)->toBe($owner->id)
         ->and($project->stack)->toBe(['laravel', 'vue']);
+});
+
+// ---- ADR-0033: editable columns, the dispatch, and the security doctrine ----
+
+it('emits the editable block only for columns the author declared editable', function (): void {
+    Project::factory()->create();
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $columns = collect($table['props']['columns'])->keyBy('key');
+
+    // The three editable types, each carrying its endpoint and method.
+    expect($columns['is_featured']['type'])->toBe('toggle')
+        ->and($columns['is_featured']['editable'])
+        ->toBe(['url' => '/oriel-projects/{key}/cell', 'method' => 'patch'])
+        ->and($columns['status']['type'])->toBe('select')
+        ->and($columns['status']['options'])->toBe([
+            ['value' => 'planned', 'label' => 'Planned'],
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'done', 'label' => 'Done'],
+        ])
+        ->and($columns['status']['selectablePlaceholder'])->toBeFalse()
+        ->and($columns['code']['type'])->toBe('text-input')
+        ->and($columns['code']['placeholder'])->toBe('AB-123');
+
+    // A plain display column carries no endpoint at all.
+    expect($columns['name'])->not->toHaveKey('editable')
+        ->and($columns['due_date'])->not->toHaveKey('editable');
+
+    // The declared rules NEVER reach the wire (ADR-0033 D2b).
+    expect(json_encode($table['props']['columns']))->not->toContain('max:8');
+});
+
+it('emits the cell link and the cell action, and keeps the row anchor off both', function (): void {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    Project::factory()->create(['owner_id' => $owner->id]);
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $columns = collect($table['props']['columns'])->keyBy('key');
+    $row = $table['props']['rows'][0];
+
+    // The per-record url marks its column and resolves on the cell.
+    expect($columns['owner_id']['urlPerRecord'])->toBeTrue()
+        ->and($columns['owner_id'])->not->toHaveKey('url')
+        ->and($row['owner_id']['url'])->toBe('/oriel-users?search=Ada+Lovelace');
+
+    // The cell action is a full Action node with its confirmation chrome.
+    expect($columns['archived_at']['action']['type'])->toBe('action')
+        ->and($columns['archived_at']['action']['props']['confirm'])->toBeTrue()
+        ->and($columns['archived_at']['action']['props']['color'])->toBe('danger');
+
+    // name is the only anchor-eligible column, so the row link still resolves
+    // even though two other columns are interactive.
+    expect($row['_url'])->toBe('/oriel-projects/'.Project::first()->id.'/edit');
+});
+
+it('omits a per-record cell url for a record whose closure resolves null', function (): void {
+    Project::factory()->create(['owner_id' => null]);
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+
+    // ADR-0024 D2 holds: with no decoration the cell collapses to a scalar.
+    expect($table['props']['rows'][0]['owner_id'])->toBe('—');
+});
+
+it('persists a committed edit and answers with the re-serialized cell', function (): void {
+    $project = Project::factory()->create(['status' => 'planned', 'is_featured' => false]);
+
+    $response = $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'active',
+    ]);
+
+    $response->assertOk();
+
+    expect($project->fresh()->status)->toBe('active')
+        // ADR-0033 D4: the server's cell, decoration recomputed, so the client
+        // never has to guess at a value only a server closure can produce.
+        ->and($response->json('cell'))->toBe(['value' => 'active', 'tooltip' => 'In flight right now']);
+});
+
+it('persists a toggle edit through the same one endpoint', function (): void {
+    $project = Project::factory()->create(['is_featured' => false]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'is_featured',
+        'value' => true,
+    ])->assertOk();
+
+    expect($project->fresh()->is_featured)->toBeTrue();
+});
+
+// SECURITY PIN 1 (ADR-0033 D2): a column the table never declared.
+it('rejects an edit naming a column the table does not declare', function (): void {
+    $project = Project::factory()->create();
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'password',
+        'value' => 'hunter2',
+    ])->assertStatus(422);
+
+    // And nothing was written: the refusal precedes every write.
+    expect($project->fresh()->getAttributes())->not->toHaveKey('password');
+});
+
+// SECURITY PIN 2 (ADR-0033 D2): a declared column that is not editable. The
+// column name is real and writable at the database level, which is exactly why
+// the check has to be against the DECLARED editable set, not the schema.
+it('rejects an edit naming a declared but non-editable column', function (): void {
+    $project = Project::factory()->create(['name' => 'Untouched']);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'name',
+        'value' => 'Renamed by the client',
+    ])->assertStatus(422);
+
+    expect($project->fresh()->name)->toBe('Untouched');
+});
+
+// SECURITY PIN 3 (ADR-0033 D2): a select value outside the declared options.
+it('rejects a select value the column never offered', function (): void {
+    $project = Project::factory()->create(['status' => 'planned']);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'deleted',
+    ])->assertStatus(422);
+
+    expect($project->fresh()->status)->toBe('planned');
+});
+
+// SECURITY PIN 4: an unknown record key. Route model binding is the gate here,
+// which is worth pinning so a future refactor away from binding cannot quietly
+// drop it.
+it('rejects an edit against a record key that does not exist', function (): void {
+    $this->patchJson('/oriel-projects/999999/cell', [
+        'key' => '999999',
+        'column' => 'status',
+        'value' => 'active',
+    ])->assertNotFound();
+});
+
+it('runs the column rules and answers with an inline notification bag', function (): void {
+    $project = Project::factory()->create(['code' => 'AB-123']);
+
+    $response = $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'code',
+        'value' => 'WAY-TOO-LONG-FOR-EIGHT',
+    ]);
+
+    $response->assertStatus(422);
+
+    expect($project->fresh()->code)->toBe('AB-123')
+        ->and($response->json('errors.code'))->not->toBeEmpty()
+        // ADR-0033 D4: a non-navigating request carries its own notification,
+        // because a flash would surface later on an unrelated page.
+        ->and($response->json('oriel.notifications.0.status'))->toBe('danger');
+});
+
+it('archives through the cell action as an ordinary Inertia visit', function (): void {
+    $project = Project::factory()->create(['archived_at' => null]);
+
+    // L2b: a cell action redirects back, unlike the inline edit beside it.
+    $this->post("/oriel-projects/{$project->id}/archive")->assertRedirect();
+
+    expect($project->fresh()->archived_at)->not->toBeNull();
 });

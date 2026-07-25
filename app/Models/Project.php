@@ -27,6 +27,8 @@ class Project extends Model
             'due_date' => 'date:Y-m-d',
             'tags' => 'array',
             'stack' => 'array',
+            'is_featured' => 'boolean',
+            'archived_at' => 'datetime',
         ];
     }
 

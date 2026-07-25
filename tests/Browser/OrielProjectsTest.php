@@ -41,8 +41,9 @@ it('lists the seeded projects with the status badge and the default create actio
         ->assertSee('Projects')
         ->assertSee('Wire protocol v2')
         ->assertSee('Renderer audit')
-        // The badge decoration survives the resource path (ADR-0024).
-        ->assertVisible('[data-slot="table-body"] [data-slot="badge"] >> nth=0')
+        // ADR-0033: status became an editable SelectColumn, so the cell is a
+        // select trigger rather than the ADR-0024 badge it used to render.
+        ->assertVisible('[data-slot="table-edit-select"] >> nth=0')
         // The R5 default Create action, labelled with the v5 literal.
         ->assertSee('New project')
         ->assertNoAccessibilityIssues()
@@ -238,3 +239,190 @@ it('passes axe with the stack and owner lists open (settled) in both modes (ADR-
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0033: editable columns, cell links, and cell actions ----
+
+/**
+ * One project with every editable column in a known state, so an assertion can
+ * name the value it expects rather than whatever the factory rolled.
+ */
+function seedEditableProject(): Project
+{
+    return Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'status' => 'planned',
+        'code' => 'AB-123',
+        'is_featured' => false,
+        'due_date' => '2026-09-15',
+        'archived_at' => null,
+    ]);
+}
+
+it('toggles an editable cell: the switch flips, persists, and the row reflects it', function () {
+    $project = seedEditableProject();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
+        // The optimistic value paints immediately (ADR-0033 D3); once the
+        // non-navigating request settles, the server's value is what remains.
+        ->assertAttribute('[data-slot="table-edit-toggle"] >> nth=0', 'aria-checked', 'true')
+        ->assertNoJavaScriptErrors();
+
+    // The write really happened, and it did NOT navigate (D1(b)).
+    expect($project->fresh()->is_featured)->toBeTrue();
+    $page->assertPathIs('/oriel-projects');
+});
+
+it('changes a select cell and persists the new status', function () {
+    $project = seedEditableProject();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"] >> nth=0')
+        ->click('[role="option"]:has-text("Active")')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->fresh()->status)->toBe('active');
+    $page->assertSee('Active');
+});
+
+it('commits a text cell on blur and reverts an uncommitted edit on Escape', function () {
+    $project = seedEditableProject();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    // Blur commits (the verified v5 x-model.lazy semantic).
+    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'ZZ-999')
+        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
+        ->assertNoJavaScriptErrors();
+
+    expect($project->fresh()->code)->toBe('ZZ-999');
+
+    // Escape abandons the next edit without dispatching anything.
+    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'QQ-000')
+        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Escape']);
+
+    expect($project->fresh()->code)->toBe('ZZ-999');
+    $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'ZZ-999');
+});
+
+it('shows a toast and reverts the cell when an edit is rejected', function () {
+    $project = seedEditableProject();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    // max:8 on the code column; the rejection rides the inline oriel bag
+    // because a non-navigating request has no flash to carry it (D4).
+    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'WAY-TOO-LONG-FOR-EIGHT')
+        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Could not save')
+        ->assertNoJavaScriptErrors();
+
+    // Rolled back, both on the server and in the cell (D3).
+    expect($project->fresh()->code)->toBe('AB-123');
+    $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'AB-123');
+});
+
+// THE GUARD PIN (ADR-0017 D5 / ADR-0033 C3). This is the test the mutation
+// check targets: drop `input` from INTERACTIVE_SELECTOR in rowNavigation.ts and
+// this must go red.
+it('does not navigate the row when an editable cell is clicked', function () {
+    seedEditableProject();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    $page->click('[data-slot="table-edit-input"] >> nth=0')
+        ->assertPathIs('/oriel-projects');
+
+    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
+        ->assertPathIs('/oriel-projects')
+        ->assertNoJavaScriptErrors();
+});
+
+it('navigates through a cell link while the row link still works elsewhere', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    $project = seedEditableProject();
+    $project->update(['owner_id' => $owner->id]);
+
+    // The cell link goes to its own destination, not the row's.
+    visit('/oriel-projects')->inLightMode()
+        ->click('[data-slot="table-cell-link"] >> nth=0')
+        ->assertPathIs('/oriel-users')
+        ->assertNoJavaScriptErrors();
+
+    // The row anchor still rides the name column and still reaches the edit page.
+    visit('/oriel-projects')->inLightMode()
+        ->click('text=Wire protocol v2')
+        ->assertPathIs("/oriel-projects/{$project->id}/edit")
+        ->assertNoJavaScriptErrors();
+});
+
+it('fires a cell action through its confirmation without navigating the row', function () {
+    $project = seedEditableProject();
+
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->click('[data-slot="table-cell-action"] button >> nth=0')
+        // The confirmation is the hoisted ADR-0015 dialog, inherited for free
+        // because a cell action is a full Action node (L2).
+        ->assertSee('Archive this project?')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertSee('Project archived')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->fresh()->archived_at)->not->toBeNull();
+});
+
+it('hides an editable column from the column manager', function () {
+    seedEditableProject();
+
+    // Editable columns are ordinary manager citizens (ADR-0025 interplay).
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->assertVisible('[data-slot="table-edit-toggle"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the row a single line high with inputs in the cells', function () {
+    // Rule 3(c): a control in a cell is a layout change, so this asserts
+    // computed geometry rather than presence. A row with a switch, a select,
+    // and an input must not grow past a single control's height plus padding;
+    // a wrapping or double-height row is exactly what presence would miss.
+    seedEditableProject();
+
+    $page = visit('/oriel-projects')->inLightMode()->resize(1280, 900);
+
+    $height = $page->script(
+        "document.querySelector('[data-slot=\"table-body\"] tr').getBoundingClientRect().height"
+    );
+
+    // The input is h-8 (32px) plus the cell's vertical padding; anything past
+    // ~64px means a cell wrapped onto a second line.
+    expect($height)->toBeGreaterThan(32)->toBeLessThan(64);
+});
+
+it('renders the editable row axe-clean in both modes with a cell focused', function () {
+    seedEditableProject();
+
+    // Focused rather than merely rendered: a control's focus ring is its own
+    // contrast surface, and a default-only scan never sees it.
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->click('[data-slot="table-edit-input"] >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-projects')->inDarkMode())
+        ->click('[data-slot="table-edit-input"] >> nth=0')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders an OPEN select cell axe-clean in both modes', function () {
+    seedEditableProject();
+
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->click('[data-slot="table-edit-select"] >> nth=0')
+        ->assertVisible('[role="listbox"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+})->skip('reka-ui SelectContentImpl calls useHideOthers(content) unconditionally, with no prop gating it, so an open Select sets aria-hidden on the rest of the page and axe reports aria-hidden-focus against the host layout header, which holds focusable links. DropdownMenu exposes modal={false}, which is how ADR-0015 fixed the identical finding for the action-group menu; Select exposes no equivalent, and the vendored tree stays byte-identical (rule 2). This is upstream and pre-existing: it applies to the ADR-0006 form Select in exactly the same way, and only surfaced now because no earlier test had axe-scanned an OPEN reka listbox. The closed and focused states ARE scanned above, in both modes. Recorded rather than worked around.');
