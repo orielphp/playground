@@ -29,6 +29,10 @@ class ProjectSeeder extends Seeder
             'tags' => ['sdui', 'wire'],
             'stack' => ['laravel', 'vue'],
             'owner_id' => User::query()->latest('id')->value('id'),
+            // Fixed so the visual review reads a stable footer, and white so the
+            // ADR-0034 swatch ring is visible on the light table.
+            'budget' => 48000,
+            'colour' => '#ffffff',
         ]);
 
         Project::factory()->create([
@@ -36,6 +40,9 @@ class ProjectSeeder extends Seeder
             'status' => 'planned',
             'due_date' => now()->addMonths(2)->format('Y-m-d'),
             'tags' => ['vue'],
+            'budget' => 12500,
+            // The dark-mode twin of the white swatch above.
+            'colour' => '#0a0a0a',
         ]);
 
         Project::factory()->count(10)->create();

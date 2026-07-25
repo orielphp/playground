@@ -7,7 +7,10 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
 use App\Support\StackOptions;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Columns\Summarizers\Average;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
@@ -21,6 +24,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
  * The ADR-0029 flagship: List, Create, and Edit for projects from this one
@@ -146,6 +150,32 @@ class ProjectResource extends Resource
                     ->placeholder('AB-123')
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
                     ->rules(['nullable', 'string', 'max:8']),
+                // ADR-0034: the summarized column. Sum and Average both ride the
+                // ONE filtered query the rows come from, so applying the status
+                // filter above narrows the footer by construction rather than
+                // through a second code path. Both are labelled, so the cell
+                // emits the stacked {label, value} list rather than a scalar.
+                // The column formats its cells as plain integers while the
+                // summarizers format the footer as money: a summary formats
+                // itself (S3a), because it has no record to inject.
+                TextColumn::make('budget')
+                    ->label('Budget')
+                    ->numeric()
+                    ->alignEnd()
+                    ->sortable()
+                    ->summarize([
+                        Sum::make()->label('Total')->money('USD'),
+                        Average::make()->label('Average')->money('USD'),
+                    ]),
+                // ADR-0034 C1: the colour swatch, copyable. The seeded palette
+                // includes #ffffff and #0a0a0a so the ring this column adds over
+                // v5 is visible in both modes; without it those two swatches
+                // disappear into the table background.
+                ColorColumn::make('colour')
+                    ->label('Colour')
+                    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+                    ->copyable()
+                    ->copyMessage('Copied the colour'),
                 TextColumn::make('due_date')->label('Due')->date()->sortable(),
                 // ADR-0033 L1: a per-cell link, resolved per record. The row
                 // anchor stays on name because this column claimed its own, so
@@ -171,6 +201,14 @@ class ProjectResource extends Resource
                             ->modalHeading('Archive this project?')
                             ->modalDescription('It disappears from the active list. You can restore it later.'),
                     ),
+            ])
+            // ADR-0034: the filter exists to demonstrate the S1 invariant on a real
+            // screen. Applying it narrows the rows AND the footer through the one
+            // filteredQuery, so the two can never disagree.
+            ->filters([
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
             ])
             ->recordActions([
                 // The R5 opt-in Delete one-liner: the destroy route with the

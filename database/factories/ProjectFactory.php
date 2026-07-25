@@ -27,6 +27,12 @@ class ProjectFactory extends Factory
             // ADR-0033 editable-column demo columns.
             'is_featured' => $this->faker->boolean(30),
             'code' => strtoupper((string) $this->faker->unique()->bothify('??-###')),
+            // ADR-0034 demo columns. budget is nullable one row in five so the
+            // Average demonstrably skips holes rather than reading them as zero,
+            // and the colours include #ffffff and #0a0a0a on purpose: those are
+            // the two the swatch ring exists for.
+            'budget' => $this->faker->boolean(80) ? $this->faker->numberBetween(2, 240) * 500 : null,
+            'colour' => $this->faker->randomElement(['#2563eb', '#f59e0b', '#16a34a', '#dc2626', '#ffffff', '#0a0a0a']),
         ];
     }
 }
