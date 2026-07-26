@@ -22,17 +22,26 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+use Oriel\Oriel\Schema\Entries\IconEntry;
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The ADR-0029 flagship: List, Create, and Edit for projects from this one
- * class. The routes ride under /oriel-projects (ProjectResource::routes in
+ * The ADR-0029 flagship: List, Create, View, and Edit for projects from this
+ * one class. The routes ride under /oriel-projects (ProjectResource::routes in
  * routes/web.php); validation is owned by the two FormRequest classes; the
- * list page auto-links rows to the edit page and appends the "New project"
- * action because this table declares neither (R5), while the Delete row
- * action is the documented opt-in one-liner against the destroy route.
+ * list page auto-links rows and appends the "New project" action because this
+ * table declares neither (R5), while the Delete row action is the documented
+ * opt-in one-liner against the destroy route.
+ *
+ * ADR-0036 added the view page and its infolist. Rows now link to VIEW rather
+ * than edit, which is the v5 ['view', 'edit'] precedence restored now that
+ * there is a view page to prefer.
  */
 class ProjectResource extends Resource
 {
@@ -41,6 +50,56 @@ class ProjectResource extends Resource
     protected static ?string $storeRequest = StoreProjectRequest::class;
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    /**
+     * The ADR-0036 demo infolist, exercising every entry type the record can
+     * feed. It is laid out with the ordinary ADR-0028 containers, which is the
+     * point: an entry is a plain schema component, so a Grid holding entries
+     * needs no infolist-specific code anywhere.
+     */
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            Grid::make(2)->schema([
+                Section::make('Overview')
+                    ->description('What the project is and where it stands')
+                    ->schema([
+                        TextEntry::make('name'),
+                        // The same badge/colour surface TextColumn carries in
+                        // the table above, because it is the same trait.
+                        TextEntry::make('status')
+                            ->badge()
+                            ->color(fn (string $state): string => match ($state) {
+                                'done' => 'success',
+                                'active' => 'info',
+                                default => 'gray',
+                            }),
+                        // A null due date shows the placeholder; leaving
+                        // placeholder() off would render nothing at all, which
+                        // is v5's behaviour and the default.
+                        TextEntry::make('due_date')->label('Due')->date()->placeholder('No due date'),
+                        TextEntry::make('description')
+                            ->placeholder('No description yet')
+                            ->wrap(),
+                    ]),
+                Section::make('Details')
+                    ->description('The decorated entry types')
+                    ->schema([
+                        IconEntry::make('is_featured')->label('Featured'),
+                        ColorEntry::make('colour')->label('Colour'),
+                        TextEntry::make('budget')->numeric()->alignEnd()->placeholder('Unbudgeted'),
+                        // A dot path reaches through the relation, and the
+                        // resolution is the SAME data_get walk a dot-path
+                        // column uses (ADR-0036 E1 extraction).
+                        TextEntry::make('owner.name')->label('Owner')->placeholder('Unassigned'),
+                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size('sm'),
+                        // An array attribute rendered as a bulleted list, with
+                        // the v5 truncation and its expander.
+                        TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
+                    ]),
+            ]),
+        ]);
+    }
 
     public static function form(Form $form): Form
     {

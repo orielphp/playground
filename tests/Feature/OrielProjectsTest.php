@@ -64,7 +64,63 @@ it('builds the page urls through getUrl', function () {
 
     expect(ProjectResource::getUrl())->toBe('/oriel-projects')
         ->and(ProjectResource::getUrl('create'))->toBe('/oriel-projects/create')
+        ->and(ProjectResource::getUrl('view', ['record' => $project]))->toBe("/oriel-projects/{$project->id}")
         ->and(ProjectResource::getUrl('edit', ['record' => $project]))->toBe("/oriel-projects/{$project->id}/edit");
+});
+
+// ADR-0036 E4/E5: the view page's envelope, the precedence change, and the
+// no-leak property proven over a real record rather than a fixture.
+it('serves the view envelope with every entry type resolved', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'status' => 'active',
+        'colour' => '#3b82f6',
+        'is_featured' => true,
+        'budget' => 1200,
+        'owner_id' => $owner->id,
+        'tags' => ['sdui', 'protocol', 'vue', 'php'],
+    ]);
+
+    $props = projectPageProps("/oriel-projects/{$project->id}");
+    $schema = $props['envelope']['schema'];
+    $infolist = projectFindNode($schema, 'infolist');
+
+    expect($props['title'])->toBe('View project')
+        ->and($infolist)->not->toBeNull()
+        ->and(projectFindNode($schema, 'icon-entry')['props']['value']['icon'])->toBe('circle-check')
+        ->and(projectFindNode($schema, 'color-entry')['props']['value']['value'])->toBe('#3b82f6')
+        // The dot path resolved through the relation, server side.
+        ->and(projectFindNode($schema, 'image-entry')['props']['label'])->toBe('Owner avatar');
+});
+
+it('links list rows to the view page rather than the edit page', function () {
+    $project = Project::factory()->create();
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+
+    expect($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}");
+});
+
+it('404s the view page for a project that does not exist', function () {
+    test()->get('/oriel-projects/999999')->assertNotFound();
+});
+
+// The E5 no-leak pin on a REAL record: an attribute no entry names cannot
+// appear in the envelope. The positive control is not optional here, because
+// "code is absent" would pass just as well on a view page that rendered
+// nothing at all.
+it('never ships a project attribute that no entry names', function () {
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'code' => 'TOP-SECRET-CODE',
+    ]);
+
+    $payload = json_encode(projectPageProps("/oriel-projects/{$project->id}"), JSON_THROW_ON_ERROR);
+
+    expect($payload)->toContain('Wire protocol v2')
+        ->and($payload)->not->toContain('TOP-SECRET-CODE')
+        ->and($payload)->not->toContain('archived_at');
 });
 
 it('serves the index envelope from the resource table with the R5 defaults', function () {
@@ -80,8 +136,9 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
         ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'colour', 'due_date', 'owner_id', 'archived_at'])
-        // The auto record URL (author never called recordUrl) points at edit.
-        ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}/edit")
+        // The auto record URL (author never called recordUrl) points at VIEW
+        // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
+        ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
         // ADR-0033: status is now an editable SelectColumn, so its cell carries
         // the raw stored value (never the label) plus its per-record tooltip.
         ->and($table['props']['rows'][0]['status'])
@@ -388,8 +445,9 @@ it('emits the cell link and the cell action, and keeps the row anchor off both',
         ->and($columns['archived_at']['action']['props']['color'])->toBe('danger');
 
     // name is the only anchor-eligible column, so the row link still resolves
-    // even though two other columns are interactive.
-    expect($row['_url'])->toBe('/oriel-projects/'.Project::first()->id.'/edit');
+    // even though two other columns are interactive. Its destination moved to
+    // the view page (ADR-0036 E4); the eligibility rule it proves did not.
+    expect($row['_url'])->toBe('/oriel-projects/'.Project::first()->id);
 });
 
 it('omits a per-record cell url for a record whose closure resolves null', function (): void {
