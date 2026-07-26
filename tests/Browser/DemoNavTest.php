@@ -48,3 +48,33 @@ it('passes accessibility with the nav present in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// Part 0f (2026-07-26). Seven demo links plus the appearance toggle measure
+// 696px in one non-wrapping row, so at 390px the nav overflowed the viewport
+// and handed EVERY demo page a horizontal scrollbar, which polluted every
+// narrow-width visual pass. Rule 3(c): this is a layout flag, so the assertion
+// is computed geometry (the document's own scroll extent), never the presence
+// of a wrap class, which passes just as happily on a nav that still overflows.
+// The 1280 case is the positive control: it proves the probe can observe an
+// overflow-free document rather than always reporting one.
+function documentScrollExtent(): string
+{
+    return '(() => { const d = document.documentElement;'
+        .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()';
+}
+
+it('keeps the demo nav inside the viewport at a narrow width', function () {
+    $extent = withoutMotion(visit('/oriel-check')->inLightMode())
+        ->resize(390, 844)
+        ->script(documentScrollExtent());
+
+    expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
+});
+
+it('keeps the demo nav inside the viewport at desktop width', function () {
+    $extent = withoutMotion(visit('/oriel-check')->inLightMode())
+        ->resize(1280, 900)
+        ->script(documentScrollExtent());
+
+    expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
+});

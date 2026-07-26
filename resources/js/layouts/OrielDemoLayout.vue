@@ -46,8 +46,17 @@ function toggleAppearance(): void {
 <template>
     <div class="min-h-screen bg-background text-foreground">
         <header class="border-b border-border">
+            <!--
+                flex-wrap, not overflow-x-auto: seven demo links plus the
+                appearance toggle do not fit one row at 390px (the document
+                measured 670 against a 390 viewport), so every demo page
+                inherited a horizontal scrollbar and every narrow-width visual
+                pass was polluted by it. Wrapping keeps all seven links
+                reachable where a scroll strip would hide the tail behind a
+                gesture, and it costs one extra row at 390px only.
+            -->
             <nav
-                class="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3"
+                class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-2 px-4 py-3"
                 aria-label="Demo pages"
             >
                 <span class="mr-4 font-semibold">Oriel</span>
