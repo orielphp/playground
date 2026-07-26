@@ -8,7 +8,9 @@ use App\Models\Project;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -44,28 +46,7 @@ class TasksRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->columns([
-                TextColumn::make('title')->searchable()->sortable(),
-                TextColumn::make('done')
-                    ->label('Status')
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
-                    ->color(fn (mixed $state): string => $state ? 'success' : 'gray'),
-                // A column has no placeholder(): that is an Entry concern
-                // (ADR-0036), so an unset due date formats to an em dash here.
-                //
-                // The date formatting lives INSIDE this closure rather than in a
-                // date() call beside it. formatStateUsing is a single slot and
-                // the last write wins (ADR-0024 D1), so ->date()->formatStateUsing()
-                // silently discards the date formatter and renders the raw
-                // datetime. Found in the rule 3 visual pass, not by a test.
-                TextColumn::make('due_date')
-                    ->label('Due')
-                    ->sortable()
-                    ->formatStateUsing(fn (mixed $state): string => $state === null
-                        ? '—'
-                        : Carbon::parse((string) $state)->format('M j, Y')),
-            ])
+            ->columns(self::columns(null))
             ->filters([
                 SelectFilter::make('done')
                     ->label('Status')
@@ -75,6 +56,62 @@ class TasksRelationManager extends RelationManager
             ->perPageOptions([5, 10, 25])
             ->emptyStateHeading('No tasks yet')
             ->emptyStateDescription('Add the first one to get started.');
+    }
+
+    /**
+     * The column list, in one place for both variants.
+     *
+     * The `done` column differs between them, and deliberately so. On the View
+     * page it is the read-only formatted badge it has always been. On the Edit
+     * page it is an editable toggle carrying this parent's own cell endpoint,
+     * because that is the ADR-0039 R5 consumer: an inline edit returns one cell
+     * and navigates nowhere, so flipping it left the Completed summary showing
+     * the old count, and the handler answers with a region refresh that
+     * recomputes it. Handing the read-only page an endpoint-less toggle was the
+     * alternative and was rejected: ADR-0033 D2 renders it inert, and an inert
+     * control that looks interactive is worse than a badge that does not.
+     *
+     * @return list<mixed>
+     */
+    private static function columns(?Project $parent): array
+    {
+        // Both variants summarize the same way. A summary derives from the one
+        // filtered query the rows come from (ADR-0034), so filtering to Open
+        // narrows the footer too.
+        $completed = [Sum::make()->label('Completed')];
+
+        return [
+            TextColumn::make('title')->searchable()->sortable(),
+            $parent === null
+                ? TextColumn::make('done')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
+                    ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
+                    ->summarize($completed)
+                : ToggleColumn::make('done')
+                    ->label('Done')
+                    ->alignCenter()
+                    ->updateStateUsing(
+                        sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->getKey()),
+                        'patch',
+                    )
+                    ->summarize($completed),
+            // A column has no placeholder(): that is an Entry concern
+            // (ADR-0036), so an unset due date formats to an em dash here.
+            //
+            // The date formatting lives INSIDE this closure rather than in a
+            // date() call beside it. formatStateUsing is a single slot and
+            // the last write wins (ADR-0024 D1), so ->date()->formatStateUsing()
+            // silently discards the date formatter and renders the raw
+            // datetime. Found in the rule 3 visual pass, not by a test.
+            TextColumn::make('due_date')
+                ->label('Due')
+                ->sortable()
+                ->formatStateUsing(fn (mixed $state): string => $state === null
+                    ? '—'
+                    : Carbon::parse((string) $state)->format('M j, Y')),
+        ];
     }
 
     /**
@@ -109,6 +146,9 @@ class TasksRelationManager extends RelationManager
         $resource = ProjectResource::class;
 
         return static::getTable($parent)
+            // The editable variant swaps in the writable `done` toggle; see
+            // columns() for why the two variants differ there.
+            ->columns(self::columns($parent))
             ->toolbarActions([
                 Action::make('New task')
                     ->action(static::getUrl($resource, 'store', $parent))
@@ -138,10 +178,15 @@ class TasksRelationManager extends RelationManager
     }
 
     /**
-     * The read-only variant for the View page (ADR-0037 R4). It is the SAME
-     * table with no actions declared, which is the whole implementation: v5
-     * reaches the same place by denying every mutating action's authorization,
-     * and here there is nothing to deny because nothing was declared.
+     * The read-only variant for the View page (ADR-0037 R4): no actions
+     * declared, which is the whole implementation, since v5 reaches the same
+     * place by denying every mutating action's authorization and here there is
+     * nothing to deny because nothing was declared.
+     *
+     * As of ADR-0039 the two variants also differ in the `done` column, which is
+     * a badge here and an editable toggle there. That is the same suppression
+     * with one more surface, not a second mechanism: read-only means no write
+     * endpoint reaches the client at all.
      */
     public static function readOnlyTable(Project $parent): Table
     {
