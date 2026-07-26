@@ -1,8 +1,8 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\Task;
-use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
