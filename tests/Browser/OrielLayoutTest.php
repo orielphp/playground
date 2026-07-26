@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
 // ADR-0009 layer 4 for the ADR-0028 layout wave. Covers the profile grid's
 // computed column count at a desktop and a narrow viewport (the elected L6
 // verification approach: the browser layer asserts real resolved tracks, so a
@@ -11,8 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 // fieldset span, and the users page's collapsible section: toggle, aria, the
 // client-only state surviving a table sort's partial reload, and axe over the
 // collapsed AND expanded settled states in both color modes.
-
-uses(RefreshDatabase::class);
 
 const SECTION_TRIGGER = '[data-slot="card-title"] h2 button';
 

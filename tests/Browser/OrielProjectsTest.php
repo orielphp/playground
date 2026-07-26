@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 // ADR-0009 layer 4 for ADR-0029: the resource screens (List, Create, Edit)
-// served by the generic shipped pages. DB-backed, so the file opts back into
-// RefreshDatabase like the users suite; the browser plugin's in-process
-// server shares this app container and sees the factory rows.
-uses(RefreshDatabase::class);
+// served by the generic shipped pages. The browser plugin's in-process server
+// shares this app container and sees the factory rows.
 
 // No selection column here (the projects table declares no bulk actions), so
 // the name is the first body cell.

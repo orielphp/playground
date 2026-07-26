@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
-// The ADR-0035 demo's url action navigates to the projects list, which queries
-// the database, so this file opts into RefreshDatabase like the resource suites.
-uses(RefreshDatabase::class);
-
 // ADR-0009 layer 4. The notify and confirm scenarios are the integration
 // regression net for the toaster fix (a fresh remount must still toast) and
 // for the ADR-0008 action semantics (confirm gate, no effect on dismiss).

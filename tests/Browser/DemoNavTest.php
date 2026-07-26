@@ -2,7 +2,7 @@
 
 // The shared demo nav (N1, ADR-0020): navigation between pages, the active-link
 // state, the consolidated appearance toggle, and accessibility with the nav
-// present in both modes. These pages are DB free, so no RefreshDatabase.
+// present in both modes.
 
 const NAV = '[aria-label="Demo pages"]';
 

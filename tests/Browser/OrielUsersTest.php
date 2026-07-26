@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
-// ADR-0009 layer 4. The users table is DB-backed, so this file opts back into
-// RefreshDatabase (the browser plugin's in-process server shares this app
-// container, so it sees the seeded rows) and factory-seeds a deterministic
-// dataset per scenario. The first body cell selector pins row order.
-uses(RefreshDatabase::class);
+// ADR-0009 layer 4. Factory-seeds a deterministic dataset per scenario; the
+// whole Browser suite runs under RefreshDatabase (see tests/Pest.php). The
+// first body cell selector pins row order.
 
 // The selection checkbox column (ADR-0019) is the first cell and avatar is fixed()
 // so it pins to the second (ADR-0025 table-level amendment); the name is the third.
