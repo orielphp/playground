@@ -6,6 +6,7 @@ use App\Resources\ProjectResource;
 use App\Support\StackOptions;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -581,6 +582,66 @@ it('accepts the same edit when it carries the token the renderer sends', functio
             'column' => 'is_featured',
             'value' => true,
         ])->assertOk();
+
+    expect($project->fresh()->is_featured)->toBeTrue();
+});
+
+/**
+ * ---- Closing the Sec-Fetch-Site hole in the proof above (2026-07-26) ----
+ *
+ * Laravel 13's PreventRequestForgery::handle() passes a request when ANY of
+ * isReading, runningUnitTests, inExceptArray, hasValidOrigin, or tokensMatch
+ * says yes, in that order. hasValidOrigin() returns true for a
+ * `Sec-Fetch-Site: same-origin` header, which is exactly what a browser sends
+ * on the cell edit's own same-origin request, so in a real browser the token
+ * is never the thing that admits the call. The two tests above send no
+ * Sec-Fetch-Site header at all, so they fall through to tokensMatch by
+ * accident of the test client rather than by construction: they were a proof
+ * of the token path that did not say so.
+ *
+ * These two say so. `Sec-Fetch-Site: cross-site` cannot satisfy
+ * hasValidOrigin() under this app's configuration (the framework defaults
+ * $allowSameSite and $originOnly to false, and nothing here calls
+ * allowSameSite() or useOriginOnly()), so the short-circuit is provably out of
+ * the way and tokensMatch() alone decides the outcome.
+ *
+ * The honest limit that remains, unchanged: this proves the ENDPOINT's
+ * requirement, not the renderer's compliance. Only live verification covers
+ * both halves at once.
+ */
+function projectCrossSiteCellEdit(Project $project): TestResponse
+{
+    return test()->withHeader('Sec-Fetch-Site', 'cross-site')
+        ->patchJson("/oriel-projects/{$project->id}/cell", [
+            'key' => (string) $project->id,
+            'column' => 'is_featured',
+            'value' => true,
+        ]);
+}
+
+it('refuses a tokenless cell edit whose origin cannot satisfy the Sec-Fetch-Site short-circuit', function (): void {
+    projectEnforceCsrf();
+
+    $project = Project::factory()->create(['is_featured' => false]);
+
+    projectCrossSiteCellEdit($project)->assertStatus(419);
+
+    expect($project->fresh()->is_featured)->toBeFalse();
+});
+
+it('accepts the token on its own merits, with the Sec-Fetch-Site short-circuit provably out of the way', function (): void {
+    projectEnforceCsrf();
+
+    $project = Project::factory()->create(['is_featured' => false]);
+
+    $this->startSession();
+
+    $encrypter = app('encrypter');
+    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
+
+    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false));
+
+    projectCrossSiteCellEdit($project)->assertOk();
 
     expect($project->fresh()->is_featured)->toBeTrue();
 });
