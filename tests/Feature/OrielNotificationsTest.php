@@ -284,15 +284,86 @@ it('renders the page with no users at all rather than failing on a missing notif
     expect(notificationPageProps()['unreadCount'])->toBe(0);
 });
 
-it('leaves the row inert: no record url, so clicking a row goes nowhere', function () {
+// SUPERSEDED 2026-07-26 by ADR-0034 L1. This pin previously asserted the row
+// had NO _url at all, on the DB4 reasoning that an Oriel payload carries no url
+// so a row has nowhere to go. Columns-layout mode gave the row an anchor, which
+// needed a destination, so the demo grew a read-only detail page and the row now
+// links to it. The half of DB4 that mattered is unchanged and is asserted below:
+// opening a notification does not mark it read.
+it('links the row to its own detail page, and opening one does not mark it read', function () {
     $demo = notificationDemoUser();
 
     Notification::make()->title('One')->sendToDatabase($demo);
 
-    // DB4: an Oriel payload carries no url (the actions that could are refused
-    // on a database notification), so a row has nowhere to go and marking read
-    // stays explicit.
-    expect(notificationTable()['props']['rows'][0])->not->toHaveKey('_url');
+    $id = StoredNotification::query()->sole()->id;
+
+    expect(notificationTable()['props']['rows'][0]['_url'])->toBe('/oriel-notifications/'.$id);
+
+    $this->get('/oriel-notifications/'.$id)->assertOk();
+
+    expect(StoredNotification::query()->sole()->read_at)->toBeNull();
+});
+
+it('never resolves another notifiable row through the detail page either', function () {
+    // THE SECURITY PIN, extended to the new read path. The detail page resolves
+    // through NotificationsTable::query(), so a guessed id belonging to someone
+    // else 404s instead of rendering. A page reaching for
+    // DatabaseNotification::findOrFail() would pass every other test in this
+    // file and leak.
+    notificationDemoUser();
+
+    $other = User::factory()->create(['email' => 'someone-else@example.test']);
+    Notification::make()->title('Not for the demo account')->sendToDatabase($other);
+
+    $foreign = StoredNotification::query()->sole()->id;
+
+    $this->get('/oriel-notifications/'.$foreign)->assertNotFound();
+});
+
+it('emits the columns-layout envelope: a container tree, not a flat column list', function () {
+    $demo = notificationDemoUser();
+
+    Notification::make()->title('One')->body('Detail.')->success()->sendToDatabase($demo);
+
+    $props = notificationTable()['props'];
+
+    expect($props['columnsLayout'])->toBeTrue();
+
+    // Two top-level nodes, both containers: the Split and the collapsed Panel.
+    expect($props['columns'])->toHaveCount(2);
+
+    [$split, $panel] = $props['columns'];
+
+    expect($split['type'])->toBe('split')
+        ->and($split['from'])->toBe('sm')
+        ->and($panel['type'])->toBe('panel')
+        ->and($panel['collapsible'])->toBeTrue()
+        ->and($panel['collapsed'])->toBeTrue();
+
+    // The Split holds two Stacks, and the trailing one opts out of growing.
+    expect($split['children'])->toHaveCount(2)
+        ->and($split['children'][0]['type'])->toBe('stack')
+        ->and($split['children'][0]['space'])->toBe(1)
+        ->and($split['children'][1]['align'])->toBe('end')
+        ->and($split['children'][1]['grow'])->toBeFalse();
+
+    // The row shape is still flat and keyed by column, containers or not: the
+    // tree describes layout, never the data (L2).
+    expect(array_keys($props['rows'][0]))
+        ->toBe(['_key', 'data.title', 'data.body', 'read_at', 'created_at', 'data.status', '_url']);
+});
+
+it('offers the sort control instead of a header, because the header is gone', function () {
+    notificationDemoUser();
+
+    $props = notificationTable()['props'];
+
+    // The sortable columns are nested two containers deep and still reach the
+    // whitelist, and the chrome the control needs rides along with them.
+    expect($props['translations'])->toHaveKey('sortBy')
+        ->and($props['translations'])->toHaveKey('sortDirection')
+        // The disclosure's own string, riding the one collapsible container.
+        ->and($props['translations'])->toHaveKey('toggleRowDetails');
 });
 
 it('stores exactly the payload the reader reads', function () {
