@@ -14,11 +14,23 @@ const NAV = [
     { href: '/oriel-actions', label: 'Actions' },
     { href: '/oriel-users', label: 'Users' },
     { href: '/oriel-projects', label: 'Projects' },
+    { href: '/oriel-notifications', label: 'Notifications' },
     { href: '/oriel-profile', label: 'Profile' },
 ];
 
 const page = usePage();
 const currentPath = computed(() => page.url.split('?')[0]);
+
+// ADR-0035 N5/DB5: the app-level unread badge, and every line of it is
+// application code. Oriel ships no bell, because a bell lives in the shell,
+// outside any envelope, and Oriel has deliberately never had a shell. This is
+// the honest answer to "where does the bell go": an app shares its own count
+// (HandleInertiaRequests) and paints its own badge, here.
+const unreadNotifications = computed(() => {
+    const count = page.props.unreadNotifications;
+
+    return typeof count === 'number' ? count : 0;
+});
 
 function isActive(href: string): boolean {
     return currentPath.value === href;
@@ -46,9 +58,17 @@ function toggleAppearance(): void {
                     :data-active="isActive(item.href) || undefined"
                     :aria-current="isActive(item.href) ? 'page' : undefined"
                     data-slot="demo-nav-link"
-                    class="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground data-[active]:bg-muted data-[active]:text-foreground"
+                    class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground data-[active]:bg-muted data-[active]:text-foreground"
                 >
                     {{ item.label }}
+                    <span
+                        v-if="item.href === '/oriel-notifications' && unreadNotifications > 0"
+                        data-testid="unread-badge"
+                        class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums"
+                    >
+                        {{ unreadNotifications }}
+                        <span class="sr-only">unread notifications</span>
+                    </span>
                 </Link>
                 <button
                     type="button"

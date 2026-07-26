@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FailingEndpointController;
+use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\StackOptionsController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
 use App\Resources\ProjectResource;
 use App\Resources\UserResource;
@@ -48,6 +50,14 @@ Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().
 Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
+
+// ADR-0035 N5: the database-notifications reader. A Page (nothing to create,
+// nothing to edit) plus two app-owned mark-as-read routes. Oriel registers no
+// routes for any of this, and ships no migration for the table the reader
+// queries: `php artisan make:notifications-table` is Laravel's.
+Route::get('oriel-notifications', OrielNotificationsPage::class)->name('oriel-notifications');
+Route::post('oriel-notifications/read', NotificationReadController::class)->name('oriel-notifications.read');
+Route::post('oriel-notifications/read-all', [NotificationReadController::class, 'all'])->name('oriel-notifications.read-all');
 
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])

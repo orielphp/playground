@@ -22,9 +22,20 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-// Browser tests (ADR-0009 layer 4) boot the app through TestCase but skip
-// RefreshDatabase: the Oriel pages under test are DB free, and an in-memory
-// sqlite would not survive the browser server's separate process anyway.
+// Browser tests (ADR-0009 layer 4) run under RefreshDatabase, as of the
+// ADR-0035 amendment (DB5). They used to skip it, on the grounds that the Oriel
+// pages under test were DB free. That stopped being true when the app started
+// sharing its own unread-notifications count on every response: the count is
+// what paints the nav badge, so it has to be right on every visit, and the
+// pages that never touched a table now read one through the shared prop.
+//
+// The alternative was to swallow a QueryException in the share and report zero,
+// which would hide a real outage behind a silent badge. A test environment
+// without the application's own tables is the unrealistic half here, not the
+// app-wide count: every real deployment has them. Files that already opted in
+// (users, projects, notifications) keep working unchanged, which is also the
+// evidence that the old note about an in-memory database not surviving the
+// browser server was stale: the plugin's server shares this process.
 //
 // Three accommodations for the browser plugin's in-process server, which shares
 // this test's app container and drives real HTTP requests:
@@ -72,6 +83,7 @@ pest()->extend(TestCase::class)
         );
         $dropInertiaCleaner();
     })
+    ->use(RefreshDatabase::class)
     ->in('Browser');
 
 /*
