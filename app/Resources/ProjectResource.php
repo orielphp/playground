@@ -87,12 +87,12 @@ class ProjectResource extends Resource
                     ->schema([
                         IconEntry::make('is_featured')->label('Featured'),
                         ColorEntry::make('colour')->label('Colour'),
-                        TextEntry::make('budget')->numeric()->alignEnd()->placeholder('Unbudgeted'),
+                        TextEntry::make('budget')->numeric()->placeholder('Unbudgeted'),
                         // A dot path reaches through the relation, and the
                         // resolution is the SAME data_get walk a dot-path
                         // column uses (ADR-0036 E1 extraction).
                         TextEntry::make('owner.name')->label('Owner')->placeholder('Unassigned'),
-                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size('sm'),
+                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size('sm')->placeholder('No avatar'),
                         // An array attribute rendered as a bulleted list, with
                         // the v5 truncation and its expander.
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
