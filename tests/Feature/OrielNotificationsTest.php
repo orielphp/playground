@@ -274,6 +274,121 @@ it('searches the payload title through the dot-path arrow form', function () {
         ->toBe(['Nightly backup finished']);
 });
 
+// ORDERING COMPOSITION (ADR-0038 Q1 and Q2). The inbox says what it wants now:
+// unread first, newest within, stated over the relation Laravel hands it rather
+// than over a builder stripped bare with reorder() first.
+
+/**
+ * Four rows whose RECEIVED order deliberately disagrees with the inbox order:
+ * the newest row is read, so a base ->latest() winning would put it first.
+ *
+ * @return User
+ */
+function notificationOrderingFixture(): User
+{
+    $demo = notificationDemoUser();
+
+    foreach (['Oldest read', 'Older unread', 'Newer unread', 'Newest read'] as $index => $title) {
+        Notification::make()->title($title)->sendToDatabase($demo);
+
+        $demo->notifications()->where('data->title', $title)->sole()->forceFill([
+            'created_at' => '2026-07-2'.($index + 1).' 09:00:00',
+            // Both read rows share ONE read_at, so the read group is a genuine
+            // tie on the primary sort and only the declared created_at desc
+            // tiebreaker can order it. A per-row read_at would let the primary
+            // decide and prove nothing about the secondary.
+            'read_at' => str_contains($title, 'read') && ! str_contains($title, 'unread')
+                ? '2026-07-26 10:00:00'
+                : null,
+        ])->save();
+    }
+
+    return $demo;
+}
+
+it('orders unread first and newest within, over the relation own latest()', function () {
+    notificationOrderingFixture();
+
+    $titles = array_column(notificationTable()['props']['rows'], 'data.title');
+
+    // Unread group first, newest inside it; then the read group, newest inside
+    // it. If the relation's ->latest() still owned the first ORDER BY slot, this
+    // would read ['Newest read', 'Newer unread', 'Older unread', 'Oldest read'],
+    // which is what the reorder() workaround existed to prevent.
+    expect($titles)->toBe(['Newer unread', 'Older unread', 'Newest read', 'Oldest read']);
+});
+
+it('keeps the declared secondary order under a clicked sort', function () {
+    notificationOrderingFixture();
+
+    // Read state descending: read rows first (their read_at is not null), then
+    // the two unread rows, which TIE on read_at and are separated only by the
+    // declared created_at desc tiebreaker.
+    $titles = array_column(notificationTable('/oriel-notifications?sort=-read_at')['props']['rows'], 'data.title');
+
+    expect($titles)->toBe(['Newest read', 'Oldest read', 'Newer unread', 'Older unread']);
+
+    // And the wire reports the reader's own sort, not the tiebreaker beneath it.
+    expect(notificationTable('/oriel-notifications?sort=-read_at')['props']['sort'])
+        ->toBe(['column' => 'read_at', 'direction' => 'desc']);
+});
+
+it('keeps the ordering through an active filter', function () {
+    notificationOrderingFixture();
+
+    $unread = array_column(notificationTable('/oriel-notifications?filter[read]=0')['props']['rows'], 'data.title');
+
+    expect($unread)->toBe(['Newer unread', 'Older unread']);
+});
+
+it('cannot reach another notifiable row through the search either', function () {
+    // ---- THE SCOPING PIN FOR SEARCH (ADR-0038 Q4) ----
+    // The search appends an OR set across every searchable column. Ungrouped,
+    // it would OR past the relation's morph constraint, and one reader's search
+    // would surface another reader's notifications: the same leak as querying
+    // the table instead of the relation, arriving through a different door.
+    $demo = notificationDemoUser();
+    $other = notificationOtherUser();
+
+    Notification::make()->title('Backup finished for you')->sendToDatabase($demo);
+    Notification::make()->title('Backup finished for Mallory')->sendToDatabase($other);
+
+    $titles = array_column(notificationTable('/oriel-notifications?search=Backup')['props']['rows'], 'data.title');
+
+    expect($titles)->toBe(['Backup finished for you']);
+
+    // Positive control 1: the term genuinely matches inside the scope, so the
+    // single row above is a match and not a search that matched nothing.
+    expect(array_column(notificationTable('/oriel-notifications?search=for you')['props']['rows'], 'data.title'))
+        ->toBe(['Backup finished for you']);
+
+    // Positive control 2: the excluded row exists and is reachable by its own
+    // notifiable, so its absence above is the scope holding rather than the
+    // fixture missing.
+    expect($other->notifications()->where('data->title', 'like', '%Backup%')->count())->toBe(1);
+
+    // And a term matching ONLY the other notifiable's row returns nothing here.
+    // An empty row list is OMITTED from the wire by canonical minimisation
+    // (ADR-0002), so absence of the key IS the empty page.
+    expect(notificationTable('/oriel-notifications?search=Mallory')['props']['rows'] ?? [])->toBe([]);
+});
+
+it('cannot reach another notifiable row through a mode=all search either', function () {
+    // The ADR-0022 twin of the pin above: the bulk route re-resolves the
+    // selection through filteredQuery(), which runs the same search applier.
+    $demo = notificationDemoUser();
+    $other = notificationOtherUser();
+
+    Notification::make()->title('Backup finished for you')->sendToDatabase($demo);
+    Notification::make()->title('Backup finished for Mallory')->sendToDatabase($other);
+
+    $this->post('/oriel-notifications/read?search=Backup', ['mode' => 'all', 'deselected' => []])
+        ->assertRedirect();
+
+    expect($demo->notifications()->sole()->fresh()->read_at)->not->toBeNull()
+        ->and($other->notifications()->sole()->fresh()->read_at)->toBeNull();
+});
+
 it('renders the page with no users at all rather than failing on a missing notifiable', function () {
     // Every response shares the unread count, so an empty database must not be
     // a 500 on the welcome page either.

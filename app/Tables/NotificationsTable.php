@@ -51,15 +51,14 @@ final class NotificationsTable
         // relation: its morph constraint binds a null key, so the query matches
         // nothing, where a second branch could drift out of scope.
         //
-        // reorder() drops the ->latest() Laravel's notifications() relation
-        // applies. A base query carrying an ORDER BY would make the table's own
-        // sort a no-op tiebreaker, because serializeQuery appends its orderBy
-        // rather than replacing one; every other table here hands over an
-        // unordered builder for the same reason.
+        // The relation's own ->latest() is handed over untouched (ADR-0038 Q1).
+        // It used to be stripped with reorder(), because the table appended its
+        // orderBy and a base ORDER BY demoted the reader's sort to a tiebreaker
+        // that never broke a tie. The table owns its ordering now, so the
+        // workaround is gone and this reads as the relation Laravel gives.
         return (DemoNotifiable::current() ?? new User)
             ->notifications()
             ->getQuery()
-            ->reorder()
             ->where('data->format', Notification::FORMAT);
     }
 
@@ -67,10 +66,15 @@ final class NotificationsTable
     {
         return Table::make('notifications')
             ->query(self::query())
-            // Unread first, and it is an ordinary sort rather than a trick:
-            // read_at is NULL for an unread row, and NULL sorts lowest ascending
-            // in both SQLite and MySQL. A reader can still sort the other way.
-            ->defaultSort('read_at', 'asc')
+            // Unread first, newest within: what an inbox actually wants, and
+            // what a single column/direction pair could not say (ADR-0038 Q2).
+            // Neither half is a trick. read_at is NULL for an unread row and
+            // NULL sorts lowest ascending in both SQLite and MySQL, and the
+            // received order is the tiebreaker inside each group. A reader
+            // clicking a header takes the primary slot and keeps the rest as
+            // tiebreakers, so sorting by state still lists newest first inside
+            // it.
+            ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])
             // ADR-0034 L1: the row anchor. The detail page resolves the id back
             // through self::query(), so this link cannot reach another
             // notifiable's row any more than the table can. Opening a
