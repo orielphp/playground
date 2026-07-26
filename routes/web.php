@@ -16,6 +16,7 @@ use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
 use App\Resources\ProjectResource;
+use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\UserResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,11 @@ Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deact
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
 ProjectResource::routes('oriel-projects');
+
+// ADR-0037: the relation manager's parent-scoped mutation endpoints, pathed
+// under the project's own prefix. Route names stay keyed on the resource slug
+// (projects.tasks.*) however the paths are prefixed.
+TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
 
 // ADR-0033: the app-owned inline-cell edit endpoint. Every editable column on
 // the projects table posts here; the body says which column, and the handler

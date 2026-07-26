@@ -6,6 +6,7 @@ use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends Model
 {
@@ -29,6 +30,7 @@ class Project extends Model
             'stack' => 'array',
             'is_featured' => 'boolean',
             'archived_at' => 'datetime',
+            'checklist' => 'array',
         ];
     }
 
@@ -42,5 +44,17 @@ class Project extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /**
+     * The ADR-0037 relation-manager demo. TasksRelationManager scopes its whole
+     * table and every mutation through this relation, which is what makes a
+     * task from another project unreachable.
+     *
+     * @return HasMany<Task, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
     }
 }
