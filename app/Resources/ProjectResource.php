@@ -131,20 +131,20 @@ class ProjectResource extends Resource
                         ->keyLabel('Field')
                         ->valueLabel('Value')
                         ->placeholder('Nothing recorded'),
-                    // No placeholder() here on purpose: RepeatableEntry accepts
-                    // one and the renderer never reads it, so declaring it
-                    // would be a setter that does nothing. Filed in the parity
-                    // report rather than papered over.
                     RepeatableEntry::make('checklist.items')
                         ->label('Steps')
+                        // The empty state the renderer now draws: a repeatable
+                        // names no scalar value, so a collection that expanded
+                        // to nothing is its blank.
+                        ->placeholder('No steps yet')
                         ->schema([
-                            // Labelled explicitly because a repeatable repeats
-                            // its children's labels once per item and there is
-                            // no hiddenLabel() to suppress them, so the derived
-                            // "Label"/"State" would read as noise three times
-                            // over. Filed in the parity report.
-                            TextEntry::make('label')->label('Step'),
-                            TextEntry::make('state')->label('Status')
+                            // Labelled explicitly AND suppressed: the label is
+                            // the accessible name each row's value needs, and
+                            // hiddenLabel() keeps it from printing once per
+                            // item, so three steps read as three rows rather
+                            // than as six label/value pairs.
+                            TextEntry::make('label')->label('Step')->hiddenLabel(),
+                            TextEntry::make('state')->label('Status')->hiddenLabel()
                                 ->badge()
                                 ->color(fn (string $state): string => match ($state) {
                                     'Done' => 'success',

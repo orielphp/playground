@@ -207,22 +207,58 @@ it('renders the key-value and repeatable entries on the view page', function () 
         ->assertSee('Draft the protocol delta')
         ->assertSee('Land the renderer adapters')
         ->assertSee('In progress')
+        // The positive control for the placeholder test below: with items
+        // present the empty state must be gone, or that assertion would pass
+        // just as happily against a placeholder that never renders at all.
+        ->assertDontSee('No steps yet')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
-it('shows the key-value placeholder when the checklist is empty', function () {
-    // The counterpart to the test above: with data the entries render, without
-    // it the KeyValueEntry shows its placeholder rather than a blank gap.
-    //
-    // RepeatableEntry is NOT asserted here, and that is a finding rather than
-    // an omission: it accepts placeholder() on the builder and the renderer
-    // never reads it, so an empty repeatable renders nothing at all. Filed in
-    // the parity report; out of this record's scope to fix.
+it('suppresses the repeated child labels geometrically, keeping the group label drawn', function () {
+    // hiddenLabel() is a VISIBILITY change, so this asserts painted geometry
+    // rather than presence (rule 3(c)): a suppressed label is still in the DOM
+    // carrying the dt/dd pairing, clipped to a 1px box, which a presence
+    // assertion cannot tell apart from a label that renders full size.
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'checklist' => [
+            'meta' => ['Owner' => 'Platform team'],
+            'items' => [
+                ['label' => 'Draft the protocol delta', 'state' => 'Done'],
+                ['label' => 'Land the renderer adapters', 'state' => 'In progress'],
+            ],
+        ],
+    ]);
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
+
+    $childLabelWidths = $page->script(
+        '[...document.querySelectorAll(\'[data-slot="repeatable-entry-items"] [data-slot="entry-label"]\')]'
+        .'.map((el) => Math.round(el.getBoundingClientRect().width))'
+    );
+
+    $groupLabelWidth = $page->script(
+        'Math.round(document.querySelector(\'[data-slot="repeatable-entry-label"]\').getBoundingClientRect().width)'
+    );
+
+    expect($childLabelWidths)->toHaveCount(4)
+        ->and(max($childLabelWidths))->toBeLessThanOrEqual(1)
+        ->and($groupLabelWidth)->toBeGreaterThan(1);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('shows both structured placeholders when the checklist is empty', function () {
+    // The counterpart to the render test above: with data the entries render,
+    // without it each shows its own placeholder rather than a blank gap. The
+    // repeatable half closes the gap filed in the parity report, where the
+    // builder accepted placeholder() and the renderer never read it.
     $project = Project::factory()->create(['name' => 'Bare', 'checklist' => null]);
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
         ->assertSee('Nothing recorded')
+        ->assertSee('No steps yet')
         ->assertNoJavaScriptErrors();
 });
 
