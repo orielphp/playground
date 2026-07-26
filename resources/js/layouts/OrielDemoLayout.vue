@@ -62,7 +62,10 @@ function toggleAppearance(): void {
                 >
                     {{ item.label }}
                     <span
-                        v-if="item.href === '/oriel-notifications' && unreadNotifications > 0"
+                        v-if="
+                            item.href === '/oriel-notifications' &&
+                            unreadNotifications > 0
+                        "
                         data-testid="unread-badge"
                         class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums"
                     >
