@@ -7,6 +7,7 @@ use App\Support\DemoNotifiable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Columns\Layout\Grid;
 use Oriel\Oriel\Schema\Columns\Layout\Panel;
 use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\Layout\Stack;
@@ -123,20 +124,37 @@ final class NotificationsTable
                         ->space(1)
                         ->grow(false),
                 ])->from('sm'),
-                // The status detail, disclosed rather than always on: it is the
-                // least scanned thing in the row and the one most likely to be
-                // absent. One collapsible container per table is v5's own limit.
+                // The detail block, disclosed rather than always on: the least
+                // scanned things in the row. One collapsible container per
+                // table is v5's own limit.
+                //
+                // The reference shares the panel with the status, and that
+                // pairing is load bearing rather than decorative. A status is
+                // legitimately null (the per-record badge closure below draws
+                // nothing for it, ADR-0024 D4), so a status-only panel disclosed
+                // an EMPTY bordered box on any row without one — caught in the
+                // visual review, and it read as broken rather than as "no
+                // status". Every row has an id, so the panel always has
+                // something in it now.
                 Panel::make([
-                    TextColumn::make('data.status')
-                        ->label('Status')
-                        // A notification with no status gets an empty cell: no
-                        // badge (the per-record badge closure, ADR-0024 D4) and no
-                        // text. Inventing a word for the absence of a status was
-                        // worse, and an empty pill with nothing in it was worse
-                        // still, which is what dropping the word alone produced.
-                        ->badge(fn (?string $state): bool => $state !== null)
-                        ->color(fn (?string $state): string => $state ?? 'gray')
-                        ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
+                    Grid::make(['default' => 1, 'sm' => 2])->schema([
+                        TextColumn::make('data.status')
+                            ->label('Status')
+                            // Inventing a word for the absence of a status was
+                            // worse, and an empty pill with nothing in it was
+                            // worse still, which is what dropping the word alone
+                            // produced.
+                            ->badge(fn (?string $state): bool => $state !== null)
+                            ->color(fn (?string $state): string => $state ?? 'gray')
+                            ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
+                        // The row's own id, not a second created_at: a row is a
+                        // map keyed by column, so declaring created_at twice
+                        // would have one silently replace the other, and the
+                        // core now refuses exactly that in a layout tree.
+                        TextColumn::make('id')
+                            ->label('Reference')
+                            ->formatStateUsing(fn (string $state): string => 'Reference '.$state),
+                    ]),
                 ])->collapsed(),
             ])
             ->filters([
