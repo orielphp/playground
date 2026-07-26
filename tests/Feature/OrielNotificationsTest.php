@@ -333,6 +333,24 @@ it('keeps the declared secondary order under a clicked sort', function () {
         ->toBe(['column' => 'read_at', 'direction' => 'desc']);
 });
 
+it('orders the read rows by when they were read, which a tiebreaker cannot override', function () {
+    // The honest limit of a column-based composite order, found in the visual
+    // review rather than in a test: a tiebreaker breaks a TIE, so it reaches the
+    // unread rows (all null) and never the read ones (all distinct). Pinned so
+    // the semantics are recorded rather than rediscovered as a surprise.
+    $demo = notificationDemoUser();
+
+    foreach (['Read last' => ['2026-07-24 09:00:00', '2026-07-26 12:00:00'], 'Read first' => ['2026-07-21 09:00:00', '2026-07-26 08:00:00']] as $title => [$createdAt, $readAt]) {
+        Notification::make()->title($title)->sendToDatabase($demo);
+        $demo->notifications()->where('data->title', $title)->sole()
+            ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])->save();
+    }
+
+    // By read time ascending, NOT by created_at desc, which would say the other.
+    expect(array_column(notificationTable()['props']['rows'], 'data.title'))
+        ->toBe(['Read first', 'Read last']);
+});
+
 it('keeps the ordering through an active filter', function () {
     notificationOrderingFixture();
 

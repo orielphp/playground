@@ -66,14 +66,25 @@ final class NotificationsTable
     {
         return Table::make('notifications')
             ->query(self::query())
-            // Unread first, newest within: what an inbox actually wants, and
-            // what a single column/direction pair could not say (ADR-0038 Q2).
-            // Neither half is a trick. read_at is NULL for an unread row and
-            // NULL sorts lowest ascending in both SQLite and MySQL, and the
-            // received order is the tiebreaker inside each group. A reader
-            // clicking a header takes the primary slot and keeps the rest as
-            // tiebreakers, so sorting by state still lists newest first inside
-            // it.
+            // Unread first, newest unread first: what an inbox wants most, and
+            // what a single column/direction pair could not say (ADR-0038 O2).
+            // read_at is NULL for an unread row and NULL sorts lowest ascending
+            // in both SQLite and MySQL, so it leads with the unread pile, and
+            // created_at desc orders it, because every unread row TIES on
+            // read_at.
+            //
+            // Precisely, because the visual review caught the imprecision: a
+            // tiebreaker only breaks a tie. The READ rows have distinct read_at
+            // values, so this lists them by when they were read, earliest
+            // first, not by when they arrived. Saying "unread first, then newest
+            // received throughout" needs ordering by an expression
+            // (`read_at IS NULL`), which no column-based sort can express and
+            // which Filament cannot either; it is recorded as an open question
+            // rather than faked here.
+            //
+            // A reader clicking a header takes the primary slot and keeps this
+            // pair behind it, so sorting by read state descending still lists
+            // the newest unread first inside the unread group.
             ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])
             // ADR-0034 L1: the row anchor. The detail page resolves the id back
             // through self::query(), so this link cannot reach another
