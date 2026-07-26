@@ -12,6 +12,7 @@ use App\Http\Controllers\StackOptionsController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
 use App\Resources\ProjectResource;
@@ -58,6 +59,11 @@ Route::get('oriel-projects-stack-options', StackOptionsController::class)->name(
 Route::get('oriel-notifications', OrielNotificationsPage::class)->name('oriel-notifications');
 Route::post('oriel-notifications/read', NotificationReadController::class)->name('oriel-notifications.read');
 Route::post('oriel-notifications/read-all', [NotificationReadController::class, 'all'])->name('oriel-notifications.read-all');
+// ADR-0034 L1: the layout row's anchor needs a destination. Declared AFTER the
+// two literal /read routes so neither is swallowed by the wildcard, and bound
+// as a raw id rather than a model so the page can resolve it through the scoped
+// table query instead of the whole notifications table.
+Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->name('oriel-notifications.show');
 
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])

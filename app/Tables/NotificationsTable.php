@@ -7,6 +7,9 @@ use App\Support\DemoNotifiable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Columns\Layout\Panel;
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -67,39 +70,74 @@ final class NotificationsTable
             // read_at is NULL for an unread row, and NULL sorts lowest ascending
             // in both SQLite and MySQL. A reader can still sort the other way.
             ->defaultSort('read_at', 'asc')
+            // ADR-0034 L1: the row anchor. The detail page resolves the id back
+            // through self::query(), so this link cannot reach another
+            // notifiable's row any more than the table can. Opening a
+            // notification does NOT mark it read: the two write paths are still
+            // the bulk action and the toolbar action, and nothing else.
+            ->recordUrl(fn (DatabaseNotification $record): string => route('oriel-notifications.show', $record, absolute: false))
+            // COLUMNS-LAYOUT MODE (ADR-0034 L1). An inbox is the case the mode
+            // exists for: a title over its detail on the left, the state and
+            // the timestamp trailing right, reflowing to stacked on a narrow
+            // screen. What it costs is real and visible here: no header row, no
+            // column manager, and the sort control below the toolbar instead of
+            // in a header that no longer exists.
             ->columns([
-                // The payload columns. `data` is cast to array by Laravel's own
-                // DatabaseNotification model, so these dot paths resolve for
-                // display, and title is searchable because the head of the path
-                // is a JSON cast: the query compiles to data->title and reaches
-                // json_extract (ADR-0035 amendment, DB2).
-                TextColumn::make('data.title')->label('Notification')->searchable(),
-                TextColumn::make('data.body')->label('Detail')->limit(60),
-                TextColumn::make('data.status')
-                    ->label('Status')
-                    // A notification with no status gets an empty cell: no
-                    // badge (the per-record badge closure, ADR-0024 D4) and no
-                    // text. Inventing a word for the absence of a status was
-                    // worse, and an empty pill with nothing in it was worse
-                    // still, which is what dropping the word alone produced.
-                    ->badge(fn (?string $state): bool => $state !== null)
-                    ->color(fn (?string $state): string => $state ?? 'gray')
-                    ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
-                // Read state off the real column, so it sorts and filters in SQL.
-                TextColumn::make('read_at')
-                    ->label('Read')
-                    ->badge()
-                    // Unread is the only state worth a colour. A green "Read"
-                    // beside a green "Success" put two unrelated signals in the
-                    // same hue and made the row hard to scan, so read goes gray
-                    // and the amber unread badge is the one thing that pops.
-                    ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
-                    ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
-                    ->sortable(),
-                TextColumn::make('created_at')
-                    ->label('Received')
-                    ->formatStateUsing(fn (mixed $state): string => $state->diffForHumans())
-                    ->sortable(),
+                Split::make([
+                    // The payload columns. `data` is cast to array by Laravel's
+                    // own DatabaseNotification model, so these dot paths resolve
+                    // for display INSIDE a container exactly as they do outside
+                    // one, and title is searchable because the head of the path
+                    // is a JSON cast: the query compiles to data->title and
+                    // reaches json_extract (ADR-0035 amendment, DB2).
+                    //
+                    // This Stack also holds the anchor. The row link descends to
+                    // data.title as the first eligible TEXT child; the badges
+                    // beside it are eligible too but text wins, which is the
+                    // ADR-0033 rule unchanged by nesting.
+                    Stack::make([
+                        TextColumn::make('data.title')->label('Notification')->searchable(),
+                        TextColumn::make('data.body')->label('Detail')->limit(60),
+                    ])->space(1),
+                    Stack::make([
+                        // Read state off the real column, so it sorts and filters in SQL.
+                        TextColumn::make('read_at')
+                            ->label('Read')
+                            ->badge()
+                            // Unread is the only state worth a colour. A green "Read"
+                            // beside a green "Success" put two unrelated signals in the
+                            // same hue and made the row hard to scan, so read goes gray
+                            // and the amber unread badge is the one thing that pops.
+                            ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
+                            ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
+                            ->sortable(),
+                        TextColumn::make('created_at')
+                            ->label('Received')
+                            ->formatStateUsing(fn (mixed $state): string => $state->diffForHumans())
+                            ->sortable(),
+                    ])
+                        // The trailing block keeps its natural width so the
+                        // title block takes the slack, which is what grow() is
+                        // for and the reason it defaults the other way.
+                        ->alignEnd()
+                        ->space(1)
+                        ->grow(false),
+                ])->from('sm'),
+                // The status detail, disclosed rather than always on: it is the
+                // least scanned thing in the row and the one most likely to be
+                // absent. One collapsible container per table is v5's own limit.
+                Panel::make([
+                    TextColumn::make('data.status')
+                        ->label('Status')
+                        // A notification with no status gets an empty cell: no
+                        // badge (the per-record badge closure, ADR-0024 D4) and no
+                        // text. Inventing a word for the absence of a status was
+                        // worse, and an empty pill with nothing in it was worse
+                        // still, which is what dropping the word alone produced.
+                        ->badge(fn (?string $state): bool => $state !== null)
+                        ->color(fn (?string $state): string => $state ?? 'gray')
+                        ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
+                ])->collapsed(),
             ])
             ->filters([
                 // ADR-0030: the v5 nullable ternary, over the column Laravel
