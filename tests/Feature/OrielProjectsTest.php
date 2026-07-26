@@ -6,8 +6,11 @@ use App\Resources\ProjectResource;
 use App\Support\StackOptions;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * ADR-0029: the Projects resource end to end at the envelope layer. The
@@ -57,6 +60,14 @@ function projectPageProps(string $url): array
         });
 
     return $captured;
+}
+
+/** @return array<string, mixed> The index table's own props, for a given query string. */
+function projectsTableProps(string $query = ''): array
+{
+    $schema = projectPageProps('/oriel-projects'.$query)['envelope']['schema'];
+
+    return projectFindNode($schema, 'table')['props'];
 }
 
 it('builds the page urls through getUrl', function () {
@@ -135,7 +146,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
-        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'colour', 'due_date', 'owner_id', 'archived_at'])
+        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'colour', 'due_date', 'owner_id', 'metadata.region', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at VIEW
         // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
@@ -159,6 +170,51 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         ->and($delete['method'])->toBe('delete')
         ->and($delete['color'])->toBe('danger')
         ->and($delete['confirm'])->toBeTrue();
+});
+
+// The jsonPath() demo (core commit 275fbf7, ADR-0038 Q3). metadata is cast
+// through AsArrayObject, a CLASS cast Model::hasCast() cannot recognise by
+// name, so metadata.region needs the column's own jsonPath() declaration to
+// sort or search rather than the cast inference every other JSON column here
+// relies on.
+
+it('sorts metadata.region by the extracted value, proving the path reached json_extract', function () {
+    // Three distinct, deterministic regions rather than the factory's random
+    // pick, so the sort assertion cannot pass by accident.
+    Project::factory()->create(['name' => 'Region sort C', 'metadata' => ['region' => 'us-east']]);
+    Project::factory()->create(['name' => 'Region sort A', 'metadata' => ['region' => 'ap-south']]);
+    Project::factory()->create(['name' => 'Region sort B', 'metadata' => ['region' => 'eu-west']]);
+
+    $rows = projectsTableProps('?sort=metadata.region')['rows'];
+
+    // Alphabetical by the extracted region, which is only possible if the
+    // path compiled to json_extract rather than being read as a two-part
+    // column name (it would have thrown before reaching the database).
+    expect(array_column($rows, 'metadata.region'))->toBe(['ap-south', 'eu-west', 'us-east']);
+});
+
+it('searches metadata.region by its text', function () {
+    Project::factory()->create(['name' => 'Region search 1', 'metadata' => ['region' => 'ap-south']]);
+    Project::factory()->create(['name' => 'Region search 2', 'metadata' => ['region' => 'eu-west']]);
+
+    $rows = projectsTableProps('?search=ap-south')['rows'];
+
+    expect(array_column($rows, 'metadata.region'))->toBe(['ap-south']);
+});
+
+it('refuses to sort or search metadata.region without jsonPath, naming it as the escape hatch', function () {
+    // The control: the SAME path column, minus jsonPath(), built as a
+    // throwaway table over the real model rather than the shipped resource
+    // (which never omits it). AsArrayObject is invisible to hasCast(), so the
+    // inference that lets checklist.* sort and search refuses this one.
+    app()->instance('request', Request::create('/'));
+
+    $table = Table::make('projects-jsonpath-control')
+        ->query(Project::query())
+        ->columns([TextColumn::make('metadata.region')->sortable()]);
+
+    expect(fn () => $table->toNode())
+        ->toThrow(InvalidArgumentException::class, 'jsonPath()');
 });
 
 it('serves the create envelope with the pre-configured form and the ADR-0028 dressing', function () {

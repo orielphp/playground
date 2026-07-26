@@ -315,6 +315,18 @@ class ProjectResource extends Resource
                         ? null
                         : '/oriel-users?search='.urlencode($record->owner->name))
                     ->toggleable(isToggledHiddenByDefault: true),
+                // The jsonPath() demo (core commit 275fbf7, ADR-0038 Q3):
+                // metadata is cast through AsArrayObject, a CLASS cast that
+                // Model::hasCast() cannot recognise by name, so the inference
+                // that lets `checklist.*` above sort and search would refuse
+                // this path. jsonPath() is the author's declaration that
+                // metadata's head really is JSON, which lets the path still
+                // compile to the `->` arrow form for sort and search.
+                TextColumn::make('metadata.region')
+                    ->label('Region')
+                    ->jsonPath()
+                    ->sortable()
+                    ->searchable(),
                 // ADR-0033 L2: a per-cell action. A full Action node, so the
                 // confirmation dialog and the danger colour come from the
                 // existing machinery rather than a cell-sized reimplementation.

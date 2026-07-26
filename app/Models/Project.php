@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\ProjectFactory;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,14 @@ class Project extends Model
      * hands Form::fill() the ISO shape the DatePicker wire expects, and tags
      * round-trip as the plain array the TagsInput wire carries (ADR-0029 R4).
      *
+     * metadata is the one CLASS cast among these on purpose: every other JSON
+     * column here is the string 'array', which Model::hasCast() recognises by
+     * name, so none of them exercises Column::jsonPath() (core commit
+     * 275fbf7). AsArrayObject compares by class string instead, which
+     * hasCast() cannot see, so a dot path over metadata is display-only until
+     * the column itself declares jsonPath(). A plain 'array' cast would have
+     * demonstrated nothing.
+     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -31,6 +40,7 @@ class Project extends Model
             'is_featured' => 'boolean',
             'archived_at' => 'datetime',
             'checklist' => 'array',
+            'metadata' => AsArrayObject::class,
         ];
     }
 
