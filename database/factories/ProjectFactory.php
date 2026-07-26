@@ -33,6 +33,13 @@ class ProjectFactory extends Factory
             // the two the swatch ring exists for.
             'budget' => $this->faker->boolean(80) ? $this->faker->numberBetween(2, 240) * 500 : null,
             'colour' => $this->faker->randomElement(['#2563eb', '#f59e0b', '#16a34a', '#dc2626', '#ffffff', '#0a0a0a']),
+            // The jsonPath() demo attribute: a class-cast (AsArrayObject) JSON
+            // column, so `metadata.region` needs the author's declaration
+            // rather than the cast inference to sort or search.
+            'metadata' => [
+                'region' => $this->faker->randomElement(['eu-west', 'us-east', 'ap-south']),
+                'source' => 'seed',
+            ],
         ];
     }
 }

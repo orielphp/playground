@@ -281,8 +281,6 @@ it('searches the payload title through the dot-path arrow form', function () {
 /**
  * Four rows whose RECEIVED order deliberately disagrees with the inbox order:
  * the newest row is read, so a base ->latest() winning would put it first.
- *
- * @return User
  */
 function notificationOrderingFixture(): User
 {
