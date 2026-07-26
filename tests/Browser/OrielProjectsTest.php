@@ -700,3 +700,105 @@ it('centers an alignCenter column header over its own cells', function () {
         ->and($bodyAlign)->toBe('center')
         ->and(abs($headerLabel - $bodyControl))->toBeLessThanOrEqual(2);
 });
+
+// ADR-0036 E6: the view page itself. Rule 3(a) coverage for every shipped
+// entry type, the layout containers they sit in as computed geometry per rule
+// 3(c), and axe over both colour modes on the settled page.
+
+/** A project rich enough to feed every entry type the demo infolist declares. */
+function seedViewableProject(): Project
+{
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+
+    return Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'status' => 'active',
+        'due_date' => '2026-09-15',
+        'description' => 'The second cut of the wire protocol.',
+        'colour' => '#3b82f6',
+        'budget' => 1200,
+        'is_featured' => true,
+        'owner_id' => $owner->id,
+        'tags' => ['sdui', 'protocol', 'vue', 'php'],
+    ]);
+}
+
+it('renders every entry type on the view page, axe-clean in light', function () {
+    $project = seedViewableProject();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        ->assertSee('View project')
+        // Text, plain and badged.
+        ->assertSee('Wire protocol v2')
+        ->assertSee('active')
+        // date() formatted server side, and numeric().
+        ->assertSee('Sep 15, 2026')
+        ->assertSee('1,200')
+        // The dot path through the relation.
+        ->assertSee('Ada Lovelace')
+        // The bulleted array, truncated to three with its expander.
+        ->assertSee('sdui')
+        ->assertPresent('[data-slot="entry-list"]')
+        ->assertPresent('[data-slot="entry-list-toggle"]')
+        // Icon, image, and colour swatch.
+        ->assertPresent('[data-slot="table-color"]')
+        // Scoped rather than a bare `img`: the demo nav has no image, but a
+        // bare tag selector resolves oddly through the browser plugin, and the
+        // scoped form is what the rest of this suite uses anyway.
+        ->assertPresent('[data-slot="entry-value"] img')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the view page cleanly in dark mode', function () {
+    $project = seedViewableProject();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
+        ->assertSee('Wire protocol v2')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('lays the view page entries out in the declared two-column grid', function () {
+    $project = seedViewableProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->resize(1280, 900);
+
+    // Rule 3(c): resolved track count, not the presence of a grid class. The
+    // demo declares Grid::make(2), so two sections sit side by side at desktop.
+    $tracks = $page->script(
+        "getComputedStyle(document.querySelector('[data-slot=\"infolist\"] .grid')).gridTemplateColumns.split(' ').length"
+    );
+
+    expect($tracks)->toBe(2);
+
+    // The positive control for the assertion above: the same grid collapses to
+    // one track at a narrow width, which proves the probe reads a real resolved
+    // value rather than always reporting two.
+    $page->resize(390, 844);
+
+    $narrow = $page->script(
+        "getComputedStyle(document.querySelector('[data-slot=\"infolist\"] .grid')).gridTemplateColumns.split(' ').length"
+    );
+
+    expect($narrow)->toBe(1);
+});
+
+it('shows the placeholder for an empty value rather than a blank gap', function () {
+    $project = Project::factory()->create([
+        'name' => 'Bare project',
+        'due_date' => null,
+        'description' => null,
+        'budget' => null,
+        'owner_id' => null,
+    ]);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        // Each nullable entry declares its own placeholder in the demo.
+        ->assertSee('No due date')
+        ->assertSee('No description yet')
+        ->assertSee('Unbudgeted')
+        ->assertSee('Unassigned')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
