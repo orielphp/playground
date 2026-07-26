@@ -83,13 +83,18 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->assertNoJavaScriptErrors();
 });
 
-it('opens edit from a row click, shows the prefilled compound state, saves, and toasts Saved', function () {
+// ADR-0036 E4 migration: a row click now lands on the VIEW page, so reaching
+// edit goes through the view page's Edit action. The prefill assertions below
+// are unchanged, and still prove the edit form fills from the record.
+it('opens edit from a row click via the view page, shows the prefilled compound state, saves, and toasts Saved', function () {
     seedTwoProjects();
 
     $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
 
     visit('/oriel-projects')->inLightMode()
         ->click(FIRST_PROJECT_CELL.' a')
+        ->assertPathIs("/oriel-projects/{$project->id}")
+        ->click('text=Edit')
         ->assertPathIs("/oriel-projects/{$project->id}/edit")
         ->assertValue('[placeholder="Project name"]', 'Wire protocol v2')
         // The tags array prefill renders as removable pills (the compound
@@ -360,10 +365,12 @@ it('navigates through a cell link while the row link still works elsewhere', fun
         ->assertPathIs('/oriel-users')
         ->assertNoJavaScriptErrors();
 
-    // The row anchor still rides the name column and still reaches the edit page.
+    // The row anchor still rides the name column, and now reaches the VIEW
+    // page (ADR-0036 E4): the destination changed, the anchor placement rule
+    // did not.
     visit('/oriel-projects')->inLightMode()
         ->click('text=Wire protocol v2')
-        ->assertPathIs("/oriel-projects/{$project->id}/edit")
+        ->assertPathIs("/oriel-projects/{$project->id}")
         ->assertNoJavaScriptErrors();
 });
 
