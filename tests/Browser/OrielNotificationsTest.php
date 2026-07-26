@@ -318,6 +318,85 @@ it('sorts from the control that replaced the header', function () {
     $page->assertVisible('[data-slot="table-sort-direction"]');
 });
 
+/**
+ * The ordering-composition fixture (ADR-0038). Four rows whose RECEIVED order
+ * disagrees with the inbox order: the newest row is the read one, so the
+ * relation's own ->latest() winning would be visible on screen.
+ */
+function seedNotificationOrdering(): User
+{
+    $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL, 'name' => 'Ada Lovelace']);
+
+    $rows = [
+        'Oldest unread' => ['2026-07-21 09:00:00', null],
+        'Newest unread' => ['2026-07-22 09:00:00', null],
+        'Oldest read' => ['2026-07-23 09:00:00', '2026-07-26 10:00:00'],
+        'Newest read' => ['2026-07-24 09:00:00', '2026-07-26 10:00:00'],
+    ];
+
+    foreach ($rows as $title => [$createdAt, $readAt]) {
+        Notification::make()->title($title)->sendToDatabase($demo);
+
+        $demo->notifications()->where('data->title', $title)->sole()
+            ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])
+            ->save();
+    }
+
+    return $demo;
+}
+
+it('orders unread first and newest within, and keeps the tiebreaker when sorted', function () {
+    seedNotificationOrdering();
+
+    $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    // The declared composite order, on screen: unread group first, newest
+    // inside each group. A surviving base ->latest() would lead with
+    // "Newest read", which is exactly what the removed reorder() workaround
+    // used to prevent.
+    // The row anchor is the first text column (ADR-0033 precedence), which here
+    // is the notification title, so reading the anchors reads the row order.
+    $titles = fn (): array => array_map(
+        trim(...),
+        $page->script('Array.from(document.querySelectorAll(\'[data-slot="table-layout-row"] a\')).map((a) => a.textContent)'),
+    );
+
+    expect($titles())->toBe(['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read']);
+
+    // Now sort by read state descending, from the control that replaced the
+    // header in columns-layout mode. The two read rows TIE on read_at, so only
+    // the declared created_at tiebreaker can order them, and the same holds for
+    // the unread pair beneath.
+    // The control already REFLECTS the declared primary: "Read" is the checked
+    // option before anything is clicked, which is what makes the composite order
+    // legible in a mode with no header to carry an arrow. So the reader's move
+    // here is the direction, and it is enough to prove the composition, because
+    // flipping it puts the tied read pair first.
+    $page->click('[data-slot="table-sort-column"]')
+        ->assertVisible('[data-slot="table-sort-column"][aria-expanded="true"]')
+        ->keys('[data-slot="table-sort-column"]', 'Escape')
+        ->click('[data-slot="table-sort-direction"]')
+        ->click('Descending')
+        ->assertQueryStringHas('sort', '-read_at')
+        ->assertNoJavaScriptErrors();
+
+    expect($titles())->toBe(['Newest read', 'Oldest read', 'Newest unread', 'Oldest unread']);
+});
+
+it('passes accessibility with a composed sort applied, in both modes', function () {
+    seedNotificationOrdering();
+
+    foreach ([visit('/oriel-notifications?sort=-read_at')->inLightMode(), visit('/oriel-notifications?sort=-read_at')->inDarkMode()] as $visit) {
+        withoutMotion($visit)
+            ->assertSee('Newest read')
+            // The sort control reflects the URL rather than sitting at its
+            // default, which is what makes the state shareable.
+            ->assertVisible('[data-slot="table-sort-direction"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
 it('still selects and bulk-marks from a record list', function () {
     seedNotificationDemo();
 
