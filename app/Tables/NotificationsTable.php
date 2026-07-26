@@ -77,14 +77,23 @@ final class NotificationsTable
                 TextColumn::make('data.body')->label('Detail')->limit(60),
                 TextColumn::make('data.status')
                     ->label('Status')
-                    ->badge()
+                    // A notification with no status gets an empty cell: no
+                    // badge (the per-record badge closure, ADR-0024 D4) and no
+                    // text. Inventing a word for the absence of a status was
+                    // worse, and an empty pill with nothing in it was worse
+                    // still, which is what dropping the word alone produced.
+                    ->badge(fn (?string $state): bool => $state !== null)
                     ->color(fn (?string $state): string => $state ?? 'gray')
-                    ->formatStateUsing(fn (?string $state): string => ucfirst($state ?? 'plain')),
+                    ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
                 // Read state off the real column, so it sorts and filters in SQL.
                 TextColumn::make('read_at')
                     ->label('Read')
                     ->badge()
-                    ->color(fn (mixed $state): string => $state === null ? 'warning' : 'success')
+                    // Unread is the only state worth a colour. A green "Read"
+                    // beside a green "Success" put two unrelated signals in the
+                    // same hue and made the row hard to scan, so read goes gray
+                    // and the amber unread badge is the one thing that pops.
+                    ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
                     ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
                     ->sortable(),
                 TextColumn::make('created_at')
