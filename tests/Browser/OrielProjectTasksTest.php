@@ -374,3 +374,38 @@ it('renders the region and its summary cleanly in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// The browser-layer guard for the CLIENT half of the scoping, added after a
+// mutation check found nothing here could see it. Dropping only:['regions.tasks']
+// from the region's visit left every other browser pin green, because Inertia
+// patches rather than remounts whenever preserveState is true, so a full reload
+// preserves a dirty form exactly as a scoped one does (which is ADR-0037 T2's
+// mechanism, and means the scoping buys cost rather than correctness on that
+// path). The request header is the one place the difference is observable.
+it('sends the region partial header and nothing wider when the region reloads', function () {
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Task 01');
+
+    // Record what Inertia asks for, before anything asks for it.
+    $page->script(<<<'JS'
+        window.__orielPartials = [];
+        // Idempotent: script() may be evaluated more than once, and re-wrapping
+        // an already-wrapped setter captures the wrapper as the original and
+        // recurses until the stack gives out.
+        if (!window.__orielHeaderProbe) {
+            window.__orielHeaderProbe = XMLHttpRequest.prototype.setRequestHeader;
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                if (String(name).toLowerCase() === 'x-inertia-partial-data') {
+                    window.__orielPartials.push(value);
+                }
+                return window.__orielHeaderProbe.call(this, name, value);
+            };
+        }
+    JS);
+
+    $page->click('[data-slot="pagination-next"]')->assertSee('Task 06');
+
+    expect($page->script('window.__orielPartials'))->toBe(['regions.tasks']);
+});
