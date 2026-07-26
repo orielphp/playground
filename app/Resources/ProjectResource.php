@@ -138,8 +138,13 @@ class ProjectResource extends Resource
                     RepeatableEntry::make('checklist.items')
                         ->label('Steps')
                         ->schema([
-                            TextEntry::make('label'),
-                            TextEntry::make('state')
+                            // Labelled explicitly because a repeatable repeats
+                            // its children's labels once per item and there is
+                            // no hiddenLabel() to suppress them, so the derived
+                            // "Label"/"State" would read as noise three times
+                            // over. Filed in the parity report.
+                            TextEntry::make('label')->label('Step'),
+                            TextEntry::make('state')->label('Status')
                                 ->badge()
                                 ->color(fn (string $state): string => match ($state) {
                                     'Done' => 'success',

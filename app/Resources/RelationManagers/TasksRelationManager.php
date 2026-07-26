@@ -6,6 +6,7 @@ use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use Carbon\Carbon;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -51,12 +52,19 @@ class TasksRelationManager extends RelationManager
                     ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
                     ->color(fn (mixed $state): string => $state ? 'success' : 'gray'),
                 // A column has no placeholder(): that is an Entry concern
-                // (ADR-0036). An unset due date formats to an em dash instead.
+                // (ADR-0036), so an unset due date formats to an em dash here.
+                //
+                // The date formatting lives INSIDE this closure rather than in a
+                // date() call beside it. formatStateUsing is a single slot and
+                // the last write wins (ADR-0024 D1), so ->date()->formatStateUsing()
+                // silently discards the date formatter and renders the raw
+                // datetime. Found in the rule 3 visual pass, not by a test.
                 TextColumn::make('due_date')
                     ->label('Due')
-                    ->date()
                     ->sortable()
-                    ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : (string) $state),
+                    ->formatStateUsing(fn (mixed $state): string => $state === null
+                        ? '—'
+                        : Carbon::parse((string) $state)->format('M j, Y')),
             ])
             ->filters([
                 SelectFilter::make('done')

@@ -98,6 +98,20 @@ it('ignores a project id in the payload rather than reparenting', function () {
         ->and($theirs->tasks()->count())->toBe(0);
 });
 
+it('formats the due date rather than emitting the raw datetime', function () {
+    // The rule 3 visual pass caught ->date()->formatStateUsing() silently
+    // discarding the date formatter (ADR-0024 D1: one slot, last write wins),
+    // so the column rendered "2026-08-16 00:00:00". Pinned here.
+    $project = taskSeedProject(0);
+
+    Task::factory()->create(['project_id' => $project->id, 'title' => 'Dated', 'due_date' => '2026-08-16']);
+    Task::factory()->create(['project_id' => $project->id, 'title' => 'Undated', 'due_date' => null]);
+
+    $rows = taskPageTables("/oriel-projects/{$project->id}/edit")[0]['props']['rows'];
+
+    expect(array_column($rows, 'due_date'))->toBe(['Aug 16, 2026', '—']);
+});
+
 it('scopes the relation table to the parent project', function () {
     $ours = taskSeedProject(0);
     $theirs = taskSeedProject(0);
