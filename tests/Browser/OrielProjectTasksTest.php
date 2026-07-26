@@ -280,3 +280,97 @@ it('renders the view page with its read-only relation table cleanly in dark mode
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0039: the tasks relation manager as a region, in a real browser.
+// ---------------------------------------------------------------------------
+
+// THE NO-REMOUNT PIN, one layer stronger than the T2 pin above. That one proves
+// the typed VALUE survives; this one proves the parent's DOM was not rebuilt at
+// all, by stamping a property no re-render could reproduce and looking for it
+// afterwards. A remount passes the value assertion whenever the form happens to
+// re-seed from the same props, and fails this one always.
+it('patches rather than remounts the parent form when the region reloads', function () {
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Task 01')
+        ->fill('[placeholder="Project name"]', 'Edited but not saved');
+
+    // A marker that lives on the DOM node itself, not in any prop or attribute
+    // the server could send back.
+    $page->script('document.querySelector(\'[placeholder="Project name"]\').orielProbe = "same-node"');
+
+    $page->click('[data-slot="pagination-next"]')->assertSee('Task 06');
+
+    expect($page->script('document.querySelector(\'[placeholder="Project name"]\').orielProbe'))
+        ->toBe('same-node');
+
+    $page->assertValue('[placeholder="Project name"]', 'Edited but not saved')
+        ->assertNoJavaScriptErrors();
+});
+
+it('leaves the parent form untouched while the region pages, sorts, and filters', function () {
+    $project = seedProjectWithTasks();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->fill('[placeholder="Project name"]', 'Still unsaved')
+        ->fill('textarea >> nth=0', 'A description in progress')
+        ->click('[data-slot="pagination-next"]')
+        ->assertSee('Task 06')
+        ->click('[data-slot="table-head"] >> text="Title"')
+        ->assertValue('[placeholder="Project name"]', 'Still unsaved')
+        ->assertValue('textarea >> nth=0', 'A description in progress')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// THE R5 DEMO. An inline edit does not navigate, so without the refresh effect
+// the Completed summary keeps the count it had before the flip.
+it('recomputes the region summary after an inline toggle, without navigating', function () {
+    $project = Project::factory()->create(['name' => 'Wire protocol v2']);
+
+    foreach (range(1, 4) as $index) {
+        Task::factory()->create([
+            'project_id' => $project->id,
+            'title' => sprintf('Task %02d', $index),
+            'done' => false,
+            'due_date' => null,
+        ]);
+    }
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        // Nothing is done yet. The label and value share a cell with no
+        // separating whitespace, so the expected text has none either.
+        ->assertSeeIn('[data-oriel-summary-key="done"] >> nth=0', 'Completed0')
+        // The parent form is dirty before the edit, so the refresh has something
+        // to preserve.
+        ->fill('[placeholder="Project name"]', 'Dirty while toggling');
+
+    $before = $page->script('window.location.href');
+
+    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
+        ->assertAttribute('[data-slot="table-edit-toggle"] >> nth=0', 'aria-checked', 'true')
+        // The summary recomputes: the effect reloaded this region alone. The
+        // footer cell is targeted rather than the page text, so a stray "1"
+        // anywhere else cannot make this pass.
+        ->assertSeeIn('[data-oriel-summary-key="done"] >> nth=0', 'Completed1')
+        // The parent form's unsaved text is still there...
+        ->assertValue('[placeholder="Project name"]', 'Dirty while toggling')
+        ->assertNoJavaScriptErrors();
+
+    // ...and nothing navigated: same URL, no history entry, no page transition.
+    expect($page->script('window.location.href'))->toBe($before);
+
+    expect($project->tasks()->where('done', true)->count())->toBe(1);
+});
+
+it('renders the region and its summary cleanly in dark mode', function () {
+    $project = seedProjectWithTasks(4);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+        ->assertSee('Tasks')
+        ->assertSee('Completed')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

@@ -2,6 +2,8 @@
 
 use App\Models\Project;
 use App\Models\Task;
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -33,7 +35,18 @@ function taskFindNodes(array $node, string $type): array
     return $found;
 }
 
-/** @return list<array<string, mixed>> The table nodes on a screen, in order. */
+/**
+ * Every table node a screen serves, in order: the envelope's own, then each
+ * region's.
+ *
+ * Widened for ADR-0039, and only the LOCATOR was widened. A region's content
+ * travels in the sibling `regions` prop rather than inside the envelope, so a
+ * search of the envelope alone stopped finding the relation table the moment it
+ * became a region. Every assertion below is unchanged; what a table's node
+ * contains, and what each of these tests claims about it, is exactly what it was.
+ *
+ * @return list<array<string, mixed>> The table nodes on a screen, in order.
+ */
 function taskPageTables(string $url): array
 {
     $captured = null;
@@ -44,7 +57,25 @@ function taskPageTables(string $url): array
             $captured = $page->toArray()['props'];
         });
 
-    return taskFindNodes($captured['envelope']['schema'], 'table');
+    $tables = taskFindNodes($captured['envelope']['schema'], 'table');
+
+    foreach ($captured['regions'] ?? [] as $nodes) {
+        foreach ($nodes as $node) {
+            $tables = [...$tables, ...taskFindNodes($node, 'table')];
+        }
+    }
+
+    return $tables;
+}
+
+/**
+ * The asset version the Inertia middleware will compare against. Inertia::getVersion()
+ * is empty until a request has been through the middleware, and an empty header
+ * is a mismatch, which answers 409 rather than the partial being tested.
+ */
+function taskInertiaVersion(): string
+{
+    return (string) (new HandleInertiaRequests)->version(request());
 }
 
 function taskSeedProject(int $tasks = 3): Project
@@ -300,4 +331,218 @@ it('renders the relation table read-only on the view page', function () {
         // Read-only leaves reading alone: same rows, same identity.
         ->and($view['queryStringIdentifier'])->toBe('tasks')
         ->and(array_column($view['rows'], 'title'))->toBe(array_column($edit['rows'], 'title'));
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0039: the tasks relation manager as a region.
+// ---------------------------------------------------------------------------
+
+it('serves the relation table in the regions prop, with only a placeholder in the envelope', function () {
+    $project = taskSeedProject();
+
+    $props = null;
+
+    $this->get("/oriel-projects/{$project->id}/edit")
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$props): void {
+            $props = $page->toArray()['props'];
+        });
+
+    // The envelope carries the placeholder and NOT the table...
+    $placeholders = taskFindNodes($props['envelope']['schema'], 'region');
+
+    expect($placeholders)->toHaveCount(1)
+        ->and($placeholders[0]['props']['name'])->toBe('tasks')
+        ->and(taskFindNodes($props['envelope']['schema'], 'table'))->toBe([]);
+
+    // ...and the region prop carries the table, keyed by the same name.
+    expect($props['regions'])->toHaveKey('tasks')
+        ->and($props['regions']['tasks'])->toHaveCount(1)
+        ->and($props['regions']['tasks'][0]['type'])->toBe('table')
+        ->and($props['regions']['tasks'][0]['props']['queryStringIdentifier'])->toBe('tasks');
+
+    // The parent form is still in the envelope, which is what a region reload
+    // then does NOT have to rebuild.
+    expect(taskFindNodes($props['envelope']['schema'], 'form'))->toHaveCount(1);
+});
+
+it('returns the region and NOT the rest of the page on a scoped partial', function () {
+    $project = taskSeedProject(8);
+
+    $response = $this->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => taskInertiaVersion(),
+        'X-Inertia-Partial-Data' => 'regions.tasks',
+        'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+    ])->getJson("/oriel-projects/{$project->id}/edit?tasks[page]=2");
+
+    $props = $response->assertOk()->json('props');
+
+    // The region came back...
+    expect($props)->toHaveKey('regions')
+        ->and($props['regions'])->toHaveKey('tasks');
+
+    // ...and the rest did not. THE assertion of this record: the envelope prop
+    // is absent, so its closure never ran and content() never rebuilt the form.
+    expect($props)->not->toHaveKey('envelope')
+        ->and($props)->not->toHaveKey('title');
+
+    // The shared bag still arrives, because it rides always() (ADR-0035 N2a).
+    expect($props)->toHaveKey('oriel');
+});
+
+it('reads the region against its own namespaced state on a scoped partial', function () {
+    // The positive control for the suppression above: the region is not merely
+    // present, it is correct, and it honoured the page parameter on the URL.
+    $project = taskSeedProject(0);
+
+    foreach (range(1, 8) as $index) {
+        Task::factory()->create([
+            'project_id' => $project->id,
+            'title' => sprintf('Task %02d', $index),
+            'due_date' => null,
+        ]);
+    }
+
+    $props = $this->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => taskInertiaVersion(),
+        'X-Inertia-Partial-Data' => 'regions.tasks',
+        'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+    ])->getJson("/oriel-projects/{$project->id}/edit?tasks[page]=2")
+        ->assertOk()
+        ->json('props');
+
+    $rows = $props['regions']['tasks'][0]['props']['rows'];
+
+    expect($rows)->toHaveCount(3)
+        ->and($rows[0]['title'])->toBe('Task 06');
+});
+
+it('answers an inline task edit with a refresh effect for its own region', function () {
+    // The ADR-0039 R5 consumer. The edit returns one cell, so the Completed
+    // summary would be stale; the effect reloads the region that owns it.
+    $project = taskSeedProject(0);
+    $task = Task::factory()->create(['project_id' => $project->id, 'done' => false]);
+
+    $body = $this->patchJson("/oriel-projects/{$project->id}/tasks/{$task->id}/cell", [
+        'column' => 'done',
+        'value' => true,
+    ])->assertOk()->json();
+
+    expect($task->refresh()->done)->toBeTrue()
+        ->and($body)->toHaveKey('cell')
+        ->and($body['oriel']['effects'][0]['type'])->toBe('refresh')
+        ->and($body['oriel']['effects'][0]['region'])->toBe('tasks');
+});
+
+it('404s an inline edit of a task belonging to a different project', function () {
+    // The ADR-0037 R1 security posture, extended to the new endpoint: parent
+    // scoping is checked before the body is read at all.
+    $project = taskSeedProject(0);
+    $other = Project::factory()->create();
+    $stranger = Task::factory()->create(['project_id' => $other->id, 'done' => false]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/tasks/{$stranger->id}/cell", [
+        'column' => 'done',
+        'value' => true,
+    ])->assertNotFound();
+
+    expect($stranger->refresh()->done)->toBeFalse();
+});
+
+it('refuses an inline edit of a column the tasks table never made editable', function () {
+    $project = taskSeedProject(0);
+    $task = Task::factory()->create(['project_id' => $project->id, 'title' => 'Untouched']);
+
+    $this->patchJson("/oriel-projects/{$project->id}/tasks/{$task->id}/cell", [
+        'column' => 'title',
+        'value' => 'Rewritten',
+    ])->assertStatus(422);
+
+    expect($task->refresh()->title)->toBe('Untouched');
+});
+
+it('keeps the view page read-only, with no cell endpoint on the wire at all', function () {
+    // Read-only means the write endpoint never reaches the client, not that a
+    // control is disabled on arrival.
+    $project = taskSeedProject(3);
+
+    $tables = taskPageTables("/oriel-projects/{$project->id}");
+
+    expect(collect($tables[0]['props']['columns'])->pluck('editable')->filter())->toBeEmpty()
+        // The positive control: the SAME column on the edit page does carry one.
+        ->and(
+            collect(taskPageTables("/oriel-projects/{$project->id}/edit")[0]['props']['columns'])
+                ->pluck('editable')
+                ->filter()
+        )->not->toBeEmpty();
+});
+
+/**
+ * THE MEASUREMENT (ADR-0039 R6). One nested pagination, before and after.
+ *
+ * "Before" is the pre-region cost, reproduced exactly rather than approximated.
+ * Until this record the table lived INSIDE the envelope, so a pagination click
+ * fetched one prop containing the parent form and the table together; asking for
+ * `envelope` AND `regions.tasks` in one partial rebuilds precisely that set of
+ * work and precisely that payload. "After" is the region-scoped visit the same
+ * click now makes.
+ *
+ * Measuring `only: ['envelope']` alone would flatter the result rather than
+ * measure it: with the table already moved out to a region, that request no
+ * longer builds the table at all, so it is not the old behaviour, it is a third
+ * thing that does less than either.
+ *
+ * It asserts a direction, not a number, because a number would pin the demo's
+ * seed data rather than the mechanism. The numbers themselves are reported in
+ * the session record; the guard here is that the saving does not silently
+ * reverse.
+ */
+it('costs strictly less to page the region than to reload the envelope', function () {
+    $project = taskSeedProject(0);
+
+    foreach (range(1, 8) as $index) {
+        Task::factory()->create([
+            'project_id' => $project->id,
+            'title' => sprintf('Task %02d', $index),
+            'due_date' => null,
+        ]);
+    }
+
+    // ONE listener for the whole test. Registering it per measurement would leave
+    // the first listener attached for the second, double-counting it and turning
+    // a saving into an apparent regression.
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+
+    $measure = function (string $only) use ($project, &$queries): array {
+        $queries = 0;
+
+        $response = $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => taskInertiaVersion(),
+            'X-Inertia-Partial-Data' => $only,
+            'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+        ])->getJson("/oriel-projects/{$project->id}/edit?tasks[page]=2")->assertOk();
+
+        return ['queries' => $queries, 'bytes' => strlen($response->getContent())];
+    };
+
+    $before = $measure('envelope,regions.tasks');
+    $after = $measure('regions.tasks');
+
+    // Reported in the session record; asserted only as a direction here.
+    fwrite(STDERR, sprintf(
+        "\n[ADR-0039 MEASUREMENT] nested pagination: queries %d -> %d, payload bytes %d -> %d\n",
+        $before['queries'],
+        $after['queries'],
+        $before['bytes'],
+        $after['bytes'],
+    ));
+
+    expect($after['queries'])->toBeLessThan($before['queries'])
+        ->and($after['bytes'])->toBeLessThan($before['bytes']);
 });

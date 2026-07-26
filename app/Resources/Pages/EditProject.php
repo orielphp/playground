@@ -7,6 +7,7 @@ use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
@@ -29,8 +30,34 @@ class EditProject extends EditRecord
             Section::make('Tasks')
                 ->description('This project\'s work, managed without leaving the page')
                 ->schema([
-                    TasksRelationManager::editableTable($this->project()),
+                    // ADR-0039: a PLACEHOLDER, not the table. The table is built
+                    // by regions() below, so paging or filtering it reloads only
+                    // `regions.tasks` and this content() is never called at all.
+                    // Placement is still entirely the author's: a region is an
+                    // ordinary node and sits wherever it reads best.
+                    Region::make(TasksRelationManager::getQueryStringIdentifier()),
                 ]),
+        ];
+    }
+
+    /**
+     * The tasks region (ADR-0039 R1b). Declared separately from content() on
+     * purpose: this closure is the only thing a region-scoped partial resolves,
+     * so the form above, its fill, and its queries are all skipped on every
+     * pagination, sort, and filter of the table below.
+     *
+     * The name comes from the relation manager's own query string identity
+     * rather than a literal, which is what makes the region name and the table's
+     * state namespace the same string by construction (R2).
+     *
+     * @return array<string, callable(): array<Component>>
+     */
+    protected function regions(): array
+    {
+        return [
+            TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
+                TasksRelationManager::editableTable($this->project()),
+            ],
         ];
     }
 

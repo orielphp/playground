@@ -9,6 +9,7 @@ use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\StackOptionsController;
+use App\Http\Controllers\TaskCellController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFormPage;
@@ -52,6 +53,12 @@ TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
 // anything (D2). The cell action's archive route is an ordinary Inertia visit
 // (L2b), unlike the edit above, which deliberately does not navigate.
 Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell');
+
+// ADR-0039 R5: the same inline-edit endpoint one level down, for the tasks
+// region. It is parent-scoped like every other relation route, and its response
+// carries the refresh effect, because an inline edit stales the region's
+// summary and does not navigate.
+Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell');
 Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
 
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
