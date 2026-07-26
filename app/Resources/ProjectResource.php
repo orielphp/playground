@@ -5,6 +5,8 @@ namespace App\Resources;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
+use App\Resources\Pages\EditProject;
+use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
@@ -28,6 +30,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
+use Oriel\Oriel\Schema\Entries\KeyValueEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
@@ -50,6 +54,23 @@ class ProjectResource extends Resource
     protected static ?string $storeRequest = StoreProjectRequest::class;
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    /**
+     * Two pages are repointed at app subclasses so the ADR-0037 relation
+     * manager can be PLACED on them. The other two keep the shipped generic
+     * classes, which is the point of author placement: only the pages that
+     * carry a relation table need to say anything.
+     *
+     * @return array<string, class-string>
+     */
+    public static function getPages(): array
+    {
+        return [
+            ...parent::getPages(),
+            'view' => ViewProject::class,
+            'edit' => EditProject::class,
+        ];
+    }
 
     /**
      * The ADR-0036 demo infolist, exercising every entry type the record can
@@ -98,6 +119,35 @@ class ProjectResource extends Resource
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
                     ]),
             ]),
+            // ADR-0036 shipped KeyValueEntry and RepeatableEntry with no record
+            // attribute in the demo to read, so neither was rendered end to end.
+            // One JSON column closes both gaps: the same `checklist` attribute
+            // feeds an associative bag and a list of rows through dot paths.
+            Section::make('Checklist')
+                ->description('The two structured entry types, over one JSON column')
+                ->schema([
+                    KeyValueEntry::make('checklist.meta')
+                        ->label('At a glance')
+                        ->keyLabel('Field')
+                        ->valueLabel('Value')
+                        ->placeholder('Nothing recorded'),
+                    // No placeholder() here on purpose: RepeatableEntry accepts
+                    // one and the renderer never reads it, so declaring it
+                    // would be a setter that does nothing. Filed in the parity
+                    // report rather than papered over.
+                    RepeatableEntry::make('checklist.items')
+                        ->label('Steps')
+                        ->schema([
+                            TextEntry::make('label'),
+                            TextEntry::make('state')
+                                ->badge()
+                                ->color(fn (string $state): string => match ($state) {
+                                    'Done' => 'success',
+                                    'In progress' => 'info',
+                                    default => 'gray',
+                                }),
+                        ]),
+                ]),
         ]);
     }
 

@@ -94,7 +94,10 @@ it('opens edit from a row click via the view page, shows the prefilled compound 
     visit('/oriel-projects')->inLightMode()
         ->click(FIRST_PROJECT_CELL.' a')
         ->assertPathIs("/oriel-projects/{$project->id}")
-        ->click('text=Edit')
+        // Scoped to the button role: a bare text=Edit also matches any prose
+        // containing the word, which the ADR-0037 relation section's own
+        // description now does.
+        ->click('button:has-text("Edit")')
         ->assertPathIs("/oriel-projects/{$project->id}/edit")
         ->assertValue('[placeholder="Project name"]', 'Wire protocol v2')
         // The tags array prefill renders as removable pills (the compound

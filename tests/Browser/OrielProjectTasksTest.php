@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Project;
+use App\Models\Task;
+
+// ADR-0009 layer 4 for ADR-0037: the relation manager on the project's edit
+// page, and read-only on its view page.
+
+/** A project with enough tasks to page at the relation table's perPage of 5. */
+function seedProjectWithTasks(int $count = 8): Project
+{
+    $project = Project::factory()->create(['name' => 'Wire protocol v2']);
+
+    foreach (range(1, $count) as $index) {
+        Task::factory()->create([
+            'project_id' => $project->id,
+            'title' => sprintf('Task %02d', $index),
+            'done' => false,
+            'due_date' => null,
+        ]);
+    }
+
+    return $project;
+}
+
+// THE T2 PIN. The contract is that a nested table interaction never costs the
+// reader their unsaved edits in the parent form. It TYPES a value rather than
+// asserting a flag, because a flag keeps passing through exactly the remount
+// that loses the data.
+
+it('keeps the parent form dirty state through a nested table pagination', function () {
+    $project = seedProjectWithTasks();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Task 01')
+        // Type into the parent form WITHOUT saving.
+        ->fill('[placeholder="Project name"]', 'Edited but not saved')
+        ->fill('textarea >> nth=0', 'A description in progress')
+        // Page the relation table, which is a real Inertia visit that
+        // re-serializes the whole envelope, form node included.
+        ->click('[data-slot="pagination-next"]')
+        ->assertSee('Task 06')
+        // The typed values are still there. If OrielForm ever re-seeded from
+        // props, or the form node acquired a per-request key and remounted,
+        // both of these would be back to the record's stored values.
+        ->assertValue('[placeholder="Project name"]', 'Edited but not saved')
+        ->assertValue('textarea >> nth=0', 'A description in progress')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the parent form dirty state through a nested sort and filter too', function () {
+    // Pagination is not a special case; every state change is the same visit.
+    $project = seedProjectWithTasks();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->fill('[placeholder="Project name"]', 'Still unsaved')
+        ->click('[data-slot="table-head"] >> text="Title"')
+        ->assertValue('[placeholder="Project name"]', 'Still unsaved')
+        ->assertNoJavaScriptErrors();
+});
+
+// The T1 pin on a real screen: a nested state change writes only its own
+// parameters and leaves any other table state on the URL verbatim.
+
+it('writes only its own namespaced parameters on a nested state change', function () {
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(
+        visit("/oriel-projects/{$project->id}/edit?sort=-name&page=4&per_page=50")->inLightMode(),
+    )
+        ->assertSee('Task 01')
+        ->click('[data-slot="pagination-next"]')
+        ->assertSee('Task 06');
+
+    $url = $page->script('window.location.search');
+
+    // The nested table wrote its own page...
+    expect($url)->toContain('tasks%5Bpage%5D=2')
+        // ...and left the bare parameters that were already there untouched,
+        // which is what a parent table on the same URL would have depended on.
+        ->and($url)->toContain('sort=-name')
+        ->and($url)->toContain('page=4')
+        ->and($url)->toContain('per_page=50');
+});
+
+// The mutation set through the modal machinery (R2).
+
+it('creates a task from the relation toolbar modal and shows the new row', function () {
+    $project = seedProjectWithTasks(2);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->click('New task')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Draft the brief')
+        ->click('[data-slot="dialog-content"] >> text="Create task"')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertSee('Draft the brief')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->tasks()->pluck('title'))->toContain('Draft the brief');
+});
+
+it('edits a task from its row action', function () {
+    $project = seedProjectWithTasks(2);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Reworded task')
+        // Scoped to the dialog: the parent form's submit carries the same
+        // "Save changes" label, so a bare text click is ambiguous. Two
+        // identically-labelled buttons in different regions is fine for a
+        // reader (they sit in different landmarks) but not for a selector.
+        ->click('[data-slot="dialog-content"] >> text="Save changes"')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertSee('Reworded task')
+        ->assertNoJavaScriptErrors();
+});
+
+it('deletes a task through its confirmation', function () {
+    $project = seedProjectWithTasks(2);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Task 01')
+        ->click('[data-slot="table-body"] tr:first-child >> text="Delete"')
+        ->assertVisible('[role="alertdialog"]')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertDontSee('Task 01')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->tasks()->count())->toBe(1);
+});
+
+it('bulk deletes the selected tasks', function () {
+    $project = seedProjectWithTasks(3);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->click('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Delete selected')
+        ->assertVisible('[role="alertdialog"]')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->tasks()->count())->toBe(0);
+});
+
+// R4: read-only on the view page, with the positive control beside it.
+
+it('renders the relation table read-only on the view page', function () {
+    $project = seedProjectWithTasks(3);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        // It renders and it reads...
+        ->assertSee('Tasks')
+        ->assertSee('Task 01')
+        // ...and offers nothing that mutates.
+        ->assertMissing('[data-slot="table-row-actions"]')
+        ->assertDontSee('New task')
+        ->assertDontSee('Delete selected')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    // The positive control: the SAME manager on the edit page does offer them,
+    // so the absence above cannot be passing because the actions are broken.
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Edit')
+        ->assertSee('New task');
+});
+
+it('still paginates the read-only table under its own namespace', function () {
+    // Read-only suppresses mutation, not reading (ADR-0037 R4).
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        ->assertSee('Task 01')
+        ->click('[data-slot="pagination-next"]')
+        ->assertSee('Task 06');
+
+    expect($page->script('window.location.search'))->toContain('tasks%5Bpage%5D=2');
+});
+
+// Part 0d: the two entry types ADR-0036 shipped with nothing to read.
+
+it('renders the key-value and repeatable entries on the view page', function () {
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'checklist' => [
+            'meta' => ['Owner' => 'Platform team', 'Review' => 'Fortnightly'],
+            'items' => [
+                ['label' => 'Draft the protocol delta', 'state' => 'Done'],
+                ['label' => 'Land the renderer adapters', 'state' => 'In progress'],
+            ],
+        ],
+    ]);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        ->assertSee('At a glance')
+        // The KeyValueEntry pairs.
+        ->assertSee('Owner')
+        ->assertSee('Platform team')
+        ->assertSee('Fortnightly')
+        // The RepeatableEntry rows, each carrying its own badged child entry.
+        ->assertSee('Steps')
+        ->assertSee('Draft the protocol delta')
+        ->assertSee('Land the renderer adapters')
+        ->assertSee('In progress')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows the key-value placeholder when the checklist is empty', function () {
+    // The counterpart to the test above: with data the entries render, without
+    // it the KeyValueEntry shows its placeholder rather than a blank gap.
+    //
+    // RepeatableEntry is NOT asserted here, and that is a finding rather than
+    // an omission: it accepts placeholder() on the builder and the renderer
+    // never reads it, so an empty repeatable renders nothing at all. Filed in
+    // the parity report; out of this record's scope to fix.
+    $project = Project::factory()->create(['name' => 'Bare', 'checklist' => null]);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        ->assertSee('Nothing recorded')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the edit page with its relation table cleanly in dark mode', function () {
+    $project = seedProjectWithTasks(3);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+        ->assertSee('Tasks')
+        ->assertSee('Task 01')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the view page with its read-only relation table cleanly in dark mode', function () {
+    $project = seedProjectWithTasks(3);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
+        ->assertSee('Task 01')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
