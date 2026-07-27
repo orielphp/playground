@@ -36,6 +36,7 @@ class Project extends Model
         return [
             'due_date' => 'date:Y-m-d',
             'tags' => 'array',
+            'attachments' => 'array',
             'stack' => 'array',
             'is_featured' => 'boolean',
             'archived_at' => 'datetime',

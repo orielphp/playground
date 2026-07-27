@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -34,6 +35,7 @@ use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Uploads\Upload;
 
 /**
  * The ADR-0029 flagship: List, Create, View, and Edit for projects from this
@@ -213,9 +215,82 @@ class ProjectResource extends Resource
                             ->multiple()
                             ->searchDebounce(300)
                             ->optionsUrl(fn (): string => route('oriel-projects.stack-options', absolute: false)),
+                        // ADR-0042. Both shapes on one form: a single file whose
+                        // value is one token, and a multiple() field whose value
+                        // is an array of them. disk() is a DISPLAY concern — it
+                        // is how an edit form resolves the record's stored path
+                        // into a retained token and a filename, with no fetch.
+                        // Where a claimed file lands is decided in the mutate
+                        // hooks below, because that is the application's call.
+                        FileUpload::make('brief_path')
+                            ->label('Brief')
+                            ->helperText('PDF, PNG or JPEG, up to 2 MB.')
+                            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
+                            ->acceptedFileTypes(['application/pdf', 'image/png', 'image/jpeg'])
+                            ->maxSize(2048)
+                            ->disk('public'),
+                        FileUpload::make('attachments')
+                            ->label('Attachments')
+                            ->helperText('Up to three files, 5 MB each.')
+                            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
+                            ->multiple()
+                            ->maxFiles(3)
+                            ->maxSize(5120)
+                            ->disk('public'),
                     ]),
             ]),
         ]);
+    }
+
+    /**
+     * ADR-0042: claiming is the application's, because the application decides
+     * where a file finally lives. A pending token's file MOVES out of the
+     * temporary store here and stops being sweepable; a retained token (an edit
+     * that did not touch the field) returns the path it already had, so an
+     * unchanged submit writes no bytes.
+     *
+     * Both create and save run this, because a create and an edit face the same
+     * two token kinds.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        return self::claimUploads($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        return self::claimUploads($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function claimUploads(array $data): array
+    {
+        if (isset($data['brief_path']) && is_string($data['brief_path']) && $data['brief_path'] !== '') {
+            $data['brief_path'] = Upload::claim($data['brief_path'], 'brief_path', 'public', 'project-briefs');
+        } else {
+            $data['brief_path'] = null;
+        }
+
+        $attachments = $data['attachments'] ?? [];
+
+        $data['attachments'] = is_array($attachments)
+            ? array_values(array_map(
+                static fn (mixed $token): string => Upload::claim((string) $token, 'attachments', 'public', 'project-attachments'),
+                $attachments,
+            ))
+            : [];
+
+        return $data;
     }
 
     public static function table(Table $table): Table
