@@ -57,11 +57,16 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
         ],
+        "guard:php": [
+            "@php bin/guard-php-version.php"
+        ],
         "lint": [
-            "pint --parallel"
+            "@guard:php",
+            "@php vendor/bin/pint --parallel"
         ],
         "lint:check": [
-            "pint --parallel --test"
+            "@guard:php",
+            "@php vendor/bin/pint --parallel --test"
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
@@ -71,7 +76,8 @@
             "@test"
         ],
         "types:check": [
-            "phpstan analyse --memory-limit=1G"
+            "@guard:php",
+            "@php vendor/bin/phpstan analyse --memory-limit=1G"
         ],
         "test": [
             "@php artisan config:clear --ansi",
