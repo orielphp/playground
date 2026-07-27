@@ -6,6 +6,7 @@ use App\Support\StackOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
 
 class StoreProjectRequest extends FormRequest
 {
@@ -32,6 +33,15 @@ class StoreProjectRequest extends FormRequest
             'owner_id' => ['nullable', 'integer', 'exists:users,id'],
             'stack' => ['array', 'max:10'],
             'stack.*' => ['string', Rule::in(array_keys(StackOptions::ALL))],
+            // ADR-0042: the FORM validates the TOKEN, not the file. The file was
+            // validated at the upload endpoint before a byte was stored, and by
+            // the time this runs it is long since on disk; what this has to
+            // prove is that the reader was handed this token for this field.
+            // Writing `file` or `mimes` here would fail on every submit, because
+            // the submitted value is a string.
+            'brief_path' => ['nullable', new SignedUpload],
+            'attachments' => ['array', 'max:3'],
+            'attachments.*' => [new SignedUpload],
         ];
     }
 }

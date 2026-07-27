@@ -10,6 +10,7 @@ use App\Http\Controllers\OrielWizardController;
 use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
+use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Pages\OrielActionsPage;
@@ -70,6 +71,15 @@ Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)-
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().
 Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
+// ADR-0042: the app owns the upload endpoint, exactly as it owns the cell-edit
+// and options endpoints above. The throttle is the application's call too
+// (ADR-0035 Part B: Oriel ships no limiter and defines what happens when one
+// says no). A real application adds its policy middleware on this line; this
+// playground has no authentication system at all, so the endpoint's own
+// server-side field whitelist is the authorization it can actually demonstrate.
+Route::post('oriel-projects/upload', ProjectUploadController::class)
+    ->middleware('throttle:30,1')
+    ->name('oriel-projects.upload');
 
 // ADR-0035 N5: the database-notifications reader. A Page (nothing to create,
 // nothing to edit) plus two app-owned mark-as-read routes. Oriel registers no
