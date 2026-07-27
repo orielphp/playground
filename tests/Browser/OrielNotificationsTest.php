@@ -466,3 +466,33 @@ it('passes accessibility on the detail page the row anchor reaches, in both mode
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ADR-0040 T2: this table declines the cross-page offer, and its bulk action
+// clears the selection once it has run.
+
+it('offers no cross-page select-all, because the table declined it', function () {
+    seedNotificationDemo();
+
+    withoutMotion(visit('/oriel-notifications')->inLightMode())
+        ->click(NOTIFICATION_FIRST_ROW_CHECKBOX)
+        ->assertSeeIn('[data-slot="table-selection-count"]', '1 selected')
+        // The suppression. Its positive control is the users table, which under
+        // the same one-row selection does render the offer (OrielUsersTest).
+        ->assertNotPresent('[data-slot="table-select-all-matching"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('clears the selection after marking as read, because the action asked to', function () {
+    seedNotificationDemo();
+
+    withoutMotion(visit('/oriel-notifications')->inLightMode())
+        ->click(NOTIFICATION_SELECT_PAGE)
+        ->assertSeeIn('[data-slot="table-selection-count"]', '4 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Mark as read')
+        ->assertVisible('[data-sonner-toast]')
+        // deselectRecordsAfterCompletion() cleared it on the success branch, so
+        // the banner is gone rather than offering to re-read the same rows.
+        ->assertNotPresent('[data-slot="table-selection-count"]')
+        ->assertNoJavaScriptErrors();
+});

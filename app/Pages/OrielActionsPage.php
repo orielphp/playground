@@ -95,11 +95,81 @@ class OrielActionsPage extends Page
                             TextInput::make('name')->label('Name'),
                         ]),
                 ]),
+            // ADR-0040 M1, M2, M3: the modal breadth, all of it composed from
+            // nodes and flags rather than from any new modal machinery.
+            Section::make('Modal breadth')
+                ->description('A slide-over, an arbitrary body, extra footer actions, and the two dismissal opt-outs')
+                ->schema([
+                    Text::make('Every control here rides the one modal prop and the existing dialog lifecycle. The slide-over swaps the vendored dialog for the vendored sheet, which wraps the same primitive, so the focus trap and the close transition are shared rather than reimplemented.'),
+                    // M1: the same form modal, drawn as an edge panel.
+                    Action::make('Open a slide-over')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->slideOver()
+                        ->modalHeading('Edit in a slide-over')
+                        ->modalDescription('The same modal contract, anchored to the edge instead of centred.')
+                        ->schema([
+                            TextInput::make('name')->label('Name'),
+                        ]),
+                    // M2: arbitrary schema above and below the form, which is
+                    // v5's own order. A body of ordinary nodes is what replaces
+                    // v5's Blade view here; there is no escape hatch and no
+                    // v-html anywhere in the path.
+                    Action::make('Open a modal with its own body')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->modalHeading('Rotate the API key')
+                        ->modalContent([
+                            Text::make('Rotating the key invalidates every existing token immediately. Anything still using the old key stops working the moment you confirm.'),
+                        ])
+                        ->schema([
+                            TextInput::make('reason')->label('Reason'),
+                        ])
+                        ->modalContentFooter([
+                            Text::make('The previous key stays visible in the audit log for thirty days.')->color('gray'),
+                        ]),
+                    // M2 again, with no form at all: content alone is a legal
+                    // read-only modal, which is how "view a record in a modal"
+                    // is expressed.
+                    Action::make('Open a read-only modal')
+                        ->color('gray')
+                        ->modalHeading('About this demo')
+                        ->modalContent([
+                            Text::make('This modal declares no schema and no action, so it submits nothing. It is content and a close control, which is what makes an Infolist in a modal expressible.'),
+                        ]),
+                    // M3 plus the two M1 dismissal opt-outs on one action: the
+                    // footer carries a second button beside submit, and the
+                    // dialog refuses both a backdrop click and Escape.
+                    Action::make('Open an undismissable modal')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->modalHeading('Finish this first')
+                        ->modalDescription('Clicking away and pressing Escape are both refused; use a footer button.')
+                        ->closeModalByClickingAway(false)
+                        ->closeModalByEscaping(false)
+                        ->extraModalFooterActions([
+                            Action::make('Save as draft')
+                                ->action(route('oriel-actions.notify', absolute: false))
+                                ->color('gray'),
+                        ])
+                        ->schema([
+                            TextInput::make('title')->label('Title'),
+                        ]),
+                ]),
             Section::make('Modal chains')
                 ->schema([
                     Text::make('A three-step modal chain (ADR-0018 effects): finishing each modal flashes an open-modal effect that presents the next, so the chain has no fixed depth.'),
                     Action::make('Start the three-step setup')
                         ->action(route('oriel-actions.chain.start', absolute: false)),
+                    // ADR-0040 M1: cancelParentActions() on a chained step, so a
+                    // successful submit closes that step AND everything it was
+                    // opened from, rather than only itself. Sugar over the
+                    // shipped Effect::closeAllModals, expressed on the action.
+                    Action::make('Start a chain that closes out at the end')
+                        ->action(route('oriel-actions.chain.start', absolute: false))
+                        ->color('gray')
+                        ->cancelParentActions()
+                        ->modalHeading('Step one')
+                        ->schema([
+                            TextInput::make('name')->label('Name'),
+                        ]),
                 ]),
         ];
     }

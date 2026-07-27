@@ -248,16 +248,18 @@ class OrielUserController extends Controller
      */
     private function matchingCount(Request $request, array $deselected): int
     {
-        $query = UserResource::getTable()->filteredQuery($request);
+        // Resolved through matchingKeys() rather than filteredQuery() since
+        // ADR-0040 S2. The table declares checkIfRecordIsSelectableUsing(), and
+        // a PHP predicate cannot ride an Eloquent builder, so filteredQuery()
+        // deliberately does not know about it and would have counted the
+        // workspace owner into a "select all" the reader could never have made.
+        // matchingKeys() applies the same predicate the row serializer applied,
+        // which is what makes render equal resolution here.
+        $keys = array_diff(
+            UserResource::getTable()->matchingKeys($request),
+            array_map(strval(...), $deselected),
+        );
 
-        if ($query === null) {
-            return 0;
-        }
-
-        if ($deselected !== []) {
-            $query->whereKeyNot($deselected);
-        }
-
-        return $query->count();
+        return count($keys);
     }
 }

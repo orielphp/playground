@@ -185,6 +185,12 @@ final class NotificationsTable
                     ->falseLabel('Still unread')
                     ->placeholder('All notifications'),
             ])
+            // ADR-0040 T2: this table declines the cross-page offer, so the
+            // banner never proposes "Select all :total" and a selection is only
+            // ever the rows the reader can see. A notification list is where
+            // that reads right: acting on every unread notification is what the
+            // plain "Mark all as read" action below is for, and it says so.
+            ->selectCurrentPageOnly()
             ->toolbarActions([
                 // Mark-all is a plain toolbar action: it needs no selection,
                 // because "all unread" is a server-side set, not a client one.
@@ -194,7 +200,12 @@ final class NotificationsTable
                 // Mark-as-read is the bulk action N5 named. It appears once a row
                 // is selected and posts the selection envelope (ADR-0019 D3).
                 BulkAction::make('Mark as read')
-                    ->action(route('oriel-notifications.read', absolute: false)),
+                    ->action(route('oriel-notifications.read', absolute: false))
+                    // ADR-0040 T2: the acted-on rows are read now, so holding
+                    // them selected would offer to re-read them. Oriel clears on
+                    // SUCCESS only, so a failure leaves the selection to retry
+                    // with; v5 clears in a finally either way.
+                    ->deselectRecordsAfterCompletion(),
             ]);
     }
 }

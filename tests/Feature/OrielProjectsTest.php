@@ -155,12 +155,19 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         ->and($table['props']['rows'][0]['status'])
         ->toBe(['value' => 'active', 'tooltip' => 'In flight right now']);
 
-    // The auto Create action (author declared no toolbar actions).
+    // The Create action, now RESTATED by the resource rather than supplied by
+    // the ListRecords default: declaring toolbarActions() for the ADR-0040 S1
+    // demo opts out of that default, so the resource owns both entries. The
+    // create button's label and url are unchanged, which is the point of the
+    // pin; the second entry is the selection-carrying plain action.
     $toolbar = $table['props']['toolbarActions'];
 
-    expect($toolbar)->toHaveCount(1)
+    expect($toolbar)->toHaveCount(2)
         ->and($toolbar[0]['props']['label'])->toBe('New project')
-        ->and($toolbar[0]['props']['url'])->toBe('/oriel-projects/create');
+        ->and($toolbar[0]['props']['url'])->toBe('/oriel-projects/create')
+        ->and($toolbar[1]['props']['label'])->toBe('Archive selected')
+        ->and($toolbar[1]['props']['accessesSelectedRecords'])->toBeTrue()
+        ->and($table['props']['selectable'])->toBeTrue();
 
     // The opt-in Delete row action rides the destroy route.
     $delete = $table['props']['recordActions'][0]['props'];

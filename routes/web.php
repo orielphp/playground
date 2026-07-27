@@ -7,6 +7,7 @@ use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\ProjectArchiveController;
+use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
@@ -60,6 +61,9 @@ Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->nam
 // summary and does not navigate.
 Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell');
 Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
+// ADR-0040 S1: the selection envelope reaches a PLAIN toolbar action, so this
+// route reads the same {records, mode, deselected} body a bulk route reads.
+Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
 
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().

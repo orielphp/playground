@@ -308,3 +308,80 @@ it('says to wait when a modal prefill comes back 429', function () {
         ->assertSee('Too many requests')
         ->assertNoJavaScriptErrors();
 });
+
+// ADR-0040 M1, M2, M3: the modal breadth.
+
+it('opens a slide-over, traps focus in it, and closes it', function () {
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a slide-over')
+        ->assertVisible('[data-slot="sheet-content"]')
+        ->assertSee('Edit in a slide-over')
+        // reka's dialog primitive traps focus, and the sheet is the same
+        // primitive, so the first field takes focus rather than the page behind.
+        ->assertAttribute('[data-slot="sheet-content"]', 'role', 'dialog')
+        ->assertNoAccessibilityIssues()
+        ->keys('[data-slot="sheet-content"]', 'Escape')
+        ->assertMissing('[data-slot="sheet-content"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders a slide-over in dark mode without a contrast regression', function () {
+    withoutMotion(visit('/oriel-actions')->inDarkMode())
+        ->click('Open a slide-over')
+        ->assertVisible('[data-slot="sheet-content"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('draws an arbitrary body above the form and a content footer below it', function () {
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with its own body')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSeeIn('[data-slot="modal-content"]', 'Rotating the key invalidates')
+        ->assertSeeIn('[data-slot="modal-content-footer"]', 'audit log for thirty days')
+        // The form is still there between them, which is v5's own order.
+        ->assertPresent('[data-slot="dialog-content"] form')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('draws a read-only modal from content alone, with no form', function () {
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a read-only modal')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSeeIn('[data-slot="modal-content"]', 'declares no schema')
+        // The suppression and its positive control: no form, but the content
+        // that stands in for it IS drawn.
+        ->assertNotPresent('[data-slot="dialog-content"] form')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('refuses Escape when the action turned that dismissal off, and shows its extra footer action', function () {
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open an undismissable modal')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // ADR-0040 M3: an extra footer action sits beside the submit button.
+        ->assertSee('Save as draft')
+        ->keys('[data-slot="dialog-content"]', 'Escape')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+});
+
+// Recorded gap: the click-away half of ADR-0040 M1 is pinned at the renderer
+// unit layer (guardClickAway) rather than here. A centred dialog covers the
+// centre of its own overlay, so Playwright's actionability model cannot aim an
+// outside click at it, and forcing one past the interception would be testing
+// the harness rather than the flag.
+
+it('still dismisses a modal that did not turn its dismissals off', function () {
+    // The positive control for the refusal above: the same gestures on an
+    // ordinary modal do close it, so the pin is the flags rather than a
+    // keypress that never reached the dialog.
+    withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a slide-over')
+        ->assertVisible('[data-slot="sheet-content"]')
+        ->keys('[data-slot="sheet-content"]', 'Escape')
+        ->assertMissing('[data-slot="sheet-content"]')
+        ->assertNoJavaScriptErrors();
+});

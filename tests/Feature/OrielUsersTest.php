@@ -997,3 +997,60 @@ it('updates the team through the modal edit round-trip', function () {
 
     expect($user->refresh()->team_id)->toBe($team->id);
 });
+
+// ADR-0040 S2: per-row selectability, and the half that carries the security.
+
+it('marks the workspace owner unselectable on the wire and leaves every other row silent', function () {
+    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
+    User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com']);
+
+    $rows = collect(usersTableProps()['rows']);
+
+    $owner = $rows->firstWhere('email', 'owner@example.com');
+    $member = $rows->firstWhere('email', 'mel@example.com');
+
+    // The suppression and its positive control: the reserved key is present and
+    // false on the owner, and absent everywhere else, which is the canonical
+    // minimisation the wire promises.
+    expect($owner)->toHaveKey('_selectable')
+        ->and($owner['_selectable'])->toBeFalse()
+        ->and($member)->not->toHaveKey('_selectable');
+});
+
+it('keeps the unselectable owner out of a mode=all bulk resolution', function () {
+    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
+    User::factory()->count(3)->create();
+
+    // Four users match, and "select all" nothing-deselected resolves to three:
+    // the owner is unreachable through select-all exactly as it is unreachable
+    // through a checkbox.
+    $this->post(route('oriel-users.bulk-deactivate'), ['mode' => 'all', 'deselected' => []])
+        ->assertRedirect();
+
+    expect(session('oriel::notifications')[0]['title'])->toBe('3 users deactivated');
+});
+
+it('still resolves a selectable record under select-all', function () {
+    // The positive control for the pin above: with no owner in the set, all
+    // four are resolved, so the exclusion is the predicate rather than an
+    // off-by-one or a broken resolution.
+    User::factory()->count(4)->create();
+
+    $this->post(route('oriel-users.bulk-deactivate'), ['mode' => 'all', 'deselected' => []])
+        ->assertRedirect();
+
+    expect(session('oriel::notifications')[0]['title'])->toBe('4 users deactivated');
+});
+
+it('subtracts the deselected keys from the already-filtered selectable set', function () {
+    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
+    $keep = User::factory()->create();
+    User::factory()->count(2)->create();
+
+    $this->post(route('oriel-users.bulk-deactivate'), [
+        'mode' => 'all',
+        'deselected' => [(string) $keep->id],
+    ])->assertRedirect();
+
+    expect(session('oriel::notifications')[0]['title'])->toBe('2 users deactivated');
+});

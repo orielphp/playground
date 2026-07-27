@@ -9,9 +9,11 @@ use App\Models\User;
 // served by the generic shipped pages. The browser plugin's in-process server
 // shares this app container and sees the factory rows.
 
-// No selection column here (the projects table declares no bulk actions), so
-// the name is the first body cell.
-const FIRST_PROJECT_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(1)';
+// The selection column is first since ADR-0040 S1: the table declares no bulk
+// action, but it does declare selectable(), so a checkbox cell precedes the
+// name. This constant is the only nth-child selector in the suite, which is why
+// adding a column cost one line rather than a sweep.
+const FIRST_PROJECT_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(2)';
 
 function seedTwoProjects(): void
 {
