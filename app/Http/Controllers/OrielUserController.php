@@ -212,18 +212,20 @@ class OrielUserController extends Controller
         $role = $validated['role'];
 
         if ($validated['mode'] === 'all') {
-            $query = UserResource::getTable()->filteredQuery($request);
+            // Through matchingKeys() rather than filteredQuery(), because this
+            // table declares a selectability predicate and a PHP closure cannot
+            // ride a builder: the builder would have resolved the workspace owner
+            // the table renders no checkbox for. This route did exactly that
+            // until the ADR-0040 amendment made filteredQuery() refuse, which is
+            // the whole argument for the guard: the hazard was documented, the
+            // docs were read, and the wrong call shipped anyway.
+            $keys = array_diff(
+                UserResource::getTable()->matchingKeys($request),
+                $validated['deselected'] ?? [],
+            );
 
-            if ($query === null) {
-                return back();
-            }
-
-            if (($validated['deselected'] ?? []) !== []) {
-                $query->whereKeyNot($validated['deselected']);
-            }
-
-            $count = $query->count();
-            $query->update(['role' => $role]);
+            $count = count($keys);
+            User::whereKey($keys)->update(['role' => $role]);
         } else {
             $count = count($validated['records']);
             User::whereKey($validated['records'])->update(['role' => $role]);

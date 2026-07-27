@@ -6,9 +6,13 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Enums\Width;
 
 class OrielActionsPage extends Page
 {
@@ -153,10 +157,33 @@ class OrielActionsPage extends Page
                             TextInput::make('title')->label('Title'),
                         ]),
                 ]),
-            Section::make('Modal chains')
+            Section::make('Multi-step modals and chains')
                 ->schema([
-                    Text::make('A three-step modal chain (ADR-0018 effects): finishing each modal flashes an open-modal effect that presents the next, so the chain has no fixed depth.'),
-                    Action::make('Start the three-step setup')
+                    Text::make('A multi-step modal (ADR-0041): Action::steps() puts a wizard in the modal body, so three gated steps need one route and one FormRequest. Each Next validates only its own step.'),
+                    Action::make('Start the setup')
+                        ->action(route('oriel-actions.setup', absolute: false))
+                        ->modalHeading('Set up a project')
+                        ->modalWidth(Width::Large)
+                        ->steps([
+                            Step::make('Project')
+                                ->description('Name it and say who to reply to.')
+                                ->schema([
+                                    TextInput::make('project')->label('Project name')->placeholder('Artemis')->required(),
+                                    TextInput::make('contact_email')->label('Contact email')->placeholder('contact@example.com')->required(),
+                                ]),
+                            Step::make('People')
+                                ->columns(1)
+                                ->schema([
+                                    TagsInput::make('invites')->label('Invite by email'),
+                                ]),
+                            Step::make('Review')
+                                ->schema([
+                                    TextInput::make('owner_email')->label('Owner email')->placeholder('owner@example.com')->required(),
+                                    Checkbox::make('confirm')->label('These details are right'),
+                                ]),
+                        ]),
+                    Text::make('The effects chain stays as the escape hatch a wizard cannot express: its second step is COMPUTED from what the first submitted, so the chain decides its own shape per run.'),
+                    Action::make('Start a chain that picks its own second step')
                         ->action(route('oriel-actions.chain.start', absolute: false)),
                     // ADR-0040 M1: cancelParentActions() on a chained step, so a
                     // successful submit closes that step AND everything it was

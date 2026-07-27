@@ -135,28 +135,33 @@ it('opens the standalone page-level action group and lists its items', function 
         ->assertNoJavaScriptErrors();
 });
 
-it('advances a three-step modal chain through flashed open-modal effects', function () {
-    // ADR-0018 D6 + amendment A1: finishing each step flashes an open-modal effect
-    // that presents the next; the client closes the current step on success (no
+it('advances the effects chain through a flashed, SERVER-COMPUTED second step', function () {
+    // ADR-0018 D6 + amendment A1: finishing a step flashes an open-modal effect
+    // that presents the next; the client closes the current one on success (no
     // closeModal effect), so each step nets one open modal and the chain advances.
+    //
+    // Rewritten for ADR-0041 S2. The fixed three-step version of this chain became
+    // Action::steps(), and what survives is the capability a wizard cannot
+    // express: step two's heading, schema, and submit label are BUILT from what
+    // step one submitted. The solo branch is pinned here; the team branch is
+    // pinned in the wizard suite, so both halves of the branch are covered.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
-    $page->click('Start the three-step setup')
+    $page->click('Start a chain that picks its own second step')
         ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Step 1 of 3')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Demo project')
+        ->assertSee('What are you setting up?')
+        ->click('Just me')
         ->click('Continue')
-        ->assertSee('Step 2 of 3')
+        // Chosen by the server from the answer above: a solo setup never sees the
+        // member step at all.
+        ->assertSee('Name your workspace')
+        ->assertDontSee('Who is joining?')
         ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'confirmed')
-        ->click('Continue')
-        ->assertSee('Step 3 of 3')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'acknowledged')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Solo workspace')
         ->click('Finish')
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Setup complete')
+        ->assertSee('The chain chose its own second step.')
         ->assertNoJavaScriptErrors();
 });
 

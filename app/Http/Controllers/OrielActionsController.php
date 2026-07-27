@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SetupWizardRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 class OrielActionsController extends Controller
@@ -111,50 +114,73 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * The first modal in the chain (ADR-0018 D6 demo). It is authored with the
-     * same vocabulary as a clicked modal action and handed to Effect::openModal,
-     * so it carries its field defaults inline and fetches no prefill.
+     * The multi-step modal's submit (ADR-0041 S1). One route for the whole
+     * wizard: each step's Next reaches this same URL as a precognitive
+     * validate-only request scoped to that step, so the body below runs only on a
+     * real submit that satisfied every rule.
+     */
+    public function setup(SetupWizardRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        Notification::make()
+            ->title($validated['project'].' set up')
+            ->body('Three steps, one route, one FormRequest.')
+            ->success()
+            ->send();
+
+        return back();
+    }
+
+    /**
+     * The first modal in the surviving chain (ADR-0018 D6). It is authored with
+     * the same vocabulary as a clicked modal action and handed to
+     * Effect::openModal, so it carries its field defaults inline and fetches no
+     * prefill.
      */
     private function chainStepOne(): Action
     {
         return Action::make('Step one')
             ->action(route('oriel-actions.chain.one', absolute: false))
-            ->modalHeading('Step 1 of 3')
-            ->modalDescription('Name the project, then continue to the next step.')
+            ->modalHeading('What are you setting up?')
+            ->modalDescription('The next step is chosen from this answer, which is why this is a chain rather than a wizard.')
             ->modalSubmitActionLabel('Continue')
             ->schema([
-                TextInput::make('project')->label('Project name')->required(),
+                Radio::make('kind')
+                    ->label('Kind')
+                    ->options(['solo' => 'Just me', 'team' => 'A team'])
+                    ->default('solo')
+                    ->required(),
             ]);
     }
 
     /**
-     * The second modal, presented by the open-modal effect the first step flashes.
+     * The SECOND step, computed. This is the capability a wizard cannot express
+     * and the reason one effects-chain demo survives the ADR-0041 conversion: the
+     * wizard's steps are all declared before the reader answers anything, whereas
+     * this step's schema, heading, and submit label are decided from what step one
+     * submitted. Filament v5 cannot express it either, since its Wizard's steps
+     * are a static schema too.
      */
-    private function chainStepTwo(): Action
+    private function chainStepTwo(string $kind): Action
     {
-        return Action::make('Step two')
+        $action = Action::make('Step two')
             ->action(route('oriel-actions.chain.two', absolute: false))
-            ->modalHeading('Step 2 of 3')
-            ->modalDescription('Confirm, then continue to the final step.')
-            ->modalSubmitActionLabel('Continue')
-            ->schema([
-                TextInput::make('confirmation')->label('Type anything to confirm')->required(),
-            ]);
-    }
+            ->modalSubmitActionLabel('Finish');
 
-    /**
-     * The third and final modal, presented by the open-modal effect the second step flashes.
-     */
-    private function chainStepThree(): Action
-    {
-        return Action::make('Step three')
-            ->action(route('oriel-actions.chain.three', absolute: false))
-            ->modalHeading('Step 3 of 3')
-            ->modalDescription('Confirm to finish the three-step setup.')
-            ->modalSubmitActionLabel('Finish')
-            ->schema([
-                TextInput::make('acknowledgement')->label('Type anything to finish')->required(),
-            ]);
+        return $kind === 'team'
+            ? $action
+                ->modalHeading('Who is joining?')
+                ->modalDescription('This step exists because step one said "a team".')
+                ->schema([
+                    TagsInput::make('members')->label('Members')->placeholder('Add an address'),
+                ])
+            : $action
+                ->modalHeading('Name your workspace')
+                ->modalDescription('A solo setup skips the member step entirely.')
+                ->schema([
+                    TextInput::make('workspace')->label('Workspace name')->required(),
+                ]);
     }
 
     /**
@@ -169,47 +195,33 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * Step one's submit. On a valid submit it flashes an open-modal effect
-     * carrying the second step; the client closes step one on success by default
-     * (ADR-0018 amendment A1), so the flashed open nets one modal, step two, with
-     * no further click and no closeModal effect. A validation failure fires
-     * onError, keeping step one open with its errors.
+     * Step one's submit. It flashes an open-modal effect carrying a step BUILT
+     * from the answer; the client closes step one on success by default (ADR-0018
+     * amendment A1), so the flashed open nets one modal with no further click. A
+     * validation failure fires onError and keeps step one open with its errors.
      */
     public function chainOne(Request $request): RedirectResponse
     {
-        $request->validate(['project' => ['required', 'string', 'min:2']]);
+        $validated = $request->validate(['kind' => ['required', 'in:solo,team']]);
 
-        Effect::openModal($this->chainStepTwo())->send();
+        Effect::openModal($this->chainStepTwo($validated['kind']))->send();
 
         return back();
     }
 
     /**
-     * Step two's submit. It flashes an open-modal effect carrying the third step;
-     * the client closes step two on success, so step three presents with no
-     * further click, proving the chain has no fixed depth (ADR-0018 amendment A1).
+     * The chain's last step. Which fields arrive here depends on the branch step
+     * one took, so the rules are assembled the same way.
      */
     public function chainTwo(Request $request): RedirectResponse
     {
-        $request->validate(['confirmation' => ['required', 'string']]);
-
-        Effect::openModal($this->chainStepThree())->send();
-
-        return back();
-    }
-
-    /**
-     * Step three's submit. It flashes a success notification and redirects back;
-     * the client closes the final modal on success (ADR-0018 amendment A1),
-     * ending the chain with no closeModal effect.
-     */
-    public function chainThree(Request $request): RedirectResponse
-    {
-        $request->validate(['acknowledgement' => ['required', 'string']]);
+        $request->validate($request->has('members')
+            ? ['members' => ['array'], 'members.*' => ['email']]
+            : ['workspace' => ['required', 'string', 'min:2']]);
 
         Notification::make()
             ->title('Setup complete')
-            ->body('The three-step modal chain finished.')
+            ->body('The chain chose its own second step.')
             ->success()
             ->send();
 
