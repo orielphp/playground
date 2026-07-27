@@ -33,6 +33,10 @@ class UserSeeder extends Seeder
 
         // A few fixed, easily searchable accounts for demos and manual checks.
         $fixed = [
+            // The ADR-0040 S2 demo record: the users table refuses to select
+            // this one, so it renders no checkbox and stays out of a
+            // select-all resolution too.
+            ['name' => 'Olive Owner', 'email' => 'owner@example.com', 'role' => 'admin', 'months' => 12, 'subscribed' => true],
             ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin', 'months' => 9, 'subscribed' => true],
             ['name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'admin', 'months' => 6, 'subscribed' => false],
             ['name' => 'Alan Turing', 'email' => 'alan@example.com', 'role' => 'member', 'months' => 3, 'subscribed' => true],
