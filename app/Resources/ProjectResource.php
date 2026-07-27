@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -239,6 +240,38 @@ class ProjectResource extends Resource
                             ->disk('public'),
                     ]),
             ]),
+            // ADR-0043. The same `checklist` column the view page renders
+            // read-only through RepeatableEntry, now WRITABLE through a Repeater:
+            // one column, one shape, both directions. That symmetry is the point
+            // of demoing it here rather than inventing a second shape, and it is
+            // what RepeatableEntry::table() will later close from the other side.
+            //
+            // The FormRequest carries `checklist_items.*` rules, so submitting a
+            // blank step exercises the index-stable routing for real rather than
+            // through a contrived error.
+            Section::make('Checklist')
+                ->description('A repeater over the JSON column the view page reads')
+                ->schema([
+                    Repeater::make('checklist_items')
+                        ->label('Steps')
+                        ->helperText('Reorder these after a failed submit: each message follows its own row.')
+                        ->addActionLabel('Add step')
+                        ->itemLabel(fn (array $state): string => is_string($state['label'] ?? null) && $state['label'] !== ''
+                            ? $state['label']
+                            : 'New step')
+                        ->reorderable()
+                        ->collapsible()
+                        ->cloneable()
+                        ->defaultItems(1)
+                        ->maxItems(6)
+                        ->schema([
+                            TextInput::make('label')->label('Step'),
+                            Select::make('state')
+                                ->label('Status')
+                                ->placeholder('Pick a status')
+                                ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
+                        ]),
+                ]),
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,63 @@ class Project extends Model
     use HasFactory;
 
     protected $guarded = [];
+
+    /**
+     * ADR-0043's demo needs the checklist's rows to be a form field, and a form
+     * field's name is a flat state key: `checklist.items` would submit as a
+     * literal dotted key rather than as a path into the JSON column. Appending an
+     * accessor gives Form::fill() a top-level `checklist_items` to read and the
+     * mutator a place to write it back, so ONE column is read by the infolist's
+     * RepeatableEntry and written by the form's Repeater.
+     *
+     * @var list<string>
+     */
+    protected $appends = ['checklist_items'];
+
+    /**
+     * @return Attribute<list<array<string, mixed>>, array<string, mixed>>
+     */
+    protected function checklistItems(): Attribute
+    {
+        return Attribute::make(
+            get: function (): array {
+                $items = $this->checklistArray()['items'] ?? null;
+
+                /** @var list<array<string, mixed>> $rows */
+                $rows = is_array($items)
+                    ? array_values(array_filter($items, static fn (mixed $row): bool => is_array($row)))
+                    : [];
+
+                return $rows;
+            },
+            // Returns the RAW column value so the 'array' cast applies once, on
+            // the way back out, rather than encoding an already-encoded string.
+            set: fn (array $value): array => ['checklist' => json_encode([
+                ...$this->checklistArray(),
+                'items' => array_values($value),
+            ])],
+        );
+    }
+
+    /**
+     * The checklist column as a plain array, whatever it currently holds. Read
+     * through getAttribute() rather than the property so the cast runs and the
+     * shape is genuinely unknown to static analysis, which it is: this is a JSON
+     * column an app can write anything into.
+     *
+     * @return array<string, mixed>
+     */
+    private function checklistArray(): array
+    {
+        $checklist = $this->getAttribute('checklist');
+
+        if (! is_array($checklist)) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $checklist */
+        return $checklist;
+    }
 
     /**
      * The date cast carries the explicit Y-m-d format so attributesToArray()

@@ -42,6 +42,11 @@ class StoreProjectRequest extends FormRequest
             'brief_path' => ['nullable', new SignedUpload],
             'attachments' => ['array', 'max:3'],
             'attachments.*' => [new SignedUpload],
+            // ADR-0043: wildcard item rules, which is what makes a per-item error
+            // key (`checklist_items.1.label`) exist to be routed at all.
+            'checklist_items' => ['array', 'max:6'],
+            'checklist_items.*.label' => ['required', 'string', 'max:120'],
+            'checklist_items.*.state' => ['required', 'in:Todo,In progress,Done'],
         ];
     }
 }
