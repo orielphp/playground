@@ -38,7 +38,6 @@ class OrielWizardPage extends Page
                                 ->steps([
                                     Step::make('Project')
                                         ->description('Name it and say who to reply to.')
-                                        ->icon('circle-check')
                                         ->schema([
                                             TextInput::make('project')
                                                 ->label('Project name')
