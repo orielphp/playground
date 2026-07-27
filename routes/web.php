@@ -6,6 +6,7 @@ use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielUserController;
+use App\Http\Controllers\OrielWizardController;
 use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
@@ -17,6 +18,7 @@ use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
+use App\Pages\OrielWizardPage;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\UserResource;
@@ -87,6 +89,14 @@ Route::post('oriel-form', [OrielFormController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-form.store');
 
+Route::get('oriel-wizard', OrielWizardPage::class)->name('oriel-wizard');
+// The wizard's step gate is a Precognition validate-only request to this very
+// route (ADR-0041 P1), which is why the middleware is here and why there is no
+// second endpoint beside it.
+Route::post('oriel-wizard', [OrielWizardController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-wizard.store');
+
 Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
@@ -109,10 +119,18 @@ Route::post('oriel-actions/notify-replace', [OrielActionsController::class, 'not
 Route::get('oriel-actions/failing/{status}', FailingEndpointController::class)
     ->whereIn('status', ['401', '429', '500'])
     ->name('oriel-actions.failing');
+// The multi-step modal (ADR-0041 S1): ONE route where the effects chain it
+// replaced needed four, and its steps validate through the same middleware the
+// page wizard uses.
+Route::post('oriel-actions/setup', [OrielActionsController::class, 'setup'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-actions.setup');
+// The surviving effects chain, kept as the escape hatch a wizard cannot express:
+// its second step is COMPUTED from what the first one submitted, so the chain's
+// shape is decided server side per run (ADR-0018 D6).
 Route::post('oriel-actions/chain/start', [OrielActionsController::class, 'chainStart'])->name('oriel-actions.chain.start');
 Route::post('oriel-actions/chain/one', [OrielActionsController::class, 'chainOne'])->name('oriel-actions.chain.one');
 Route::post('oriel-actions/chain/two', [OrielActionsController::class, 'chainTwo'])->name('oriel-actions.chain.two');
-Route::post('oriel-actions/chain/three', [OrielActionsController::class, 'chainThree'])->name('oriel-actions.chain.three');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

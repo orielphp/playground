@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+// ADR-0009 layer 4 for ADR-0041. Covers walking the steps forward and back, the
+// gate refusing an invalid step, the submit-time reveal of an earlier step, the
+// multi-step modal end to end, the surviving effects chain, and axe in both modes
+// including mid-wizard rather than only on the first step.
+
+it('renders the first step, its progress list, and the read-only stepper', function () {
+    $page = visit('/oriel-wizard');
+
+    $page->assertSee('A gated wizard')
+        ->assertAttribute('form [data-slot="wizard-steps"]', 'aria-label', 'Create a project')
+        ->assertVisible('[data-oriel-wizard-step="project"]')
+        ->assertVisible('[placeholder="Apollo"]')
+        // Step one, so a Back control would have nothing to go back to.
+        ->assertMissing('form [data-slot="wizard-previous"]')
+        ->assertVisible('form [data-slot="wizard-next"]')
+        ->assertSee('Continue')
+        // The stepper below is the same node outside a form (W3). Its label is
+        // its progress list's accessible name rather than visible text, exactly
+        // as the gated wizard's is, so the assertion is on a step it draws.
+        ->assertSee('A read-only stepper')
+        ->assertVisible('[data-oriel-wizard-step="ship-something"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('blocks the next control on an invalid step and shows that step its errors', function () {
+    $page = visit('/oriel-wizard');
+
+    // Too short for min:2, so the gate's 422 keeps the reader here.
+    $page->type('[placeholder="Apollo"]', 'A')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertSee('The project field must be at least 2 characters.')
+        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
+        ->assertPresent('[data-oriel-wizard-step="project"] [data-oriel-wizard-step-error]')
+        // The transport-failure line is for a 419/429/offline only, so a plain
+        // validation failure must not show it.
+        ->assertMissing('[data-slot="wizard-unavailable"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('walks every step forward and back once each one is valid', function () {
+    $page = visit('/oriel-wizard');
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+        ->assertSee('Optional. Up to five invitations.')
+        // Step two has no required field, so its gate passes with nothing typed.
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step')
+        // The last step: the form's own submit label, drawn by the wizard.
+        ->assertMissing('form [data-slot="wizard-next"]')
+        ->assertSee('Create project')
+        // Back the whole way, with no request in between.
+        ->click('form [data-slot="wizard-previous"]')
+        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+        ->click('form [data-slot="wizard-previous"]')
+        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reveals an earlier step when the final submit names one of its fields', function () {
+    $page = visit('/oriel-wizard');
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
+
+    // Back to step one to break it, then forward again through the markers, which
+    // stay reachable because the reader already got past them.
+    $page->click('[data-oriel-wizard-step="project"]')
+        ->type('[placeholder="Apollo"]', 'A')
+        ->click('[data-oriel-wizard-step="review"]')
+        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
+
+    // The real submit runs every rule. It names a field two steps back, and a
+    // marked-but-not-shown step would be unfindable, so the reveal NAVIGATES.
+    $page->type('[placeholder="grace@example.com"]', 'grace@example.com')
+        ->click('form [data-slot="wizard-submit"]')
+        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
+        ->assertSee('The project field must be at least 2 characters.')
+        ->assertNoJavaScriptErrors();
+});
+
+it('persists on a valid submit through the one route the steps validated against', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->click('form [data-slot="wizard-next"]')
+        ->type('[placeholder="grace@example.com"]', 'grace@example.com')
+        ->click('These details are right')
+        ->click('form [data-slot="wizard-submit"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Apollo created')
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans mid-wizard rather than only on the first step, in both modes', function () {
+    // A first-step-only scan never sees the Back control, the completed markers,
+    // or a compound field's chip row, which is the state an author actually
+    // reaches (the ADR-0009 non-default-state rule).
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
+
+        $page->type('[placeholder="Apollo"]', 'Apollo')
+            ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+            ->click('form [data-slot="wizard-next"]')
+            ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+            ->assertVisible('form [data-slot="wizard-previous"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+it('scans an erroring step in dark mode, where the marker and the error text sit together', function () {
+    $page = withoutMotion(visit('/oriel-wizard')->inDarkMode());
+
+    $page->type('[placeholder="Apollo"]', 'A')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertPresent('[data-oriel-wizard-step-error]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0041 S1: the multi-step modal ----
+
+it('walks the multi-step modal end to end', function () {
+    $page = withoutMotion(visit('/oriel-actions'));
+
+    $page->click('Start the setup')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('Set up a project')
+        // The wizard owns the footer, so the modal's own submit is not drawn
+        // alongside its Next.
+        ->assertVisible('form [data-slot="wizard-next"]')
+        ->assertMissing('form [data-slot="wizard-submit"]')
+        ->type('[placeholder="Artemis"]', 'Artemis')
+        ->type('[placeholder="contact@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertVisible('form [data-slot="wizard-submit"]')
+        ->type('[placeholder="owner@example.com"]', 'grace@example.com')
+        ->click('These details are right')
+        ->click('form [data-slot="wizard-submit"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Artemis set up')
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans the multi-step modal open and settled, in both modes', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-actions')->inDarkMode() : visit('/oriel-actions')->inLightMode());
+
+        $page->click('Start the setup')
+            ->assertVisible('[data-slot="dialog-content"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+// ---- The surviving effects chain, kept as the escape hatch ----
+
+it('still runs the effects chain, which picks its own second step', function () {
+    $page = withoutMotion(visit('/oriel-actions'));
+
+    $page->click('Start a chain that picks its own second step')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('What are you setting up?')
+        ->click('A team')
+        ->click('Continue')
+        // The second modal was BUILT from the first answer, which is the thing a
+        // declared wizard cannot express.
+        ->assertSee('Who is joining?')
+        ->assertNoJavaScriptErrors();
+});

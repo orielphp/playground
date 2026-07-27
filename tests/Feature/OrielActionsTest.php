@@ -66,8 +66,10 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // demo sections added five more, and the ADR-0040 modal-breadth
                 // section added six (a slide-over, two content modals, an
                 // undismissable one with its footer action, and the chain step
-                // that cancels its parents).
-                expect($actions)->toHaveCount(15);
+                // that cancels its parents). ADR-0041 added the multi-step modal,
+                // which is why this is 16 rather than 15: converting the chain
+                // removed four ROUTES and three controller methods, not a node.
+                expect($actions)->toHaveCount(16);
 
                 expect($actions[0]['props'])
                     ->toMatchArray([
@@ -103,9 +105,9 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // chrome of its own on the page node. It sits behind the
                 // ADR-0035 notification, Part B, and ADR-0040 modal-breadth
                 // sections now.
-                expect($actions[13]['props'])
+                expect($actions[14]['props'])
                     ->toMatchArray([
-                        'label' => 'Start the three-step setup',
+                        'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
                     ])
                     ->not->toHaveKey('confirm')
@@ -129,7 +131,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(14)
+                expect($actions)->toHaveCount(15)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         'Send test notification',
@@ -144,7 +146,8 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                         'Open a read-only modal',
                         'Open an undismissable modal',
                         'Save as draft',
-                        'Start the three-step setup',
+                        'Start the setup',
+                        'Start a chain that picks its own second step',
                         'Start a chain that closes out at the end',
                     ]);
 
@@ -162,9 +165,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(15)
+                expect($actions)->toHaveCount(16)
                     ->and($actions[2]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[13]['props']['label'])->toBe('Start the three-step setup');
+                    ->and($actions[13]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),
