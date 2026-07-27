@@ -358,6 +358,29 @@ class ProjectResource extends Resource
                     ->method('delete')
                     ->color('danger')
                     ->requiresConfirmation(),
+            ])
+            // ADR-0040 S1, demonstrated where it is the whole point: this table
+            // declares NO bulk action, so the checkbox column exists only
+            // because the table asked for one, and the dispatch path is a plain
+            // toolbar action that opted into the selection. It stays visible at
+            // all times and disables itself while nothing is ticked, which is
+            // what distinguishes it from a bulk action, which is revealed by a
+            // selection instead.
+            ->selectable()
+            // Declaring toolbarActions() opts OUT of the resource's default
+            // create action (ListRecords only supplies a DEFAULT), so the
+            // "New project" button is restated here rather than silently lost.
+            ->toolbarActions([
+                Action::make((string) trans('oriel::resources.create', ['label' => static::getModelLabel()]))
+                    ->url(static::getUrl('create')),
+                Action::make('Archive selected')
+                    ->action(route('oriel-projects.bulk-archive', absolute: false))
+                    ->accessSelectedRecords()
+                    ->requiresConfirmation()
+                    ->modalHeading('Archive the selected projects?')
+                    ->modalDescription('This will archive the :count selected projects. This is a demo, so no change is saved.')
+                    ->modalSubmitActionLabel('Archive')
+                    ->modalCancelActionLabel('Keep them'),
             ]);
     }
 }

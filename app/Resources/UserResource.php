@@ -104,6 +104,12 @@ class UserResource extends Resource
                 // combobox, filtering the preloaded team options client-side.
                 SelectFilter::make('team')->relationship('team', 'name')->searchable(),
             ])
+            // ADR-0040 S2: the workspace owner cannot be selected, so the row
+            // draws no checkbox, header select-all skips it, and (the part that
+            // matters) the same closure runs again server side when a mode=all
+            // bulk action resolves its set, so the owner is unreachable through
+            // "Select all" too. Render equals resolution.
+            ->checkIfRecordIsSelectableUsing(fn (User $user): bool => $user->email !== 'owner@example.com')
             ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
                 ActionGroup::make([
