@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Support\StackOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\NestedRules;
 use Illuminate\Validation\Rule;
 use Oriel\Oriel\Uploads\Rules\SignedUpload;
 
@@ -16,7 +17,12 @@ class StoreProjectRequest extends FormRequest
     }
 
     /**
-     * @return array<string, ValidationRule|array<mixed>|string>
+     * NestedRules is in the union because Rule::forEach() returns one (the
+     * per-block rules for the ADR-0043 Builder below). It implements
+     * CompilableRules rather than ValidationRule, so it is genuinely a third kind
+     * of value this method returns rather than a special case of the other two.
+     *
+     * @return array<string, ValidationRule|NestedRules|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -47,6 +53,39 @@ class StoreProjectRequest extends FormRequest
             'checklist_items' => ['array', 'max:6'],
             'checklist_items.*.label' => ['required', 'string', 'max:120'],
             'checklist_items.*.state' => ['required', 'in:Todo,In progress,Done'],
+
+            // ADR-0043 B1. The heterogeneous case: a block's rules depend on its
+            // own `type`, not on its position, so a flat wildcard ruleset cannot
+            // express them. Rule::forEach hands the closure each item, and the
+            // rules it returns are scoped to that item, so `content.2.data.body`
+            // is only ever required of a paragraph.
+            //
+            // Note what is NOT here from Filament: v5's Builder injects a
+            // `content.*.type` required rule itself. Oriel does not, because
+            // ADR-0005 makes this class the only place rules come from, so the
+            // type key is written out below like any other.
+            //
+            // sometimes() is the trap to avoid for this shape. Its condition
+            // callback receives the path with its LAST segment stripped, which
+            // resolves `content.N.data`, and `type` sits beside `data` rather than
+            // inside it, so the condition never fires and the rule silently never
+            // runs.
+            'content' => ['array', 'max:6'],
+            'content.*.type' => ['required', 'string', Rule::in(['heading', 'paragraph', 'quote'])],
+            'content.*' => Rule::forEach(fn (mixed $block): array => match (is_array($block) ? ($block['type'] ?? null) : null) {
+                'heading' => [
+                    'data.text' => ['required', 'string', 'max:120'],
+                    'data.level' => ['required', 'in:2,3,4'],
+                ],
+                'paragraph' => [
+                    'data.body' => ['required', 'string', 'max:2000'],
+                ],
+                'quote' => [
+                    'data.quote' => ['required', 'string', 'max:500'],
+                    'data.sources' => ['array'],
+                ],
+                default => [],
+            }),
         ];
     }
 }

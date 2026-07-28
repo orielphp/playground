@@ -99,6 +99,10 @@ class Project extends Model
             'is_featured' => 'boolean',
             'archived_at' => 'datetime',
             'checklist' => 'array',
+            // ADR-0043 B1. An ordered list of TYPED blocks,
+            // [{"type": "heading", "data": {...}}, ...], which is v5's stored
+            // shape and the Builder's wire value unchanged.
+            'content' => 'array',
             'metadata' => AsArrayObject::class,
         ];
     }

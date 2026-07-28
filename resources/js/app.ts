@@ -1,4 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
+import { Heading, Quote, Text } from '@lucide/vue';
+import { registerIcons } from '@oriel/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -10,6 +12,12 @@ import { initializeFlashToast } from '@/lib/flashToast';
 // for non-Oriel pages.
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// ADR-0024 D3's host-extension path, used for real by the ADR-0043 B1 Builder
+// demo: a Block's icon() is an author-supplied name, and the core registry is a
+// deliberately small curated set, so the names this app's own blocks use are
+// registered here rather than added upstream.
+registerIcons({ heading: Heading, text: Text, quote: Quote });
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
