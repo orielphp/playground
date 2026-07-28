@@ -17,6 +17,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -278,6 +280,56 @@ class ProjectResource extends Resource
                                 ->placeholder('Pick a status')
                                 ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
                         ]),
+                ]),
+
+            // ADR-0043 B1. The Repeater above and this Builder sit side by side
+            // deliberately: the same collection machinery, the difference being
+            // that these items are TYPED. Each stored block is
+            // {"type": ..., "data": {...}}, so a block's fields are one segment
+            // deeper (`content.0.data.text`) and the FormRequest's rules depend on
+            // each block's own type rather than on its position.
+            //
+            // The quote block carries a TagsInput, so a compound field inside a
+            // block is demoed rather than assumed: the block's nested context
+            // hands it a slot of the array like any other field.
+            Section::make('Page content')
+                ->description('A builder over typed blocks, with per-block validation rules')
+                ->schema([
+                    Builder::make('content')
+                        ->label('Blocks')
+                        ->helperText('Add blocks of different types, reorder them, and submit an invalid one: the message stays on its own block.')
+                        ->blocks([
+                            Block::make('heading')
+                                ->label('Heading')
+                                ->icon('heading')
+                                ->columns(2)
+                                ->schema([
+                                    TextInput::make('text')->label('Text'),
+                                    Select::make('level')
+                                        ->label('Level')
+                                        ->placeholder('Pick a level')
+                                        ->options(['2' => 'H2', '3' => 'H3', '4' => 'H4']),
+                                ]),
+                            Block::make('paragraph')
+                                ->label('Paragraph')
+                                ->icon('text')
+                                ->schema([Textarea::make('body')->label('Body')]),
+                            Block::make('quote')
+                                ->label('Pull quote')
+                                ->icon('quote')
+                                // One per page: v5's per-block maxItems(), which
+                                // greys this type out in the picker once it is
+                                // used rather than refusing on submit.
+                                ->maxItems(1)
+                                ->schema([
+                                    Textarea::make('quote')->label('Quote'),
+                                    TagsInput::make('sources')->label('Sources'),
+                                ]),
+                        ])
+                        ->reorderable()
+                        ->collapsible()
+                        ->cloneable()
+                        ->maxItems(6),
                 ]),
         ]);
     }
