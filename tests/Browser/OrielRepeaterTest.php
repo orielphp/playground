@@ -44,6 +44,49 @@ const ITEMS_JS = <<<'JS'
 JS;
 
 /**
+ * What every part of every row is PAINTED, against the page's own neutral
+ * reference, plus the invalid markers the DOM carries.
+ *
+ * The reference is a field label OUTSIDE the repeater, so the assertion needs no
+ * hard-coded token: "this row is painted the same as the rest of the form" is the
+ * property, and it holds in both modes without knowing either palette.
+ */
+const ROW_PAINT_JS = <<<'JS'
+    (function () {
+        var neutral = null;
+        var labels = document.querySelectorAll('[data-slot="field-label"]');
+
+        for (var i = 0; i < labels.length; i++) {
+            if (labels[i].closest('[data-slot="oriel-repeater"]') === null) {
+                neutral = getComputedStyle(labels[i]).color;
+                break;
+            }
+        }
+
+        var repeater = document.querySelector('[data-slot="oriel-repeater"]');
+        var colour = function (element) { return getComputedStyle(element).color; };
+
+        return {
+            neutral: neutral,
+            fieldLabel: colour(repeater.querySelector('[data-slot="field-label"]')),
+            rows: Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (item) {
+                return {
+                    heading: colour(item.querySelector('[data-slot="oriel-repeater-item-label"]')),
+                    labels: Array.from(item.querySelectorAll('[data-slot="field-label"]')).map(colour),
+                    value: colour(item.querySelector('[data-slot="input"]')),
+                    invalid: Array.from(item.querySelectorAll('[data-slot="field"]')).map(function (f) {
+                        return f.getAttribute('data-invalid');
+                    }),
+                    aria: Array.from(item.querySelectorAll('input,[role="combobox"]')).map(function (c) {
+                        return c.getAttribute('aria-invalid');
+                    }),
+                };
+            }),
+        };
+    })()
+JS;
+
+/**
  * Records the body of every form POST the client makes, so the payload the
  * server actually receives can be asserted rather than inferred from the DOM
  * (rule 9). A repeater's whole submitted shape is client-owned: the server
@@ -614,6 +657,145 @@ it('drops the header divider and its padding when a row is collapsed', function 
     expect((float) $collapsed['border'])->toBe(0.0);
     expect((float) $collapsed['padding'])->toBe(0.0);
     expect(abs((float) $collapsed['slack'] - (float) $collapsed['cardPadding']))->toBeLessThanOrEqual(1.0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+// ---- The invalid STATE a removal leaves behind (amendment 2, 2026-07-28) ----
+
+/**
+ * The maintainer-reported defect, in the sequence it was reported in: a row
+ * fails, the reader removes it, and every SURVIVING row renders in the invalid
+ * state. The amendment of 2026-07-27 fixed the adjacent property (which rows draw
+ * a MESSAGE) and its test asserted only that, which is why this shipped: the
+ * message routing was already exact, and the state that was wrong was the
+ * container's own destructive colour being INHERITED by rows that had not failed.
+ *
+ * Asserted as computed colour rather than as presence, per rule 3(c): the classes
+ * and the `data-invalid` attributes were all already correct while the rows were
+ * painted red.
+ */
+function assertSurvivingRowsPaintClean(string $mode): void
+{
+    $project = seedChecklistProject();
+
+    $visit = visit("/oriel-projects/{$project->id}/edit");
+    $page = withoutMotion($mode === 'dark' ? $visit->inDarkMode() : $visit->inLightMode());
+
+    // Break the SECOND row only, then submit.
+    $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
+        ->click('form >> text="Save changes"')
+        ->assertSee('The checklist_items.1.label field is required.');
+
+    $before = $page->script(ROW_PAINT_JS);
+
+    // Positive control: the marking works at all, and only on the row that
+    // failed. Without this, everything below passes on a repeater that never
+    // marks anything.
+    expect($before['rows'][1]['aria'])->toContain('true');
+    expect($before['rows'][1]['labels'][0])->not->toBe($before['neutral'], "[{$mode}] the failing row reddens");
+    expect($before['rows'][0]['labels'])->each->toBe($before['neutral']);
+    expect($before['rows'][2]['labels'])->each->toBe($before['neutral']);
+
+    // Remove the row that failed. Its error can no longer be placed, so the
+    // FIELD carries the notice...
+    $page->click(ITEM.' >> nth=1 >> [aria-label="Remove item 2"]');
+
+    $after = $page->script(ROW_PAINT_JS);
+
+    expect($page->script(FIELD_ERROR_JS))->toBe([
+        'Row 2 was removed after it failed validation. The checklist_items.1.label field is required.',
+    ]);
+
+    // ...and the field's own label reddens, which is the positive control for
+    // the containment: a container that stopped flagging would pass the rest of
+    // this test while saying nothing about the bug.
+    expect($after['fieldLabel'])->not->toBe($after['neutral'], "[{$mode}] the field itself still reddens");
+
+    // The defect: every surviving row must be painted like the rest of the form.
+    expect($after['rows'])->toHaveCount(2);
+
+    foreach ($after['rows'] as $position => $row) {
+        expect($row['heading'])->toBe($after['neutral'], "[{$mode}] row {$position} heading");
+        expect($row['labels'])->each->toBe($after['neutral']);
+        expect($row['value'])->toBe($after['neutral'], "[{$mode}] row {$position} value");
+        expect($row['invalid'])->toBe([null, null], "[{$mode}] row {$position} data-invalid");
+        expect($row['aria'])->toBe([null, null], "[{$mode}] row {$position} aria-invalid");
+    }
+
+    $page->assertNoJavaScriptErrors();
+}
+
+it('paints every surviving row clean after the row that failed is removed, in light mode', function () {
+    assertSurvivingRowsPaintClean('light');
+});
+
+it('paints every surviving row clean after the row that failed is removed, in dark mode', function () {
+    assertSurvivingRowsPaintClean('dark');
+});
+
+it('keeps a genuine failure marked when the reader removes a CLEAN row', function () {
+    $project = seedChecklistProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    // The THIRD row fails; the first is clean.
+    $page->fill(ITEM.' >> nth=2 >> [data-slot="input"]', '')
+        ->click('form >> text="Save changes"')
+        ->assertSee('The checklist_items.2.label field is required.');
+
+    $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]');
+
+    $paint = $page->script(ROW_PAINT_JS);
+
+    // Nothing was orphaned, so the field says nothing...
+    expect($page->script(FIELD_ERROR_JS))->toBe([]);
+    expect($paint['fieldLabel'])->toBe($paint['neutral']);
+
+    // ...and the failure did not merely vanish: it followed its row, and that row
+    // is still marked and still painted as the invalid one.
+    expect(array_column($page->script(ITEMS_JS), 'errors'))
+        ->toBe([[], ['The checklist_items.2.label field is required.']]);
+    expect($paint['rows'][1]['aria'])->toContain('true');
+    expect($paint['rows'][1]['labels'][0])->not->toBe($paint['neutral']);
+
+    // The clean survivor stays clean.
+    expect($paint['rows'][0]['labels'])->each->toBe($paint['neutral']);
+    expect($paint['rows'][0]['aria'])->toBe([null, null]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('stops marking a wizard step once the row that failed it is gone', function () {
+    // The adjacent surface, and the only one where the CLIENT's error bag is
+    // observable from this layer: the ADR-0032 T2 fold marks a step from the
+    // repeater's own prefix, so a key whose row the reader deleted kept a step
+    // marked with nothing left inside it to look at. (page.props.errors is the
+    // transport, not the bag every matcher reads; that one is pinned in the
+    // renderer's vitest layer, which owns the stub form.)
+    $page = withoutMotion(visit('/oriel-wizard')->inLightMode());
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step');
+
+    // A blank task fails `tasks.*.name`, so the gate holds the step and marks it.
+    $page->click('[data-slot="oriel-repeater-add"]')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertPresent('[data-oriel-wizard-step="people"] [data-oriel-wizard-step-error]');
+
+    // Remove the row the failure belongs to. Its key is dropped rather than left
+    // in the bag, so the marker goes with it: a step marked as erroring while
+    // nothing inside it can show an error is a dead end for a reader.
+    $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]')
+        ->assertMissing('[data-oriel-wizard-step-error]');
+
+    // Positive control: the marking still works on the step that IS failing.
+    $page->click('form [data-slot="wizard-previous"]')
+        ->fill('[placeholder="Apollo"]', 'A')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertPresent('[data-oriel-wizard-step="project"] [data-oriel-wizard-step-error]');
 
     $page->assertNoJavaScriptErrors();
 });
