@@ -65,12 +65,21 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->assertSee('Create project')
         // Invalid first: empty name (required is a UI hint only, so the submit
         // reaches the FormRequest and comes back with the error bag).
+        //
+        // The form carries a repeater seeded with one blank row (ADR-0043), so
+        // an empty submit now fails three rules rather than one and the bare
+        // slot selector matches three elements. Scoping to the name field's own
+        // error is what the assertion always meant.
         ->submit()
-        ->assertVisible('[data-slot="field-error"]')
+        ->assertVisible('[data-slot="field"]:has([placeholder="Project name"]) [data-slot="field-error"]')
         ->assertSee('The name field is required.')
         // Then valid: the redirect lands on the new record's edit page (R3),
-        // prefilled, with the Created toast riding the flash.
+        // prefilled, with the Created toast riding the flash. The checklist row
+        // has to be filled too, or its own rules keep the submit invalid.
         ->fill('[placeholder="Project name"]', 'Fresh initiative')
+        ->fill('[data-slot="oriel-repeater-item"] [data-slot="input"]', 'Draft the brief')
+        ->click('[data-slot="oriel-repeater-item"] [role="combobox"]')
+        ->click('[role="option"] >> text="Todo"')
         ->submit()
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Created')

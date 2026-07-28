@@ -14,6 +14,8 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -131,6 +133,29 @@ class TasksRelationManager extends RelationManager
         return [
             TextInput::make('title')->label('Title')->placeholder('What needs doing')->required(),
             DatePicker::make('due_date')->label('Due date')->placeholder('Pick a date')->native(false),
+            // ADR-0043 amendment. The repeater's two unverified interactions
+            // are both here at once: this form is a relation manager's, and it
+            // opens in a modal. It deliberately starts EMPTY rather than with
+            // defaultItems(), because an empty repeater is the case whose drag
+            // binding shipped dead, and because a create modal that arrives
+            // pre-populated would change what the existing tests submit.
+            Repeater::make('steps_items')
+                ->label('Steps')
+                ->addActionLabel('Add step')
+                ->itemLabel(fn (array $state, ?int $index): ?string => is_string($state['body'] ?? null) && $state['body'] !== ''
+                    ? $state['body']
+                    : null)
+                ->reorderable()
+                ->cloneable()
+                ->defaultItems(0)
+                ->maxItems(4)
+                ->schema([
+                    TextInput::make('body')->label('Step')->placeholder('What this step is'),
+                    Select::make('owner')
+                        ->label('Owner')
+                        ->placeholder('Anyone')
+                        ->options(['ana' => 'Ana', 'bo' => 'Bo']),
+                ]),
         ];
     }
 

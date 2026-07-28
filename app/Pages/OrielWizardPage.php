@@ -7,6 +7,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -59,6 +60,27 @@ class OrielWizardPage extends Page
                                             TagsInput::make('invites')
                                                 ->label('Invite by email')
                                                 ->placeholder('Add an address'),
+                                            // ADR-0043 I1, now at the browser
+                                            // layer. A repeater's rule keys are
+                                            // three segments deep, so this step
+                                            // only gates on them because it
+                                            // sends `tasks.*.name` rather than
+                                            // the `tasks` / `tasks.*` pair the
+                                            // ADR-0041 rule of thumb produces.
+                                            Repeater::make('tasks')
+                                                ->label('First tasks')
+                                                ->addActionLabel('Add task')
+                                                ->itemLabel(fn (array $state): ?string => is_string($state['name'] ?? null) && $state['name'] !== ''
+                                                    ? $state['name']
+                                                    : null)
+                                                ->reorderable()
+                                                ->defaultItems(0)
+                                                ->maxItems(3)
+                                                ->schema([
+                                                    TextInput::make('name')
+                                                        ->label('Task')
+                                                        ->placeholder('Name the task'),
+                                                ]),
                                         ]),
                                     Step::make('Review')
                                         ->description('The owner has to differ from the contact.')

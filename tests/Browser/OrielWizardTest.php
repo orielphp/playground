@@ -185,3 +185,65 @@ it('still runs the effects chain, which picks its own second step', function () 
         ->assertSee('Who is joining?')
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0043 I1 at the browser layer ----
+//
+// A repeater's rule keys are three segments deep (`tasks.*.name`), and the
+// ADR-0041 rule of thumb sends `name` plus `name.*`, which is two. So a step
+// holding a repeater gates on nothing unless the repeater contributes its
+// template's own field names as patterns. Core pins the request; these pin what
+// the reader experiences when it is wrong: a Next that lets an invalid row past
+// and a final submit that fails on a step already left behind.
+
+it('gates a step on a repeater row inside it, not just on the fields beside it', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step');
+
+    // One row, too short for the min:3 on its own three-segment rule key.
+    $page->click('[data-slot="oriel-repeater-add"]')
+        ->fill('[placeholder="Name the task"]', 'no')
+        ->click('form [data-slot="wizard-next"]');
+
+    // The gate held: still on People, with the message on the row that failed.
+    $page->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+        ->assertSee('The tasks.0.name field must be at least 3 characters.')
+        ->assertMissing('[data-slot="wizard-unavailable"]')
+        ->assertNoJavaScriptErrors();
+
+    // Positive control: a valid row lets the same click through, so the gate is
+    // refusing this row rather than refusing everything.
+    $page->fill('[placeholder="Name the task"]', 'Kick off')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reveals the step holding a repeater when the final submit names one of its rows', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    $page->type('[placeholder="Apollo"]', 'Apollo')
+        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('form [data-slot="wizard-next"]')
+        ->click('[data-slot="oriel-repeater-add"]')
+        ->fill('[placeholder="Name the task"]', 'Kick off')
+        ->click('form [data-slot="wizard-next"]')
+        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
+
+    // Go back and break the row, then return to the last step and submit. The
+    // concealed-errors contract (ADR-0032 T2) has to reveal People, which it
+    // reaches through the repeater's own collected name.
+    $page->click('[data-oriel-wizard-step="people"]')
+        ->fill('[placeholder="Name the task"]', 'no')
+        ->click('[data-oriel-wizard-step="review"]')
+        ->type('[placeholder="grace@example.com"]', 'grace@example.com')
+        ->click('These details are right')
+        ->click('form [data-slot="wizard-submit"]');
+
+    $page->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
+        ->assertSee('The tasks.0.name field must be at least 3 characters.')
+        ->assertNoJavaScriptErrors();
+});
