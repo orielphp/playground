@@ -406,6 +406,39 @@ it('lines the grip up with the heading it sits beside, at a real hit target size
     expect($geometry['height'])->toBeGreaterThanOrEqual(24.0);
 });
 
+it('sizes the add control to its own label rather than the whole field', function () {
+    $project = seedChecklistProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    $geometry = $page->script(<<<'JS'
+        (function () {
+            var field = document.querySelector('[data-slot="oriel-repeater"]');
+            var add = document.querySelector('[data-slot="oriel-repeater-add"]');
+            var label = add.textContent.trim();
+
+            return {
+                add: add.getBoundingClientRect().width,
+                field: field.getBoundingClientRect().width,
+                label: label,
+            };
+        })()
+    JS);
+
+    // The vendored fieldVariants puts `*:w-full` on the Field container, which
+    // compiles to `:is(.*\:w-full > *) { width: 100% }`: the same specificity as
+    // the `w-fit` this button already carried, emitted afterwards, so the class
+    // was present and inert and the control spanned the entire field. Presence
+    // of the class passes on that, and so does axe; only the painted width
+    // catches it (rule 3(c), and rule 11 -- the property that was observed).
+    expect($geometry['add'])->toBeLessThan($geometry['field'] * 0.6);
+
+    // The positive control: narrower than the field is also true of a control
+    // that has collapsed to nothing, so assert it still holds its own label.
+    expect($geometry['label'])->toBe('Add step');
+    expect($geometry['add'])->toBeGreaterThanOrEqual(64.0);
+});
+
 it('keeps the repeater inside its column at a narrow width', function () {
     $project = seedChecklistProject();
 
