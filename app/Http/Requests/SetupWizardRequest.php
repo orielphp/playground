@@ -37,6 +37,10 @@ class SetupWizardRequest extends FormRequest
             // Step two.
             'invites' => ['array', 'max:5'],
             'invites.*' => ['email'],
+            // ADR-0043 I1: three-segment rule keys, which the step gate only
+            // reaches by sending the child pattern itself.
+            'tasks' => ['array', 'max:3'],
+            'tasks.*.name' => ['required', 'string', 'min:3'],
             // Step three.
             'owner_email' => ['required', 'email', 'different:contact_email'],
             'confirm' => ['accepted'],

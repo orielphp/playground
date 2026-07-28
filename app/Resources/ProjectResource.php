@@ -256,9 +256,16 @@ class ProjectResource extends Resource
                         ->label('Steps')
                         ->helperText('Reorder these after a failed submit: each message follows its own row.')
                         ->addActionLabel('Add step')
-                        ->itemLabel(fn (array $state): string => is_string($state['label'] ?? null) && $state['label'] !== ''
+                        // Returns null rather than a constant when the row is
+                        // blank, which is v5's own documented shape
+                        // (`fn (array $state): ?string => $state['name'] ?? null`).
+                        // A constant made every row on a create page read "New
+                        // step", so three rows were three identical headings;
+                        // null hands the row over to the renderer's positional
+                        // fallback instead (ADR-0043 amendment, D3).
+                        ->itemLabel(fn (array $state): ?string => is_string($state['label'] ?? null) && $state['label'] !== ''
                             ? $state['label']
-                            : 'New step')
+                            : null)
                         ->reorderable()
                         ->collapsible()
                         ->cloneable()
