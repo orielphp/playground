@@ -496,3 +496,87 @@ it('clears the selection after marking as read, because the action asked to', fu
         ->assertNotPresent('[data-slot="table-selection-count"]')
         ->assertNoJavaScriptErrors();
 });
+
+it('reads unread first and newest within on screen, and returns there after a sort', function () {
+    // ADR-0045 on screen. The fixture's read pair now has DISTINCT read times
+    // that disagree with their arrival order, which is the case the ADR-0038
+    // composite could not order: under it the read group listed by read time.
+    // The property asserted is the visible row sequence (rule 11).
+    $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL, 'name' => 'Ada Lovelace']);
+
+    $rows = [
+        'Oldest unread' => ['2026-07-21 09:00:00', null],
+        'Newest unread' => ['2026-07-22 09:00:00', null],
+        // Read LAST but arrived FIRST, so read order and arrival order disagree.
+        'Oldest read' => ['2026-07-23 09:00:00', '2026-07-26 18:00:00'],
+        'Newest read' => ['2026-07-24 09:00:00', '2026-07-26 08:00:00'],
+    ];
+
+    foreach ($rows as $title => [$createdAt, $readAt]) {
+        Notification::make()->title($title)->sendToDatabase($demo);
+
+        $demo->notifications()->where('data->title', $title)->sole()
+            ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])
+            ->save();
+    }
+
+    $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    // The row anchor is the first text column (ADR-0033 precedence), which here
+    // is the title, so reading the anchors reads the row order.
+    $titles = fn (): array => array_map(
+        trim(...),
+        $page->script('Array.from(document.querySelectorAll(\'[data-slot="table-layout-row"] a\')).map((a) => a.textContent)'),
+    );
+
+    // Unread first, then NEWEST THROUGHOUT: the read pair is ordered by arrival
+    // rather than by when it was read. Under the ADR-0038 order this read
+    // ['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read'] only
+    // because both read rows shared one read_at; with distinct ones it read
+    // ['…', '…', 'Newest read', 'Oldest read'] for the wrong reason.
+    expect($titles())->toBe(['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read']);
+
+    // A clicked sort still REPLACES the expression primary (ADR-0038 O1), and
+    // the declared created_at pair stays behind it as the tiebreaker.
+    $page->click('[data-slot="table-sort-column"]')
+        ->assertVisible('[data-slot="table-sort-column"][aria-expanded="true"]')
+        ->keys('[data-slot="table-sort-column"]', 'Escape')
+        ->click('[data-slot="table-sort-direction"]')
+        ->click('Descending')
+        ->assertQueryStringHas('sort', '-read_at')
+        ->assertNoJavaScriptErrors();
+
+    // read_at desc puts the valued rows first, and SQLite sorts nulls last
+    // descending; the read pair is ordered by their distinct read_at values,
+    // which is what a plain clicked sort means.
+    expect($titles())->toBe(['Oldest read', 'Newest read', 'Newest unread', 'Oldest unread']);
+
+    // And back. The clicked order above is observably NOT the default, so
+    // arriving with no sort at all has something to return from.
+    //
+    // Deliberately not asserted by clicking Ascending: read_at asc happens to
+    // coincide with the expression default on this fixture (nulls sort first
+    // ascending in SQLite, and the read pair's read order matches its arrival
+    // order in that direction), so a "differs from default" assertion there
+    // would have been vacuous. Round-tripping through a sortless visit is the
+    // property that actually holds.
+    $returned = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    expect(array_map(
+        trim(...),
+        $returned->script('Array.from(document.querySelectorAll(\'[data-slot="table-layout-row"] a\')).map((a) => a.textContent)'),
+    ))->toBe(['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read']);
+
+    $returned->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('passes accessibility with the expression order applied, in dark mode too', function () {
+    seedNotificationDemo();
+
+    foreach ([visit('/oriel-notifications')->inLightMode(), visit('/oriel-notifications')->inDarkMode()] as $visit) {
+        withoutMotion($visit)
+            ->assertSee('Deployment failed')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});

@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * The ADR-0037 flagship: a project's tasks, managed from the project's own Edit
@@ -54,6 +55,16 @@ class TasksRelationManager extends RelationManager
                     ->label('Status')
                     ->options(['1' => 'Done', '0' => 'Open']),
             ])
+            // ADR-0045, the fallback chain. "Soonest first, and an undated task
+            // sits by its age rather than piling up at one end": coalesce falls
+            // back to created_at for the roughly one task in three that has no
+            // due date, which is a real order rather than a bucket. A plain
+            // due_date sort cannot say it, and neither can created_at.
+            //
+            // Clicking the Due header states something different on purpose (see
+            // its sortUsing() above): a reader who sorts BY due date is asking
+            // about due dates, and the undated rows go to the end.
+            ->defaultSort(SortExpression::coalesce('due_date', 'created_at')->ascending())
             ->defaultPerPage(5)
             ->perPageOptions([5, 10, 25])
             ->emptyStateHeading('No tasks yet')
@@ -109,7 +120,17 @@ class TasksRelationManager extends RelationManager
             // datetime. Found in the rule 3 visual pass, not by a test.
             TextColumn::make('due_date')
                 ->label('Due')
-                ->sortable()
+                // ADR-0045, the per-column override. sortUsing() states what
+                // ordering by THIS column means, and for a due date it means
+                // the undated tasks go last whichever way the dates run: they
+                // are not "earliest" and they are not "latest", they are
+                // unscheduled, and either end of a plain sort tells the reader
+                // something untrue. The closure receives the resolved direction
+                // and returns an expression; it never sees the builder, so
+                // there is no SQL here to get wrong.
+                ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
+                    ->{$direction === 'desc' ? 'descending' : 'ascending'}()
+                    ->nullsLast())
                 ->formatStateUsing(fn (mixed $state): string => $state === null
                     ? '—'
                     : Carbon::parse((string) $state)->format('M j, Y')),
