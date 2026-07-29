@@ -49,6 +49,30 @@ class UserResource extends Resource
         // A2), so it opens instantly on its schema defaults and fires no fetch.
         return $table
             ->query(User::query())
+            // The header region (ADR-0044 H1), on the table that carries the
+            // most chrome of any in the playground. It demonstrates the SPLIT
+            // as much as the region: "New user" sits in the toolbar because
+            // that is where it has always been, and these two act on the table
+            // as a whole and read as the heading's own controls. The group is
+            // here rather than in the toolbar because neither of its items
+            // needs a selection.
+            ->heading('Workspace members')
+            ->description('Everyone who can sign in, with their role and status.')
+            ->headerActions([
+                Action::make('Invite member')
+                    ->action(route('oriel-users.store'))
+                    ->modalHeading('Invite a member')
+                    ->modalSubmitActionLabel('Send invite')
+                    ->schema([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('email')->label('Email')->required(),
+                        Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+                    ]),
+                ActionGroup::make([
+                    Action::make('Export CSV')->url('/oriel-users?export=csv'),
+                    Action::make('Billing')->url('/settings/profile'),
+                ])->label('Workspace'),
+            ])
             // The table opts into column reordering (ADR-0025 table-level
             // amendment), so every column carries a header grip except the ones
             // pinned with fixed(); name stays sortable too, so its header shows
