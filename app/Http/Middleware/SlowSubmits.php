@@ -24,8 +24,14 @@ use Symfony\Component\HttpFoundation\Response;
  * string cannot be carried onto it. Armed once, every subsequent write request
  * in that session waits.
  *
- * Never active in production: a delay control reachable from a query string is
- * a denial-of-service primitive anywhere a stranger can reach it.
+ * The gate is an ALLOWLIST, not a denylist, and the difference is the whole of
+ * its safety. A delay armed from a query string is a denial-of-service
+ * primitive anywhere a stranger can reach it, and `isProduction()` only ever
+ * refuses the one environment literally named `production`, so a staging box, a
+ * demo box or a review app would each have carried it. The two environments
+ * named here are the two that observe it: `local` is what Herd serves for the
+ * rule 3 visual review, and `testing` is what both Pest layers run under.
+ * Anything else, named or unnamed, gets no delay and no arming.
  */
 final class SlowSubmits
 {
@@ -33,9 +39,12 @@ final class SlowSubmits
 
     private const MAX_MS = 5000;
 
+    /** @var list<string> */
+    private const ENVIRONMENTS = ['local', 'testing'];
+
     public function handle(Request $request, Closure $next): Response
     {
-        if (app()->isProduction()) {
+        if (! app()->environment(self::ENVIRONMENTS)) {
             return $next($request);
         }
 
