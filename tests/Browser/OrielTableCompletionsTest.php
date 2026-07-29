@@ -101,6 +101,47 @@ it('draws the header region above the table, and its actions fire', function () 
     $page->assertNoJavaScriptErrors();
 });
 
+it('floats the header actions beside the heading when wide, and stacks them under it when narrow', function () {
+    // Rule 3(c): headerActionsPosition changes LAYOUT, so the assertion is
+    // painted geometry rather than the wire value. Adaptive is the default and
+    // the only position the playground demos; its whole meaning is the
+    // difference between these two widths, and a presence check cannot see it.
+    completionsSeedUsers();
+
+    $wide = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    $wideGeometry = $wide->script(<<<'JS'
+        (() => {
+        const heading = document.querySelector('[data-slot="table-heading"]').getBoundingClientRect();
+        const actions = document.querySelector('[data-slot="table-header-actions"]').getBoundingClientRect();
+
+        return { headingLeft: heading.left, actionsLeft: actions.left, actionsTop: actions.top, headingBottom: heading.bottom };
+        })()
+    JS);
+
+    // Beside: the actions start to the RIGHT of the heading and share its line,
+    // so their top edge is above the heading's bottom edge.
+    expect($wideGeometry['actionsLeft'])->toBeGreaterThan($wideGeometry['headingLeft'])
+        ->and($wideGeometry['actionsTop'])->toBeLessThan($wideGeometry['headingBottom']);
+
+    $narrow = withoutMotion(visit('/oriel-users')->inLightMode()->on()->mobile());
+
+    $narrowGeometry = $narrow->script(<<<'JS'
+        (() => {
+        const heading = document.querySelector('[data-slot="table-heading"]').getBoundingClientRect();
+        const actions = document.querySelector('[data-slot="table-header-actions"]').getBoundingClientRect();
+
+        return { headingLeft: heading.left, actionsLeft: actions.left, actionsTop: actions.top, headingBottom: heading.bottom };
+        })()
+    JS);
+
+    // Under: same left edge, and strictly below.
+    expect(abs($narrowGeometry['actionsLeft'] - $narrowGeometry['headingLeft']))->toBeLessThan(2)
+        ->and($narrowGeometry['actionsTop'])->toBeGreaterThanOrEqual($narrowGeometry['headingBottom']);
+
+    $narrow->assertNoJavaScriptErrors();
+});
+
 it('keeps the header region beside an empty table', function () {
     // No users at all, so only the empty state sits below the region. The
     // region is chrome and outlives the row model.
