@@ -36,6 +36,7 @@ use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
 use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Uploads\Upload;
@@ -142,14 +143,26 @@ class ProjectResource extends Resource
                         // names no scalar value, so a collection that expanded
                         // to nothing is its blank.
                         ->placeholder('No steps yet')
+                        // table() replaces the hiddenLabel()-per-child
+                        // technique this used to demo (ADR-0036 amendment
+                        // 2026-07-29): v5's own answer to repeated label pairs
+                        // is a headed table, and the labels below now stay
+                        // visible so the narrow, stacked rendering still names
+                        // every cell. One column per child entry, paired by
+                        // position, which is what the count guard enforces.
+                        ->table([
+                            TableColumn::make('Step'),
+                            TableColumn::make('Status')->width('10rem'),
+                        ])
                         ->schema([
-                            // Labelled explicitly AND suppressed: the label is
-                            // the accessible name each row's value needs, and
-                            // hiddenLabel() keeps it from printing once per
-                            // item, so three steps read as three rows rather
-                            // than as six label/value pairs.
-                            TextEntry::make('label')->label('Step')->hiddenLabel(),
-                            TextEntry::make('state')->label('Status')->hiddenLabel()
+                            // Labelled explicitly and NO LONGER suppressed. In
+                            // the table rendering the heading row names the
+                            // column and these go sr-only automatically at the
+                            // wide breakpoint; below it, where there is no
+                            // heading row, they are what makes each cell
+                            // readable.
+                            TextEntry::make('label')->label('Step'),
+                            TextEntry::make('state')->label('Status')
                                 ->badge()
                                 ->color(fn (string $state): string => match ($state) {
                                     'Done' => 'success',

@@ -231,6 +231,16 @@ class OrielUserController extends Controller
             User::whereKey($validated['records'])->update(['role' => $role]);
         }
 
+        // The reconciliation recipe (ADR-0026 D4): one call beside the work the
+        // handler already did, and AFTER it, because it resolves against the
+        // state the action left behind. This route is the demo that shows why
+        // filters gate survival. Change the role of selected members while the
+        // table is filtered to members and every one of them leaves the
+        // matching set, so the selection empties rather than sitting there
+        // counting rows the reader can no longer see, which is the exact
+        // wrinkle ADR-0026 D4 recorded and deferred.
+        UserResource::getTable()->reconcileSelection($request);
+
         Notification::make()
             ->title($count.' users updated to '.$role)
             ->success()
