@@ -2,9 +2,14 @@
 
 use App\Models\User;
 use App\Support\DemoNotifiable;
+use App\Tables\NotificationsTable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification as StoredNotification;
 use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * ADR-0035 N5 as built: the database-notifications reader, composed from a
@@ -331,11 +336,15 @@ it('keeps the declared secondary order under a clicked sort', function () {
         ->toBe(['column' => 'read_at', 'direction' => 'desc']);
 });
 
-it('orders the read rows by when they were read, which a tiebreaker cannot override', function () {
-    // The honest limit of a column-based composite order, found in the visual
-    // review rather than in a test: a tiebreaker breaks a TIE, so it reaches the
-    // unread rows (all null) and never the read ones (all distinct). Pinned so
-    // the semantics are recorded rather than rediscovered as a surprise.
+it('orders the read rows by when they ARRIVED, which a tiebreaker could not reach', function () {
+    // THE PIN THAT CHANGED SIDES (ADR-0045). Under ADR-0038's composite order
+    // this asserted the limitation: a tiebreaker breaks a TIE, so created_at
+    // reached the unread rows (all null on read_at) and never the read ones (all
+    // distinct), which listed the read group by when it was READ. The fixture is
+    // deliberately unchanged, because it is the fixture that exposed the gap:
+    // two read rows with DISTINCT read_at, whose read order and arrival order
+    // disagree. nullsFirst() ranks on null-ness alone, so created_at desc now
+    // reaches every row and the expectation inverts.
     $demo = notificationDemoUser();
 
     foreach (['Read last' => ['2026-07-24 09:00:00', '2026-07-26 12:00:00'], 'Read first' => ['2026-07-21 09:00:00', '2026-07-26 08:00:00']] as $title => [$createdAt, $readAt]) {
@@ -344,9 +353,76 @@ it('orders the read rows by when they were read, which a tiebreaker cannot overr
             ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])->save();
     }
 
-    // By read time ascending, NOT by created_at desc, which would say the other.
+    // By arrival, newest first. "Read last" was received LATER (2026-07-24) and
+    // read later; "Read first" arrived earlier and was read earlier. Under the
+    // old order this read ['Read first', 'Read last'].
     expect(array_column(notificationTable()['props']['rows'], 'data.title'))
-        ->toBe(['Read first', 'Read last']);
+        ->toBe(['Read last', 'Read first']);
+});
+
+it('reaches the read group with the secondary, which is the whole of what nullsFirst bought', function () {
+    // The positive control for the pin above, and the sharpest statement of the
+    // difference: one fixture, both orders, asserted against each other. A table
+    // declaring the OLD composite pair still lists the read group by read time,
+    // because that behaviour was never a bug in the pair; it was the pair's
+    // ceiling. The inbox's own declaration clears it.
+    $demo = notificationDemoUser();
+
+    foreach (['Arrived later, read later' => ['2026-07-24 09:00:00', '2026-07-26 12:00:00'], 'Arrived earlier, read earlier' => ['2026-07-21 09:00:00', '2026-07-26 08:00:00']] as $title => [$createdAt, $readAt]) {
+        Notification::make()->title($title)->sendToDatabase($demo);
+        $demo->notifications()->where('data->title', $title)->sole()
+            ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])->save();
+    }
+
+    $titles = static fn (Table $table): array => array_column(
+        $table->toNode()['props']['rows'],
+        'data.title',
+    );
+
+    $plainPair = Table::make('notifications')
+        ->query(NotificationsTable::query())
+        ->columns([TextColumn::make('data.title'), TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+        ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc']);
+
+    $expression = Table::make('notifications')
+        ->query(NotificationsTable::query())
+        ->columns([TextColumn::make('data.title'), TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+        ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc']);
+
+    expect($titles($plainPair))->toBe(['Arrived earlier, read earlier', 'Arrived later, read later'])
+        ->and($titles($expression))->toBe(['Arrived later, read later', 'Arrived earlier, read earlier']);
+});
+
+it('applies no ordering to the mode=all resolution, and the same keys either way', function () {
+    // ADR-0045 O3 on the real scoped table. Ordering is absent from the
+    // resolution path rather than omitted from it by convention, so an
+    // expression default cannot change which rows a bulk action reaches.
+    notificationOrderingFixture();
+
+    $resolved = NotificationsTable::make();
+
+    // The BASE query's own ->latest() is still there, and correctly so: ADR-0038
+    // O1 says the table takes ownership only when it resolves an order, and
+    // resolution never resolves one. What must be absent is the TABLE's order,
+    // which is the thing that could have drifted between the two paths.
+    $resolvedSql = $resolved->filteredQuery(new Request)?->toSql() ?? '';
+
+    expect($resolvedSql)->toContain('order by "created_at" desc')
+        ->and($resolvedSql)->not->toContain('case when');
+
+    // The positive control: the rendered page DOES order by the expression.
+    expect(array_column(notificationTable()['props']['rows'], 'data.title'))
+        ->toBe(['Newer unread', 'Older unread', 'Newest read', 'Oldest read']);
+
+    // And the resolved key set matches an identical table with no order at all.
+    $unordered = Table::make('notifications')
+        ->query(NotificationsTable::query())
+        ->columns([TextColumn::make('data.title')])
+        ->selectable();
+
+    expect($resolved->matchingKeys(new Request))
+        ->toEqualCanonicalizing($unordered->matchingKeys(new Request))
+        ->toHaveCount(4);
 });
 
 it('keeps the ordering through an active filter', function () {
@@ -511,4 +587,19 @@ it('stores exactly the payload the reader reads', function () {
         'duration' => 'persistent',
         'format' => 'oriel',
     ]);
+});
+
+it('returns to the expression default once the reader clears the sort', function () {
+    // The round trip rule 11 asks for, on the founding consumer: the expression
+    // order is what the table resolves whenever the request carries no sort,
+    // not something that only holds on a first render.
+    notificationOrderingFixture();
+
+    $titles = static fn (string $url): array => array_column(notificationTable($url)['props']['rows'], 'data.title');
+
+    $default = ['Newer unread', 'Older unread', 'Newest read', 'Oldest read'];
+
+    expect($titles('/oriel-notifications'))->toBe($default)
+        ->and($titles('/oriel-notifications?sort=-read_at'))->not->toBe($default)
+        ->and($titles('/oriel-notifications?sort='))->toBe($default);
 });

@@ -140,7 +140,12 @@ it('formats the due date rather than emitting the raw datetime', function () {
 
     $rows = taskPageTables("/oriel-projects/{$project->id}/edit")[0]['props']['rows'];
 
-    expect(array_column($rows, 'due_date'))->toBe(['Aug 16, 2026', '—']);
+    // Keyed by title rather than read positionally: the property under test is
+    // the FORMATTING, and the row order is this table's own concern (it now
+    // declares a fallback-chain default sort, ADR-0045). A positional assertion
+    // here would fail on an ordering change that has nothing to do with dates.
+    expect(array_column($rows, 'due_date', 'title'))
+        ->toBe(['Undated' => '—', 'Dated' => 'Aug 16, 2026']);
 });
 
 it('scopes the relation table to the parent project', function () {
@@ -545,4 +550,83 @@ it('costs strictly less to page the region than to reload the envelope', functio
 
     expect($after['queries'])->toBeLessThan($before['queries'])
         ->and($after['bytes'])->toBeLessThan($before['bytes']);
+});
+
+// ORDERING (ADR-0045). This table's two demos of the vocabulary: a fallback
+// chain as the declared default, and a per-column override on the Due header.
+// The property under test is ROW ORDER (rule 11), read off the rendered rows.
+
+/** @return list<string> The task titles, in the order the table produced them. */
+function taskTitles(Project $project, string $query = ''): array
+{
+    return array_column(
+        taskPageTables("/oriel-projects/{$project->id}/edit".$query)[0]['props']['rows'],
+        'title',
+    );
+}
+
+/** Three tasks whose due dates and ages deliberately disagree. */
+function taskOrderingFixture(): Project
+{
+    $project = taskSeedProject(0);
+
+    // "No due date" is the OLDEST, so a chain falling back to created_at places
+    // it first while a plain due_date sort could only put it at one end.
+    $rows = [
+        ['No due date', '2026-01-01 09:00:00', null],
+        ['Due later', '2026-06-01 09:00:00', '2026-09-01'],
+        ['Due soon', '2026-06-02 09:00:00', '2026-08-01'],
+    ];
+
+    foreach ($rows as [$title, $createdAt, $dueDate]) {
+        Task::factory()->create([
+            'project_id' => $project->id,
+            'title' => $title,
+            'due_date' => $dueDate,
+        ])->forceFill(['created_at' => $createdAt])->save();
+    }
+
+    return $project;
+}
+
+it('orders the tasks by the fallback chain, so an undated task sits by its age', function () {
+    $project = taskOrderingFixture();
+
+    // coalesce(due_date, created_at) ascending: the undated task falls back to
+    // its 2026-01 creation and leads, then the two dated ones by due date. A
+    // plain due_date sort could not place the undated row here at all.
+    expect(taskTitles($project))->toBe(['No due date', 'Due soon', 'Due later']);
+});
+
+it('sends the undated task last when the reader sorts BY due date, either way', function () {
+    // The per-column override. An undated task is not "earliest" and not
+    // "latest", it is unscheduled, so it goes last whichever way the dates run.
+    // The table is namespaced (ADR-0037), so its sort rides tasks[sort].
+    $project = taskOrderingFixture();
+
+    expect(taskTitles($project, '?tasks%5Bsort%5D=due_date'))
+        ->toBe(['Due soon', 'Due later', 'No due date']);
+
+    expect(taskTitles($project, '?tasks%5Bsort%5D=-due_date'))
+        ->toBe(['Due later', 'Due soon', 'No due date']);
+});
+
+it('returns to the declared chain once the reader clears the sort', function () {
+    // The round trip rule 11 asks for: the default is not a first-render
+    // accident, it is what the table resolves whenever the request carries no
+    // sort of its own.
+    $project = taskOrderingFixture();
+
+    $default = taskTitles($project);
+
+    expect(taskTitles($project, '?tasks%5Bsort%5D=due_date'))->not->toBe($default)
+        ->and(taskTitles($project, '?tasks%5Bsort%5D='))->toBe($default);
+});
+
+it('reports the clicked column on the wire, not the expression behind it', function () {
+    $project = taskOrderingFixture();
+
+    $props = taskPageTables("/oriel-projects/{$project->id}/edit?tasks%5Bsort%5D=-due_date")[0]['props'];
+
+    expect($props['sort'])->toBe(['column' => 'due_date', 'direction' => 'desc']);
 });
