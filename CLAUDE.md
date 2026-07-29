@@ -19,6 +19,14 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 10. When annotating whether Oriel can express a Filament capability, ask where v5 does the work and whether Oriel owns that seam, not whether the method could be named. Precedent: ADR-0040's audit, where 4 of the 13 rows resting on one "convenience sugar" annotation failed, and every failure sat on a seam v5 owns and Oriel does not.
 11. A regression test for a reported defect asserts the PROPERTY THAT WAS OBSERVED, meaning the visible state the reader actually described, never only an adjacent property that shares its vocabulary. Precedent: ADR-0043's message-versus-invalid split, where removing the row a failed submit blamed painted every surviving row red while `aria-invalid`, `data-invalid` and every class stayed correct, so a test named for the reported symptom passed on the live defect.
 
+## Asserting a transient (2026-07-29, rule 11's companion)
+
+Rule 11 makes the state the reader actually described the property under test, and some of those states are WINDOWS rather than resting states. A defect that lives only while a request is in flight cannot be caught by an assertion that runs after the response, which is how the ADR-0043 amendment-4 flash survived a suite that was already green. The documented standard for asserting one has two halves and neither is a sleep.
+
+The delay is `App\Http\Middleware\SlowSubmits`. A GET carrying `?slow=1200` stores the delay in the session, and every subsequent write request in that session waits that long. It is armed from a GET rather than read off the current request because a form's action is built by the resource route rather than from the URL being viewed, so a query string cannot be carried onto the POST. Its gate is an ALLOWLIST of `local` and `testing` (`app()->environment()`), never `isProduction()`, because a denylist only refuses the one environment literally named `production` and would leave a query-string-armed delay reachable on a staging or review box, which is a denial-of-service primitive. The gate is pinned by `tests/Feature/SlowSubmitsTest.php`, including the refusal under an unlisted environment.
+
+The sampler is a `setInterval` recording the property under test every 40ms, with the assertions run over the RECORDING rather than against a live read that races the window. Take "is the request still in flight" off the DOM (the submit's `disabled`, which is `form.processing`) rather than off a clock. And assert first that samples were taken while it was in flight, because otherwise a window that closed before the first sample passes vacuously. `tests/Browser/OrielRetireOnEditTest.php` is the worked example.
+
 ## Doctrine (2026-07-26)
 
 Three lines that generalise corrections earlier sessions paid for. They bind the same way the standing rules do.
