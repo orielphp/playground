@@ -203,12 +203,23 @@ class ProjectResource extends Resource
                         // low so the edit-value whereIn fallback is exercised on
                         // a real record), and searchable() rides the resource's
                         // own options route — no app controller needed.
+                        // ADR-0046 on a page-level form, and on the async path:
+                        // the created pair arrives as {value, label}, which is
+                        // exactly what selectedOptions already renders, so a
+                        // searchable select shows the new person by name with
+                        // no options reload and no second request.
                         Select::make('owner_id')
                             ->label('Owner')
                             ->placeholder('Search people')
                             ->relationship('owner', 'name')
                             ->searchable()
-                            ->optionsLimit(5),
+                            ->optionsLimit(5)
+                            ->createOptionForm([
+                                TextInput::make('name')->label('Name')->required(),
+                                TextInput::make('email')->label('Email')->required(),
+                            ])
+                            ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
+                            ->createOptionModalHeading('New person'),
                     ]),
                 Section::make('Details')
                     ->description('Context for whoever picks it up')

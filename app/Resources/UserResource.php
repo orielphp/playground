@@ -155,7 +155,19 @@ class UserResource extends Resource
                             // serialization, so the options ride the template
                             // and the prefilled team_id maps to its label
                             // client-side with zero option fetches.
-                            Select::make('team_id')->label('Team')->relationship('team', 'name'),
+                            // ADR-0046, the modal-in-modal flagship: the create
+                            // form opens a SECOND modal over this one, and a
+                            // success pops exactly that one. This modal stays
+                            // open, keeps whatever the reader had already typed,
+                            // and shows the new team selected by name.
+                            Select::make('team_id')
+                                ->label('Team')
+                                ->relationship('team', 'name')
+                                ->createOptionForm([
+                                    TextInput::make('name')->label('Team name')->required(),
+                                ])
+                                ->createOptionUrl(route('oriel-teams.store', absolute: false))
+                                ->createOptionModalHeading('New team'),
                         ]),
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     ActionGroup::make([

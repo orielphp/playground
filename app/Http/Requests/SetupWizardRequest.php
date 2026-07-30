@@ -34,6 +34,9 @@ class SetupWizardRequest extends FormRequest
             // Step one.
             'project' => ['required', 'string', 'min:2'],
             'contact_email' => ['required', 'email'],
+            // ADR-0046: the created team's id is validated by this step's own
+            // scope, like any other field on it. The channel adds no rule.
+            'team_id' => ['nullable', 'integer', 'exists:teams,id'],
             // Step two.
             'invites' => ['array', 'max:5'],
             'invites.*' => ['email'],
