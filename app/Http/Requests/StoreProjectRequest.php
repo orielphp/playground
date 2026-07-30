@@ -37,6 +37,7 @@ class StoreProjectRequest extends FormRequest
             // trust. The owner must exist, and every stack member must be in
             // the server-side catalogue, no matter what any endpoint offered.
             'owner_id' => ['nullable', 'integer', 'exists:users,id'],
+            'reviewer_id' => ['nullable', 'integer', 'exists:users,id'],
             'stack' => ['array', 'max:10'],
             'stack.*' => ['string', Rule::in(array_keys(StackOptions::ALL))],
             // ADR-0042: the FORM validates the TOKEN, not the file. The file was

@@ -295,3 +295,55 @@ it('creates a team from inside a wizard step and gates that step on it', functio
         )
         ->assertNoJavaScriptErrors();
 });
+
+// ---------------------------------------------------------------------------
+// PART 0b, carried from the ADR-0046 session, which shipped the token routing
+// with no browser-layer proof that the pair reaches the RIGHT select.
+//
+// The staging is the whole point, and it took two attempts to get right in the
+// earlier session: a wrong-candidate mutation needs at least two candidates. So
+// two create-option selects on one page BOTH hold outstanding tokens when the
+// pair arrives. A token is minted per open and released only on the next open or
+// on unmount, so dismissing the first modal without submitting LEAVES its token
+// registered, which is exactly the state that makes "consume the first pending
+// handler" indistinguishable from "consume the token's handler" unless the pair
+// is checked against the select that asked.
+// ---------------------------------------------------------------------------
+
+const OWNER_SELECT = '[data-oriel-select="owner_id"]';
+const REVIEWER_SELECT = '[data-oriel-select="reviewer_id"]';
+
+it('routes a created option to the select that asked, not to the one still waiting', function () {
+    $page = withoutMotion(visit('/oriel-projects/create'));
+
+    // Candidate one: open the OWNER select's create modal and dismiss it. Its
+    // token stays registered, so it is a live candidate for any arrival.
+    $page->click('[data-oriel-select-create-for="owner_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The create modal's only non-submit control is its close button, so the
+        // dismissal goes through that rather than through a Cancel label.
+        ->click('[data-slot="dialog-content"] button:not([type="submit"])')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    // Candidate two, and the one that actually asks.
+    $page->click('[data-oriel-select-create-for="reviewer_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The create form's fields carry no placeholder, so they are reached by
+        // position exactly as the modal-in-modal case above reaches them.
+        ->fill('[data-slot="dialog-content"] >> input >> nth=0', 'Rhea Reviewer')
+        ->fill('[data-slot="dialog-content"] >> input >> nth=1', 'rhea@example.com')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    // THE ASSERTION. The pair lands on the reviewer, and the owner select, which
+    // is still holding an older token, is untouched. Both halves are needed: the
+    // first alone passes on a broken router that happens to pick correctly, and
+    // the second alone passes on a router that delivers nowhere at all.
+    // A searchable select displays through its INPUT's value, not its text, which
+    // is the same handle the single-select case above asserts on.
+    $page->assertValue(REVIEWER_SELECT.' input', 'Rhea Reviewer')
+        ->assertValue(OWNER_SELECT.' input', '')
+        ->assertNoJavaScriptErrors();
+
+    expect(User::where('email', 'rhea@example.com')->exists())->toBeTrue();
+});

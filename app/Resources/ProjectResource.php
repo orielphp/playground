@@ -220,6 +220,23 @@ class ProjectResource extends Resource
                             ])
                             ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
                             ->createOptionModalHeading('New person'),
+                        // ADR-0046 Part 0b: a SECOND create-option select over the
+                        // same relation and the same create route. It exists so the
+                        // correlation token has two candidate consumers on one page:
+                        // with a single select, "route by token" and "route to
+                        // whoever is waiting" are indistinguishable.
+                        Select::make('reviewer_id')
+                            ->label('Reviewer')
+                            ->placeholder('Search people')
+                            ->relationship('reviewer', 'name')
+                            ->searchable()
+                            ->optionsLimit(5)
+                            ->createOptionForm([
+                                TextInput::make('name')->label('Name')->required(),
+                                TextInput::make('email')->label('Email')->required(),
+                            ])
+                            ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
+                            ->createOptionModalHeading('New person'),
                     ]),
                 Section::make('Details')
                     ->description('Context for whoever picks it up')
