@@ -36,7 +36,7 @@ class ProjectLabelsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $recordLabel = 'tag';
+    protected static ?string $recordLabel = 'label';
 
     public function table(Table $table): Table
     {
