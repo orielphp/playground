@@ -168,11 +168,14 @@ it('carries both tables on the edit envelope with distinct identities', function
 
     $tables = taskPageTables("/oriel-projects/{$project->id}/edit");
 
-    // The edit page carries ONE table (the relation), because the projects
-    // table lives on the index. Its identity is what lets it coexist with any
-    // other table state on the URL.
-    expect($tables)->toHaveCount(1)
-        ->and($tables[0]['props']['queryStringIdentifier'])->toBe('tasks');
+    // The edit page carries THREE relation tables (tasks, and the ADR-0047
+    // collaborators/tags demos), because the projects table itself lives on
+    // the index. Each one's own identity is what lets all three coexist with
+    // any other table state on the URL.
+    $identifiers = array_column(array_column($tables, 'props'), 'queryStringIdentifier');
+
+    expect($tables)->toHaveCount(3)
+        ->and($identifiers)->toEqualCanonicalizing(['tasks', 'collaborators', 'labels']);
 });
 
 it('leaves the projects index table unnamespaced', function () {
@@ -353,11 +356,14 @@ it('serves the relation table in the regions prop, with only a placeholder in th
             $props = $page->toArray()['props'];
         });
 
-    // The envelope carries the placeholder and NOT the table...
+    // The envelope carries the placeholders and NOT the tables — one per
+    // relation manager placed on this page (tasks, plus the ADR-0047
+    // collaborators/tags demos)...
     $placeholders = taskFindNodes($props['envelope']['schema'], 'region');
 
-    expect($placeholders)->toHaveCount(1)
-        ->and($placeholders[0]['props']['name'])->toBe('tasks')
+    expect($placeholders)->toHaveCount(3)
+        ->and(array_column(array_column($placeholders, 'props'), 'name'))
+        ->toEqualCanonicalizing(['tasks', 'collaborators', 'labels'])
         ->and(taskFindNodes($props['envelope']['schema'], 'table'))->toBe([]);
 
     // ...and the region prop carries the table, keyed by the same name.

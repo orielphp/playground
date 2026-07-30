@@ -19,6 +19,14 @@ use App\Models\User;
 
 const COMPLETIONS_SELECT_PAGE = '[data-slot="table-select-page"]';
 
+// The project EDIT page carries three selectable tables since ADR-0047, so the
+// one test that visits it scopes its selection selectors to the Tasks card. The
+// bare constant above stays, because every other test here is on /oriel-users,
+// which has exactly one table.
+const COMPLETIONS_TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
+
+const COMPLETIONS_TASKS_SELECT_PAGE = COMPLETIONS_TASKS_CARD.' >> [data-slot="table-select-page"]';
+
 const COMPLETIONS_SELECTION_COUNT = '[data-slot="table-selection-count"]';
 
 const COMPLETIONS_SELECTION_BANNER = '[data-slot="table-selection"]';
@@ -163,15 +171,15 @@ it('drops every phantom key after a bulk delete, and the banner stops counting t
     // the selection genuinely SPANS pages. A client-side prune to what the
     // current page can see would already be wrong here, which is why the
     // authoritative set is the server's.
-    $page->click(COMPLETIONS_SELECT_PAGE)
+    $page->click(COMPLETIONS_TASKS_SELECT_PAGE)
         ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '5 selected')
         ->click('[data-slot="pagination-next"]')
         ->assertSee('Task 06')
-        ->click(COMPLETIONS_SELECT_PAGE)
+        ->click(COMPLETIONS_TASKS_SELECT_PAGE)
         ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '8 selected');
 
     // Delete the lot.
-    $page->click('[data-slot="table-bulk-actions"]')
+    $page->click(COMPLETIONS_TASKS_CARD.' >> [data-slot="table-bulk-actions"]')
         ->click('Delete selected')
         ->assertVisible('[role="alertdialog"]')
         ->click('[data-slot="alert-dialog-action"]')

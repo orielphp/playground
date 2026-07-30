@@ -104,14 +104,18 @@ it('keeps the two action slots distinct on the wire', function () {
 
 it('omits the header region entirely from a table that declares none', function () {
     // The positive control for the two assertions above: the same wire shape,
-    // on a table that asked for nothing, carries none of it.
+    // on a table that asked for nothing, carries none of it. The edit page
+    // also carries the ADR-0047 collaborators/tags tables now, and both of
+    // those DO declare a headerActions() attach action, so this scopes to the
+    // one table on the page that still declares none: tasks.
     $project = completionsProject();
 
-    foreach (completionsPageNodes("/oriel-projects/{$project->id}/edit", 'table') as $table) {
-        expect($table['props'])->not->toHaveKey('heading')
-            ->and($table['props'])->not->toHaveKey('description')
-            ->and($table['props'])->not->toHaveKey('headerActions');
-    }
+    $tasksTable = collect(completionsPageNodes("/oriel-projects/{$project->id}/edit", 'table'))
+        ->first(fn (array $table): bool => ($table['props']['queryStringIdentifier'] ?? null) === 'tasks');
+
+    expect($tasksTable['props'])->not->toHaveKey('heading')
+        ->and($tasksTable['props'])->not->toHaveKey('description')
+        ->and($tasksTable['props'])->not->toHaveKey('headerActions');
 });
 
 // ADR-0026 D4: the survivors, on the one bulk handler Oriel owns.

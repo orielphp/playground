@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Resources\RelationManagers;
+
+use App\Http\Requests\AttachCollaboratorRequest;
+use App\Http\Requests\UpdateCollaboratorRequest;
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Table;
+
+/**
+ * The ADR-0047 BelongsToMany demo: a project's collaborators, attached and
+ * detached without leaving the project's Edit page, each carrying a `role` on
+ * the pivot row.
+ *
+ * There is no create route demoed here — a User only ever joins a project
+ * through attach() — so $storeRequest and $updateRequest both name
+ * UpdateCollaboratorRequest: RelationManager::routes() requires both to be
+ * declared regardless, and the two validate the same single pivot field
+ * anyway.
+ */
+class CollaboratorsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'collaborators';
+
+    protected static ?string $storeRequest = UpdateCollaboratorRequest::class;
+
+    protected static ?string $updateRequest = UpdateCollaboratorRequest::class;
+
+    protected static ?string $attachRequest = AttachCollaboratorRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $recordLabel = 'collaborator';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns(self::columns());
+    }
+
+    /** @return list<mixed> */
+    private static function columns(): array
+    {
+        return [
+            TextColumn::make('name'),
+            TextColumn::make('email'),
+            TextColumn::make('pivot.role')->label('Role')->badge(),
+        ];
+    }
+
+    /**
+     * The role options, shared by the attach select and the pivot edit select.
+     *
+     * @return array<string, string>
+     */
+    private static function roleOptions(): array
+    {
+        return ['editor' => 'Editor', 'viewer' => 'Viewer', 'owner' => 'Owner'];
+    }
+
+    /**
+     * The editable variant: attach through a header action, edit the pivot
+     * role per row, detach singly or in bulk. Mirrors
+     * TasksRelationManager::editableTable's shape.
+     */
+    public static function editableTable(Project $parent): Table
+    {
+        $resource = ProjectResource::class;
+
+        return static::getTable($parent)
+            ->headerActions([
+                static::attachAction($resource, $parent, [
+                    Select::make('role')->label('Role')->options(self::roleOptions()),
+                ]),
+            ])
+            ->recordActions([
+                Action::make('Edit role')
+                    ->action(static::getUrl($resource, 'update', $parent))
+                    ->method('put')
+                    ->modalHeading('Edit role')
+                    ->modalSubmitActionLabel('Save changes')
+                    ->prefill()
+                    ->schema([Select::make('role')->label('Role')->options(self::roleOptions())]),
+                static::detachAction($resource, $parent),
+            ])
+            ->toolbarActions([
+                static::detachBulkAction($resource, $parent),
+            ]);
+    }
+
+    /** The read-only variant for the View page: no actions declared. */
+    public static function readOnlyTable(Project $parent): Table
+    {
+        return static::getTable($parent);
+    }
+}
