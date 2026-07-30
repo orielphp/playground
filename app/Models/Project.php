@@ -122,6 +122,18 @@ class Project extends Model
     }
 
     /**
+     * The second create-option select's target (ADR-0046 Part 0b). Two selects on
+     * one form that can BOTH create a person is what makes the correlation token
+     * observable: with one, any routing rule looks correct.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewer_id');
+    }
+
+    /**
      * The ADR-0037 relation-manager demo. TasksRelationManager scopes its whole
      * table and every mutation through this relation, which is what makes a
      * task from another project unreachable.
