@@ -1,0 +1,299 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Label;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * ADR-0047 at the browser layer: attach, detach and bulk detach over a real
+ * pivot table, plus the pivot column and the pivot edit.
+ *
+ * SCOPING. The project's Edit page now carries THREE tables (tasks,
+ * collaborators, labels), each in its own Section and its own ADR-0039 region,
+ * so every selector here is scoped to a card by its heading. An unscoped
+ * `[data-slot="table-body"]` would match whichever table rendered first, which
+ * is exactly the collision ADR-0037 T1 exists to prevent in the URL and which
+ * the DOM has no equivalent guard for.
+ */
+const COLLABORATORS = '[data-slot="card"]:has-text("Collaborators")';
+const LABELS_CARD = '[data-slot="card"]:has-text("Labels")';
+
+/**
+ * Records the body of every write the client makes, over BOTH transports.
+ * Precognition rides fetch and Inertia rides XHR, so a probe on one alone
+ * silently misses half the requests. Lifted from the ADR-0046 browser suite,
+ * idempotent for the ADR-0039 reason.
+ */
+const RECORD_ATTACH_BODIES_JS = <<<'JS'
+    window.__orielBodies = [];
+
+    if (!window.__orielSendProbe) {
+        window.__orielSendProbe = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function (body) {
+            if (typeof body === 'string') {
+                window.__orielBodies.push(body);
+            } else if (body instanceof FormData) {
+                window.__orielBodies.push(JSON.stringify(Object.fromEntries(body.entries())));
+            }
+            return window.__orielSendProbe.call(this, body);
+        };
+    }
+
+    if (!window.__orielFetchProbe) {
+        window.__orielFetchProbe = window.fetch;
+        window.fetch = function (input, init) {
+            var body = init && init.body;
+            if (typeof body === 'string') {
+                window.__orielBodies.push(body);
+            } else if (body instanceof FormData) {
+                window.__orielBodies.push(JSON.stringify(Object.fromEntries(body.entries())));
+            }
+            return window.__orielFetchProbe.call(window, input, init);
+        };
+    }
+JS;
+
+/**
+ * The fixture, built explicitly rather than through the seeder, following the
+ * idiom of every other browser test here: three collaborators with distinct
+ * pivot roles, one user left UNATTACHED as the picker's positive control, and a
+ * label attached to a TASK rather than to the project so the morph-type
+ * exclusion has something to not exclude.
+ */
+function collaboratorProject(): Project
+{
+    $project = Project::factory()->create(['name' => 'Wire protocol v2']);
+
+    $ada = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+    $grace = User::factory()->create(['name' => 'Grace Hopper', 'email' => 'grace@example.com']);
+    $alan = User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+    // Attachable, and never attached: the control the exclusion is measured
+    // against.
+    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
+
+    $project->collaborators()->attach([
+        $ada->id => ['role' => 'editor'],
+        $grace->id => ['role' => 'viewer'],
+        $alan->id => ['role' => 'owner'],
+    ]);
+
+    $task = Task::factory()->create(['project_id' => $project->id, 'title' => 'Draft the protocol', 'done' => false]);
+
+    $backend = Label::create(['name' => 'Backend']);
+    $research = Label::create(['name' => 'Research']);
+
+    $project->labels()->attach($backend->id, ['note' => 'Core wire protocol work']);
+
+    DB::table('labelables')->insert([
+        'label_id' => $research->id,
+        'labelable_id' => $task->id,
+        'labelable_type' => Task::class,
+    ]);
+
+    return $project;
+}
+
+// THE RULE 9 PIN. Attaching is something the CLIENT does, and a server that
+// ignored the pivot field entirely would paint the same table for a role the
+// author never picked, so the assertion is on the REQUEST.
+
+it('posts the picked record id AND the pivot role in the attach body', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page->script(RECORD_ATTACH_BODIES_JS);
+
+    $page->click(COLLABORATORS.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The picker is the shipped async select: type, wait for the options
+        // route, pick the one option that is not already attached.
+        ->click('[data-oriel-select="recordId"] input')
+        ->fill('[data-oriel-select="recordId"] input', 'Olive')
+        ->waitForText('Olive Owner', 8)
+        // The listbox is portalled out of the dialog, so the option is reached
+        // through it rather than through the dialog's subtree.
+        ->click('[data-oriel-select-listbox] >> text="Olive Owner"');
+
+    // The role select is the author's pivot field, beside the record select. It
+    // is a plain listbox (static options), so its trigger opens it.
+    $page->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
+        ->click('[data-slot="select-content"] >> text="Viewer"')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    $bodies = $page->script('window.__orielBodies')[0];
+    $attach = collect($bodies)->first(fn (string $body): bool => str_contains($body, 'recordId'));
+
+    expect($attach)->not->toBeNull()
+        ->and($attach)->toContain('recordId')
+        // The pivot field rides the SAME body as the record id, flat and named
+        // for its column, which is what the write's Arr::only() filters on.
+        ->and($attach)->toContain('role')
+        ->and($attach)->toContain('viewer');
+
+    $olive = User::where('email', 'owner@example.com')->firstOrFail();
+
+    expect($project->fresh()->collaborators()->whereKey($olive->id)->first()?->pivot->role)->toBe('viewer');
+});
+
+it('shows the attached collaborator with the pivot role in its own column', function () {
+    $project = collaboratorProject();
+
+    $page = visit("/oriel-projects/{$project->id}/edit");
+
+    // Seeded: Ada is an editor. The value comes off the hydrated pivot, which
+    // is the whole D3 mechanism, and it renders as a badge like any column.
+    $page->assertSee('Ada Lovelace')
+        ->assertVisible(COLLABORATORS.' >> text="editor"');
+});
+
+it('excludes an already-attached collaborator from the picker, and offers one that is not', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->click(COLLABORATORS.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->click('[data-oriel-select="recordId"] input')
+        // A term that matches BOTH the control and the excluded record, so the
+        // two assertions below are about the exclusion rather than about the
+        // search: "Olive Owner" and "Ada Lovelace" both contain "o"/"O".
+        ->fill('[data-oriel-select="recordId"] input', 'o')
+        // 1000ms of searchDebounce before the request even leaves, so the window
+        // has to be wider than the default.
+        ->waitForText('Olive Owner', 8);
+
+    // The positive control sits beside the suppression, per the doctrine: Olive
+    // IS offered (so the picker is working) and Ada is NOT (so the exclusion is
+    // what is hiding her, rather than a picker that returned nothing).
+    $page->assertVisible('[data-oriel-select-listbox] >> text="Olive Owner"')
+        ->assertMissing('[data-oriel-select-listbox] >> text="Ada Lovelace"');
+});
+
+it('has no accessibility violations with the attach modal open', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    // The OPEN, SETTLED modal is its own axe target: a default-only page scan
+    // never sees the picker, and withoutMotion is what keeps the scan off a
+    // transition (the ADR-0009 amendment).
+    $page->click(COLLABORATORS.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertNoAccessibilityIssues();
+
+    // ...and again in dark mode, where the badge column and the combobox are
+    // both on non-default tokens.
+    $dark = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode());
+
+    $dark->click(COLLABORATORS.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertNoAccessibilityIssues();
+});
+
+it('detaches one collaborator through the confirm, leaving the user and the others', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->assertSee('Ada Lovelace')
+        ->click(COLLABORATORS.' >> [data-slot="table-body"] tr:first-child >> text="Detach"')
+        ->assertVisible('[data-slot="alert-dialog-content"]')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertDontSee('[data-slot="table-body"] >> text="Ada Lovelace"');
+
+    expect($project->fresh()->collaborators()->count())->toBe(2)
+        // Detach removes the pivot row, never the record.
+        ->and(User::where('name', 'Ada Lovelace')->exists())->toBeTrue();
+});
+
+it('bulk detaches the selected collaborators', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->click(COLLABORATORS.' >> [data-slot="table-select-page"]')
+        ->click(COLLABORATORS.' >> [data-slot="table-bulk-actions"]')
+        ->click('text="Detach selected"')
+        ->assertVisible('[data-slot="alert-dialog-content"]')
+        ->click('[data-slot="alert-dialog-action"]');
+
+    expect($project->fresh()->collaborators()->count())->toBe(0)
+        ->and(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
+});
+
+it('edits the pivot role through the row action, writing the pivot and not the user', function () {
+    $project = collaboratorProject();
+    $ada = User::where('name', 'Ada Lovelace')->firstOrFail();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->click(COLLABORATORS.' >> [data-slot="table-body"] tr:first-child >> text="Edit role"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The prefill merged the pivot's attributes flat beside the record's,
+        // so the select already holds the current role.
+        ->assertSee('Editor')
+        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
+        // Scoped: the project form above carries a field labelled "Owner" too.
+        ->click('[data-slot="select-content"] >> text="Owner"')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    expect($project->fresh()->collaborators()->whereKey($ada->id)->first()?->pivot->role)->toBe('owner')
+        ->and($ada->fresh()->name)->toBe('Ada Lovelace');
+});
+
+// The MorphToMany half (D7), on the same page.
+
+it('attaches a label over a morph pivot and shows its note', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page->script(RECORD_ATTACH_BODIES_JS);
+
+    $page->click(LABELS_CARD.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->click('[data-oriel-select="recordId"] input')
+        ->fill('[data-oriel-select="recordId"] input', 'Research')
+        ->waitForText('Research', 8)
+        ->click('[data-oriel-select-listbox] >> text="Research"')
+        ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Follow up next week')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertSee('Follow up next week');
+
+    // Research was attached to a TASK in the seeder, so its presence in this
+    // picker is the morph-type property: the exclusion only sees rows whose
+    // morph type is this parent's.
+    $research = Label::where('name', 'Research')->firstOrFail();
+
+    expect($project->fresh()->labels()->whereKey($research->id)->first()?->pivot->note)
+        ->toBe('Follow up next week');
+});
+
+it('renders three relation tables on one page without their state colliding', function () {
+    $project = collaboratorProject();
+
+    $page = visit("/oriel-projects/{$project->id}/edit");
+
+    // ADR-0037 T1 at three tables rather than two, which is what this demo adds
+    // to the shipped pin: each carries its own identity, so no two share a key.
+    $page->assertSee('Tasks')
+        ->assertSee('Collaborators')
+        ->assertSee('Labels')
+        ->assertNoJavascriptErrors()
+        ->assertNoAccessibilityIssues();
+});
+
+it('renders the collaborators table in dark mode', function () {
+    $project = collaboratorProject();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+        ->assertSee('Ada Lovelace')
+        ->assertNoAccessibilityIssues();
+});

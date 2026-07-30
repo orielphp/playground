@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 class Project extends Model
 {
@@ -129,5 +131,31 @@ class Project extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    /**
+     * The ADR-0047 BelongsToMany demo: a project's collaborators, each carrying
+     * a `role` on the pivot row. CollaboratorsRelationManager reads and writes
+     * that pivot through the `pivot.role` dot path and the flat `role` form
+     * field the RelationManager base splits back out.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function collaborators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)->withPivot('role');
+    }
+
+    /**
+     * The ADR-0047 MorphToMany demo: a project's labels, each carrying a `note`
+     * on the pivot row. The same `labelables` table also carries Task rows, so
+     * the picker's morph-type exclusion (ProjectLabelsRelationManager) has
+     * something real to not exclude.
+     *
+     * @return MorphToMany<Label, $this>
+     */
+    public function labels(): MorphToMany
+    {
+        return $this->morphToMany(Label::class, 'labelable')->withPivot('note');
     }
 }

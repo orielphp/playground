@@ -4,6 +4,8 @@ namespace App\Resources\Pages;
 
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use App\Resources\RelationManagers\CollaboratorsRelationManager;
+use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Component;
@@ -37,6 +39,19 @@ class EditProject extends EditRecord
                     // ordinary node and sits wherever it reads best.
                     Region::make(TasksRelationManager::getQueryStringIdentifier()),
                 ]),
+            // ADR-0047 demo 1: a BelongsToMany with a pivot `role` column.
+            Section::make('Collaborators')
+                ->description('Who has access, and in what capacity')
+                ->schema([
+                    Region::make(CollaboratorsRelationManager::getQueryStringIdentifier()),
+                ]),
+            // ADR-0047 demo 2: a MorphToMany with a pivot `note` column, shared
+            // with Task through the same `labelables` table.
+            Section::make('Labels')
+                ->description('Labels attached to this project')
+                ->schema([
+                    Region::make(ProjectLabelsRelationManager::getQueryStringIdentifier()),
+                ]),
         ];
     }
 
@@ -57,6 +72,12 @@ class EditProject extends EditRecord
         return [
             TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
                 TasksRelationManager::editableTable($this->project()),
+            ],
+            CollaboratorsRelationManager::getQueryStringIdentifier() => fn (): array => [
+                CollaboratorsRelationManager::editableTable($this->project()),
+            ],
+            ProjectLabelsRelationManager::getQueryStringIdentifier() => fn (): array => [
+                ProjectLabelsRelationManager::editableTable($this->project()),
             ],
         ];
     }

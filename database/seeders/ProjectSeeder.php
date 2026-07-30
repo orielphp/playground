@@ -2,11 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Faker\Generator;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class ProjectSeeder extends Seeder
 {
@@ -53,7 +55,47 @@ class ProjectSeeder extends Seeder
         // The ADR-0037 relation-manager demo lives on this project: enough
         // tasks to page at the table's default size, so the nested pagination
         // the browser suite drives is real rather than a single page.
-        Task::factory()->count(14)->create(['project_id' => $flagship->id]);
+        $flagshipTasks = Task::factory()->count(14)->create(['project_id' => $flagship->id]);
+
+        // The ADR-0047 BelongsToMany demo: three named, stable users attached
+        // as collaborators with distinct roles. Ada, Grace, and Alan are the
+        // ADR-0030 fixed accounts UserSeeder always creates first, so their
+        // ids and names are deterministic across runs. Olive Owner (also
+        // fixed) and every generated user are left unattached, so the
+        // picker's exclusion has a real positive control: Olive is the named,
+        // searchable, stable one to assert on.
+        $collaborators = User::query()
+            ->whereIn('email', ['ada@example.com', 'grace@example.com', 'alan@example.com'])
+            ->get()
+            ->keyBy('email');
+
+        $flagship->collaborators()->attach([
+            $collaborators['ada@example.com']->id => ['role' => 'editor'],
+            $collaborators['grace@example.com']->id => ['role' => 'viewer'],
+            $collaborators['alan@example.com']->id => ['role' => 'owner'],
+        ]);
+
+        // The ADR-0047 MorphToMany demo: five labels, two attached to the
+        // flagship project with a note, and the rest left free for the
+        // picker to offer. 'Research' is attached to a Task instead of any
+        // Project (a DIFFERENT parent AND a different morph type), which is
+        // the picker's morph-type exclusion demo: it must still be offered
+        // to the project even though it is already "taken" on the labelables
+        // table.
+        $labels = collect(['Backend', 'Frontend', 'Design', 'Urgent', 'Research'])
+            ->mapWithKeys(fn (string $name): array => [$name => Label::create(['name' => $name])]);
+
+        $flagship->labels()->attach([
+            $labels['Backend']->id => ['note' => 'Core wire protocol work'],
+            $labels['Urgent']->id => ['note' => 'Blocks the next release'],
+        ]);
+
+        DB::table('labelables')->insert([
+            'label_id' => $labels['Research']->id,
+            'labelable_id' => $flagshipTasks->first()->id,
+            'labelable_type' => Task::class,
+            'note' => 'Needs a spike first',
+        ]);
 
         // A second project with its own tasks, so the parent-scoping boundary
         // has something real to exclude rather than an empty other side.

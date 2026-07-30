@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Resources\RelationManagers;
+
+use App\Http\Requests\AttachLabelRequest;
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Table;
+
+/**
+ * The ADR-0047 MorphToMany demo: a project's labels, attached and detached
+ * without leaving the project's Edit page, each carrying a freeform `note` on
+ * the pivot row.
+ *
+ * Named ProjectLabelsRelationManager rather than LabelsRelationManager (the class
+ * name core's own RelationManagerTest uses for its fixture) so the two never
+ * read as the same thing.
+ *
+ * No create route is demoed here, so $storeRequest and $updateRequest both
+ * name AttachLabelRequest: RelationManager::routes() requires both regardless,
+ * and it already validates the one pivot field either route would touch.
+ */
+class ProjectLabelsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'labels';
+
+    protected static ?string $storeRequest = AttachLabelRequest::class;
+
+    protected static ?string $updateRequest = AttachLabelRequest::class;
+
+    protected static ?string $attachRequest = AttachLabelRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $recordLabel = 'tag';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns(self::columns());
+    }
+
+    /** @return list<mixed> */
+    private static function columns(): array
+    {
+        return [
+            TextColumn::make('name'),
+            TextColumn::make('pivot.note')->label('Note'),
+        ];
+    }
+
+    public static function editableTable(Project $parent): Table
+    {
+        $resource = ProjectResource::class;
+
+        return static::getTable($parent)
+            ->headerActions([
+                static::attachAction($resource, $parent, [
+                    TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
+                ]),
+            ])
+            ->recordActions([
+                Action::make('Edit note')
+                    ->action(static::getUrl($resource, 'update', $parent))
+                    ->method('put')
+                    ->modalHeading('Edit note')
+                    ->modalSubmitActionLabel('Save changes')
+                    ->prefill()
+                    ->schema([TextInput::make('note')->label('Note')->placeholder('Why this label applies')]),
+                static::detachAction($resource, $parent),
+            ])
+            ->toolbarActions([
+                static::detachBulkAction($resource, $parent),
+            ]);
+    }
+
+    /** The read-only variant for the View page: no actions declared. */
+    public static function readOnlyTable(Project $parent): Table
+    {
+        return static::getTable($parent);
+    }
+}

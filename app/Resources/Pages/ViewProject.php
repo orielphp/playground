@@ -4,6 +4,8 @@ namespace App\Resources\Pages;
 
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use App\Resources\RelationManagers\CollaboratorsRelationManager;
+use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Component;
@@ -31,6 +33,16 @@ class ViewProject extends ViewRecord
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([
                     TasksRelationManager::readOnlyTable($this->project()),
+                ]),
+            Section::make('Collaborators')
+                ->description('Read-only here; manage them alongside the form')
+                ->schema([
+                    CollaboratorsRelationManager::readOnlyTable($this->project()),
+                ]),
+            Section::make('Labels')
+                ->description('Read-only here; manage them alongside the form')
+                ->schema([
+                    ProjectLabelsRelationManager::readOnlyTable($this->project()),
                 ]),
         ];
     }

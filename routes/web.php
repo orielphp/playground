@@ -23,6 +23,8 @@ use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
 use App\Pages\OrielWizardPage;
 use App\Resources\ProjectResource;
+use App\Resources\RelationManagers\CollaboratorsRelationManager;
+use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\UserResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
@@ -58,6 +60,13 @@ ProjectResource::routes('oriel-projects');
 // under the project's own prefix. Route names stay keyed on the resource slug
 // (projects.tasks.*) however the paths are prefixed.
 TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
+
+// ADR-0047: the two pivot demos, a BelongsToMany and a MorphToMany, each
+// registering the attach family (attach/detach/bulk-detach/attachable) rather
+// than the associate family TasksRelationManager gets, because both manage a
+// pivot relationship.
+CollaboratorsRelationManager::routes(ProjectResource::class, 'oriel-projects');
+ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 
 // ADR-0033: the app-owned inline-cell edit endpoint. Every editable column on
 // the projects table posts here; the body says which column, and the handler

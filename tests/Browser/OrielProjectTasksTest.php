@@ -8,6 +8,9 @@ use App\Models\Task;
 // ADR-0009 layer 4 for ADR-0037: the relation manager on the project's edit
 // page, and read-only on its view page.
 
+/** The Tasks section, since ADR-0047 added two more tables to the same page. */
+const TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
+
 /** A project with enough tasks to page at the relation table's perPage of 5. */
 function seedProjectWithTasks(int $count = 8): Project
 {
@@ -136,9 +139,11 @@ it('deletes a task through its confirmation', function () {
 it('bulk deletes the selected tasks', function () {
     $project = seedProjectWithTasks(3);
 
+    // Scoped to the Tasks card: ADR-0047 put two more selectable tables on this
+    // page, so a bare selection selector now matches three checkboxes.
     withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->click('[data-slot="table-select-page"]')
-        ->click('[data-slot="table-bulk-actions"]')
+        ->click(TASKS_CARD.' >> [data-slot="table-select-page"]')
+        ->click(TASKS_CARD.' >> [data-slot="table-bulk-actions"]')
         ->click('Delete selected')
         ->assertVisible('[role="alertdialog"]')
         ->click('[data-slot="alert-dialog-action"]')
