@@ -5,6 +5,8 @@ use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
+use App\Http\Controllers\OrielProjectOwnerController;
+use App\Http\Controllers\OrielTeamController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\OrielWizardController;
 use App\Http\Controllers\ProjectArchiveController;
@@ -42,6 +44,12 @@ Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
 Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deactivate'])->name('oriel-users.deactivate');
 
+// ADR-0046: the create-option endpoint. Three selects point their
+// createOptionUrl() here (the user-edit modal's Team, the wizard's first step,
+// and the create-team demo), and the handler is the same ordinary validate,
+// create, flash, back() whichever one reached it.
+Route::post('oriel-teams', [OrielTeamController::class, 'store'])->name('oriel-teams.store');
+
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
 ProjectResource::routes('oriel-projects');
@@ -71,6 +79,10 @@ Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)-
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().
 Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
+
+// ADR-0046 on a page-level form: the project form's searchable Owner select
+// creates a person without leaving the form it is being filled in.
+Route::post('oriel-projects-owners', [OrielProjectOwnerController::class, 'store'])->name('oriel-projects.owners.store');
 // ADR-0042: the app owns the upload endpoint, exactly as it owns the cell-edit
 // and options endpoints above. The throttle is the application's call too
 // (ADR-0035 Part B: Oriel ships no limiter and defines what happens when one

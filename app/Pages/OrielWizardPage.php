@@ -2,12 +2,14 @@
 
 namespace App\Pages;
 
+use App\Models\Team;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -48,6 +50,22 @@ class OrielWizardPage extends Page
                                                 ->label('Contact email')
                                                 ->placeholder('ada@example.com')
                                                 ->required(),
+                                            // ADR-0046 inside a wizard step. The
+                                            // created id lands in the one form
+                                            // every step shares, so this step's
+                                            // gate validates it through the same
+                                            // scoped Precognition round trip as
+                                            // its siblings: the channel adds no
+                                            // step-aware machinery because the
+                                            // step needed none.
+                                            Select::make('team_id')
+                                                ->label('Team')
+                                                ->options(fn (): array => Team::query()->orderBy('name')->pluck('name', 'id')->all())
+                                                ->createOptionForm([
+                                                    TextInput::make('name')->label('Team name')->required(),
+                                                ])
+                                                ->createOptionUrl(route('oriel-teams.store', absolute: false))
+                                                ->createOptionModalHeading('New team'),
                                         ]),
                                     // The compound field is here on purpose: its
                                     // child rule is `invites.*`, which a step's
