@@ -123,14 +123,23 @@ it('completes the confirm flow with the keyboard only', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('opens the standalone page-level action group and lists its items', function () {
+// ADR-0050 D3: "Danger zone" is a submenu entry, so "Reset demo data" is behind
+// it and no separator is drawn. Both inverted assertions passed on the old
+// section reading, which is what makes them worth keeping rather than deleting.
+it('opens the standalone page-level action group, with its danger items behind a submenu (ADR-0050 D3)', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->click('More actions')
         ->assertSee('Send test notification')
         ->assertSee('Danger zone')
-        ->assertSee('Reset demo data')
-        ->assertVisible('[data-slot="dropdown-menu-separator"]')
+        // Scoped to the menu: the page also carries a standalone "Reset demo data"
+        // button (the ADR-0017 visible() demo), so a page-wide assertion here
+        // would be reading the wrong element entirely.
+        ->assertDontSeeIn('[data-slot="dropdown-menu-content"]', 'Reset demo data')
+        ->assertNotPresent('[data-slot="dropdown-menu-separator"]')
+        ->assertNoAccessibilityIssues()
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
+        ->assertSeeIn('[data-slot="dropdown-menu-sub-content"]', 'Reset demo data')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

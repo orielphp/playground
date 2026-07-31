@@ -600,28 +600,42 @@ it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and gr
         ])
         ->and($toolbar[3]['props'])->not->toHaveKey('confirm')
         ->and($toolbar[3]['props']['modal']['description'])->toContain(':count')
+        // ADR-0050 D1: the prefill marker rides the existing modal chrome bag as
+        // the custom url, and nothing else on the node changed. What makes it
+        // selection-aware is that the node is a bulk-action.
+        ->and($toolbar[3]['props']['modal']['prefill'])->toBe('/oriel-users/bulk-change-role/prefill')
         ->and($toolbar[3]['children'])->toHaveCount(1)
         ->and($toolbar[3]['children'][0]['type'])->toBe('select')
         ->and($toolbar[3]['children'][0]['props']['name'])->toBe('role')
-        // The grouped bulk menu (ADR-0015): an action-group of bulk actions that
-        // renders as one labelled section, holding a plain entry and a confirming
-        // entry directly (the bulk menu renders one level of sections).
+        // The grouped bulk menu, reshaped by ADR-0050 D3 to carry both nesting
+        // readings: a plain entry, a FLATTENED group (dropdown false, no label,
+        // spliced into this menu), and a second-level SUBMENU.
         ->and($toolbar[4]['type'])->toBe('action-group')
         ->and($toolbar[4]['props']['label'])->toBe('More bulk actions')
-        ->and($toolbar[4]['children'])->toHaveCount(2)
+        ->and($toolbar[4]['children'])->toHaveCount(3)
         ->and($toolbar[4]['children'][0]['type'])->toBe('bulk-action')
         ->and($toolbar[4]['children'][0]['props'])->toMatchArray([
             'label' => 'Deactivate now',
             'action' => '/oriel-users/bulk-deactivate',
         ])
         ->and($toolbar[4]['children'][0]['props'])->not->toHaveKey('confirm')
-        ->and($toolbar[4]['children'][1]['type'])->toBe('bulk-action')
-        ->and($toolbar[4]['children'][1]['props'])->toMatchArray([
+        // The flattened block carries the explicit false and NO label, which is
+        // the pair that distinguishes it from the ADR-0015 labelled section it
+        // replaces. Asserting the whole props array, not just the flag, is what
+        // catches a label creeping back in.
+        ->and($toolbar[4]['children'][1]['type'])->toBe('action-group')
+        ->and($toolbar[4]['children'][1]['props'])->toBe(['dropdown' => false])
+        ->and($toolbar[4]['children'][1]['children'][0]['props']['label'])->toBe('Export selected')
+        // The submenu carries its label and, being nested, no openMenu bag.
+        ->and($toolbar[4]['children'][2]['type'])->toBe('action-group')
+        ->and($toolbar[4]['children'][2]['props'])->toBe(['label' => 'Danger zone'])
+        ->and($toolbar[4]['children'][2]['children'][0]['type'])->toBe('bulk-action')
+        ->and($toolbar[4]['children'][2]['children'][0]['props'])->toMatchArray([
             'label' => 'Deactivate permanently',
             'action' => '/oriel-users/bulk-deactivate',
             'color' => 'danger',
         ])
-        ->and($toolbar[4]['children'][1]['props']['confirm'])->toBeTrue();
+        ->and($toolbar[4]['children'][2]['children'][0]['props']['confirm'])->toBeTrue();
 });
 
 it('pulls the selection chrome into the table translations when a bulk action exists (ADR-0019 D6)', function () {
@@ -828,6 +842,109 @@ it('emits the column manager chrome, including the reorder announcements, in the
 
 // ADR-0026 bulk form modal: the "Change role" bulk action posts the role field
 // merged with the selection envelope (records/mode/deselected) in one body.
+
+// ADR-0050 D1/D2: the prefill GET for that same form. The envelope rides the
+// QUERY STRING here, not a body, which is the whole of D1, and D2's contract is
+// that a shared value is returned and a disagreement is an OMITTED key.
+//
+// The owner is excluded from every expectation below because the table declares
+// checkIfRecordIsSelectableUsing() against owner@example.com, so it is not
+// selectable and selectedKeys() must never resolve it. The factory-made users
+// here are ordinary members and admins.
+
+it('prefills a shared role from an explicit selection (ADR-0050 D1/D2)', function () {
+    $users = User::factory()->count(3)->create(['role' => 'admin']);
+    $ids = $users->take(2)->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', [
+        'mode' => 'explicit',
+        'records' => $ids,
+    ]))
+        ->assertOk()
+        ->assertExactJson(['role' => 'admin']);
+});
+
+// The half that distinguishes this feature: a selection of any size described by
+// its exceptions. The deselected user is the one that would break the shared
+// value, so this asserts the except-list was actually SUBTRACTED rather than
+// merely accepted -- with it ignored, the roles would disagree and the response
+// would be empty.
+it('prefills a shared role in except-mode, with the except-list subtracted (ADR-0050 D1)', function () {
+    User::factory()->count(2)->create(['role' => 'admin']);
+    $odd = User::factory()->create(['role' => 'member']);
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', [
+        'mode' => 'all',
+        'deselected' => [(string) $odd->id],
+    ]))
+        ->assertOk()
+        ->assertExactJson(['role' => 'admin']);
+});
+
+// The positive control for the suppression: the same shape WITHOUT the exception
+// disagrees, so the empty body below means "no shared value" rather than "the
+// endpoint is broken".
+it('omits the key when the selected records disagree, in either mode (ADR-0050 D2)', function () {
+    User::factory()->count(2)->create(['role' => 'admin']);
+    User::factory()->create(['role' => 'member']);
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', ['mode' => 'all']))
+        ->assertOk()
+        ->assertExactJson([]);
+
+    $mixed = User::query()->whereIn('role', ['admin', 'member'])
+        ->where('email', '!=', 'owner@example.com')
+        ->orderBy('role')
+        ->pluck('id')
+        ->map(fn ($id): string => (string) $id)
+        ->all();
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', [
+        'mode' => 'explicit',
+        'records' => $mixed,
+    ]))
+        ->assertOk()
+        ->assertExactJson([]);
+});
+
+// selectedKeys() re-resolves rather than trusting: a key the reader could not
+// have selected contributes nothing, so it cannot drag a shared value off.
+it('ignores a claimed key that does not exist, so it cannot break the shared value (ADR-0050 D1)', function () {
+    $users = User::factory()->count(2)->create(['role' => 'admin']);
+    $ids = $users->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', [
+        'mode' => 'explicit',
+        'records' => [...$ids, '99999'],
+    ]))
+        ->assertOk()
+        ->assertExactJson(['role' => 'admin']);
+});
+
+// The table state rides along, so the filter narrows the resolved selection: with
+// the filter applied the members drop out and the admins agree, and without it
+// they disagree. The pair is the assertion, since either alone could pass on an
+// endpoint that ignored one of the two inputs.
+it('resolves the selection against the ride-along filter (ADR-0050 D1)', function () {
+    User::factory()->count(2)->create(['role' => 'admin']);
+    User::factory()->create(['role' => 'member']);
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', [
+        'mode' => 'all',
+        'filter' => ['role' => 'admin'],
+    ]))
+        ->assertOk()
+        ->assertExactJson(['role' => 'admin']);
+
+    test()->getJson(route('oriel-users.bulk-change-role-prefill', ['mode' => 'all']))
+        ->assertOk()
+        ->assertExactJson([]);
+});
+
+// Rule 6: this is an ordinary GET visit with no CSRF token to carry, so unlike
+// the ADR-0033 cell edit it is inside no middleware exemption. The bulk POST it
+// pairs with is a normal Inertia form submit that carries the token the page
+// already has. Neither needs live verification beyond the rule 3 visual pass.
 
 it('changes the role of an explicit selection and toasts the count (ADR-0026 D2)', function () {
     $users = User::factory()->count(3)->create(['role' => 'member']);

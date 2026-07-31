@@ -250,6 +250,31 @@ class OrielUserController extends Controller
     }
 
     /**
+     * The ADR-0050 D1/D2 prefill read for the bulk "Change role" form.
+     *
+     * The client sends the ADR-0022 D5 envelope in the QUERY STRING (mode plus
+     * either records[] or deselected[]) alongside the table's own search and
+     * filter parameters, so `selectedKeys()` resolves exactly the rows the reader
+     * selected while looking at exactly the rows they were looking at. It is one
+     * call for both modes, and it re-resolves rather than trusting the list.
+     *
+     * D2's contract is the two-line answer below. Oriel merges nothing: when the
+     * selected users share a role that value is worth showing, so the key is
+     * returned; when they disagree there is no honest value to show, so the key
+     * is OMITTED and the Select opens on its own (empty) default. Returning a
+     * guess for the majority would put a value in front of the reader that is
+     * wrong for the rest of their selection, with nothing saying so.
+     */
+    public function changeRoleBulkPrefill(Request $request): JsonResponse
+    {
+        $roles = User::whereKey(UserResource::getTable()->selectedKeys($request))
+            ->distinct()
+            ->pluck('role');
+
+        return response()->json($roles->count() === 1 ? ['role' => $roles->first()] : []);
+    }
+
+    /**
      * The count of users matching the table's current search and filters, minus
      * the exclude list (ADR-0022). Resolved fresh from the resource's shared table accessor,
      * so a non-whitelisted filter parameter on the ride-along is ignored and the

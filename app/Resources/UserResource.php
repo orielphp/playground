@@ -256,32 +256,60 @@ class UserResource extends Resource
                     ->modalHeading('Change role')
                     ->modalDescription('Set the role of the :count selected users.')
                     ->modalSubmitActionLabel('Change role')
+                    // ADR-0050 D1/D2: prefill the form FROM THE SELECTION. The
+                    // client appends the selection envelope to this GET, in
+                    // whichever mode the reader is in, and the endpoint resolves
+                    // it with selectedKeys(). Select two admins and the modal
+                    // opens on "Admin"; select an admin and a member and it opens
+                    // blank, because there is no shared value to show and Oriel
+                    // does not invent one. That contrast IS the demo.
+                    ->prefill(route('oriel-users.bulk-change-role-prefill', absolute: false))
                     ->schema([
-                        // No default, so the form opens with no role preselected: a
-                        // deliberate choice is required, and a blank submit fails
-                        // validation and keeps the modal open (ADR-0018/0026).
+                        // No default, so a selection with no shared role opens with
+                        // nothing preselected: a deliberate choice is required, and
+                        // a blank submit fails validation and keeps the modal open
+                        // (ADR-0018/0026).
                         Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
                     ]),
-                // ADR-0015 grouped bulk actions demo: a toolbar ActionGroup of
-                // bulk actions renders as a labelled section inside the single
-                // "Bulk actions" menu (the toolbar funnels every bulk action,
-                // flat or grouped, into that one menu). The renderer's bulk menu
-                // supports one level of sections, so this group holds flat bulk
-                // actions directly, a plain one and a confirming one, rather than
-                // a further nested sub-group. Both reuse the bulk-deactivate demo
-                // endpoint, so they ride the same selection envelope and
-                // count-honest toast as the flat bulk action above.
+                // ADR-0015 grouped bulk actions, reshaped by ADR-0050 D3 to show
+                // both nesting readings side by side inside the single "Bulk
+                // actions" menu (the toolbar funnels every bulk action, flat or
+                // grouped, into that one menu).
+                //
+                // "More bulk actions" is a SUBMENU, which is what a bare nested
+                // group now is. Inside it, "Danger zone" is a second submenu
+                // level, since D3a left depth unbounded, and the group beside it
+                // carries dropdown(false), so its one action is spliced into "More
+                // bulk actions" as an unlabelled fenced block instead of getting
+                // an entry of its own. Both readings therefore sit one click
+                // apart. Every entry reuses the bulk-deactivate demo endpoint, so
+                // they all ride the same selection envelope and count-honest toast
+                // as the flat bulk action above.
+                //
+                // The flattened group is nested rather than sitting in
+                // toolbarActions() beside the others, because dropdown(false)
+                // needs a parent group to flatten INTO. At the toolbar level it
+                // would be redundant: the toolbar funnels every bulk action into
+                // one menu anyway, so "flattened into the toolbar's menu" is what
+                // an ungrouped toolbar action already is, and core refuses the
+                // call rather than accepting a no-op.
                 ActionGroup::make([
                     BulkAction::make('Deactivate now')
                         ->action(route('oriel-users.bulk-deactivate', absolute: false)),
-                    BulkAction::make('Deactivate permanently')
-                        ->action(route('oriel-users.bulk-deactivate', absolute: false))
-                        ->color('danger')
-                        ->requiresConfirmation()
-                        ->modalHeading('Deactivate the selected users permanently?')
-                        ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
-                        ->modalSubmitActionLabel('Deactivate')
-                        ->modalCancelActionLabel('Keep active'),
+                    ActionGroup::make([
+                        BulkAction::make('Export selected')
+                            ->action(route('oriel-users.bulk-deactivate', absolute: false)),
+                    ])->dropdown(false),
+                    ActionGroup::make([
+                        BulkAction::make('Deactivate permanently')
+                            ->action(route('oriel-users.bulk-deactivate', absolute: false))
+                            ->color('danger')
+                            ->requiresConfirmation()
+                            ->modalHeading('Deactivate the selected users permanently?')
+                            ->modalDescription('This will deactivate the :count selected users. This is a demo, so no change is saved.')
+                            ->modalSubmitActionLabel('Deactivate')
+                            ->modalCancelActionLabel('Keep active'),
+                    ])->label('Danger zone'),
                 ])->label('More bulk actions'),
             ])
             ->defaultSort('created_at', 'desc')

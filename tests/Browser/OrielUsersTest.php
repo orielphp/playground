@@ -426,15 +426,24 @@ it('anchors the row link on the Name cell, not the pinned avatar, and passes axe
         ->assertNoJavaScriptErrors();
 });
 
-it('opens the row action group showing the reminder action and the danger section', function () {
+// ADR-0050 D3: "Danger zone" is a SUBMENU entry now, not a section heading, so
+// "Deactivate" is behind it rather than beside it and there is no separator. The
+// two inverted assertions are what prove the section reading is gone: both
+// passed on it.
+it('opens the row action group, revealing the danger submenu only when entered (ADR-0050 D3)', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->assertSee('Send reminder')
         ->assertSee('Danger zone')
+        ->assertDontSee('Deactivate')
+        ->assertNotPresent('[data-slot="dropdown-menu-separator"]')
+        ->assertNoAccessibilityIssues()
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->assertSee('Deactivate')
-        ->assertVisible('[data-slot="dropdown-menu-separator"]')
+        // axe on the open submenu here too, since a row-action menu is aligned
+        // and sized differently from the toolbar's.
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -455,6 +464,8 @@ it('cancels the grouped deactivate confirmation without making a request', funct
 
     visit('/oriel-users')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-cancel"]')
@@ -467,6 +478,8 @@ it('deactivates from the group after confirming and shows a warning toast', func
 
     visit('/oriel-users')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-action"]')
@@ -615,6 +628,8 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertDontSee('Zoe Admin')
         // Fire the confirmed "Deactivate" action and confirm the dialog.
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-action"]')
@@ -767,17 +782,34 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
-it('fires the confirming entry inside the grouped "More bulk actions" section and toasts the count (ADR-0015 grouped bulk)', function () {
+// ADR-0050 D3: the grouped bulk actions are a SUBMENU now, not a labelled
+// section, so "Deactivate permanently" is no longer in the DOM until the submenu
+// opens. Its absence before the hover is the assertion that the section reading
+// is really gone: it would have been visible immediately.
+const SUB_TRIGGER = '[data-slot="dropdown-menu-sub-trigger"]';
+
+it('reveals the grouped bulk actions only once the submenu opens, then fires one (ADR-0050 D3)', function () {
     User::factory()->count(2)->create();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click(SELECT_PAGE)
         ->assertSeeIn(SELECTION_COUNT, '2 selected')
         ->click('[data-slot="table-bulk-actions"]')
-        // The grouped bulk actions render as a labelled section in the one menu.
         ->assertSee('More bulk actions')
+        // Everything inside the submenu is behind it, so not yet drawn.
+        ->assertDontSee('Deactivate now')
+        ->assertDontSee('Danger zone')
+        ->assertDontSee('Deactivate permanently')
+        ->hover(SUB_TRIGGER)
         ->assertSee('Deactivate now')
-        // Fire the confirming entry inside the section.
+        // Flattened by dropdown(false), so it sits at the submenu's own level with
+        // no entry of its own: the positive control for the "behind an entry"
+        // assertions around it, since it is a group that is NOT one.
+        ->assertSee('Export selected')
+        ->assertSee('Danger zone')
+        // A second submenu level, so this one is still behind another entry.
+        ->assertDontSee('Deactivate permanently')
+        ->hover('Danger zone')
         ->click('Deactivate permanently')
         ->assertVisible('[role="alertdialog"]')
         ->assertSee('deactivate the 2 selected')
@@ -785,6 +817,208 @@ it('fires the confirming entry inside the grouped "More bulk actions" section an
         ->assertVisible('[data-sonner-toast][data-type="warning"]')
         ->assertSee('2 users deactivated')
         ->assertNoJavaScriptErrors();
+});
+
+// D4: reka's keyboard model, which v5 has no equivalent for at all. Right Arrow
+// enters the submenu and Left Arrow leaves it, and leaving must return focus to
+// the entry that opened it rather than dropping it to the document.
+it('opens and closes a submenu from the keyboard, returning focus to its entry (ADR-0050 D4)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->keys(SUB_TRIGGER, ['ArrowRight'])
+        ->assertSee('Danger zone')
+        ->keys('[data-slot="dropdown-menu-sub-content"]', ['ArrowLeft'])
+        ->assertDontSee('Danger zone')
+        ->assertScript(
+            'document.activeElement?.getAttribute("data-slot")',
+            'dropdown-menu-sub-trigger',
+        )
+        ->assertNoJavaScriptErrors();
+});
+
+// ADR-0050 D1/D2: the bulk prefill, pinned at the REQUEST level per rule 9,
+// because what this feature does is issue one particular GET and the resulting
+// modal would look identical if the server had guessed.
+//
+// The query reads the performance timeline for BOTH transports, since a prefill
+// rides Inertia's http client and the initiatorType is not guaranteed to be one
+// of them. It returns the decoded query string of the prefill request so the
+// envelope itself is the assertion, not merely that something was fetched.
+// The Select inside the open modal. Unscoped, `[data-slot="select-trigger"]`
+// also matches the pagination's rows-per-page control, which is a strict-mode
+// violation rather than a wrong answer, and would have been a wrong answer if
+// the pagination control had happened to be first.
+const MODAL_SELECT = '[data-slot="dialog-content"] [data-slot="select-trigger"]';
+
+const PREFILL_QUERY = <<<'JS'
+(function () {
+    var hit = window.performance.getEntriesByType('resource').filter(function (e) {
+        return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+            && e.name.indexOf('/oriel-users/bulk-change-role/prefill') !== -1;
+    });
+
+    if (hit.length !== 1) {
+        return 'requests=' + hit.length;
+    }
+
+    return decodeURIComponent(new URL(hit[0].name).search);
+})()
+JS;
+
+it('prefills the bulk form from an explicit selection, and the GET carries the record list (ADR-0050 D1)', function () {
+    User::factory()->count(2)->create(['role' => 'admin']);
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]');
+
+    // The URL and the payload, both modes' shared half: mode plus the claimed keys.
+    $query = $page->script(PREFILL_QUERY);
+
+    expect($query)->toContain('mode=explicit')
+        ->and($query)->toContain('records[]=');
+
+    // D2: the two share a role, so the endpoint returned it and the Select opens
+    // on that value rather than blank. Scoped to the dialog, because "Admin" also
+    // appears in the table's own role column behind it.
+    $page->assertSeeIn(MODAL_SELECT, 'Admin')
+        ->assertNoJavaScriptErrors();
+});
+
+// The pin that distinguishes this feature. Except-mode is the reason a GET can
+// carry a selection at all, and it is the case a list-only implementation would
+// silently get wrong, so it is asserted on the request rather than on the modal.
+it('prefills in except-mode, and the GET carries mode=all with the except-list (ADR-0050 D1)', function () {
+    seedFiftyUsersForBulk();
+
+    $page = withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
+        // Untick one row, which keeps all mode and grows the except-list. The
+        // banner drops "All" at that point, because allSelected means "all mode
+        // with nothing excluded"; the count is what stays honest.
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '37 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]');
+
+    $query = $page->script(PREFILL_QUERY);
+
+    expect($query)->toContain('mode=all')
+        ->and($query)->toContain('deselected[]=')
+        // The table's own state rides along, so the server resolves against the
+        // filter the reader is looking at rather than the whole table.
+        ->and($query)->toContain('filter[role]=member')
+        // And it does NOT smuggle the 37 keys, which is the property that makes
+        // this mode viable: a selection of any size stays a handful of parameters.
+        ->and($query)->not->toContain('records[]=');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+// D2 observed in the modal rather than at the endpoint: a selection that
+// disagrees opens blank. The positive control is the explicit-selection test
+// above, which sees "Admin" under the same machinery.
+it('opens the prefilled bulk form blank when the selected roles disagree (ADR-0050 D2)', function () {
+    User::factory()->create(['role' => 'admin']);
+    User::factory()->create(['role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The Select shows its placeholder, not a role: no shared value exists and
+        // Oriel invents none. Scoped to the Select, since both role names appear in
+        // the table behind the modal and a page-wide assertion would be reading
+        // the wrong element entirely (rule 11).
+        ->assertDontSeeIn(MODAL_SELECT, 'Admin')
+        ->assertDontSeeIn(MODAL_SELECT, 'Member')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// D5's error-bag pin, observed rather than simulated. The blank Select above is
+// the prefill contract's own output for a disagreeing selection, and blank fails
+// the route's `required` rule, so this is the one path where a prefilled form
+// meets a verdict. What it pins is that the modal survives it and the error is
+// attached to the field: a prefill is applied ONCE into the form's initial data,
+// so it is not a live source that could overwrite the verdict on re-render.
+it('keeps a prefilled bulk modal open with its field error after a rejected submit (ADR-0050 D5)', function () {
+    User::factory()->create(['role' => 'admin']);
+    User::factory()->create(['role' => 'member']);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertDontSeeIn(MODAL_SELECT, 'Admin')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        // The modal stays, and the Select carries the invalid verdict rather than
+        // the page navigating or the dialog closing on the failure.
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertAttribute(MODAL_SELECT, 'aria-invalid', 'true')
+        ->assertNotPresent('[data-sonner-toast][data-type="success"]')
+        // And it recovers: choosing a value clears the verdict and submits.
+        ->click(MODAL_SELECT)
+        ->click('[role="option"]:has-text("Member")')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+});
+
+// D5: the full chain. A prefilled bulk form submits, the handler reconciles
+// (ADR-0026 amendment 2), and the survivors come back on the table-scoped prop.
+// Changing the role while filtered to admins moves every selected row OUT of the
+// filter, so the honest survivor set is empty and the banner must clear.
+it('reconciles the selection after a prefilled bulk form completes (ADR-0050 D5, ADR-0026 amendment 2)', function () {
+    User::factory()->count(2)->create(['role' => 'admin']);
+
+    withoutMotion(visit('/oriel-users?filter[role]=admin')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->assertSeeIn(SELECTION_COUNT, '2 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // Opens on the shared "Admin", then the reader changes it.
+        ->assertSeeIn(MODAL_SELECT, 'Admin')
+        ->click(MODAL_SELECT)
+        ->click('[role="option"]:has-text("Member")')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('2 users updated to member')
+        // Both rows left the admin filter, so nothing survives and the banner goes.
+        ->assertNotPresent(SELECTION_COUNT)
+        ->assertNoJavaScriptErrors();
+});
+
+// Rule 3(c) plus the axe gate on a SETTLED state: the open submenu is one, and it
+// is the state the whole feature adds, so it is checked in both modes rather than
+// only on the closed menu the other tests leave behind.
+it('has no accessibility issues with a submenu open, in both modes (ADR-0050 D4)', function () {
+    User::factory()->count(2)->create();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->hover(SUB_TRIGGER)
+        ->assertSee('Danger zone')
+        ->assertNoAccessibilityIssues();
+
+    withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click(SELECT_PAGE)
+        ->click('[data-slot="table-bulk-actions"]')
+        ->hover(SUB_TRIGGER)
+        ->assertSee('Danger zone')
+        ->assertNoAccessibilityIssues();
 });
 
 // ADR-0022 select all matching.
@@ -1109,8 +1343,15 @@ it('reorders a column by real pointer drag', function () {
 
 const CHANGE_ROLE_SUBMIT = '[data-slot="dialog-content"] button[type="submit"]';
 
+// ADR-0050 changed this test's premise, so the seed changed with it rather than
+// the assertions. The form used to open blank always; now it prefills from the
+// selection, so a set that AGREES opens on a value and the "blank submit" step
+// would be submitting a valid form. Two members and one admin disagree, so the
+// prefill omits the key, the modal opens blank, and the ADR-0018 blank-submit
+// contract this test exists for is still the thing being exercised.
 it('opens the Change role form modal, keeps it open on a blank submit, then changes the role and toasts the count (ADR-0026)', function () {
-    User::factory()->count(3)->create(['role' => 'member']);
+    User::factory()->count(2)->create(['role' => 'member']);
+    User::factory()->create(['role' => 'admin']);
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click(SELECT_PAGE)

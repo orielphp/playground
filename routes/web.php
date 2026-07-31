@@ -44,6 +44,12 @@ UserResource::routes('oriel-users');
 Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
 Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
 Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'changeRoleBulk'])->name('oriel-users.bulk-change-role');
+// ADR-0050 D1: the prefill GET for the bulk form above. A separate route rather
+// than a content-negotiated one on the POST, because the two differ in more than
+// their Accept header here: this one is a read that resolves the selection and
+// answers with values, and keeping it addressable is what lets the browser test
+// assert the request rather than infer it.
+Route::get('oriel-users/bulk-change-role/prefill', [OrielUserController::class, 'changeRoleBulkPrefill'])->name('oriel-users.bulk-change-role-prefill');
 Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
 Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
