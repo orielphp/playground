@@ -146,7 +146,11 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
-        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'colour', 'due_date', 'owner_id', 'metadata.region', 'archived_at'])
+        // ADR-0049 added three: money() on budget stays keyed `budget`, the
+        // second money column is keyed off a JSON path because a duplicate
+        // column key is refused outright, and the stacked avatar row is an
+        // ImageColumn over a list-valued accessor.
+        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner_id', 'metadata.region', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at VIEW
         // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")

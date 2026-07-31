@@ -159,6 +159,37 @@ class Project extends Model
     }
 
     /**
+     * The ADR-0049 stacked-image demo: the collaborators' avatars as a plain
+     * list, since an ImageColumn's stacked value is a list of sources. The names
+     * ride alongside in the same order, because a stacked image's alt() closure
+     * receives its `index` and nothing else could name the third avatar in a row.
+     *
+     * Both are ATTRIBUTES rather than plain methods, and that is not cosmetic: a
+     * column key resolves through data_get(), which on a Model reaches
+     * getAttribute(), and Eloquent treats a public method returning a non
+     * relationship as a broken relationship and throws. The same reason
+     * `checklist_items` is an attribute.
+     *
+     * @return Attribute<list<string>, never>
+     */
+    protected function collaboratorAvatars(): Attribute
+    {
+        return Attribute::get(fn (): array => array_values(array_map(
+            static fn (User $user): string => $user->avatar,
+            $this->collaborators->all(),
+        )));
+    }
+
+    /** @return Attribute<list<string>, never> */
+    protected function collaboratorNames(): Attribute
+    {
+        return Attribute::get(fn (): array => array_values(array_map(
+            static fn (User $user): string => $user->name,
+            $this->collaborators->all(),
+        )));
+    }
+
+    /**
      * The ADR-0047 MorphToMany demo: a project's labels, each carrying a `note`
      * on the pivot row. The same `labelables` table also carries Task rows, so
      * the picker's morph-type exclusion (ProjectLabelsRelationManager) has

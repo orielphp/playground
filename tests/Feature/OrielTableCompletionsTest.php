@@ -259,15 +259,23 @@ it('serves the checklist as a headed table on the view page', function () {
 
     $repeatables = completionsPageNodes("/oriel-projects/{$project->id}", 'repeatable-entry');
 
-    expect($repeatables)->toHaveCount(1)
-        ->and($repeatables[0]['props']['tableColumns'])->toBe([
+    // ADR-0049 added two more repeatables over the same items, demonstrating the
+    // grid()/contained() item layouts beside the table() one that replaces them,
+    // so the headed table is no longer the only one on the page. Selecting it by
+    // the presence of tableColumns rather than by position keeps this test about
+    // the table rendering rather than about demo ordering.
+    $table = collect($repeatables)->firstWhere(fn (array $node): bool => isset($node['props']['tableColumns']));
+
+    expect($repeatables)->toHaveCount(3)
+        ->and($table)->not->toBeNull()
+        ->and($table['props']['tableColumns'])->toBe([
             ['label' => 'Step'],
             ['label' => 'Status', 'width' => '10rem'],
         ])
         // One column per child entry, which is the pairing the guard enforces,
         // and the rows are the same expanded stacks as ever.
-        ->and($repeatables[0]['children'])->toHaveCount(2)
-        ->and($repeatables[0]['children'][0]['children'])->toHaveCount(2);
+        ->and($table['children'])->toHaveCount(2)
+        ->and($table['children'][0]['children'])->toHaveCount(2);
 });
 
 it('keeps every checklist cell labelled, now that the labels are no longer suppressed', function () {

@@ -82,8 +82,8 @@ it('renders the users page from a live envelope with a table node', function () 
     expect($props['id'])->toBe('users')
         ->and($props)->toHaveKey('reorderableColumns', true)
         ->and($props['columns'])->toBe([
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true],
-            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30],
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'weight' => 'semibold'],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30, 'icon' => 'mail', 'iconColor' => 'gray', 'copyable' => true, 'copyMessage' => 'Email address copied'],
             ['key' => 'role', 'label' => 'Role', 'toggleable' => true, 'badge' => true],
             ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
             ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'fixed' => true, 'circular' => true],
@@ -186,12 +186,24 @@ it('resolves _url per row to that user\'s detail route (ADR-0017 D5)', function 
     }
 });
 
-it('formats created_at as a relative time using formatStateUsing (ADR-0017 D4)', function () {
+it('formats created_at with since(), carrying the instant beside the phrase (ADR-0049 D1)', function () {
     test()->travelTo(now());
 
-    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
+    $moment = now()->subDay();
+    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => $moment]);
 
-    expect(usersTableProps()['rows'][0]['created_at'])->toBe('1 day ago');
+    // This column carried a hand-rolled formatStateUsing(diffForHumans()) until
+    // ADR-0049, and the replacement is not merely shorter. The phrase is still
+    // Carbon's exact wording, so the first paint is unchanged, but the cell is
+    // now STRUCTURED and carries the instant too, which is the only reason the
+    // renderer can keep the phrase true as the tab ages. Asserting the phrase
+    // alone would pass on a cell that had lost the instant.
+    $cell = usersTableProps()['rows'][0]['created_at'];
+
+    expect($cell['value'])->toBe('1 day ago')
+        ->and($cell['since'])->toBe($moment->toIso8601String())
+        // dateTooltip() is the absolute date underneath, resolved per record.
+        ->and($cell['tooltip'])->toBe($moment->format('M j, Y H:i'));
 });
 
 it('exposes a search control because name and email are searchable', function () {

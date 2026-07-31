@@ -4,9 +4,13 @@ namespace App\Pages;
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -52,6 +56,25 @@ class OrielFormPage extends Page
                                 ->required(),
                             Toggle::make('subscribe')
                                 ->label('Keep me posted about product news'),
+                            // The ADR-0049 D4 leaf fields, round-tripping through
+                            // a real form beside the fields that shipped before
+                            // them. All four are native controls by default; the
+                            // pickers accept native(false) for the vendored one.
+                            DateTimePicker::make('call_at')
+                                ->label('Best time to call')
+                                ->seconds(false)
+                                ->minutesStep(15),
+                            TimePicker::make('reminder_at')
+                                ->label('Daily reminder')
+                                ->seconds(false),
+                            ColorPicker::make('brand_colour')
+                                ->label('Your brand colour')
+                                ->default('#2563eb'),
+                            // A Hidden carries a value the reader never sees,
+                            // which is the whole of what it does. It refuses
+                            // label() and helperText() rather than accepting them
+                            // and never drawing them.
+                            Hidden::make('source')->default('playground-form'),
                             // ADR-0035 Part B: the async options fetch is the
                             // non-visit call a rate limiter realistically
                             // catches, because it fires per keystroke. These two

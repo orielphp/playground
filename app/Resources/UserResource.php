@@ -82,10 +82,23 @@ class UserResource extends Resource
                 // name, email, role, and subscribed carry no label(): the
                 // header derives from the key at serialization (ADR-0024
                 // amendment), matching what the explicit labels used to say.
-                TextColumn::make('name')->sortable()->searchable(),
+                // name carries weight() (ADR-0049): the record's own identity is
+                // the one thing in the row worth reading first.
+                TextColumn::make('name')->sortable()->searchable()->weight('semibold'),
                 // email carries a limit() so a long address truncates in the cell
-                // (ADR-0024 D4); the full value stays on the wire.
-                TextColumn::make('email')->searchable()->limit(30),
+                // (ADR-0024 D4); the full value stays on the wire, which is what
+                // lets copyable() (ADR-0049 D3) put the WHOLE address on the
+                // clipboard from a cell that only ever showed 30 characters of it.
+                // The icon sits beside the text with its own colour, independent
+                // of the text's, and the copy trigger is a real button rather than
+                // v5's unfocusable span.
+                TextColumn::make('email')
+                    ->searchable()
+                    ->limit(30)
+                    ->icon('mail')
+                    ->iconColor('gray')
+                    ->copyable()
+                    ->copyMessage('Email address copied'),
                 // role is a badge whose color maps from the record (ADR-0024 D4);
                 // toggleable lets a user hide it from the column manager (ADR-0025).
                 TextColumn::make('role')
@@ -102,8 +115,16 @@ class UserResource extends Resource
                 ImageColumn::make('avatar')->circular()
                     ->alt(fn (User $user): string => $user->name)
                     ->fixed(),
+                // since() (ADR-0049 D1) replaces the hand-rolled diffForHumans()
+                // this column used to carry, and it is not merely shorter: the
+                // hand-rolled version froze at serialization and was wrong minutes
+                // later on a page that never re-renders. since() ships Carbon's
+                // exact wording for the first paint AND the instant, so the
+                // renderer keeps the phrase true as the tab ages. dateTooltip()
+                // is the absolute date underneath, on hover AND on focus.
                 TextColumn::make('created_at')->label('Registered')
-                    ->formatStateUsing(fn ($state) => $state->diffForHumans())
+                    ->since()
+                    ->dateTooltip('M j, Y H:i')
                     ->sortable(),
             ])
             // The ADR-0030 filter breadth demo: a multiple() select (whereIn,
