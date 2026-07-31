@@ -36,7 +36,7 @@ class OrielFormPage extends Page
                                 ->placeholder('ada@example.com')
                                 ->helperText('We will only use this to reply.')
                                 ->required()
-                                ->live(),
+                                ->live(onBlur: true),
                             Select::make('topic')
                                 ->label('Topic')
                                 ->placeholder('What is this about?')
@@ -44,7 +44,7 @@ class OrielFormPage extends Page
                                 // through this closure, not at construction.
                                 ->options(fn () => config('playground.contact_topics'))
                                 ->required()
-                                ->live(),
+                                ->live(onBlur: true),
                             Textarea::make('message')
                                 ->label('Message')
                                 ->placeholder('How can we help?')
