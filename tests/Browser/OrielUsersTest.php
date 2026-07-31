@@ -397,11 +397,18 @@ it('fires a menu item\'s own action without navigating the row it lives in', fun
         ->assertNoJavaScriptErrors();
 });
 
-it('renders relative registration dates from formatStateUsing', function () {
+it('renders relative registration dates, worded by the client rather than by Carbon', function () {
+    // This asserted the literal substring "ago", which was Carbon's wording from
+    // the hand-rolled formatStateUsing() this column carried until ADR-0049.
+    // since() now hands the phrase to the client after mount, and
+    // Intl.RelativeTimeFormat with numeric:"auto" says "yesterday" where Carbon
+    // says "1 day ago". The old assertion was therefore pinning the SERVER's
+    // wording through a rendered-DOM read, which is precisely the thing D1
+    // changed; the wire-level pin lives in Feature/OrielUsersTest.
     seedThreeUsers();
 
     visit('/oriel-users')
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'ago')
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'yesterday')
         ->assertNoJavaScriptErrors();
 });
 
