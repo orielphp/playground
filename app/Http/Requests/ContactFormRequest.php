@@ -27,7 +27,10 @@ class ContactFormRequest extends FormRequest
             // authority (ADR-0005), so these rules live here and not on the
             // fields, exactly as every other field's do.
             'call_at' => ['nullable', 'date'],
-            'reminder_at' => ['nullable', 'date_format:H:i'],
+            // H:i:s, which is the wire shape a TimePicker declares, not the HH:MM the
+            // native control displays. Getting this wrong is a 422 on submit and
+            // nothing else, which is exactly how the browser layer caught it.
+            'reminder_at' => ['nullable', 'date_format:H:i:s'],
             'brand_colour' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             // Nullable rather than required: a Hidden always submits its
             // default from the real form, but this rule is not where that is

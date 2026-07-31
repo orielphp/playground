@@ -238,13 +238,19 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
 
+    // Scoped to the TABLE repeatable specifically. ADR-0049 added two more
+    // repeatables over the same items to demo grid()/contained(), and their child
+    // labels are NOT suppressed (they have no heading row to defer to), so an
+    // unscoped selector now counts ten labels and measures the wrong ones.
     $childLabelWidths = $page->script(
-        '[...document.querySelectorAll(\'[data-slot="repeatable-entry-items"] [data-slot="entry-label"]\')]'
+        '[...document.querySelectorAll(\'[data-slot="repeatable-entry-table"] [data-slot="repeatable-entry-items"] [data-slot="entry-label"]\')]'
         .'.map((el) => Math.round(el.getBoundingClientRect().width))'
     );
 
     $groupLabelWidth = $page->script(
-        'Math.round(document.querySelector(\'[data-slot="repeatable-entry-label"]\').getBoundingClientRect().width)'
+        'Math.round([...document.querySelectorAll(\'[data-slot="repeatable-entry"]\')]'
+        .'.find((n) => n.querySelector(\'[data-slot="repeatable-entry-table"]\') !== null)'
+        .'.querySelector(\'[data-slot="repeatable-entry-label"]\').getBoundingClientRect().width)'
     );
 
     expect($childLabelWidths)->toHaveCount(4)
