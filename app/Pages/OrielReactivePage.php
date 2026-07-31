@@ -99,7 +99,13 @@ class OrielReactivePage extends Page
                                 ->label('Billing period')
                                 ->placeholder('Choose a period')
                                 ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
-                                ->helperText('A company account is billed annually.')
+                                // The helper is reactive too, because a fixed one
+                                // read "A company account is billed annually" on the
+                                // individual branch, where it explains a restriction
+                                // that is not in force. Found in the visual pass.
+                                ->helperText(fn (Get $get): string => $get('type') === 'company'
+                                    ? 'A company account is billed annually.'
+                                    : 'Individual accounts may be billed either way.')
                                 ->disabled(fn (Get $get): bool => $get('type') === 'company'),
 
                             // afterStateUpdated with $set: the currency is decided
