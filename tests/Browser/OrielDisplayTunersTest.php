@@ -435,3 +435,37 @@ it('renders each money column in its own currency', function () {
         // divideBy: 100 turned 450000 minor units into 4,500.00.
         ->and($money['retainer'])->toContain('4,500');
 });
+
+// ---- The regression the visual review found ----
+
+it('keeps a coloured badge readable, its text never the colour of its own pill', function () {
+    // THE PROPERTY THAT WAS OBSERVED (rule 11): an `admin` badge painted as a
+    // solid green pill with no readable text. The text was in the DOM the whole
+    // time, so a presence assertion passed, and axe reported the pair as
+    // INCOMPLETE rather than as a violation because it could not resolve the
+    // background, so the accessibility gate passed too. Only a rendered-colour
+    // comparison catches it.
+    //
+    // The cause was the cell's own text-success being merged OVER the vendored
+    // badge's text-success-foreground once OrielBadge began accepting a class.
+    User::factory()->admin()->create(['name' => 'Ada Lovelace']);
+    User::factory()->create(['name' => 'Bea Member']);
+
+    foreach (['light', 'dark'] as $mode) {
+        $visit = visit('/oriel-users');
+        $page = withoutMotion($mode === 'light' ? $visit->inLightMode() : $visit->inDarkMode());
+
+        $badges = $page->script(
+            '[...document.querySelectorAll(\'[data-slot="badge"]\')].map((b) => {'
+            .' const cs = getComputedStyle(b);'
+            .' return { text: b.textContent.trim(), color: cs.color, bg: cs.backgroundColor }; })'
+        );
+
+        expect($badges)->not->toBeEmpty();
+
+        foreach ($badges as $badge) {
+            expect($badge['text'])->not->toBe('')
+                ->and($badge['color'])->not->toBe($badge['bg']);
+        }
+    }
+});
