@@ -923,6 +923,35 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
     $page->assertNoJavaScriptErrors();
 });
 
+// The except-list observed by its OUTCOME rather than by its presence in the
+// query string. Twelve admins and one member match; select all 13, untick the
+// member, and the remaining 12 agree, so the modal opens on "Admin". Ignore the
+// except-list anywhere along the chain -- in the url the client builds or in the
+// server's re-resolution of it -- and the resolved set becomes all 13, which
+// disagree, so the modal opens BLANK instead. The two readings therefore differ
+// in what the reader sees, not merely in what the request contains.
+it('opens on the shared role of the selection MINUS the except-list (ADR-0050 D1)', function () {
+    User::factory()->admin()->count(12)->create(['name' => 'Zz Admin']);
+    // Named to sort FIRST under ?sort=name, so the row to untick is row one on
+    // page one deterministically. Locating it by text instead was flaky: 13 rows
+    // over a 10-row page means the odd member sometimes sorted onto page two and
+    // the selector waited 5s for a row that was not there.
+    User::factory()->create(['role' => 'member', 'name' => 'Aa Odd One']);
+
+    withoutMotion(visit('/oriel-users?sort=name')->inLightMode())
+        ->click(SELECT_PAGE)
+        ->click(SELECT_ALL_MATCHING)
+        ->assertSeeIn(SELECTION_COUNT, 'All 13 selected')
+        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'Aa Odd One')
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '12 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Change role')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSeeIn(MODAL_SELECT, 'Admin')
+        ->assertNoJavaScriptErrors();
+});
+
 // D2 observed in the modal rather than at the endpoint: a selection that
 // disagrees opens blank. The positive control is the explicit-selection test
 // above, which sees "Admin" under the same machinery.
