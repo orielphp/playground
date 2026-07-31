@@ -408,3 +408,30 @@ it('passes accessibility on the form with all four leaf fields, in both modes', 
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ---- D2: money() renders its OWN currency, per column ----
+
+it('renders each money column in its own currency', function () {
+    // The staging is the point. A money() that ignored its currency argument and
+    // always formatted USD would leave the budget column completely correct, so a
+    // single-currency page cannot detect it. Two columns in two currencies on one
+    // row can: the euro column is the observation, the dollar column is the
+    // positive control that proves the mutation was targeted rather than total.
+    tunersProject();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $money = $page->script(
+        '(() => { const heads = [...document.querySelectorAll("thead th")].map((h) => h.textContent.trim());'
+        .' const cells = [...document.querySelectorAll("tbody tr:first-child td")].map((c) => c.textContent.trim());'
+        .' const at = (label) => cells[heads.findIndex((h) => h.includes(label))];'
+        .' return { budget: at("Budget"), retainer: at("Retainer") }; })()'
+    );
+
+    expect($money['budget'])->toContain('$')
+        ->and($money['budget'])->toContain('125,000')
+        ->and($money['retainer'])->toContain('€')
+        ->and($money['retainer'])->not->toContain('$')
+        // divideBy: 100 turned 450000 minor units into 4,500.00.
+        ->and($money['retainer'])->toContain('4,500');
+});
