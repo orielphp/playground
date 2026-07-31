@@ -6,6 +6,7 @@ use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
+use App\Http\Controllers\OrielReactiveController;
 use App\Http\Controllers\OrielTeamController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\OrielWizardController;
@@ -21,6 +22,7 @@ use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
+use App\Pages\OrielReactivePage;
 use App\Pages\OrielWizardPage;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
@@ -29,6 +31,7 @@ use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\UserResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Page;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -114,6 +117,17 @@ Route::post('oriel-notifications/read-all', [NotificationReadController::class, 
 // as a raw id rather than a model so the page can resolve it through the scoped
 // table query instead of the whole notifications table.
 Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->name('oriel-notifications.show');
+
+// ADR-0048: the reactive form demo. Registered through Page::route(), which
+// registers the page's GET and the POST its reactive forms send state to for
+// re-evaluation, and applies anything chained to BOTH so the two cannot be
+// protected apart. The submit below is an ordinary separate route, exactly as the
+// other demos have: sharing a URI across verbs is why the re-evaluation endpoint
+// hangs off its own segment rather than the page's URI.
+Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
+Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-reactive.store');
 
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])

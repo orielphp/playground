@@ -128,7 +128,7 @@ class OrielProfilePage extends Page
                                                 ])
                                                 // A live compound field (ADR-0027 D2): Precognition
                                                 // validates the whole skills array on each change.
-                                                ->live()
+                                                ->live(onBlur: true)
                                                 ->columnSpanFull(),
                                             KeyValue::make('metadata')
                                                 ->label('Metadata')
