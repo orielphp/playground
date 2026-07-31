@@ -39,6 +39,12 @@ class ProjectFactory extends Factory
             'metadata' => [
                 'region' => $this->faker->randomElement(['eu-west', 'us-east', 'ap-south']),
                 'source' => 'seed',
+                // ADR-0049: a MINOR-UNIT figure, so money(divideBy: 100) has
+                // something real to convert. It lives here rather than in a new
+                // column because the demo needs a second, differently-currencied
+                // money column and `budget` is already taken; a duplicate column
+                // key is refused outright (ADR-0034 amendment 2).
+                'retainer_cents' => $this->faker->numberBetween(45_000, 950_000),
             ],
         ];
     }

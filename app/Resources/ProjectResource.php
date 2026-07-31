@@ -10,6 +10,7 @@ use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -114,15 +115,37 @@ class ProjectResource extends Resource
                     ->schema([
                         IconEntry::make('is_featured')->label('Featured'),
                         ColorEntry::make('colour')->label('Colour'),
-                        TextEntry::make('budget')->numeric()->placeholder('Unbudgeted'),
+                        // The SAME money() the table column above uses, from the
+                        // same shared concern (ADR-0049): the entry acquired it
+                        // without a line of entry-specific formatting.
+                        TextEntry::make('budget')->money('USD')->weight('semibold')->placeholder('Unbudgeted'),
                         // A dot path reaches through the relation, and the
                         // resolution is the SAME data_get walk a dot-path
                         // column uses (ADR-0036 E1 extraction).
-                        TextEntry::make('owner.name')->label('Owner')->placeholder('Unassigned'),
+                        // copyable() and an icon beside text on an ENTRY, which
+                        // is the extraction's contract made visible: both arrived
+                        // with their column siblings and from the same code.
+                        TextEntry::make('owner.name')
+                            ->label('Owner')
+                            ->icon('user')
+                            ->copyable()
+                            ->copyMessage('Owner name copied')
+                            ->placeholder('Unassigned'),
                         ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size('sm')->placeholder('No avatar'),
                         // An array attribute rendered as a bulleted list, with
                         // the v5 truncation and its expander.
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
+                        // words() truncates in the RENDERER, so the full
+                        // description stays on the wire (ADR-0049), and size()
+                        // sets the type scale.
+                        TextEntry::make('description')
+                            ->label('Summary')
+                            ->words(8)
+                            ->size('sm')
+                            ->placeholder('No description'),
+                        // since() on an entry, beside the table column that uses
+                        // it: one instant, one shared client clock.
+                        TextEntry::make('created_at')->label('Created')->since()->dateTimeTooltip(),
                     ]),
             ]),
             // ADR-0036 shipped KeyValueEntry and RepeatableEntry with no record
@@ -137,6 +160,29 @@ class ProjectResource extends Resource
                         ->keyLabel('Field')
                         ->valueLabel('Value')
                         ->placeholder('Nothing recorded'),
+                    // ADR-0049 D8: the SAME items under the two item layouts
+                    // table() replaces, so a reader can compare all three in one
+                    // section. grid(2) lays the items out two across, and
+                    // contained() is TRUE by default now (matching v5), which is
+                    // a BREAKING reshape of how a repeatable used to look here:
+                    // it drew rule-separated rows before today. The third
+                    // repeatable is the positive control for that default, opting
+                    // back out with contained(false).
+                    RepeatableEntry::make('checklist.items')
+                        ->label('Steps as contained cards')
+                        ->grid(2)
+                        ->placeholder('No steps yet')
+                        ->schema([
+                            TextEntry::make('label')->label('Step')->weight('medium'),
+                            TextEntry::make('state')->label('Status'),
+                        ]),
+                    RepeatableEntry::make('checklist.items')
+                        ->label('Steps, uncontained')
+                        ->contained(false)
+                        ->placeholder('No steps yet')
+                        ->schema([
+                            TextEntry::make('label')->label('Step'),
+                        ]),
                     RepeatableEntry::make('checklist.items')
                         ->label('Steps')
                         // The empty state the renderer now draws: a repeatable
@@ -486,15 +532,44 @@ class ProjectResource extends Resource
                 // The column formats its cells as plain integers while the
                 // summarizers format the footer as money: a summary formats
                 // itself (S3a), because it has no record to inject.
+                // money() (ADR-0049 D2) formats at serialization, so the wire
+                // carries "$125,000.00" and the sort still orders the integer
+                // column. This column and the one below it are deliberately in
+                // DIFFERENT currencies: that is what makes the mutation check
+                // non-degenerate, since a money() that ignored its currency
+                // argument would still look right on a USD-only page.
                 TextColumn::make('budget')
                     ->label('Budget')
-                    ->numeric()
+                    ->money('USD')
                     ->alignEnd()
                     ->sortable()
                     ->summarize([
                         Sum::make()->label('Total')->money('USD'),
                         Average::make()->label('Average')->money('USD'),
                     ]),
+                // The same integer column read as euros, in a column the reader
+                // can compare against the one above. divideBy states that the
+                // stored figure is minor units here, which is the other half of
+                // money() v5 parity.
+                // ADR-0049 D5: the stacked avatar row. limit(3) draws three and
+                // counts the rest server side, limitedRemainingText() asks for
+                // the "+N", and the default ring(2) in the app's own surface
+                // colour is what keeps three overlapping circles legible in both
+                // modes (v5 draws no ring by default). Each avatar is named from
+                // its INDEX, because the source is a generated data URI and
+                // nothing else could name the third face in the row.
+                ImageColumn::make('collaborator_avatars')
+                    ->label('Collaborators')
+                    ->circular()
+                    ->size('sm')
+                    ->stacked()
+                    ->limit(3)
+                    ->limitedRemainingText()
+                    ->alt(fn (Project $record, int $index): string => $record->collaborator_names[$index] ?? 'Collaborator'),
+                TextColumn::make('metadata.retainer_cents')
+                    ->label('Retainer (EUR)')
+                    ->money('EUR', divideBy: 100)
+                    ->alignEnd(),
                 // ADR-0034 C1: the colour swatch, copyable. The seeded palette
                 // includes #ffffff and #0a0a0a so the ring this column adds over
                 // v5 is visible in both modes; without it those two swatches
