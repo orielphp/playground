@@ -29,6 +29,28 @@ it('navigates to the Profile page and marks it active', function () {
         ->assertNoJavaScriptErrors();
 });
 
+// THE REPORTED DEFECT: oriel-reactive (and, on the same audit, oriel-wizard)
+// had a registered route and nothing on any page ever linked to it, so the
+// nav was the ONLY possible way in and it was absent. The property observed
+// was "I cannot reach this page from the nav", so the regression asserts
+// reachability FROM THE NAV specifically, not merely that the route responds
+// (routes/web.php already proved that).
+it('reaches the Reactive page from the top-bar nav', function () {
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->click(NAV.' >> text=Reactive')
+        ->assertPathIs('/oriel-reactive')
+        ->assertAttribute(NAV.' >> text=Reactive', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reaches the Wizard page from the top-bar nav', function () {
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->click(NAV.' >> text=Wizard')
+        ->assertPathIs('/oriel-wizard')
+        ->assertAttribute(NAV.' >> text=Wizard', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
+});
+
 it('toggles the appearance for the whole layout from the nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')

@@ -58,6 +58,36 @@ it('renders the list dark and axe-clean', function () {
         ->assertNoJavaScriptErrors();
 });
 
+// The reported defect: the table's horizontal scroll container below the
+// table painted its native scrollbar chrome light even in dark mode. Headless
+// Chromium hides native scrollbars regardless (the session baseline note),
+// so the property that was actually observed -- which palette the scrollbar
+// paints -- has to be asserted through the CSS property that DECIDES that
+// paint (color-scheme), never through a screenshot or through mere presence
+// of a class, which passes just as happily if the property never resolved.
+it('gives the table scroll container a light color-scheme in light mode', function () {
+    seedTwoProjects();
+
+    $scheme = visit('/oriel-projects')->inLightMode()->script(
+        "getComputedStyle(document.querySelector('[data-slot=\"table-container\"]')).colorScheme"
+    );
+
+    expect($scheme)->toBe('light');
+});
+
+it('gives the table scroll container a dark color-scheme in dark mode, matching the page', function () {
+    seedTwoProjects();
+
+    // The positive control for the assertion above: the same container
+    // resolves to the OTHER value under the other mode, which is what proves
+    // this reads a real resolved style rather than a value that never changes.
+    $scheme = visit('/oriel-projects')->inDarkMode()->script(
+        "getComputedStyle(document.querySelector('[data-slot=\"table-container\"]')).colorScheme"
+    );
+
+    expect($scheme)->toBe('dark');
+});
+
 it('creates a project: invalid submit shows errors, a valid one toasts Created and lands on edit', function () {
     visit('/oriel-projects')->inLightMode()
         ->click('text=New project')
