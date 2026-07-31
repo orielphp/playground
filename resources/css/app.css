@@ -190,4 +190,22 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    /*
+     * The table's horizontal scroll container is the vendored shadcn-vue
+     * `[data-slot="table-container"]` wrapper (@oriel/vue3's
+     * src/components/ui/table/Table.vue), which carries no color-scheme of
+     * its own, so its native scrollbar chrome always painted light even in
+     * dark mode. data-slot is that vendored component's own public styling
+     * hook (the same contract Radix/shadcn-vue attributes are meant to be
+     * reached through), so this reaches it from the host stylesheet rather
+     * than editing the renderer. Same mechanism as the renderer's own
+     * scheme-light/dark:scheme-dark pair on its native date/time inputs
+     * (OrielDatePicker.vue and friends): color-scheme is what tells the
+     * browser which palette to paint native chrome in, scoped to the element
+     * it is set on.
+     */
+    [data-slot='table-container'] {
+        @apply scheme-light dark:scheme-dark;
+    }
 }

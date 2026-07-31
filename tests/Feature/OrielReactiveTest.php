@@ -171,3 +171,39 @@ it('never reports an error on a field the reader could not see', function () {
     test()->post('/oriel-reactive/submit', ['type' => 'individual', 'full_name' => 'Ada'])
         ->assertSessionDoesntHaveErrors(['company_name', 'vat_number']);
 });
+
+// THE REPORTED DEFECT: "when I try to submit the oriel-reactive page I get
+// MethodNotAllowedHttpException". Reproduced here at the property the reader
+// actually observed (submitting throws), not an adjacent one such as "the
+// route exists" or "the form declares POST" -- both already did.
+//
+// A live() choice on this page (choosing the account type) sends the browser
+// on an Inertia visit to the reactive re-evaluation endpoint, a POST-only
+// route (Page::route()'s "{uri}/_oriel/reactive"). That visit becomes the
+// browser's own location, so it is the Referer on every request that follows
+// it, including the real submit below. Illuminate\Routing\UrlGenerator::previous()
+// -- what back() calls -- prefers that Referer header over the session's
+// stored previous URL, so a controller ending in back() redirects to the
+// POST-only endpoint, and the browser's GET of it is the 405 the maintainer
+// saw. This is reproduced directly rather than through a browser session
+// because a Precognition validate-only request answers 204, which Pest's
+// in-process HTTP server surfaces as an uncaught exception instead, making a
+// browser test that both reacts AND submits unreliable for reasons unrelated
+// to this defect (see the note in tests/Browser/OrielReactiveTest.php).
+it('redirects to the page itself after a submit, not wherever the client last visited', function () {
+    $referer = url('/oriel-reactive/'.Page::REACTIVE_SEGMENT);
+
+    $response = test()->withHeaders(['referer' => $referer])
+        ->post('/oriel-reactive/submit', [
+            'type' => 'individual',
+            'full_name' => 'Ada Lovelace',
+        ]);
+
+    // The property under test: NOT a redirect back to the POST-only endpoint
+    // the Referer names, but to the page's own GET route.
+    $response->assertRedirect(route('oriel-reactive'));
+
+    // And the property the maintainer actually watched: following that
+    // redirect succeeds instead of throwing MethodNotAllowedHttpException.
+    test()->get($response->headers->get('Location'))->assertOk();
+});

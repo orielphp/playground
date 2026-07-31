@@ -16,6 +16,12 @@ const NAV = [
     { href: '/oriel-projects', label: 'Projects' },
     { href: '/oriel-notifications', label: 'Notifications' },
     { href: '/oriel-profile', label: 'Profile' },
+    // Two pages with no other link INTO them (routes/web.php registers both,
+    // but nothing on any page ever hrefs to either), so the top nav was their
+    // only possible way in and they were unreachable. Appended rather than
+    // interleaved so the seven pre-existing entries keep their order exactly.
+    { href: '/oriel-reactive', label: 'Reactive' },
+    { href: '/oriel-wizard', label: 'Wizard' },
 ];
 
 const page = usePage();
@@ -47,13 +53,14 @@ function toggleAppearance(): void {
     <div class="min-h-screen bg-background text-foreground">
         <header class="border-b border-border">
             <!--
-                flex-wrap, not overflow-x-auto: seven demo links plus the
-                appearance toggle do not fit one row at 390px (the document
-                measured 670 against a 390 viewport), so every demo page
-                inherited a horizontal scrollbar and every narrow-width visual
-                pass was polluted by it. Wrapping keeps all seven links
-                reachable where a scroll strip would hide the tail behind a
-                gesture, and it costs one extra row at 390px only.
+                flex-wrap, not overflow-x-auto: nine demo links plus the
+                appearance toggle do not fit one row at 390px (seven already
+                measured 670 against a 390 viewport before Reactive and Wizard
+                joined the list), so every demo page inherited a horizontal
+                scrollbar and every narrow-width visual pass was polluted by
+                it. Wrapping keeps every link reachable where a scroll strip
+                would hide the tail behind a gesture; at nine links it now
+                costs two extra rows at 390px instead of one.
             -->
             <nav
                 class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-2 px-4 py-3"

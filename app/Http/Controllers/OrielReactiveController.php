@@ -32,6 +32,15 @@ class OrielReactiveController extends Controller
             ->success()
             ->send();
 
-        return back();
+        // NOT back(): Illuminate\Routing\UrlGenerator::previous() prefers the
+        // request's Referer header over the session's stored previous URL, and
+        // this page's own live round trip (ADR-0048) visits its reactive
+        // re-evaluation endpoint (Page::route()'s POST-only
+        // "{uri}/_oriel/reactive"), which becomes the browser's location and
+        // therefore the Referer on every request after it, including this
+        // submit. back() then redirects there, and following a POST-only route
+        // with a GET is exactly the reported MethodNotAllowedHttpException.
+        // Naming the page's own route sidesteps Referer trust entirely.
+        return redirect()->route('oriel-reactive');
     }
 }
