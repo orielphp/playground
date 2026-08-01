@@ -168,3 +168,45 @@ it('paints an above-content filter form between the header region and the toolba
         ->and($painted['blockTop'])->toBeLessThan($painted['toolbarTop'])
         ->and($painted['toolbarTop'])->toBeLessThan($painted['tableTop']);
 });
+
+it('paints an after-content filter form below the pagination bar, not between the rows and their own pager', function () {
+    seedCrossMatchingUsers();
+
+    // The property a visual review actually observed: the width-bounded
+    // after-content block was painting BETWEEN the rows and their pagination,
+    // because Oriel renders one flat container and the DOM order IS the
+    // distinction from below-content. v5 puts below-content inside the content
+    // container after the pager and after-content outside it altogether, so
+    // after-content is last. Nothing failed when it was wrong: every ordering
+    // assertion in the suite compared it against the table, not the pager.
+    $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
+        <<<'JS'
+        (function () {
+            var block = document.querySelector('[data-slot="table-filters-block"][data-placement="after-content"]');
+
+            if (!block) { return 'no-block'; }
+
+            var pager = block.parentElement.querySelector('[data-slot="table-pagination-summary"]');
+
+            if (!pager) { return 'no-pager'; }
+
+            return JSON.stringify({
+                blockTop: Math.round(block.getBoundingClientRect().top),
+                pagerTop: Math.round(pager.getBoundingClientRect().top),
+                blockWidth: Math.round(block.getBoundingClientRect().width),
+                containerWidth: Math.round(block.parentElement.getBoundingClientRect().width),
+            });
+        })()
+        JS
+    );
+
+    $raw = is_array($geometry) ? ($geometry[0] ?? '') : (string) $geometry;
+    $painted = json_decode($raw, true);
+
+    expect($painted)->toBeArray("expected geometry, got: {$raw}")
+        ->and($painted['pagerTop'])->toBeLessThan($painted['blockTop'])
+        // And the width bound is real rather than nominal: this layout is the
+        // one filtersFormWidth() exists for, so a block as wide as its own
+        // container would mean the width never reached the DOM.
+        ->and($painted['blockWidth'])->toBeLessThan($painted['containerWidth']);
+});
