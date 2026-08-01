@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 
 /**
  * ADR-0009 layer 4 for ADR-0051: the per-column search and the filter
@@ -96,19 +97,34 @@ it('composes a column search with the sort and page already on the URL', functio
 });
 
 it('carries the column search on the select-all ride-along so the server resolves the same set', function () {
-    seedCrossMatchingUsers();
+    // The ride-along only carries anything in ALL mode, where the client posts
+    // an exclude list and the server RE-RESOLVES the matching set off the query
+    // string. So the staging has to make that set observable: 25 rows the email
+    // search matches and 20 it does not. Larger than one page (10), so
+    // select-all-matching is offered at all; strictly smaller than the table, so
+    // a POST that dropped the search resolves 45 and says so in the toast.
+    User::factory()->count(25)->sequence(fn (Sequence $s): array => ['email' => "member{$s->index}@narrow.test"])->create();
+    User::factory()->count(20)->sequence(fn (Sequence $s): array => ['email' => "other{$s->index}@wide.test"])->create();
 
-    visit('/oriel-users')->inLightMode()
-        ->type('[data-slot="table-column-search-email"]', 'example')
-        ->waitForText('Nova Adams')
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->type('[data-slot="table-column-search-email"]', 'narrow.test')
+        ->waitForText('Showing 1 to 10 of 25 results')
         ->click('[data-slot="table-select-page"]')
-        ->click('[data-slot="table-bulk-actions-trigger"]')
-        ->click('[data-slot="bulk-action-deactivate"]')
-        ->waitForText('users deactivated')
-        // Rule 9 again: the bulk POST must carry the column search on its query
+        ->click('[data-slot="table-select-all-matching"]')
+        ->assertSeeIn('[data-slot="table-selection-count"]', 'All 25 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Deactivate selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="warning"]')
+        // The outcome-level pin, and the reason the count matters more than the
+        // request: the server re-resolved 25 THROUGH the ride-along search, not
+        // the 45 rows the table holds.
+        ->assertSee('25 users deactivated')
+        // Rule 9 as well: the bulk POST must carry the column search on its query
         // string, or the server re-resolves a set the reader was not looking at.
-        ->assertScript(requestsCarrying('column_search[email]'), 'yes');
-})->skip('Pending: the bulk-action trigger selectors need confirming against the shipped markup.');
+        ->assertScript(requestsCarrying('column_search[email]'), 'yes')
+        ->assertNoJavaScriptErrors();
+});
 
 it('renders every filter placement, axe-clean in light', function () {
     seedCrossMatchingUsers();

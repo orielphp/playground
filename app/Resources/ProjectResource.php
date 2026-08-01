@@ -8,6 +8,8 @@ use App\Models\Project;
 use App\Resources\Pages\EditProject;
 use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -61,6 +63,28 @@ class ProjectResource extends Resource
     protected static ?string $storeRequest = StoreProjectRequest::class;
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    // --- Global search (ADR-0052) -------------------------------------
+    //
+    // The details-FREE half of the demo, and the one carrying the D3 scoping
+    // boundary: an archived project is excluded from search results even
+    // though the resource's own table still lists it. The two queries are
+    // separate, which is the whole point of the seam.
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name'];
+    }
+
+    /**
+     * Aliased, because `Builder` in this file is already the Oriel form field.
+     *
+     * @return EloquentBuilder<covariant EloquentModel>
+     */
+    public static function getGlobalSearchEloquentQuery(): EloquentBuilder
+    {
+        return parent::getGlobalSearchEloquentQuery()->whereNull('archived_at');
+    }
 
     /**
      * Two pages are repointed at app subclasses so the ADR-0037 relation

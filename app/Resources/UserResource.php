@@ -2,9 +2,11 @@
 
 namespace App\Resources;
 
+use App\Models\Team;
 use App\Models\User;
 use App\Resources\Pages\ListUsers;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -342,6 +344,46 @@ class UserResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No users yet')
             ->emptyStateDescription('Seed the database to see the table in action.');
+    }
+
+    // --- Global search (ADR-0052) -------------------------------------
+    //
+    // The DETAILS-carrying half of the demo. Its twin, ProjectResource,
+    // declares none, so the renderer's details-absent branch is exercised by
+    // an ordinary resource rather than only by a unit test.
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email', 'team.name'];
+    }
+
+    /**
+     * This resource is index-only, so the default view-then-edit walk finds no
+     * page and would drop every result. Pointing at the app's own show route is
+     * the honest answer, and it is exactly the case the override exists for.
+     */
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return route('oriel-users.show', ['user' => $record->getKey()], absolute: false);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $team = $record->getAttribute('team');
+
+        return array_filter([
+            'Team' => $team instanceof Team ? (string) $team->getAttribute('name') : '',
+            'Role' => (string) $record->getAttribute('role'),
+        ], static fn (string $value): bool => $value !== '');
+    }
+
+    /** Eager-loads what the details read, which is v5's documented use. */
+    public static function modifyGlobalSearchQuery(Builder $query, string $search): void
+    {
+        $query->with('team');
     }
 
     public static function getPages(): array
