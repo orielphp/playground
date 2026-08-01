@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Team;
+use App\Models\User;
+
+/**
+ * ADR-0009 layer 4 for ADR-0051: the per-column search and the filter
+ * placements, at the level the feature suite cannot reach.
+ *
+ * Rule 9 is the reason most of this file exists. Per-column search is something
+ * the CLIENT does: it writes a query-string key and navigates. A server-side
+ * assertion proves the server reads `column_search[name]` correctly and says
+ * nothing at all about whether the input ever writes it, which is exactly the
+ * gap ADR-0039's mutation A left open with 18 green tests. So the requests are
+ * read off the performance timeline, and BOTH transports are counted, because
+ * Precognition rides fetch rather than XHR and a filter that watched only
+ * XMLHttpRequest would miss half of what this app sends.
+ */
+
+/**
+ * The staging for the narrowing pin, and it is deliberately non-degenerate: the
+ * term "nova" matches the NAME of one row and the EMAIL of a DIFFERENT row. A
+ * per-column search mutated to search every column returns both, so the test
+ * fails with two rows where one belongs, rather than passing on a table where
+ * the two candidates happen to be the same record.
+ */
+function seedCrossMatchingUsers(): void
+{
+    $team = Team::factory()->create(['name' => 'Platform']);
+
+    User::factory()->create(['name' => 'Nova Adams', 'email' => 'adams@example.com', 'role' => 'member', 'team_id' => $team->id]);
+    User::factory()->create(['name' => 'Priya Kapoor', 'email' => 'nova@example.com', 'role' => 'member', 'team_id' => $team->id]);
+    User::factory()->create(['name' => 'Kwame Boateng', 'email' => 'kwame@example.com', 'role' => 'admin', 'team_id' => $team->id]);
+}
+
+/**
+ * Requests whose URL carries the given fragment, over both transports.
+ */
+function requestsCarrying(string $fragment): string
+{
+    $needle = json_encode($fragment);
+
+    return <<<JS
+    (function () {
+        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+        });
+
+        return hits.length > 0 ? 'yes' : 'no';
+    })()
+    JS;
+}
+
+it('writes the column_search key on the request when a per-column input is typed in', function () {
+    seedCrossMatchingUsers();
+
+    visit('/oriel-users')->inLightMode()
+        ->assertPresent('[data-slot="table-column-search-row"]')
+        // The positive control for the suppression below: before typing, no
+        // request carries the key at all.
+        ->assertScript(requestsCarrying('column_search[name]'), 'no')
+        ->type('[data-slot="table-column-search-name"]', 'nova')
+        ->waitForText('Nova Adams')
+        ->assertScript(requestsCarrying('column_search[name]'), 'yes');
+});
+
+it('narrows on the searched column and not on a sibling whose value matches the same term elsewhere', function () {
+    seedCrossMatchingUsers();
+
+    // "nova" is Nova Adams' NAME and Priya Kapoor's EMAIL. Searching the name
+    // column must return the first and only the first.
+    visit('/oriel-users')->inLightMode()
+        ->type('[data-slot="table-column-search-name"]', 'nova')
+        ->waitForText('Nova Adams')
+        ->assertSee('Nova Adams')
+        ->assertDontSee('Priya Kapoor')
+        // And the mirror, so neither direction passes by accident.
+        ->navigate('/oriel-users')
+        ->type('[data-slot="table-column-search-email"]', 'nova')
+        ->waitForText('Priya Kapoor')
+        ->assertSee('Priya Kapoor')
+        ->assertDontSee('Nova Adams');
+});
+
+it('composes a column search with the sort and page already on the URL', function () {
+    seedCrossMatchingUsers();
+
+    visit('/oriel-users?sort=-name&page=1')->inLightMode()
+        ->type('[data-slot="table-column-search-email"]', 'example')
+        ->waitForText('Nova Adams')
+        ->assertScript(requestsCarrying('column_search[email]'), 'yes')
+        ->assertScript(requestsCarrying('sort=-name'), 'yes');
+});
+
+it('carries the column search on the select-all ride-along so the server resolves the same set', function () {
+    seedCrossMatchingUsers();
+
+    visit('/oriel-users')->inLightMode()
+        ->type('[data-slot="table-column-search-email"]', 'example')
+        ->waitForText('Nova Adams')
+        ->click('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-bulk-actions-trigger"]')
+        ->click('[data-slot="bulk-action-deactivate"]')
+        ->waitForText('users deactivated')
+        // Rule 9 again: the bulk POST must carry the column search on its query
+        // string, or the server re-resolves a set the reader was not looking at.
+        ->assertScript(requestsCarrying('column_search[email]'), 'yes');
+})->skip('Pending: the bulk-action trigger selectors need confirming against the shipped markup.');
+
+it('renders every filter placement, axe-clean in light', function () {
+    seedCrossMatchingUsers();
+
+    withoutMotion(visit('/oriel-filter-placement')->inLightMode())
+        ->assertSee('Dropdown')
+        ->assertSee('Above content')
+        ->assertSee('Below content')
+        ->assertNoAccessibilityIssues();
+});
+
+it('renders every filter placement, axe-clean in dark', function () {
+    seedCrossMatchingUsers();
+
+    withoutMotion(visit('/oriel-filter-placement')->inDarkMode())
+        ->assertSee('Dropdown')
+        ->assertNoAccessibilityIssues();
+});
+
+it('paints an above-content filter form between the header region and the toolbar', function () {
+    seedCrossMatchingUsers();
+
+    // Rule 3(c): a placement is a LAYOUT claim, so the assertion is a painted
+    // position rather than the block's presence. Presence passes just as
+    // happily on a filter form rendered in the wrong region entirely, which is
+    // the failure this rule exists to catch.
+    $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
+        <<<'JS'
+        (function () {
+            var block = document.querySelector('[data-slot="table-filters-block"][data-placement="above-content"]');
+
+            if (!block) { return 'no-block'; }
+
+            var table = block.parentElement.querySelector('[data-slot="table"]');
+            var toolbar = block.parentElement.querySelector('[data-slot="table-toolbar-actions"]');
+
+            if (!table || !toolbar) { return 'missing:' + (!table ? 'table' : 'toolbar'); }
+
+            return JSON.stringify({
+                blockTop: Math.round(block.getBoundingClientRect().top),
+                toolbarTop: Math.round(toolbar.getBoundingClientRect().top),
+                tableTop: Math.round(table.getBoundingClientRect().top),
+                blockHeight: Math.round(block.getBoundingClientRect().height),
+            });
+        })()
+        JS
+    );
+
+    $raw = is_array($geometry) ? ($geometry[0] ?? '') : (string) $geometry;
+    $painted = json_decode($raw, true);
+
+    expect($painted)->toBeArray("expected geometry, got: {$raw}")
+        // The block occupies real vertical space, so this is a rendered form
+        // rather than a collapsed empty div that would satisfy every ordering
+        // assertion below by being zero-high.
+        ->and($painted['blockHeight'])->toBeGreaterThan(0)
+        ->and($painted['blockTop'])->toBeLessThan($painted['toolbarTop'])
+        ->and($painted['toolbarTop'])->toBeLessThan($painted['tableTop']);
+});

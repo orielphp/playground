@@ -217,7 +217,7 @@ it('filters the relation table from its own namespace', function () {
     Task::factory()->create(['project_id' => $project->id, 'title' => 'Open one', 'done' => false]);
     Task::factory()->create(['project_id' => $project->id, 'title' => 'Done one', 'done' => true]);
 
-    $tables = taskPageTables("/oriel-projects/{$project->id}/edit?tasks%5Bfilter%5D%5Bdone%5D=1");
+    $tables = taskPageTables("/oriel-projects/{$project->id}/edit?tasks%5Bfilter%5D%5Bdone%5D%5Bvalue%5D=1");
 
     expect(array_column($tables[0]['props']['rows'], 'title'))->toBe(['Done one']);
 });
@@ -283,7 +283,7 @@ it('bulk deletes every matching task in all mode, reading its own filter', funct
     // The ride-along carries BOTH a bare filter and the nested one. Resolution
     // must read the nested namespace, so only the done tasks go.
     $this->post(
-        "/oriel-projects/{$project->id}/tasks/bulk-destroy?filter%5Bdone%5D=0&tasks%5Bfilter%5D%5Bdone%5D=1",
+        "/oriel-projects/{$project->id}/tasks/bulk-destroy?filter%5Bdone%5D%5Bvalue%5D=0&tasks%5Bfilter%5D%5Bdone%5D%5Bvalue%5D=1",
         ['mode' => 'all', 'deselected' => []],
     )->assertRedirect();
 

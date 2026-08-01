@@ -150,12 +150,14 @@ class OrielUserController extends Controller
     /**
      * The "Deactivate selected" bulk action target (ADR-0019 D3/D7, ADR-0022
      * D2/D4/D5). It never trusts the client. In explicit mode every submitted key
-     * must identify a real user (existence is the security pin) and the count is
-     * the validated key count. In all mode the client sends no keys, only the
-     * exclude list and the table's query string on the URL; the route re-resolves
-     * the matching set through the shared UserResource::getTable() accessor, subtracts the
-     * exclude list, and derives the count from that fresh resolution, never from
-     * any client-sent total (ADR-0022 D4 count honesty). A non-whitelisted filter
+     * must identify a real user (existence is the security pin). The count comes
+     * from one `selectedKeys()` call covering both modes (ADR-0050): in explicit
+     * mode it re-resolves the claimed keys, and in all mode the client sends no
+     * keys, only the exclude list and the table's query string on the URL, so the
+     * accessor re-resolves the matching set through the shared
+     * UserResource::getTable() definition and subtracts the exclude list. The
+     * count therefore comes from a fresh resolution, never from any client-sent
+     * total (ADR-0022 D4 count honesty). A non-whitelisted filter
      * parameter or an undeclared option value on the ride-along is ignored by the
      * resolution, and the exclude keys are trusted as a whereKeyNot that can only
      * shrink the set, so they need no existence check (ADR-0022 D5, D7). This demo
@@ -164,7 +166,7 @@ class OrielUserController extends Controller
      */
     public function deactivateBulk(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $request->validate([
             'mode' => ['required', 'in:explicit,all'],
             'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
             'records.*' => ['string', 'exists:users,id'],
@@ -172,9 +174,7 @@ class OrielUserController extends Controller
             'deselected.*' => ['string'],
         ]);
 
-        $count = $validated['mode'] === 'all'
-            ? $this->matchingCount($request, $validated['deselected'] ?? [])
-            : count($validated['records']);
+        $count = count(UserResource::getTable()->selectedKeys($request));
 
         Notification::make()
             ->title($count.' users deactivated')
@@ -211,25 +211,16 @@ class OrielUserController extends Controller
 
         $role = $validated['role'];
 
-        if ($validated['mode'] === 'all') {
-            // Through matchingKeys() rather than filteredQuery(), because this
-            // table declares a selectability predicate and a PHP closure cannot
-            // ride a builder: the builder would have resolved the workspace owner
-            // the table renders no checkbox for. This route did exactly that
-            // until the ADR-0040 amendment made filteredQuery() refuse, which is
-            // the whole argument for the guard: the hazard was documented, the
-            // docs were read, and the wrong call shipped anyway.
-            $keys = array_diff(
-                UserResource::getTable()->matchingKeys($request),
-                $validated['deselected'] ?? [],
-            );
+        // One call for both modes (ADR-0050). selectedKeys() resolves through
+        // matchingKeys() rather than filteredQuery() in all mode, because this
+        // table declares a selectability predicate and a PHP closure cannot ride
+        // a builder: the builder would have resolved the workspace owner the
+        // table renders no checkbox for. This route hand-rolled that resolution
+        // until ADR-0050 shipped the accessor.
+        $keys = UserResource::getTable()->selectedKeys($request);
 
-            $count = count($keys);
-            User::whereKey($keys)->update(['role' => $role]);
-        } else {
-            $count = count($validated['records']);
-            User::whereKey($validated['records'])->update(['role' => $role]);
-        }
+        $count = count($keys);
+        User::whereKey($keys)->update(['role' => $role]);
 
         // The reconciliation recipe (ADR-0026 D4): one call beside the work the
         // handler already did, and AFTER it, because it resolves against the
@@ -272,31 +263,5 @@ class OrielUserController extends Controller
             ->pluck('role');
 
         return response()->json($roles->count() === 1 ? ['role' => $roles->first()] : []);
-    }
-
-    /**
-     * The count of users matching the table's current search and filters, minus
-     * the exclude list (ADR-0022). Resolved fresh from the resource's shared table accessor,
-     * so a non-whitelisted filter parameter on the ride-along is ignored and the
-     * count never trusts a client total. A real deactivation would chunkById over
-     * this same builder instead of counting; this demo only reports the number.
-     *
-     * @param  list<string>  $deselected
-     */
-    private function matchingCount(Request $request, array $deselected): int
-    {
-        // Resolved through matchingKeys() rather than filteredQuery() since
-        // ADR-0040 S2. The table declares checkIfRecordIsSelectableUsing(), and
-        // a PHP predicate cannot ride an Eloquent builder, so filteredQuery()
-        // deliberately does not know about it and would have counted the
-        // workspace owner into a "select all" the reader could never have made.
-        // matchingKeys() applies the same predicate the row serializer applied,
-        // which is what makes render equal resolution here.
-        $keys = array_diff(
-            UserResource::getTable()->matchingKeys($request),
-            array_map(strval(...), $deselected),
-        );
-
-        return count($keys);
     }
 }

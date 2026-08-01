@@ -815,7 +815,7 @@ it('narrows the summary when a filter narrows the rows', function () {
     // THE INHERITANCE PIN (ADR-0034 S1). Both rows and summary come from the one
     // filteredQuery, so this cannot pass while the footer ignores the filter.
     $unfiltered = projectSummaries();
-    $filtered = projectSummaries('/oriel-projects?filter[status]=active');
+    $filtered = projectSummaries('/oriel-projects?filter[status][value]=active');
 
     expect($unfiltered[0]['values']['budget'][0]['value'])->toBe('$20,400.00')
         ->and($filtered[0]['values']['budget'][0]['value'])->toBe('$12,000.00');

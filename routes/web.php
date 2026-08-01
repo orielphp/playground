@@ -18,6 +18,7 @@ use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
+use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
@@ -130,6 +131,9 @@ Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->
 // protected apart. The submit below is an ordinary separate route, exactly as the
 // other demos have: sharing a URI across verbs is why the re-evaluation endpoint
 // hangs off its own segment rather than the page's URI.
+// ADR-0051 D2/D6: the nine live filter placements, one table each.
+Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-filter-placement');
+
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
