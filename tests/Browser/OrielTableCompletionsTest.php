@@ -231,7 +231,7 @@ it('empties the banner when the action moves every selected row out of the filte
     // counting rows the reader cannot see.
     completionsSeedUsers();
 
-    $page = withoutMotion(visit('/oriel-users?filter%5Brole%5D=member')->inLightMode());
+    $page = withoutMotion(visit('/oriel-users?filter%5Brole%5D%5Bvalues%5D%5B%5D=member')->inLightMode());
 
     $page->click(COMPLETIONS_SELECT_PAGE)
         ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '3 selected');
