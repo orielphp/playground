@@ -84,7 +84,13 @@ class UserResource extends Resource
                 // amendment), matching what the explicit labels used to say.
                 // name carries weight() (ADR-0049): the record's own identity is
                 // the one thing in the row worth reading first.
-                TextColumn::make('name')->sortable()->searchable()->weight('semibold'),
+                //
+                // ADR-0051 D1: isIndividual gives name its own per-column search
+                // input alongside the shared global term. Paired with email's own
+                // individual input below, a reader can narrow on name AND email at
+                // once (each key rides `column_search[<key>]`, AND-ed together),
+                // which is the composition the sibling core's SearchTailTest pins.
+                TextColumn::make('name')->sortable()->searchable(isIndividual: true)->weight('semibold'),
                 // email carries a limit() so a long address truncates in the cell
                 // (ADR-0024 D4); the full value stays on the wire, which is what
                 // lets copyable() (ADR-0049 D3) put the WHOLE address on the
@@ -92,8 +98,11 @@ class UserResource extends Resource
                 // The icon sits beside the text with its own colour, independent
                 // of the text's, and the copy trigger is a real button rather than
                 // v5's unfocusable span.
+                //
+                // ADR-0051 D1: email's own individual input, the other half of the
+                // name/email pair above.
                 TextColumn::make('email')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->limit(30)
                     ->icon('mail')
                     ->iconColor('gray')
@@ -101,7 +110,16 @@ class UserResource extends Resource
                     ->copyMessage('Email address copied'),
                 // role is a badge whose color maps from the record (ADR-0024 D4);
                 // toggleable lets a user hide it from the column manager (ADR-0025).
+                //
+                // ADR-0051 D1: role demonstrates the OTHER half of the same gate
+                // pair name/email show. isGlobal: false keeps it out of the shared
+                // global term entirely (searching "admin" from the global box never
+                // matches it), while isIndividual: true still gives it its own
+                // `column_search[role]` input. The two visibility gates (global,
+                // individual) are independent, and this column proves it by taking
+                // one without the other.
                 TextColumn::make('role')
+                    ->searchable(isGlobal: false, isIndividual: true)
                     ->badge()
                     ->color(fn (string $state): string => $state === 'admin' ? 'success' : 'gray')
                     ->toggleable(),
@@ -127,6 +145,15 @@ class UserResource extends Resource
                     ->dateTooltip('M j, Y H:i')
                     ->sortable(),
             ])
+            // ADR-0051 D3: a table-level extra search target with no column of
+            // its own. The users table renders no team column at all, yet a
+            // global search on a team's name still narrows it, through
+            // whereRelation() on the `team` relationship the resource already
+            // declares (App\Models\User::team()). This is a consequence worth
+            // being visible rather than hidden: a reader who types a team name
+            // into the shared search box gets rows back with no visible column
+            // that explains why.
+            ->searchable(['team.name'])
             // The ADR-0030 filter breadth demo: a multiple() select (whereIn,
             // per-value chips), the documented v5 nullable ternary on
             // email_verified_at, a base filter whose request-time query closure

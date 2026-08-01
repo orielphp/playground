@@ -598,7 +598,7 @@ it('updates the summary when a filter narrows the table', function () {
         ->assertSee('$20,400.00')
         ->assertNoJavaScriptErrors();
 
-    visit('/oriel-projects?filter[status]=active')->inLightMode()
+    visit('/oriel-projects?filter[status][value]=active')->inLightMode()
         ->assertSee('Apollo')
         ->assertDontSee('Borealis')
         // Apollo alone: the total moved with the rows.

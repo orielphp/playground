@@ -335,7 +335,7 @@ it('reproduces a shared filter from the URL and clears it with a reset', functio
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
 
-    visit('/oriel-users?filter[role]=admin')
+    visit('/oriel-users?filter[role][values][]=admin')
         ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
         ->assertDontSee('Mel Member')
         ->click('[data-slot="table-filters-trigger"]')
@@ -348,7 +348,7 @@ it('reproduces a shared filter from the URL and clears it with a reset', functio
 it('shows the no-results state when a filter matches nothing', function () {
     User::factory()->count(2)->create();
 
-    visit('/oriel-users?filter[role]=admin')->inLightMode()
+    visit('/oriel-users?filter[role][values][]=admin')->inLightMode()
         ->assertSee('No records match')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -544,7 +544,7 @@ it('clears every filter from the chip row clear-all affordance', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
 
-    visit('/oriel-users?filter[role]=admin')
+    visit('/oriel-users?filter[role][values][]=admin')
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
         ->assertDontSee('Mel Member')
         ->click('[data-slot="table-clear-filters"]')
@@ -575,7 +575,7 @@ it('renders active-filter chips in dark mode without accessibility issues', func
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
 
-    visit('/oriel-users?filter[role]=admin')->inDarkMode()
+    visit('/oriel-users?filter[role][values][]=admin')->inDarkMode()
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -596,7 +596,7 @@ it('preserves the filtered, searched, paginated state after a plain grouped row 
     ])->create();
     User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
 
-    visit('/oriel-users?filter[role]=member&search=example.com&page=2')
+    visit('/oriel-users?filter[role][values][]=member&search=example.com&page=2')
         // Arrival sanity: the scenario is genuinely filtered, searched, on page 2.
         ->assertQueryStringHas('search', 'example.com')
         ->assertQueryStringHas('page', '2')
@@ -621,7 +621,7 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
     ])->create();
     User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
 
-    visit('/oriel-users?filter[role]=member&search=example.com&page=2')
+    visit('/oriel-users?filter[role][values][]=member&search=example.com&page=2')
         ->assertQueryStringHas('search', 'example.com')
         ->assertQueryStringHas('page', '2')
         ->assertSee('Team Member')
@@ -896,7 +896,7 @@ it('prefills the bulk form from an explicit selection, and the GET carries the r
 it('prefills in except-mode, and the GET carries mode=all with the except-list (ADR-0050 D1)', function () {
     seedFiftyUsersForBulk();
 
-    $page = withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    $page = withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
@@ -915,7 +915,7 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
         ->and($query)->toContain('deselected[]=')
         // The table's own state rides along, so the server resolves against the
         // filter the reader is looking at rather than the whole table.
-        ->and($query)->toContain('filter[role]=member')
+        ->and($query)->toContain('filter[role][values][]=member')
         // And it does NOT smuggle the 37 keys, which is the property that makes
         // this mode viable: a selection of any size stays a handful of parameters.
         ->and($query)->not->toContain('records[]=');
@@ -1011,7 +1011,7 @@ it('keeps a prefilled bulk modal open with its field error after a rejected subm
 it('reconciles the selection after a prefilled bulk form completes (ADR-0050 D5, ADR-0026 amendment 2)', function () {
     User::factory()->count(2)->create(['role' => 'admin']);
 
-    withoutMotion(visit('/oriel-users?filter[role]=admin')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=admin')->inLightMode())
         ->click(SELECT_PAGE)
         ->assertSeeIn(SELECTION_COUNT, '2 selected')
         ->click('[data-slot="table-bulk-actions"]')
@@ -1064,7 +1064,7 @@ function seedFiftyUsersForBulk(): void
 it('offers select-all-matching, enters all mode, and the confirm cancels without a request (ADR-0022)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         // Filament-eager: the offer names the full filtered total, not the page.
         ->assertSeeIn(SELECT_ALL_MATCHING, 'Select all 38')
@@ -1084,7 +1084,7 @@ it('offers select-all-matching, enters all mode, and the confirm cancels without
 it('deactivates the full matching set and toasts the server-derived count (ADR-0022 D4)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
@@ -1100,7 +1100,7 @@ it('deactivates the full matching set and toasts the server-derived count (ADR-0
 it('keeps all mode and decrements the count when a row is unticked (except-list, ADR-0022 D3)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
@@ -1115,7 +1115,7 @@ it('keeps all mode and decrements the count when a row is unticked (except-list,
 it('clears all mode when the filter changes (ADR-0022 D3)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
@@ -1130,7 +1130,7 @@ it('clears all mode when the filter changes (ADR-0022 D3)', function () {
 it('renders the all-selected banner in dark mode without accessibility issues (ADR-0022)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inDarkMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inDarkMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
@@ -1409,7 +1409,7 @@ it('opens the Change role form modal, keeps it open on a blank submit, then chan
 it('changes the role of the full matching set in all mode and toasts the server count (ADR-0022/0026)', function () {
     seedFiftyUsersForBulk();
 
-    withoutMotion(visit('/oriel-users?filter[role]=member')->inLightMode())
+    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
         ->click(SELECT_PAGE)
         ->click(SELECT_ALL_MATCHING)
         ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')

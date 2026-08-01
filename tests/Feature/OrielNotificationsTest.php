@@ -261,8 +261,8 @@ it('narrows correctly through the read-state ternary filter', function () {
     $demo->notifications()->where('data->title', 'Read one')->sole()->markAsRead();
 
     $all = array_column(notificationTable()['props']['rows'], 'data.title');
-    $read = array_column(notificationTable('/oriel-notifications?filter[read]=1')['props']['rows'], 'data.title');
-    $unread = array_column(notificationTable('/oriel-notifications?filter[read]=0')['props']['rows'], 'data.title');
+    $read = array_column(notificationTable('/oriel-notifications?filter[read][value]=1')['props']['rows'], 'data.title');
+    $unread = array_column(notificationTable('/oriel-notifications?filter[read][value]=0')['props']['rows'], 'data.title');
 
     expect($all)->toBe(['Unread one', 'Read one'])
         ->and($read)->toBe(['Read one'])
@@ -428,7 +428,7 @@ it('applies no ordering to the mode=all resolution, and the same keys either way
 it('keeps the ordering through an active filter', function () {
     notificationOrderingFixture();
 
-    $unread = array_column(notificationTable('/oriel-notifications?filter[read]=0')['props']['rows'], 'data.title');
+    $unread = array_column(notificationTable('/oriel-notifications?filter[read][value]=0')['props']['rows'], 'data.title');
 
     expect($unread)->toBe(['Newer unread', 'Older unread']);
 });

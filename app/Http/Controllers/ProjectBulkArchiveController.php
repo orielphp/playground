@@ -14,14 +14,15 @@ use Oriel\Oriel\Notifications\Notification;
  * envelope this route reads is exactly the one a bulk action would have posted.
  *
  * The route therefore validates the same body ADR-0019 D3 and ADR-0022 D5 lock,
- * and re-resolves mode=all through the same table definition the page rendered
- * (ADR-0022 D2), which is what keeps the two from drifting.
+ * and re-resolves both modes through the same table definition the page rendered
+ * (ADR-0022 D2, through the ADR-0050 `selectedKeys()` accessor), which is what
+ * keeps the two from drifting.
  */
 class ProjectBulkArchiveController extends Controller
 {
     public function __invoke(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $request->validate([
             'mode' => ['required', 'in:explicit,all'],
             'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
             'records.*' => ['string', 'exists:projects,id'],
@@ -29,14 +30,7 @@ class ProjectBulkArchiveController extends Controller
             'deselected.*' => ['string'],
         ]);
 
-        $table = ProjectResource::getTable();
-
-        $keys = $validated['mode'] === 'all'
-            ? array_values(array_diff(
-                $table->matchingKeys($request),
-                array_map(strval(...), $validated['deselected'] ?? []),
-            ))
-            : array_values($validated['records'] ?? []);
+        $keys = ProjectResource::getTable()->selectedKeys($request);
 
         Notification::make()
             ->title('Projects archived')

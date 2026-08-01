@@ -189,7 +189,7 @@ it('drops the keys the action moved out of the current filter (the D4 wrinkle)',
 
     // The reader is filtered to members and makes three of them admins. All
     // three still exist; none of them is on this table any more.
-    $this->post('/oriel-users/bulk-change-role?filter%5Brole%5D=member', [
+    $this->post('/oriel-users/bulk-change-role?filter%5Brole%5D%5Bvalues%5D%5B%5D=member', [
         'role' => 'admin',
         'mode' => 'explicit',
         'records' => $keys,

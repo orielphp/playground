@@ -82,9 +82,15 @@ it('renders the users page from a live envelope with a table node', function () 
     expect($props['id'])->toBe('users')
         ->and($props)->toHaveKey('reorderableColumns', true)
         ->and($props['columns'])->toBe([
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'weight' => 'semibold'],
-            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'limit' => 30, 'icon' => 'mail', 'iconColor' => 'gray', 'copyable' => true, 'copyMessage' => 'Email address copied'],
-            ['key' => 'role', 'label' => 'Role', 'toggleable' => true, 'badge' => true],
+            // individuallySearchable rides name and email now (ADR-0051 D1):
+            // both carry their own column_search input alongside the shared
+            // global term.
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'individuallySearchable' => true, 'weight' => 'semibold'],
+            ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'individuallySearchable' => true, 'limit' => 30, 'icon' => 'mail', 'iconColor' => 'gray', 'copyable' => true, 'copyMessage' => 'Email address copied'],
+            // role is individually searchable but NOT globally so (ADR-0051 D1):
+            // no `searchable` key, since isGlobal: false, but individuallySearchable
+            // is still true.
+            ['key' => 'role', 'label' => 'Role', 'individuallySearchable' => true, 'toggleable' => true, 'badge' => true],
             ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
             ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'fixed' => true, 'circular' => true],
             ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
@@ -307,7 +313,7 @@ it('narrows the rows to the selected filter value', function () {
     User::factory()->admin()->create(['name' => 'Ada']);
     User::factory()->create(['name' => 'Bob']);
 
-    expect(array_column(usersTableProps('?filter[role]=admin')['rows'], 'name'))->toBe(['Ada']);
+    expect(array_column(usersTableProps('?filter[role][values][]=admin')['rows'], 'name'))->toBe(['Ada']);
 });
 
 it('ignores an undeclared filter key', function () {
@@ -315,7 +321,7 @@ it('ignores an undeclared filter key', function () {
     User::factory()->create(['name' => 'Bob']);
 
     // status is not a declared filter, so it is dropped and every row remains
-    $props = usersTableProps('?filter[status]=active');
+    $props = usersTableProps('?filter[status][value]=active');
 
     expect($props['pagination']['total'])->toBe(2)
         ->and($props['filters'][0])->not->toHaveKey('value');
@@ -326,7 +332,7 @@ it('ignores a filter value that is not a declared option', function () {
     User::factory()->create(['name' => 'Bob']);
 
     // superuser is not one of the declared options, so the filter is not applied
-    $props = usersTableProps('?filter[role]=superuser');
+    $props = usersTableProps('?filter[role][values][]=superuser');
 
     expect($props['pagination']['total'])->toBe(2)
         ->and($props['filters'][0])->not->toHaveKey('value');
@@ -335,7 +341,7 @@ it('ignores a filter value that is not a declared option', function () {
 it('reflects the applied filter value list on the wire', function () {
     User::factory()->admin()->create();
 
-    expect(usersTableProps('?filter[role]=admin')['filters'][0]['value'])->toBe(['admin']);
+    expect(usersTableProps('?filter[role][values][]=admin')['filters'][0]['value'])->toBe(['values' => ['admin']]);
 });
 
 it('applies a multiple role filter as whereIn and drops unknown members (security pin, ADR-0030 D2)', function () {
@@ -345,27 +351,27 @@ it('applies a multiple role filter as whereIn and drops unknown members (securit
 
     // Both declared members apply; the undeclared editor value is dropped from
     // the comma list while the valid remainder still narrows.
-    expect(array_column(usersTableProps('?filter[role]=admin,member')['rows'], 'name'))->toBe(['Ada', 'Bob'])
-        ->and(array_column(usersTableProps('?filter[role]=admin,editor')['rows'], 'name'))->toBe(['Ada'])
-        ->and(usersTableProps('?filter[role]=admin,editor')['filters'][0]['value'])->toBe(['admin']);
+    expect(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=member')['rows'], 'name'))->toBe(['Ada', 'Bob'])
+        ->and(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['filters'][0]['value'])->toBe(['values' => ['admin']]);
 });
 
 it('resolves the nullable ternary through all three states (ADR-0030 D3)', function () {
     User::factory()->create(['name' => 'Ada']);
     User::factory()->unverified()->create(['name' => 'Bob']);
 
-    expect(array_column(usersTableProps('?filter[verified]=1')['rows'], 'name'))->toBe(['Ada'])
-        ->and(array_column(usersTableProps('?filter[verified]=0')['rows'], 'name'))->toBe(['Bob'])
+    expect(array_column(usersTableProps('?filter[verified][value]=1')['rows'], 'name'))->toBe(['Ada'])
+        ->and(array_column(usersTableProps('?filter[verified][value]=0')['rows'], 'name'))->toBe(['Bob'])
         ->and(usersTableProps()['pagination']['total'])->toBe(2)
-        ->and(usersTableProps('?filter[verified]=maybe')['pagination']['total'])->toBe(2);
+        ->and(usersTableProps('?filter[verified][value]=maybe')['pagination']['total'])->toBe(2);
 });
 
 it('applies the base filter closure on its activation token only (ADR-0030 D1)', function () {
     User::factory()->create(['name' => 'Ada', 'created_at' => now()->subDays(3)]);
     User::factory()->create(['name' => 'Bob', 'created_at' => now()->subMonths(3)]);
 
-    expect(array_column(usersTableProps('?filter[recent]=1')['rows'], 'name'))->toBe(['Ada'])
-        ->and(usersTableProps('?filter[recent]=yes')['pagination']['total'])->toBe(2);
+    expect(array_column(usersTableProps('?filter[recent][isActive]=1')['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[recent][isActive]=yes')['pagination']['total'])->toBe(2);
 });
 
 it('applies the relationship filter as whereHas on the team key (ADR-0030 D4)', function () {
@@ -375,8 +381,8 @@ it('applies the relationship filter as whereHas on the team key (ADR-0030 D4)', 
     User::factory()->create(['name' => 'Bob', 'team_id' => $design->id]);
     User::factory()->create(['name' => 'Cara']);
 
-    expect(array_column(usersTableProps('?filter[team]='.$platform->id)['rows'], 'name'))->toBe(['Ada'])
-        ->and(usersTableProps('?filter[team]=999')['pagination']['total'])->toBe(3);
+    expect(array_column(usersTableProps('?filter[team][value]='.$platform->id)['rows'], 'name'))->toBe(['Ada'])
+        ->and(usersTableProps('?filter[team][value]=999')['pagination']['total'])->toBe(3);
 });
 
 it('reproduces a combined search, filter, sort, and page from the URL', function () {
@@ -386,11 +392,11 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
 
     // the search matches the shared email domain, the filter keeps only admins,
     // and the sort orders the survivors by name
-    $props = usersTableProps('?search=example.com&filter[role]=admin&sort=name&per_page=25&page=1');
+    $props = usersTableProps('?search=example.com&filter[role][values][]=admin&sort=name&per_page=25&page=1');
 
     expect(array_column($props['rows'], 'name'))->toBe(['Ada', 'Cara'])
         ->and($props['search'])->toBe(['enabled' => true, 'value' => 'example.com'])
-        ->and($props['filters'][0]['value'])->toBe(['admin'])
+        ->and($props['filters'][0]['value'])->toBe(['values' => ['admin']])
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
 
@@ -722,7 +728,7 @@ it('resolves the server count for mode=all against the filtered query, not the p
     // The member filter rides on the bulk URL; the route re-resolves 38, not the
     // 50-row page total, and the notification carries the server-derived count.
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', ['mode' => 'all'])
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role][values][]=member', ['mode' => 'all'])
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return count($notifications) === 1
@@ -737,7 +743,7 @@ it('ignores a non-whitelisted filter parameter when resolving mode=all (security
     // The injected filter[secret] is dropped by the resolution whitelist, so the
     // member filter still resolves 38, unchanged by the bogus parameter.
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member&filter[secret]=hack', ['mode' => 'all'])
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role][values][]=member&filter[secret]=hack', ['mode' => 'all'])
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return str_contains($notifications[0]['title'], '38 users deactivated');
         });
@@ -750,7 +756,7 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
         ->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member', [
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role][values][]=member', [
             'mode' => 'all',
             'deselected' => $excluded,
         ])
@@ -770,7 +776,7 @@ it('inherits the request-time closure filter in mode=all resolution (ADR-0030 in
     // The custom Filter's query closure runs inside the bulk route's
     // re-resolution: 3 recent users, not the 8-row page total.
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[recent]=1', ['mode' => 'all'])
+        ->post(route('oriel-users.bulk-deactivate').'?filter[recent][isActive]=1', ['mode' => 'all'])
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return str_contains($notifications[0]['title'], '3 users deactivated');
@@ -781,9 +787,9 @@ it('drops unknown multi-value members in mode=all resolution (security pin, ADR-
     seedFiftyUsers();
 
     // The undeclared superuser member is dropped while the valid remainder
-    // still narrows: 38 members, exactly as filter[role]=member alone.
+    // still narrows: 38 members, exactly as filter[role][values][]=member alone.
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[role]=member,superuser', ['mode' => 'all'])
+        ->post(route('oriel-users.bulk-deactivate').'?filter[role][values][]=member&filter[role][values][]=superuser', ['mode' => 'all'])
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return str_contains($notifications[0]['title'], '38 users deactivated');
         });
@@ -795,7 +801,7 @@ it('resolves mode=all through the relationship filter as whereHas (ADR-0030 D4)'
     User::factory()->count(6)->create();
 
     test()->from(route('users.index'))
-        ->post(route('oriel-users.bulk-deactivate').'?filter[team]='.$platform->id, ['mode' => 'all'])
+        ->post(route('oriel-users.bulk-deactivate').'?filter[team][value]='.$platform->id, ['mode' => 'all'])
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
             return str_contains($notifications[0]['title'], '4 users deactivated');
         });
@@ -931,7 +937,7 @@ it('resolves the selection against the ride-along filter (ADR-0050 D1)', functio
 
     test()->getJson(route('oriel-users.bulk-change-role-prefill', [
         'mode' => 'all',
-        'filter' => ['role' => 'admin'],
+        'filter' => ['role' => ['values' => ['admin']]],
     ]))
         ->assertOk()
         ->assertExactJson(['role' => 'admin']);
