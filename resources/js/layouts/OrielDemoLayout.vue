@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { OrielModalHost, OrielToaster } from '@oriel/vue3';
+import { OrielGlobalSearch, OrielModalHost, OrielToaster } from '@oriel/vue3';
 import { computed } from 'vue';
 import { useAppearance } from '@/composables/useAppearance';
 
@@ -89,10 +89,19 @@ function toggleAppearance(): void {
                         <span class="sr-only">unread notifications</span>
                     </span>
                 </Link>
+                <!-- ADR-0052 D2: the third host-mounted surface, and it lives
+                HERE rather than on a page for the reason the record gives, that
+                a per-page search box cannot outlive its page. The persistent
+                layout is what makes one instance serve every demo page. -->
+                <OrielGlobalSearch
+                    url="/oriel/search"
+                    class="w-full max-w-none sm:ml-auto sm:max-w-xs"
+                    :key-bindings="['meta+k', 'ctrl+k']"
+                />
                 <button
                     type="button"
                     data-testid="appearance-toggle"
-                    class="ml-auto rounded-md border border-border px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
+                    class="rounded-md border border-border px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
                     @click="toggleAppearance"
                 >
                     {{ resolvedAppearance === 'dark' ? 'Light' : 'Dark' }} mode

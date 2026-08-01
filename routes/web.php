@@ -33,6 +33,7 @@ use App\Resources\UserResource;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Search\OrielSearch;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -41,6 +42,13 @@ Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
 // ADR-0029 amendment: an index-only resource (modal editing). This registers
 // just users.index at /oriel-users; every mutation below stays a plain app
 // route, which is the documented "resources with modal editing" pattern.
+// Global search (ADR-0052). The APP registers this, inside whatever middleware
+// group should guard it, exactly as it registers every resource's routes: Oriel
+// owns the machinery and never a URL namespace. The searchable set is
+// DISCOVERED from app/Resources, which is the config default, so this demo
+// needs no config entry at all.
+OrielSearch::routes();
+
 UserResource::routes('oriel-users');
 Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
 Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
