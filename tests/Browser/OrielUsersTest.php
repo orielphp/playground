@@ -277,7 +277,7 @@ it('applies the base filter from its switch and shows a label-only chip (ADR-003
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Recent signups')
         // The bracket parameter defeats assertQueryStringHas's parsing; the
         // raw URL check pins the '1' activation token instead.
-        ->assertScript("window.location.search.includes('filter%5Brecent%5D=1')", true)
+        ->assertScript("window.location.search.includes('filter%5Brecent%5D%5BisActive%5D=1')", true)
         ->assertNoJavaScriptErrors();
 });
 
@@ -915,7 +915,7 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
         ->and($query)->toContain('deselected[]=')
         // The table's own state rides along, so the server resolves against the
         // filter the reader is looking at rather than the whole table.
-        ->and($query)->toContain('filter[role][values][]=member')
+        ->and($query)->toContain('filter[role][values][0]=member')
         // And it does NOT smuggle the 37 keys, which is the property that makes
         // this mode viable: a selection of any size stays a handful of parameters.
         ->and($query)->not->toContain('records[]=');
