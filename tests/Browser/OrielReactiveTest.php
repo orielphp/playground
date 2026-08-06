@@ -279,3 +279,82 @@ it('fills a field from a server side afterStateUpdated hook', function () {
         })()
     JS))->toBe('EUR');
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0053 D4: the per-row conditional, which ADR-0048 shipped server-side and
+// removed from this demo because the renderer could not draw it.
+//
+// The pin the earlier session named as missing is the one below: the field appears
+// in the row whose own state revealed it, and in NO other. Asserting only that it
+// appears somewhere would pass on a renderer that revealed it in every row, which
+// is the exact failure a template-described collection would produce.
+// ---------------------------------------------------------------------------
+
+/** The label texts inside each repeater row, in row order. */
+const ROW_LABELS_JS = <<<'JS'
+    JSON.stringify(
+        Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (row) {
+            return Array.from(row.querySelectorAll('label')).map(function (label) {
+                return label.textContent.trim();
+            });
+        })
+    )
+JS;
+
+it('reveals a row conditional field in ONE row and not in its sibling', function () {
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    // The repeater opens with one row, so one Add makes the pair: two lines, so
+    // there is a sibling for the reveal to leave alone.
+    $page->click('Add a line')
+        ->assertScript("document.querySelectorAll('[data-slot=\"oriel-repeater-item\"]').length", 2);
+
+    // Both rows start short: this is the positive control for the assertion below,
+    // and it is also the client-added shape, which has had no round trip yet.
+    $before = json_decode((string) $page->script(ROW_LABELS_JS), true);
+
+    expect($before[0])->not->toContain('Hours')
+        ->and($before[1])->not->toContain('Hours');
+
+    // Choose "Hours" on the SECOND line only.
+    $page->click('[data-oriel-select="lines.1.kind"]')
+        ->click('[role="option"] >> text="Hours"')
+        // Waits on the REVEALED FIELD rather than on the text "Hours", which the
+        // select's own displayed value already satisfies the moment it is picked:
+        // that wait returned before the round trip had been applied.
+        ->assertVisible('[placeholder="8"]');
+
+    $after = json_decode((string) $page->script(ROW_LABELS_JS), true);
+
+    // THE OBSERVED PROPERTY. Row two gained the field; row one did not.
+    expect($after[1])->toContain('Hours')
+        ->and($after[0])->not->toContain('Hours');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps what the reader typed in a row when that row shape changes', function () {
+    // Shapes come from the response and values stay the client's, so a reveal cannot
+    // wipe the line the reader was in the middle of writing.
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    $page->fill('[placeholder="Consulting"] >> nth=0', 'Design review')
+        ->click('[data-oriel-select="lines.0.kind"]')
+        ->click('[role="option"] >> text="Hours"')
+        ->assertVisible('[placeholder="8"]')
+        ->assertValue('[placeholder="Consulting"] >> nth=0', 'Design review')
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes accessibility with a row conditional revealed, in both modes', function () {
+    foreach ([true, false] as $light) {
+        $visit = visit('/oriel-reactive');
+        $page = withoutMotion($light ? $visit->inLightMode() : $visit->inDarkMode());
+
+        $page->click('[data-oriel-select="lines.0.kind"]')
+            ->click('[role="option"] >> text="Hours"')
+            ->assertVisible('[placeholder="8"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});

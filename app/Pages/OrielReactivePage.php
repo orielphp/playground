@@ -22,13 +22,11 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
  * schema and exactly one is on the wire at a time, which is what makes the demo a
  * positive control for itself rather than a field that might merely be broken.
  *
- * A REPEATER, whose per-row conditional field is DEFERRED and deliberately not
- * demonstrated here. The server half works and is unit-pinned in core (a row's own
- * `$get('kind')` resolves against that row and the expanded item serializes
- * correctly), but the renderer describes every row from the ONE blank template
- * (`describeForRow`), which is what lets it add a row with no round trip, and a
- * template cannot describe two row shapes at once. Shipping the control here would
- * ship a field that never appears. See the ADR-0048 deferral.
+ * A REPEATER whose per-row conditional field is the point (ADR-0053 D4, closing the
+ * ADR-0048 deferral): choosing "Hours" on one line reveals that line's `hours` field
+ * and leaves its siblings alone, because the condition reads the row's own state.
+ * The reveal arrives on that row's first reactive round trip, which is also why a
+ * freshly added row shows the short shape until it has had one.
  *
  * AN afterStateUpdated WITH $set, which is the half no client-evaluable condition
  * object could express: choosing a country writes the currency, server side, from
@@ -123,10 +121,11 @@ class OrielReactivePage extends Page
                                 ->helperText('Filled in for you when you choose a country.')
                                 ->disabled(),
 
-                            // Present so the demo covers a reactive form that also
-                            // holds a collection field, which is what proves the two
-                            // do not interfere. The per-row CONDITION is deferred;
-                            // see the class docblock.
+                            // The per-row conditional (ADR-0053 D4). `$get('kind')`
+                            // resolves RELATIVE to the row the closure is evaluated
+                            // in (ADR-0048 D4), which is the only spelling an author
+                            // can write inside an item: the row index is not knowable
+                            // when the schema is authored.
                             Repeater::make('lines')
                                 ->label('Order lines')
                                 ->addActionLabel('Add a line')
@@ -137,7 +136,12 @@ class OrielReactivePage extends Page
                                     Select::make('kind')
                                         ->label('Charged by')
                                         ->placeholder('Choose')
-                                        ->options(['hours' => 'Hours', 'fixed' => 'Fixed price']),
+                                        ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
+                                        ->live(),
+                                    TextInput::make('hours')
+                                        ->label('Hours')
+                                        ->placeholder('8')
+                                        ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
                                     TextInput::make('rate')
                                         ->label('Rate')
                                         ->placeholder('150'),
