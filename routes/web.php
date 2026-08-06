@@ -69,6 +69,11 @@ Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deact
 // and the create-team demo), and the handler is the same ordinary validate,
 // create, flash, back() whichever one reached it.
 Route::post('oriel-teams', [OrielTeamController::class, 'store'])->name('oriel-teams.store');
+// The edit-option pair (ADR-0053 D2): one url, two verbs. The GET is the modal's
+// prefill on open and the POST applies the rename, which is what the field's
+// editOptionUrl('/oriel-teams/{key}') addresses.
+Route::get('oriel-teams/{team}', [OrielTeamController::class, 'edit'])->name('oriel-teams.edit');
+Route::post('oriel-teams/{team}', [OrielTeamController::class, 'update'])->name('oriel-teams.update');
 
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
@@ -110,6 +115,8 @@ Route::get('oriel-projects-stack-options', StackOptionsController::class)->name(
 // ADR-0046 on a page-level form: the project form's searchable Owner select
 // creates a person without leaving the form it is being filled in.
 Route::post('oriel-projects-owners', [OrielProjectOwnerController::class, 'store'])->name('oriel-projects.owners.store');
+Route::get('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'edit'])->name('oriel-projects.owners.edit');
+Route::post('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'update'])->name('oriel-projects.owners.update');
 // ADR-0042: the app owns the upload endpoint, exactly as it owns the cell-edit
 // and options endpoints above. The throttle is the application's call too
 // (ADR-0035 Part B: Oriel ships no limiter and defines what happens when one

@@ -217,7 +217,20 @@ class UserResource extends Resource
                                     TextInput::make('name')->label('Team name')->required(),
                                 ])
                                 ->createOptionUrl(route('oriel-teams.store', absolute: false))
-                                ->createOptionModalHeading('New team'),
+                                ->createOptionModalHeading('New team')
+                                // ADR-0053 D2, the modal-in-modal edit: the same
+                                // select can now rename the team it has selected,
+                                // through a THIRD dialog over the create one's
+                                // place in the stack. `{key}` is substituted with
+                                // the selected value, the modal GETs that url to
+                                // come up filled, and the submit flashes
+                                // UpdatedOption so the label is replaced in place
+                                // with the selection untouched.
+                                ->editOptionForm([
+                                    TextInput::make('name')->label('Team name')->required(),
+                                ])
+                                ->editOptionUrl('/oriel-teams/{key}')
+                                ->editOptionModalHeading('Rename team'),
                         ]),
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     ActionGroup::make([

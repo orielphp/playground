@@ -347,3 +347,211 @@ it('routes a created option to the select that asked, not to the one still waiti
 
     expect(User::where('email', 'rhea@example.com')->exists())->toBeTrue();
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0053 D2: the EDIT path at the browser layer.
+//
+// The staging is the two-select page the create routing pin already uses, rather
+// than a new degenerate one: both selects hold outstanding tokens when the pair
+// arrives, so "consume the token's handler" and "consume the first pending
+// handler" are distinguishable. The mutation check named for this session lands
+// here.
+// ---------------------------------------------------------------------------
+
+it('opens the edit modal FILLED, from a GET the client makes on open', function () {
+    // Rule 9: the fill is a request, so the request is what proves the mechanism.
+    // The filled input proves the response was applied; the recorded URL proves it
+    // was read fresh from the option's own route rather than replayed from state.
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    $page = withoutMotion(visit('/oriel-users'));
+    // Records every request URL on BOTH transports, because the prefill rides
+    // Inertia's own XMLHttpRequest-based client rather than fetch: a fetch-only
+    // probe sees the create POST and misses this one entirely.
+    $page->script(<<<'JS'
+        window.__orielRequests = [];
+        if (!window.__orielXhrProbe) {
+            window.__orielXhrProbe = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                window.__orielRequests.push(String(method).toUpperCase() + ' ' + String(url));
+                return window.__orielXhrProbe.apply(this, arguments);
+            };
+        }
+    JS);
+
+    $page->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible(EDIT_DIALOG)
+        // The team select starts with Platform selected, so the edit affordance is
+        // present: v5's own visible(fn () => filled($state)).
+        ->assertVisible('[data-oriel-select-edit-for="team_id"]')
+        ->click('[data-oriel-select-edit-for="team_id"]')
+        ->assertVisible(CREATE_DIALOG)
+        ->assertSee('Rename team')
+        ->assertValue(CREATE_DIALOG.' >> input >> nth=0', 'Platform')
+        // Rule 9: the fill is a REQUEST, and this is the request. The url carries
+        // the selected value substituted into {key}, so the values are read fresh
+        // from the option's own route rather than replayed out of client state.
+        ->assertScript(
+            'window.__orielRequests.some(function (r) { return /^GET \\/oriel-teams\\/\\d+$/.test(r); })',
+            true,
+        )
+        ->assertNoJavaScriptErrors();
+});
+
+it('replaces the label in place and keeps the selection, then saves the same team', function () {
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertSeeIn(TEAM_SELECT, 'Platform')
+        ->click('[data-oriel-select-edit-for="team_id"]')
+        ->assertVisible(CREATE_DIALOG)
+        ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability engineering')
+        ->click(CREATE_DIALOG.' >> button[type="submit"]')
+        ->assertMissing(CREATE_DIALOG)
+        // Rule 11: the property the reader describes is the VISIBLE label of the
+        // selection, and it is a REPLACEMENT rather than an addition, so the old
+        // label is gone rather than sitting beside the new one.
+        ->assertSeeIn(TEAM_SELECT, 'Reliability engineering')
+        ->assertDontSeeIn(TEAM_SELECT, 'Platform')
+        ->click('Save changes')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+
+    // The key never changed, so the parent form still posts the same team, and no
+    // second team was created.
+    expect(Team::query()->count())->toBe(1)
+        ->and($team->refresh()->name)->toBe('Reliability engineering')
+        ->and(User::query()->where('email', 'carol@example.com')->sole()->team_id)->toBe($team->getKey());
+});
+
+it('keeps the edit modal open with its errors when the edit form is invalid', function () {
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->click('[data-oriel-select-edit-for="team_id"]')
+        ->assertVisible(CREATE_DIALOG)
+        ->fill(CREATE_DIALOG.' >> input >> nth=0', 'x')
+        ->click(CREATE_DIALOG.' >> button[type="submit"]')
+        ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 2)
+        ->assertSee('The name field must be at least 2 characters.')
+        ->assertNoJavaScriptErrors();
+
+    expect($team->refresh()->name)->toBe('Platform');
+});
+
+it('renders no edit affordance while nothing is selected, and one once something is', function () {
+    // The positive control for the suppression, on one page: the Role select is
+    // always filled and declares no edit form, and the Team select declares one and
+    // starts empty for a user with no team.
+    Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => null]);
+
+    withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible(EDIT_DIALOG)
+        ->assertMissing('[data-oriel-select-edit-for="team_id"]')
+        // ...and it appears as soon as a team is picked, which is the same
+        // affordance rather than a different one.
+        ->click(TEAM_SELECT)
+        ->click('[role="option"] >> nth=0')
+        ->assertVisible('[data-oriel-select-edit-for="team_id"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('routes an EDITED option to the select that asked, not to the one still waiting', function () {
+    // THE ROUTING PIN for the edit path, and the mutation target named in advance.
+    // Two selects over the same relation, both holding outstanding tokens, and the
+    // two people share a label prefix so a router matching by label rather than by
+    // value+token lands somewhere visible.
+    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+    User::factory()->create(['name' => 'Ada Byron', 'email' => 'byron@example.com']);
+
+    $page = withoutMotion(visit('/oriel-projects/create'));
+
+    // Select a person in each, so both carry an edit affordance.
+    $page->click(OWNER_SELECT.' input')
+        ->click('[role="option"]:has-text("Ada Lovelace") >> nth=0')
+        ->assertValue(OWNER_SELECT.' input', 'Ada Lovelace')
+        ->click(REVIEWER_SELECT.' input')
+        ->click('[role="option"]:has-text("Ada Byron") >> nth=0')
+        ->assertValue(REVIEWER_SELECT.' input', 'Ada Byron');
+
+    // Candidate one: open the OWNER select's edit modal and dismiss it. Its token
+    // stays registered, so it is a live candidate for any arrival.
+    $page->click('[data-oriel-select-edit-for="owner_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // Dismissed with Escape rather than by clicking "the first non-submit
+        // button": a prefilled dialog carries its own chrome while the GET is in
+        // flight, so that selector is no longer unambiguous.
+        ->keys('[data-slot="dialog-content"]', ['Escape'])
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    // Candidate two, and the one that actually asks.
+    $page->click('[data-oriel-select-edit-for="reviewer_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The modal came up filled from its own GET, which is what lets the case
+        // change ONE field and submit the rest as they were.
+        ->assertValue('[data-slot="dialog-content"] >> input >> nth=0', 'Ada Byron')
+        ->assertValue('[data-slot="dialog-content"] >> input >> nth=1', 'byron@example.com')
+        ->fill('[data-slot="dialog-content"] >> input >> nth=0', 'Ada Byron King')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    // Both halves: the pair lands on the reviewer, and the owner, still holding an
+    // older token, keeps the label it had.
+    $page->assertValue(REVIEWER_SELECT.' input', 'Ada Byron King')
+        ->assertValue(OWNER_SELECT.' input', 'Ada Lovelace')
+        ->assertNoJavaScriptErrors();
+
+    expect(User::where('email', 'byron@example.com')->sole()->name)->toBe('Ada Byron King')
+        ->and(User::where('email', 'ada@example.com')->sole()->name)->toBe('Ada Lovelace');
+});
+
+it('gates accessibility on the edit modal, settled, in both modes', function () {
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    foreach ([fn ($page) => $page->inLightMode(), fn ($page) => $page->inDarkMode()] as $mode) {
+        withoutMotion($mode(visit('/oriel-users')))
+            ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+            ->click('Edit')
+            ->click('[data-oriel-select-edit-for="team_id"]')
+            ->assertVisible(CREATE_DIALOG)
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+it('leaves the control room for two affordances without overflowing at 390', function () {
+    // Rule 3(c): the row now holds up to TWO buttons beside the control, so the
+    // claim that a narrow viewport still fits is computed geometry rather than an
+    // assumption, and the control keeps a usable width rather than collapsing.
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    withoutMotion(visit('/oriel-users')->resize(390, 844))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertVisible(EDIT_DIALOG)
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
+        ->assertScript(<<<'JS'
+            (function () {
+                var team = document.querySelector('[data-oriel-select="team_id"]');
+                var row = team.parentElement;
+                var buttons = row.querySelectorAll('button[data-oriel-select-create], button[data-oriel-select-edit]');
+
+                return buttons.length === 2 && team.getBoundingClientRect().width > row.getBoundingClientRect().width * 0.5;
+            })()
+        JS, true)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

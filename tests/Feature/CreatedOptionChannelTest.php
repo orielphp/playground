@@ -7,6 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Results\CreatedOption;
+use Oriel\Oriel\Results\UpdatedOption;
 
 /**
  * ADR-0046 end to end on the server: the create-option route is an ordinary
@@ -110,7 +111,10 @@ it('rides a region-bearing page, outside any region envelope', function () {
         ]]));
 });
 
-it('serves the flagship select with its create form on the node children', function () {
+it('serves the flagship select with both option forms in their own slots', function () {
+    // ADR-0053 D2b: the create form used to be the select node's children. Both
+    // forms are now named slots, and the assertion covers both so a regression that
+    // put either back into children fails here.
     $this->get(route('users.index'))
         ->assertInertia(function (AssertableInertia $page) {
             $envelope = $page->toArray()['props']['envelope'];
@@ -119,7 +123,12 @@ it('serves the flagship select with its create form on the node children', funct
             expect($select)->not->toBeNull()
                 ->and($select['props']['createOption']['url'])->toBe('/oriel-teams')
                 ->and($select['props']['createOption']['heading'])->toBe('New team')
-                ->and($select['children'][0]['props']['name'])->toBe('name');
+                ->and($select)->not->toHaveKey('children')
+                ->and($select['slots']['create-option'][0]['props']['name'])->toBe('name')
+                ->and($select['props']['editOption']['url'])->toBe('/oriel-teams/{key}')
+                ->and($select['props']['editOption']['heading'])->toBe('Rename team')
+                ->and($select['props']['editOption']['submitLabel'])->toBe('Save')
+                ->and($select['slots']['edit-option'][0]['props']['name'])->toBe('name');
         });
 });
 
@@ -166,3 +175,106 @@ function findCreateOptionSelect(array $node): ?array
 
     return null;
 }
+
+// ---------------------------------------------------------------------------
+// ADR-0053 D2: the EDIT half, server side. One url and two verbs, which is what
+// the field's editOptionUrl('/oriel-teams/{key}') describes.
+// ---------------------------------------------------------------------------
+
+it('answers the modal prefill GET with the option values, FLAT and keyed by field name', function () {
+    // The shape is the one the prefill seam already speaks, which is what the row
+    // action's own prefill returns: field values at the top level, not wrapped. The
+    // first version of this wrapped them in `data` and this test asserted the wrap,
+    // so both were wrong together and only the browser layer disagreed.
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->get("/oriel-teams/{$team->getKey()}")
+        ->assertOk()
+        ->assertExactJson(['name' => 'Platform']);
+});
+
+it('updates, flashes the pair against the token, and redirects back', function () {
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->from('/oriel-users')->post("/oriel-teams/{$team->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'Platform renamed',
+    ])->assertRedirect('/oriel-users');
+
+    expect($team->refresh()->name)->toBe('Platform renamed')
+        ->and(session()->get(UpdatedOption::FLASH_KEY))->toBe([[
+            'token' => 'tok-abcdef12',
+            'value' => $team->getKey(),
+            'label' => 'Platform renamed',
+        ]]);
+});
+
+it('keeps the KEY across an edit, so the parent form still posts the same team', function () {
+    // v5's semantics, and the reason UpdatedOption exists rather than a second
+    // CreatedOption: the label changed and the selection did not.
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->post("/oriel-teams/{$team->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'Platform renamed',
+    ]);
+
+    expect(session()->get(UpdatedOption::FLASH_KEY)[0]['value'])->toBe($team->getKey())
+        ->and(Team::query()->count())->toBe(1);
+});
+
+it('updates nothing when the edit form is invalid, and keeps the modal open by redirecting back', function () {
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->from('/oriel-users')->post("/oriel-teams/{$team->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'x',
+    ])->assertRedirect('/oriel-users')->assertSessionHasErrors('name');
+
+    expect($team->refresh()->name)->toBe('Platform')
+        ->and(session()->get(UpdatedOption::FLASH_KEY, []))->toBe([]);
+});
+
+it('carries the edited pair on its OWN share key, never on the created one', function () {
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->post("/oriel-teams/{$team->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'Platform renamed',
+    ]);
+
+    $this->get(route('users.index'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('oriel.updatedOptions', [[
+            'token' => 'tok-abcdef12',
+            'value' => $team->getKey(),
+            'label' => 'Platform renamed',
+        ]])
+        ->where('oriel.createdOptions', []));
+});
+
+it('never lets the plumbing token reach the model on an update either', function () {
+    $team = Team::create(['name' => 'Platform']);
+
+    $this->post("/oriel-teams/{$team->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'Platform renamed',
+    ]);
+
+    expect($team->refresh()->getAttributes())->not->toHaveKey(UpdatedOption::TOKEN_KEY);
+});
+
+it('edits a person from the page-level project form, on the same two-verb url', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+    $this->get("/oriel-projects-owners/{$user->getKey()}")
+        ->assertExactJson(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+    $this->from(route('projects.create'))->post("/oriel-projects-owners/{$user->getKey()}", [
+        UpdatedOption::TOKEN_KEY => 'tok-abcdef12',
+        'name' => 'Ada L. Byron',
+        'email' => 'ada@example.com',
+    ])->assertRedirect(route('projects.create'));
+
+    expect($user->refresh()->name)->toBe('Ada L. Byron')
+        ->and(session()->get(UpdatedOption::FLASH_KEY)[0]['label'])->toBe('Ada L. Byron');
+});
