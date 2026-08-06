@@ -34,6 +34,7 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -43,6 +44,7 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Uploads\Upload;
+use Phiki\Grammar\Grammar;
 
 /**
  * The ADR-0029 flagship: List, Create, View, and Edit for projects from this
@@ -176,6 +178,29 @@ class ProjectResource extends Resource
             // attribute in the demo to read, so neither was rendered end to end.
             // One JSON column closes both gaps: the same `checklist` attribute
             // feeds an associative bag and a list of rows through dot paths.
+            // ADR-0053 D1: the seventh entry type, and the last one v5 has that
+            // Oriel did not. Two cases on one page, because the two ways a code
+            // entry is reached in practice are different: a JSON column, where the
+            // grammar defaults to JSON because the state was encoded as JSON, and a
+            // string column with a grammar named explicitly.
+            //
+            // The highlighting happens on the SERVER, so what arrives is markup with
+            // BOTH themes in it (the light one inline, the dark one as custom
+            // properties the stylesheet swaps). Nothing here chooses a theme, and
+            // the page still reads correctly in both.
+            Section::make('Payload')
+                ->description('Syntax-highlighted code, rendered on the server')
+                ->schema([
+                    CodeEntry::make('checklist')
+                        ->label('Checklist payload')
+                        ->copyable()
+                        ->copyMessage('Payload copied')
+                        ->placeholder('Nothing recorded'),
+                    CodeEntry::make('content')
+                        ->label('Notes as Markdown')
+                        ->grammar(Grammar::Markdown)
+                        ->placeholder('No notes'),
+                ]),
             Section::make('Checklist')
                 ->description('The two structured entry types, over one JSON column')
                 ->schema([
