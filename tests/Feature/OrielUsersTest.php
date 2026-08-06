@@ -351,7 +351,15 @@ it('applies a multiple role filter as whereIn and drops unknown members (securit
 
     // Both declared members apply; the undeclared editor value is dropped from
     // the comma list while the valid remainder still narrows.
-    expect(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=member')['rows'], 'name'))->toBe(['Ada', 'Bob'])
+    //
+    // The sequence is Bob before Ada because these three rows are created in one
+    // test and share a created_at, so the table's `defaultSort('created_at',
+    // 'desc')` ties on every one of them and the ADR-0053 key tiebreaker decides
+    // them, descending with the sort. It read the other way round until the
+    // tiebreaker shipped, on nothing more than the order sqlite happened to
+    // return: this expectation used to be resting on exactly the instability that
+    // feature exists to remove.
+    expect(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=member')['rows'], 'name'))->toBe(['Bob', 'Ada'])
         ->and(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['rows'], 'name'))->toBe(['Ada'])
         ->and(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['filters'][0]['value'])->toBe(['values' => ['admin']]);
 });
