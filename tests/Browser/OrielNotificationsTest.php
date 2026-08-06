@@ -32,6 +32,19 @@ function seedNotificationDemo(): User
 
     $demo->notifications()->where('data->title', 'Weekly digest')->sole()->markAsRead();
 
+    // Distinct timestamps, newest first in the order the titles were sent, because
+    // the table declares `[nullness(read_at), 'created_at' => 'desc']` and four
+    // notifications written in one test share a created_at to the second. That tie
+    // used to be resolved by whatever order sqlite returned, and the ADR-0053 key
+    // tiebreaker now resolves it by PRIMARY KEY, which for a database notification
+    // is a UUID: stable, and arbitrary. So the demo data states its own order rather
+    // than leaning on either.
+    foreach (['Nightly backup finished', 'Adapter drift detected', 'Deployment failed', 'Weekly digest'] as $index => $title) {
+        $demo->notifications()->where('data->title', $title)->sole()
+            ->forceFill(['created_at' => now()->subMinutes($index)])
+            ->save();
+    }
+
     return $demo;
 }
 

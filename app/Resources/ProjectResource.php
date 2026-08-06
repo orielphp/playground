@@ -289,12 +289,20 @@ class ProjectResource extends Resource
                                 TextInput::make('email')->label('Email')->required(),
                             ])
                             ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
-                            ->createOptionModalHeading('New person'),
-                        // ADR-0046 Part 0b: a SECOND create-option select over the
-                        // same relation and the same create route. It exists so the
-                        // correlation token has two candidate consumers on one page:
-                        // with a single select, "route by token" and "route to
-                        // whoever is waiting" are indistinguishable.
+                            ->createOptionModalHeading('New person')
+                            ->editOptionForm([
+                                TextInput::make('name')->label('Name')->required(),
+                                TextInput::make('email')->label('Email')->required(),
+                            ])
+                            ->editOptionUrl('/oriel-projects-owners/{key}')
+                            ->editOptionModalHeading('Edit person'),
+                        // ADR-0046 Part 0b, extended by ADR-0053: a SECOND select
+                        // over the same relation and the same routes. It exists so
+                        // the correlation token has two candidate consumers on one
+                        // page: with a single select, "route by token" and "route to
+                        // whoever is waiting" are indistinguishable. The edit path
+                        // rides the same staging rather than getting a degenerate
+                        // one of its own, so the pin covers both message types.
                         Select::make('reviewer_id')
                             ->label('Reviewer')
                             ->placeholder('Search people')
@@ -306,7 +314,13 @@ class ProjectResource extends Resource
                                 TextInput::make('email')->label('Email')->required(),
                             ])
                             ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
-                            ->createOptionModalHeading('New person'),
+                            ->createOptionModalHeading('New person')
+                            ->editOptionForm([
+                                TextInput::make('name')->label('Name')->required(),
+                                TextInput::make('email')->label('Email')->required(),
+                            ])
+                            ->editOptionUrl('/oriel-projects-owners/{key}')
+                            ->editOptionModalHeading('Edit person'),
                     ]),
                 Section::make('Details')
                     ->description('Context for whoever picks it up')
