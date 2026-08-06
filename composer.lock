@@ -3017,10 +3017,11 @@
             "dist": {
                 "type": "path",
                 "url": "../oriel",
-                "reference": "dd739bfe6a82d9663ee81902fb69f557243961c3"
+                "reference": "f4dc5ea1b58af1230d59c9f24c3b07515554a03b"
             },
             "require": {
                 "illuminate/contracts": "^12.0||^13.0",
+                "phiki/phiki": "^2.0",
                 "php": "^8.5",
                 "spatie/laravel-package-tools": "^1.16"
             },
@@ -3057,6 +3058,7 @@
             },
             "autoload-dev": {
                 "psr-4": {
+                    "Oriel\\Oriel\\Dev\\": "dev/",
                     "Oriel\\Oriel\\Tests\\": "tests/",
                     "Workbench\\App\\": "workbench/app/"
                 }
@@ -3068,17 +3070,27 @@
                 "prepare": [
                     "@php vendor/bin/testbench package:discover --ansi"
                 ],
+                "guard:php": [
+                    "@php bin/guard-php-version.php"
+                ],
                 "analyse": [
-                    "vendor/bin/phpstan analyse --memory-limit=1G"
+                    "@guard:php",
+                    "@php vendor/bin/phpstan analyse --memory-limit=1G"
+                ],
+                "parity:html": [
+                    "@php bin/build-parity-dashboard.php"
                 ],
                 "test": [
-                    "vendor/bin/pest"
+                    "@guard:php",
+                    "@php vendor/bin/pest -p"
                 ],
                 "test-coverage": [
-                    "vendor/bin/pest --coverage"
+                    "@guard:php",
+                    "@php vendor/bin/pest -p --coverage"
                 ],
                 "format": [
-                    "vendor/bin/pint"
+                    "@guard:php",
+                    "@php vendor/bin/pint"
                 ]
             },
             "license": [
@@ -3170,6 +3182,80 @@
                 "source": "https://github.com/paragonie/constant_time_encoding"
             },
             "time": "2025-09-24T15:06:41+00:00"
+        },
+        {
+            "name": "phiki/phiki",
+            "version": "v2.2.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/phikiphp/phiki.git",
+                "reference": "0a9ff7efad9d433d9b173aff36b2a1905ef13c57"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/phikiphp/phiki/zipball/0a9ff7efad9d433d9b173aff36b2a1905ef13c57",
+                "reference": "0a9ff7efad9d433d9b173aff36b2a1905ef13c57",
+                "shasum": ""
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "php": "^8.2",
+                "psr/simple-cache": "^3.0"
+            },
+            "require-dev": {
+                "illuminate/support": "^11.45",
+                "laravel/pint": "^1.18.1",
+                "league/commonmark": "^2.5.3",
+                "orchestra/testbench": "^9.15",
+                "pestphp/pest": "^3.5.1",
+                "phpstan/extension-installer": "^1.4.3",
+                "phpstan/phpstan": "^2.0",
+                "symfony/var-dumper": "^7.1.6"
+            },
+            "suggest": {
+                "league/commonmark": "Required to use the CommonMark adapter (^2.5.3)"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Phiki\\Adapters\\Laravel\\PhikiServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Phiki\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Ryan Chandler",
+                    "email": "support@ryangjchandler.co.uk",
+                    "homepage": "https://ryangjchandler.co.uk",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Syntax highlighting using TextMate grammars in PHP.",
+            "support": {
+                "issues": "https://github.com/phikiphp/phiki/issues",
+                "source": "https://github.com/phikiphp/phiki/tree/v2.2.1"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/sponsors/ryangjchandler",
+                    "type": "github"
+                },
+                {
+                    "url": "https://buymeacoffee.com/ryangjchandler",
+                    "type": "other"
+                }
+            ],
+            "time": "2026-07-22T19:51:40+00:00"
         },
         {
             "name": "phpdocumentor/reflection-common",

@@ -420,3 +420,133 @@ it('sends the region partial header and nothing wider when the region reloads', 
 
     expect($page->script('window.__orielPartials'))->toBe(['regions.tasks']);
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0053 D1: the code entry on the same view page. The highlighting is the
+// SERVER's, so what these assert is that the markup arrives LIVE (real elements
+// with real colours, not escaped text), that both themes work off the one payload,
+// and that the surface passes axe in each.
+// ---------------------------------------------------------------------------
+
+function projectWithPayload(): Project
+{
+    return Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'content' => "# Notes\n\nA *markdown* body.",
+        'checklist' => [
+            'meta' => ['Owner' => 'Platform team'],
+            'items' => [['label' => 'Draft the protocol delta', 'state' => 'Done']],
+        ],
+    ]);
+}
+
+it('renders highlighted code on the view page, as elements rather than escaped text', function () {
+    $project = projectWithPayload();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+        ->assertSee('Checklist payload')
+        ->assertSee('Notes as Markdown')
+        // The reader sees the CODE, and never the highlighter's tags: a renderer
+        // printing the prop as text would show "<pre" on the page, which is the
+        // visible symptom of getting this wrong.
+        ->assertSee('Platform team')
+        ->assertDontSee('<pre class=')
+        ->assertScript("document.querySelectorAll('.oriel-code pre.phiki').length", 2)
+        ->assertScript("document.querySelectorAll('.oriel-code pre.phiki span.token').length > 5", true)
+        // The JSON column defaults to the JSON grammar because its state was
+        // encoded as JSON; the markdown column names its own.
+        ->assertScript("document.querySelectorAll('.oriel-code pre.language-json').length", 1)
+        ->assertScript("document.querySelectorAll('.oriel-code pre.language-markdown').length", 1)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('paints the code from the LIGHT theme in light mode and the DARK theme in dark mode', function () {
+    // Both themes ride the one payload: the light one as inline styles and the dark
+    // one as --phiki-dark-* custom properties. So this asserts computed COLOUR in
+    // each mode, which is the only way to tell a working swap from a stylesheet
+    // that never applied (presence would pass either way).
+    $project = projectWithPayload();
+
+    $probe = <<<'JS'
+        (function () {
+            var token = document.querySelector('.oriel-code pre.phiki span.token[style*="color"]');
+            var pre = document.querySelector('.oriel-code pre.phiki');
+
+            return JSON.stringify({
+                token: getComputedStyle(token).color,
+                background: getComputedStyle(pre).backgroundColor,
+                hasDarkVar: (pre.getAttribute('style') || '').indexOf('--phiki-dark-color') !== -1,
+            });
+        })()
+    JS;
+
+    // script() returns the raw JS value rather than a list of them, so it is used
+    // directly: indexing it is the documented way to get null here.
+    $light = json_decode((string) withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->script($probe), true);
+    $dark = json_decode((string) withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())->script($probe), true);
+
+    expect($light['hasDarkVar'])->toBeTrue()
+        ->and($dark['hasDarkVar'])->toBeTrue()
+        // The same element, the same payload, different painted colours.
+        ->and($light['token'])->not->toBe($dark['token'])
+        ->and($light['background'])->not->toBe($dark['background']);
+});
+
+it('passes accessibility over the highlighted code in dark mode too', function () {
+    $project = projectWithPayload();
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
+        ->assertSee('Checklist payload')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('copies the raw code, and names the trigger after the entry', function () {
+    // Rule 6 rides along: navigator.clipboard needs a secure context, so the copy
+    // itself cannot be proven by either Pest layer over plain http. What IS
+    // provable is the affordance and what it is pointed at, so the clipboard is
+    // stubbed and the VALUE it receives is the assertion.
+    $project = projectWithPayload();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
+    $page->script(<<<'JS'
+        window.__copied = null;
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: function (value) { window.__copied = value; return Promise.resolve(); } },
+        });
+    JS);
+
+    $page->assertScript("document.querySelector('[data-oriel-code-copy]').getAttribute('aria-label')", 'Copy Checklist payload')
+        ->click('[data-oriel-code-copy]')
+        // The RAW code, not the markup the reader is looking at.
+        ->assertScript("window.__copied.indexOf('<span') === -1 && window.__copied.indexOf('Platform team') !== -1", true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('scrolls a long line inside the code block rather than widening the page', function () {
+    // Rule 3(c): overflow is a LAYOUT claim, so it is asserted as scroll extents on
+    // the block plus the absence of page-level horizontal scroll, never as presence
+    // of a class.
+    $project = Project::factory()->create([
+        'name' => 'Wide payload',
+        'checklist' => ['meta' => ['Note' => str_repeat('a very long unbroken value ', 20)]],
+    ]);
+
+    withoutMotion(visit("/oriel-projects/{$project->id}")->resize(390, 844))
+        ->assertScript(<<<'JS'
+            (function () {
+                var block = document.querySelector('.oriel-code');
+
+                // The WRAPPER scrolls, not the highlighter's <pre>: axe fails a
+                // scrollable region with no keyboard access, and generated markup
+                // cannot be given a tabindex from here. So both halves are asserted,
+                // the scroll extent and the focusability that makes it reachable.
+                return block.scrollWidth > block.clientWidth && block.tabIndex === 0;
+            })()
+        JS, true)
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
