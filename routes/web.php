@@ -14,6 +14,7 @@ use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\ProjectUploadController;
+use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Pages\OrielActionsPage;
@@ -23,6 +24,7 @@ use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
+use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielWizardPage;
 use App\Resources\ProjectResource;
@@ -148,6 +150,13 @@ Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->
 // hangs off its own segment rather than the page's URI.
 // ADR-0051 D2/D6: the nine live filter placements, one table each.
 Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-filter-placement');
+
+// ADR-0054: the query builder, on a Projects table with one constraint per
+// slice-1 family. The bulk endpoint re-resolves a tracking-mode selection
+// through the same shared table factory the page renders, so the rule tree
+// riding along on the POST is the tree that decides the acted-on set.
+Page::route('oriel-query-builder', OrielQueryBuilderPage::class, 'oriel-query-builder');
+Route::post('oriel-query-builder/bulk-archive', QueryBuilderBulkController::class)->name('oriel-query-builder.bulk-archive');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
