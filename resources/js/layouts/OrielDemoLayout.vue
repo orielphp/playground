@@ -22,6 +22,16 @@ const NAV = [
     // interleaved so the seven pre-existing entries keep their order exactly.
     { href: '/oriel-reactive', label: 'Reactive' },
     { href: '/oriel-wizard', label: 'Wizard' },
+    // Two more with the same defect, found by auditing every registered GET
+    // route against this list rather than by noticing one of them (2026-08-08).
+    // Filters shipped with ADR-0051 and was never linked; Query builder is
+    // ADR-0054's demo. The audit's other candidates are deliberately absent:
+    // /oriel-teams/{team}, /oriel-users/{user} and /oriel-projects-owners/{user}
+    // need a record to address and are reached from their tables, and
+    // /oriel-projects-stack-options and /oriel/search are endpoints rather than
+    // pages.
+    { href: '/oriel-filter-placement', label: 'Filters' },
+    { href: '/oriel-query-builder', label: 'Query builder' },
 ];
 
 const page = usePage();

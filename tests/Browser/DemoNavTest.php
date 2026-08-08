@@ -51,6 +51,26 @@ it('reaches the Wizard page from the top-bar nav', function () {
         ->assertNoJavaScriptErrors();
 });
 
+// The same defect, found the second time by AUDITING every registered GET route
+// against the nav rather than by noticing a page was missing (2026-08-08).
+// Filters shipped with ADR-0051 and Query builder with ADR-0054's renderer
+// half; neither was linked from anywhere, so the nav was again the only way in.
+it('reaches the Filters page from the top-bar nav', function () {
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->click(NAV.' >> text=Filters')
+        ->assertPathIs('/oriel-filter-placement')
+        ->assertAttribute(NAV.' >> text=Filters', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
+});
+
+it('reaches the Query builder page from the top-bar nav', function () {
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->click(NAV.' >> text=Query builder')
+        ->assertPathIs('/oriel-query-builder')
+        ->assertAttribute(NAV.' >> text=Query builder', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
+});
+
 it('toggles the appearance for the whole layout from the nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
