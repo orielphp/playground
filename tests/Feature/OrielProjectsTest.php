@@ -150,7 +150,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         // second money column is keyed off a JSON path because a duplicate
         // column key is refused outright, and the stacked avatar row is an
         // ImageColumn over a list-valued accessor.
-        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner_id', 'metadata.region', 'archived_at'])
+        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner.name', 'metadata.region', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at VIEW
         // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
@@ -502,9 +502,9 @@ it('emits the cell link and the cell action, and keeps the row anchor off both',
     $row = $table['props']['rows'][0];
 
     // The per-record url marks its column and resolves on the cell.
-    expect($columns['owner_id']['urlPerRecord'])->toBeTrue()
-        ->and($columns['owner_id'])->not->toHaveKey('url')
-        ->and($row['owner_id']['url'])->toBe('/oriel-users?search=Ada+Lovelace');
+    expect($columns['owner.name']['urlPerRecord'])->toBeTrue()
+        ->and($columns['owner.name'])->not->toHaveKey('url')
+        ->and($row['owner.name']['url'])->toBe('/oriel-users?search=Ada+Lovelace');
 
     // The cell action is a full Action node with its confirmation chrome.
     expect($columns['archived_at']['action']['type'])->toBe('action')
@@ -523,7 +523,7 @@ it('omits a per-record cell url for a record whose closure resolves null', funct
     $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
 
     // ADR-0024 D2 holds: with no decoration the cell collapses to a scalar.
-    expect($table['props']['rows'][0]['owner_id'])->toBe('—');
+    expect($table['props']['rows'][0]['owner.name'])->toBe('—');
 });
 
 it('persists a committed edit and answers with the re-serialized cell', function (): void {
@@ -879,4 +879,40 @@ it('keeps the row anchor on name, not on the copyable swatch', function () {
 
     expect($colour['copyable'])->toBeTrue()
         ->and(collect($columns)->first()['key'])->toBe('name');
+});
+
+// ADR-0055 D1: the relation path the Owner column is now keyed on, exercised
+// through the two REQUEST parameters that reach it. Both assert row ORDER and
+// row MEMBERSHIP rather than presence, because the column rendered identically
+// before this record shipped — it just sorted by an opaque foreign key and
+// could not be searched at all.
+it('sorts the projects table through a relation path', function () {
+    // Owner names are deliberately crossed against creation order, so a sort
+    // that silently fell back to the key or to owner_id would give 1, 2, 3.
+    $zara = User::factory()->create(['name' => 'Zara Ahmed']);
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $mo = User::factory()->create(['name' => 'Mo Farah']);
+
+    $first = Project::factory()->create(['owner_id' => $zara->id]);
+    $second = Project::factory()->create(['owner_id' => $ada->id]);
+    $third = Project::factory()->create(['owner_id' => $mo->id]);
+
+    expect(collect(projectsTableProps('?sort=owner.name')['rows'])->pluck('_key')->all())
+        ->toBe([(string) $second->id, (string) $third->id, (string) $first->id]);
+
+    expect(collect(projectsTableProps('?sort=-owner.name')['rows'])->pluck('_key')->all())
+        ->toBe([(string) $first->id, (string) $third->id, (string) $second->id]);
+});
+
+it('searches the projects table through a relation path', function () {
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $mo = User::factory()->create(['name' => 'Mo Farah']);
+
+    $hers = Project::factory()->create(['name' => 'Wire protocol', 'owner_id' => $ada->id]);
+    Project::factory()->create(['name' => 'Renderer sweep', 'owner_id' => $mo->id]);
+
+    // The term matches nothing on the projects table itself, so a match can only
+    // have come through the relation.
+    expect(collect(projectsTableProps('?search=Lovelace')['rows'])->pluck('_key')->all())
+        ->toBe([(string) $hers->id]);
 });

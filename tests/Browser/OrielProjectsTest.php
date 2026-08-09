@@ -398,7 +398,7 @@ it('navigates through a cell link while the row link still works elsewhere', fun
     // decorations have to survive being re-added.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->click('[data-slot="table-column-manager-trigger"]')
-        ->click('[data-column-key="owner_id"]')
+        ->click('[data-column-key="owner.name"]')
         // Close the manager before clicking into the table: the dropdown is
         // non-modal, so it does not block pointer events, but it does overlay the
         // first rows.

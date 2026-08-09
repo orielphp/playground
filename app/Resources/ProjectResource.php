@@ -654,9 +654,24 @@ class ProjectResource extends Resource
                 // anchor stays on name because this column claimed its own, so
                 // the two links coexist with no nesting. A project with no
                 // owner resolves null and that one cell renders unlinked.
-                TextColumn::make('owner_id')
+                //
+                // THE KEY IS A RELATION PATH SINCE ADR-0055 D1, and the change is
+                // the demo. This column was `owner_id` with a formatStateUsing()
+                // closure reaching `$record->owner->name`, because ADR-0038 P1
+                // refused a relation path for sort and search and the foreign key
+                // was the only sortable stand-in — which sorted by an opaque id
+                // rather than by the name a reader can see. Now the path itself
+                // sorts, through a correlated subquery, and searches, through a
+                // whereHas, so the workaround and its closure are both gone.
+                TextColumn::make('owner.name')
                     ->label('Owner')
-                    ->formatStateUsing(fn (mixed $state, Project $record): string => $record->owner->name ?? '—')
+                    ->sortable()
+                    ->searchable()
+                    // The closure that remains reads the PATH's own resolved
+                    // state rather than reaching back through the record, which
+                    // is the difference: the dash is presentation, where the old
+                    // closure was doing the relation walk itself.
+                    ->formatStateUsing(fn (mixed $state): string => is_string($state) && $state !== '' ? $state : '—')
                     ->url(fn (Project $record): ?string => $record->owner === null
                         ? null
                         : '/oriel-users?search='.urlencode($record->owner->name))
