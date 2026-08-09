@@ -541,9 +541,9 @@ it('keeps the full table query string in the reminder redirect when a Referer is
 it('offers the globally configured page-size options (ADR-0013 demo)', function () {
     User::factory()->create();
 
-    // AppServiceProvider registers Table::configureUsing(perPageOptions([10, 25, 100])),
+    // AppServiceProvider registers Table::configureUsing(paginationPageOptions([10, 25, 100])),
     // a non-default set, so the users table carries it without a per-table call.
-    expect(usersTableProps()['pagination']['perPageOptions'])->toBe([10, 25, 100]);
+    expect(usersTableProps()['pagination']['pageOptions'])->toBe([10, 25, 100]);
 });
 
 it('always carries the node-owned translated chrome strings (ADR-0014)', function () {

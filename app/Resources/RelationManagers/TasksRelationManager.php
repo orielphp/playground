@@ -65,8 +65,13 @@ class TasksRelationManager extends RelationManager
             // its sortUsing() above): a reader who sorts BY due date is asking
             // about due dates, and the undated rows go to the end.
             ->defaultSort(SortExpression::coalesce('due_date', 'created_at')->ascending())
-            ->defaultPerPage(5)
-            ->perPageOptions([5, 10, 25])
+            ->defaultPaginationPageOption(5)
+            // ADR-0055 D2: "All" is offered HERE and not on the Projects index,
+            // and the choice is the demo. A project's task list is bounded by
+            // the project, so every matching row is a page a reader can ask for
+            // safely; a top-level index over a table that grows without bound is
+            // exactly where the doctrine says not to offer it.
+            ->paginationPageOptions([5, 10, 25, 'all'])
             ->emptyStateHeading('No tasks yet')
             ->emptyStateDescription('Add the first one to get started.');
     }

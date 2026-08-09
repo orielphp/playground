@@ -92,7 +92,7 @@ final class QueryBuilderProjectsTable
                     ->modalSubmitActionLabel('Archive')
                     ->modalCancelActionLabel('Keep them'),
             ])
-            ->perPageOptions([5, 10, 25])
-            ->defaultPerPage(10);
+            ->paginationPageOptions([5, 10, 25])
+            ->defaultPaginationPageOption(10);
     }
 }

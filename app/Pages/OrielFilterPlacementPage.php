@@ -118,8 +118,8 @@ class OrielFilterPlacementPage extends Page
                     }),
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple(),
             ])
-            ->perPageOptions([5, 10])
-            ->defaultPerPage(5);
+            ->paginationPageOptions([5, 10])
+            ->defaultPaginationPageOption(5);
 
         if (in_array($layout, [FiltersLayout::AboveContent, FiltersLayout::AboveContentCollapsible, FiltersLayout::BelowContent], true)) {
             // The always-visible family lays its controls out in a grid, and v5

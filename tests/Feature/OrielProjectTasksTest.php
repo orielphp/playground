@@ -636,3 +636,33 @@ it('reports the clicked column on the wire, not the expression behind it', funct
 
     expect($props['sort'])->toBe(['column' => 'due_date', 'direction' => 'desc']);
 });
+
+// ADR-0055 D2: "All" on the tasks table. Twelve tasks against a default page of
+// five, so the page size is what decides the row count and a request that
+// silently fell back to the default would return five rather than twelve.
+it('serves every task on one page when the reader chooses all', function () {
+    $project = taskSeedProject(12);
+
+    $default = taskPageTables("/oriel-projects/{$project->id}/edit")[0]['props'];
+    $all = taskPageTables("/oriel-projects/{$project->id}/edit?tasks%5Bper_page%5D=all")[0]['props'];
+
+    expect($default['rows'])->toHaveCount(5)
+        ->and($default['pagination']['lastPage'])->toBe(3)
+        ->and($all['rows'])->toHaveCount(12)
+        ->and($all['pagination']['perPage'])->toBe('all')
+        ->and($all['pagination']['lastPage'])->toBe(1)
+        ->and($all['pagination']['pageOptions'])->toBe([5, 10, 25, 'all']);
+});
+
+it('keeps all namespaced to the table that offered it', function () {
+    // The ADR-0037 T1 bracket namespacing, exercised on the new option: an
+    // UNNAMESPACED ?per_page=all must not reach the tasks table, whose state
+    // lives under tasks[...]. Without the namespace the parameter is simply not
+    // this table's, so it pages normally.
+    $project = taskSeedProject(12);
+
+    $props = taskPageTables("/oriel-projects/{$project->id}/edit?per_page=all")[0]['props'];
+
+    expect($props['rows'])->toHaveCount(5)
+        ->and($props['pagination']['perPage'])->toBe(5);
+});
