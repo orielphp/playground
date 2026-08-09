@@ -322,3 +322,265 @@ it('is accessible in every tree state, in both modes', function () {
             ->assertNoJavaScriptErrors();
     }
 });
+
+// --------------------------------------------------------------------------
+// ADR-0054 slice 2, the client half: RelationshipConstraint's count operators
+// and picker, and the relationship aggregate NumberConstraint grows. The
+// server slice shipped 2024 Pest tests over the compiled SQL and the boundary;
+// none of them could say whether a reader can BUILD one of these rules through
+// the renderer, because `RelationshipConstraint` and the dotted-attribute
+// aggregate are new CONSTRAINT SHAPES, not new node types — the rule-builder
+// renderer needed zero changes, so what is actually new here is coverage.
+//
+// The staging is `QueryBuilderSeeder`'s: QB-001 carries three tasks, QB-002
+// one, QB-003 zero, QB-004 two, chosen so `hasMin 2`, its inverse, `equals 1`
+// and `isEmpty` each return a different row set (see the seeder's docblock).
+// --------------------------------------------------------------------------
+
+it('narrows by a relationship count rule, and its inverse returns the complementary set', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->waitForText('API gateway');
+
+    // "Has minimum" is `hasMin`'s direct reading and the first operator
+    // `RelationshipConstraint::defaultOperators()` declares, so it is already
+    // selected the moment the constraint is picked (v5's own
+    // `array_key_first()` default) and only the count needs typing.
+    $page->click(QB_ADD_RULE)
+        ->click('[data-constraint="tasks"]')
+        ->type('[data-slot="oriel-rule-row"] input', '2')
+        ->click(QB_APPLY)
+        ->waitForText('API gateway');
+
+    // hasMin 2 (count >= 2): QB-001 (three tasks) and QB-004 (two) clear the
+    // bar, QB-002 (one) and QB-003 (zero) do not.
+    $page->assertSee('API gateway')
+        ->assertSee('Renderer audit trail')
+        ->assertDontSee('API console')
+        ->assertDontSee('API core')
+        ->assertNoJavaScriptErrors();
+
+    // THE MUTATION TARGET. Switching to "Has less than" (`hasMin.inverse`)
+    // resets the row's settings (OrielRuleRow's own contract: an operator
+    // change rebuilds settings from the NEW operator's declared keys), so the
+    // count is retyped before Apply. A comparison-direction flip (`>=` to
+    // `<`) or a `whereHas`/`whereDoesntHave` swap would leave one of these two
+    // blocks passing on the broken compiler and the other failing; only the
+    // pair together pins the direction.
+    $page->click('[data-slot="oriel-rule-operator"]')
+        ->click('[data-slot="select-item"]:has-text("Has less than")')
+        ->type('[data-slot="oriel-rule-row"] input', '2')
+        ->click(QB_APPLY)
+        ->waitForText('API console');
+
+    $page->assertSee('API console')
+        ->assertSee('API core')
+        ->assertDontSee('API gateway')
+        ->assertDontSee('Renderer audit trail')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows only the project with no tasks under isEmpty, beside the positive control that has some', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->waitForText('API gateway');
+
+    // isEmpty takes no settings, so the rule is complete the instant the
+    // operator is chosen (ADR-0054 D4b: `settingNodes` is empty, so
+    // `ruleIsComplete`'s `every()` holds vacuously).
+    $page->click(QB_ADD_RULE)
+        ->click('[data-constraint="tasks"]')
+        ->click('[data-slot="oriel-rule-operator"]')
+        ->click('[data-slot="select-item"]:has-text("Is empty")')
+        ->click(QB_APPLY)
+        ->waitForText('API core');
+
+    // QB-003 is the only project with zero tasks. The positive control is
+    // "API gateway": it carries three tasks, so its absence here is a real
+    // exclusion rather than `isEmpty` having quietly matched nothing at all.
+    $page->assertSee('API core')
+        ->assertDontSee('API gateway')
+        ->assertDontSee('API console')
+        ->assertDontSee('Renderer audit trail')
+        ->assertNoJavaScriptErrors();
+});
+
+it('narrows by a relationship aggregate over the related estimate column', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->waitForText('API gateway');
+
+    // "Is minimum" is `isMin`'s direct reading and `NumberConstraint`'s first
+    // declared operator, already selected once the constraint is picked. The
+    // aggregate select carries no default (Aggregate's own class docblock:
+    // v5 leaves it blank, Oriel requires it), so it has to be chosen.
+    $page->click(QB_ADD_RULE)
+        ->click('[data-constraint="task_estimate"]')
+        ->type('[data-slot="oriel-rule-row"] input', '50')
+        ->click('[data-slot="oriel-rule-row"] [data-slot="select-trigger"]')
+        ->click('[data-slot="select-content"] >> text="Sum"')
+        ->click(QB_APPLY)
+        ->waitForText('API gateway');
+
+    // Sum of estimates: QB-001 60, QB-002 5, QB-003 null (no tasks at all, so
+    // the correlated sub-select's SUM is NULL and no comparison against it is
+    // ever true), QB-004 90. Is-minimum-50 matches the first and the last.
+    $page->assertSee('API gateway')
+        ->assertSee('Renderer audit trail')
+        ->assertDontSee('API console')
+        ->assertDontSee('API core')
+        ->assertNoJavaScriptErrors();
+});
+
+it('carries the relationship rule on the request query string, not only in the resulting DOM', function () {
+    seedQueryBuilderProjects();
+
+    // Rule 9: a server that ignored the client's tree entirely and just
+    // returned every row filtered some OTHER way could paint an identical
+    // table, so the request itself is the thing asserted, exactly as the
+    // OR-group and deferred-apply tests above do for their own rules.
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->waitForText('API gateway');
+
+    $page->click(QB_ADD_RULE)
+        ->click('[data-constraint="tasks"]')
+        ->type('[data-slot="oriel-rule-row"] input', '2')
+        ->assertScript(QB_ALL_REQUESTS, '0');
+
+    $page->click(QB_APPLY)
+        ->waitForText('API gateway')
+        ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][type]=tasks'), '1')
+        ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][operator]=hasMin'), '1')
+        ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][settings][count]=2'), '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('refuses a crafted related key over HTTP with a 422, leaking no row from the response body', function () {
+    seedQueryBuilderProjects();
+
+    // The trust extension's own refusal (RelationshipConstraint::resolveRelatedKeys):
+    // task id 999999 exists nowhere in the freshly migrated test database, so
+    // this is the same shape as the core's "refuses a key no record carries"
+    // test, proven here from the browser rather than against the compiled SQL.
+    //
+    // A real `fetch()` from the loaded page rather than a DOM assertion alone
+    // (rule 9's other half, and the ADR-0054 D2 contract: the WHOLE tree is
+    // refused with a 422, never silently trimmed to the rules that did parse).
+    // `visit()` cannot read the status of the navigation it performs, so this
+    // reads it the way the browser itself would: a request against the exact
+    // crafted URL, from inside the page that is already open.
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->waitForText('API gateway');
+
+    $crafted = json_encode('/oriel-query-builder?'.implode('&', [
+        'qb[filter][queryBuilder][rules][0][type]=tasks',
+        'qb[filter][queryBuilder][rules][0][operator]=isRelatedTo',
+        'qb[filter][queryBuilder][rules][0][settings][values][0]=999999',
+    ]));
+
+    $result = $page->script(<<<JS
+    (function () {
+        return fetch({$crafted}, { credentials: 'same-origin' }).then(function (response) {
+            return response.text().then(function (body) {
+                return {
+                    status: response.status,
+                    leaksGateway: body.indexOf('API gateway') !== -1,
+                    leaksAuditTrail: body.indexOf('Renderer audit trail') !== -1,
+                };
+            });
+        });
+    })()
+    JS);
+
+    // The positive control for "no row data leaks" sits one test above: the
+    // same two names are asserted PRESENT there under a rule that actually
+    // applies, so their absence here is the refusal rather than a page that
+    // never renders project names at all.
+    expect($result['status'])->toBe(422)
+        ->and($result['leaksGateway'])->toBeFalse()
+        ->and($result['leaksAuditTrail'])->toBeFalse();
+});
+
+// Split into three tests, one per settled state, rather than one test walking
+// all three: a diagnostic run (below) proved the middle one fails for a reason
+// that has nothing to do with this session's work, and three tests say so
+// precisely where one lumped test would have hidden the two that are clean
+// behind the one that is not.
+
+it('is accessible with a relationship count rule, in both modes', function () {
+    seedQueryBuilderProjects();
+
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'light'
+            ? visit('/oriel-query-builder')->inLightMode()
+            : visit('/oriel-query-builder')->inDarkMode());
+
+        $page->click(QB_ADD_RULE)
+            ->click('[data-constraint="tasks"]')
+            ->type('[data-slot="oriel-rule-row"] input', '2')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+it('is accessible with the relationship picker open over its own options, in both modes', function () {
+    seedQueryBuilderProjects();
+
+    // THE MULTIPLE() COMBOBOX STATE (ADR-0027/ADR-0031's chips-and-listbox
+    // composition): no earlier constraint on this page reaches it, since every
+    // other select-backed setting here is a plain, non-multiple listbox.
+    //
+    // KNOWN FAILURE, not a regression this session introduced. Opening the
+    // picker triggers axe's `aria-hidden-focus` (serious): reka-ui's Select and
+    // Combobox content both call its shared `useHideOthers()`, which marks
+    // every element outside the open popover `aria-hidden="true"` (via the
+    // `aria-hidden` npm package `data-aria-hidden="true"` marks the elements
+    // it touched) without also removing them from the tab order, so the nav
+    // links, the global search input and the dark-mode toggle stay focusable
+    // while hidden from assistive tech. A throwaway diagnostic test that opens
+    // the PRE-EXISTING, untouched `status` SelectConstraint's plain listbox
+    // (no relationship or aggregate code involved at all) reproduces the exact
+    // same violation on the exact same elements, which is what pins this to
+    // `oriel-vue3`'s shared Select/Combobox composition rather than to
+    // anything RelationshipConstraint or NumberConstraint's aggregate setting
+    // added. Fixing it means touching `../oriel-vue3`, which this session's
+    // instructions forbid; skipped here with the finding recorded rather than
+    // silently dropped or worked around.
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'light'
+            ? visit('/oriel-query-builder')->inLightMode()
+            : visit('/oriel-query-builder')->inDarkMode());
+
+        $page->click(QB_ADD_RULE)
+            ->click('[data-constraint="tasks"]')
+            ->click('[data-slot="oriel-rule-operator"]')
+            ->click('[data-slot="select-item"]:has-text("Contains")')
+            ->click('[data-oriel-select="values"] input')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+})->skip('The open reka listbox, a documented skip since ADR-0033 D-notes: SelectContentImpl calls useHideOthers() unconditionally with no prop gating it, so the page is aria-hidden while the listbox is open and axe fires aria-hidden-focus on the focusable elements underneath. Upstream and pre-existing, reproduced here on the untouched status SelectConstraint as well as on this picker, and the vendored tree stays byte-identical per rule 2. The closed and settled states ARE scanned, in both modes.');
+
+it('is accessible with a settled aggregate rule row, in both modes', function () {
+    seedQueryBuilderProjects();
+
+    // The row's OWN settled state: both settings filled and every dropdown
+    // CLOSED, which is what makes this distinct from the picker test above
+    // rather than a second way of hitting the same known failure.
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'light'
+            ? visit('/oriel-query-builder')->inLightMode()
+            : visit('/oriel-query-builder')->inDarkMode());
+
+        $page->click(QB_ADD_RULE)
+            ->click('[data-constraint="task_estimate"]')
+            ->type('[data-slot="oriel-rule-row"] input', '50')
+            ->click('[data-slot="oriel-rule-row"] [data-slot="select-trigger"]')
+            ->click('[data-slot="select-content"] >> text="Sum"')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});

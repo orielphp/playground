@@ -77,3 +77,11 @@ jobs:
       - name: ESLint (frontend)
         working-directory: oriel-playground
         run: npm run lint:check
+
+      # vue-tsc over the hand-written sources. Wayfinder's generated output is
+      # excluded in tsconfig.json, because it is gitignored, regenerated on every
+      # install, and its own type errors are not ours to fix: left in, they keep
+      # the check permanently red, which is the same as having no check at all.
+      - name: vue-tsc (frontend types)
+        working-directory: oriel-playground
+        run: npm run types:check
