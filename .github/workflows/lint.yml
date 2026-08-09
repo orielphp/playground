@@ -78,6 +78,24 @@ jobs:
         working-directory: oriel-playground
         run: npm run lint:check
 
+      # Wayfinder's output is gitignored and written by the Vite plugin, so a
+      # checkout that never builds has no `@/routes` or `@/actions` for the
+      # hand-written sources to import. Generating it directly is cheaper than a
+      # full `npm run build` and keeps the type check honest: excluding the
+      # generated tree from tsconfig.json (which the step below relies on) stops
+      # its own errors counting, but it cannot conjure the modules.
+      - name: Copy environment file
+        working-directory: oriel-playground
+        run: cp .env.example .env
+
+      - name: Generate application key
+        working-directory: oriel-playground
+        run: php artisan key:generate
+
+      - name: Generate Wayfinder route and action modules
+        working-directory: oriel-playground
+        run: php artisan wayfinder:generate
+
       # vue-tsc over the hand-written sources. Wayfinder's generated output is
       # excluded in tsconfig.json, because it is gitignored, regenerated on every
       # install, and its own type errors are not ours to fix: left in, they keep
