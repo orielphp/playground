@@ -107,8 +107,15 @@ it('keeps the file input reachable by keyboard, not only by drop', function () {
         // control in the tab order: sr-only, never display:none, never
         // tabindex=-1, because drag and drop is the accelerator and this is the
         // control.
+        // SCOPED TO THE UPLOAD FIELD, which the bare `input[type=file]` selector
+        // was not. ADR-0056 put a second file input on this page — the markdown
+        // editor's attachment picker, which is deliberately sr-only and
+        // tabindex=-1 because its keyboard path is the toolbar button that opens
+        // it, not the input itself. An unscoped querySelector found that one
+        // first and read this assertion against the wrong control. What is
+        // asserted is unchanged; only which input it means is now stated.
         ->assertScript(
-            "(() => { const i = document.querySelector('input[type=file]'); return i !== null && i.tabIndex >= 0 && getComputedStyle(i).display !== 'none'; })()",
+            "(() => { const i = document.querySelector('[data-slot=\"oriel-file-drop\"] input[type=file]'); return i !== null && i.tabIndex >= 0 && getComputedStyle(i).display !== 'none'; })()",
             true,
         )
         ->assertNoJavaScriptErrors();

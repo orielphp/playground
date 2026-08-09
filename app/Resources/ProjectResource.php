@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -269,6 +270,31 @@ class ProjectResource extends Resource
         ]);
     }
 
+    /**
+     * The markdown editor, in ONE place (ADR-0056 D5).
+     *
+     * The form renders it and `ProjectMarkdownController` rebuilds it to reach
+     * the two boundaries, because the boundaries' answers depend on the field's
+     * own declarations: `validateFileAttachment()` enforces the accepted types
+     * and the size ceiling declared here, and `renderPreview()` refuses outright
+     * on a field that declares no preview endpoint. Constructing it inline in the
+     * controller would let the endpoint's rules drift from the form's, which is
+     * the drift ADR-0033's cell endpoint avoids by resolving its column whitelist
+     * from the table rather than from the request.
+     */
+    public static function descriptionEditor(): MarkdownEditor
+    {
+        return MarkdownEditor::make('description')
+            ->label('Description')
+            ->placeholder('Markdown is supported. Try **bold**, a list, or a [link](https://laravel.com).')
+            ->helperText('Switch to Preview to see it rendered. The preview is rendered and sanitized on the server.')
+            ->minHeight('14rem')
+            ->previewUsing('/oriel-projects/markdown/preview')
+            ->fileAttachmentsUsing('/oriel-projects/markdown/attachments')
+            ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+            ->fileAttachmentsMaxSize(2048);
+    }
+
     public static function form(Form $form): Form
     {
         // The one authored form serves Create and Edit: the page hands it in
@@ -350,7 +376,11 @@ class ProjectResource extends Resource
                 Section::make('Details')
                     ->description('Context for whoever picks it up')
                     ->schema([
-                        Textarea::make('description')->label('Description')->rows(5),
+                        // ADR-0056: the markdown editor, on the text column the
+                        // Textarea used to own. Built through the shared factory
+                        // below so the two endpoints that serve it cannot drift
+                        // from the field they serve.
+                        self::descriptionEditor(),
                         TagsInput::make('tags')
                             ->label('Tags')
                             ->placeholder('Add a tag')
