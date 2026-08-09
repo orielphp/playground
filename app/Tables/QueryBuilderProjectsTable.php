@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Filters\QueryBuilder;
 use Oriel\Oriel\Schema\QueryBuilder\BooleanConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
@@ -61,6 +62,22 @@ final class QueryBuilderProjectsTable
                         NumberConstraint::make('budget')->icon('hash')->integer()->nullable(),
                         BooleanConstraint::make('is_featured')->icon('circle-check')->label('Featured'),
                         DateConstraint::make('due_date')->icon('calendar')->label('Due date')->nullable(),
+                        // ADR-0054 slice 2. Deliberately ICON-LESS: every other
+                        // constraint above opts into a name from the ADR-0024 D3
+                        // curated registry, but the maintainer wants to pick this
+                        // one's icon by looking at it rendered rather than by
+                        // guessing from a name in isolation, so it ships without
+                        // one for that screenshot review.
+                        // `waypoints` was registered for this (ADR-0054 slice 2,
+                        // D3): built with no icon first and reviewed on the
+                        // screenshot, where the only unillustrated row read as a
+                        // section heading rather than as a choice.
+                        RelationshipConstraint::make('tasks')
+                            ->icon('waypoints')
+                            ->multiple()
+                            ->selectable('title')
+                            ->label('Tasks'),
+                        NumberConstraint::make('task_estimate')->attribute('tasks.estimate')->integer()->label('Task estimate')->icon('hash'),
                     ]),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
