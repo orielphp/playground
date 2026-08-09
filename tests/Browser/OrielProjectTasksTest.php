@@ -550,3 +550,68 @@ it('scrolls a long line inside the code block rather than widening the page', fu
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ADR-0055 D2's "the bar" claim, made a pin rather than a sentence. The record
+// asserts that at one page the numbered pager and the previous/next controls
+// "have nothing to draw and disappear, while the per-page control stays — which
+// is the way back out". v5 gates exactly that way: `@if ((! $isSimple) &&
+// $paginator->hasPages())` wraps the whole <ol> of numbered items, and the
+// per-page select sits OUTSIDE that gate, on `count($pageOptions) > 1`
+// (v5.7.6, packages/support/resources/views/components/pagination/index.blade.php
+// :118 and :60). Oriel mounted the whole bar on `total > 0`, so a one-page table
+// drew a solitary "1" beside a previous and a next that could not go anywhere.
+//
+// Both halves ship together per the positive-control doctrine: an assertion that
+// the pager is absent passes just as happily when the pager is broken, so the
+// two-page case asserts it IS drawn under the conditions that should produce it.
+//
+// The scoping is JS-side rather than TASKS_CARD, because `:has-text()` is a
+// Playwright selector and querySelectorAll refuses it. Locating the card by a
+// seeded task title and returning -1 when no card matches keeps a page that
+// stopped rendering the tasks table failing loudly instead of counting zero.
+function tasksCardCount(string $slot): string
+{
+    return <<<JS
+        (function () {
+            var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+                .find(function (element) { return /Task 01/.test(element.textContent || ''); });
+
+            return card === undefined ? -1 : card.querySelectorAll('[data-slot="{$slot}"]').length;
+        })()
+    JS;
+}
+
+it('draws no numbered pager when every matching row fits one page, and keeps the per-page control as the way back', function () {
+    // 'all' is the natural staging: it is the one option that collapses any
+    // table to a single page by construction (ADR-0055 D2).
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit?tasks%5Bper_page%5D=all")->inLightMode())
+        ->assertSee('Task 01')
+        // Every seeded task is on the one page, so 'all' really did resolve.
+        ->assertSee('Task 08');
+
+    expect($page->script(tasksCardCount('pagination-item')))->toBe(0)
+        ->and($page->script(tasksCardCount('pagination-previous')))->toBe(0)
+        ->and($page->script(tasksCardCount('pagination-next')))->toBe(0)
+        // The escape hatch survives the collapse: without it a reader who chose
+        // "All" would have no control left to choose anything else with.
+        ->and($page->script(tasksCardCount('table-per-page')))->toBe(1);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws the numbered pager as soon as there is a second page, with the per-page control still beside it', function () {
+    // The positive control for the pin above. Eight tasks at the relation
+    // table's perPage of 5 is two pages.
+    $project = seedProjectWithTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertSee('Task 01');
+
+    expect($page->script(tasksCardCount('pagination-item')))->toBe(2)
+        ->and($page->script(tasksCardCount('pagination-next')))->toBe(1)
+        ->and($page->script(tasksCardCount('table-per-page')))->toBe(1);
+
+    $page->assertNoJavaScriptErrors();
+});
