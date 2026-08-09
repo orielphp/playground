@@ -13,6 +13,7 @@ use App\Http\Controllers\OrielWizardController;
 use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
+use App\Http\Controllers\ProjectMarkdownController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\StackOptionsController;
@@ -133,6 +134,19 @@ Route::post('oriel-projects-owners/{user}', [OrielProjectOwnerController::class,
 // says no). A real application adds its policy middleware on this line; this
 // playground has no authentication system at all, so the endpoint's own
 // server-side field whitelist is the authorization it can actually demonstrate.
+// ADR-0056: the app-owned markdown endpoints. The preview turns reader-supplied
+// markdown into sanitized HTML through the package's boundary, and the attachment
+// route stores a file and answers with a durable public URL. Both are the
+// application's, exactly like the cell edit and the upload above; Oriel routes
+// nothing. The preview is throttled because it fires on a reader's click and
+// costs a parse, and the attachment route because it writes bytes.
+Route::post('oriel-projects/markdown/preview', [ProjectMarkdownController::class, 'preview'])
+    ->middleware('throttle:60,1')
+    ->name('oriel-projects.markdown.preview');
+Route::post('oriel-projects/markdown/attachments', [ProjectMarkdownController::class, 'attach'])
+    ->middleware('throttle:30,1')
+    ->name('oriel-projects.markdown.attach');
+
 Route::post('oriel-projects/upload', ProjectUploadController::class)
     ->middleware('throttle:30,1')
     ->name('oriel-projects.upload');

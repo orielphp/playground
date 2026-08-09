@@ -9,6 +9,11 @@
  * tokens. It replaces the hand-copied reka-nova variant layer and the manual
  * @source into the renderer's dist that used to live here.
  */
+/* ADR-0056: EasyMDE is an OPTIONAL peer dependency of the renderer, so its
+   stylesheet is the CONSUMER's import rather than oriel.css's -- an app with no
+   markdown field installs neither. The token retargeting that makes it match
+   reka-nova in both modes lives in oriel.css, which is imported below. */
+@import 'easymde/dist/easymde.min.css';
 @import '@oriel/vue3/oriel.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

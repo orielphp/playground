@@ -271,7 +271,13 @@ it('serves the edit envelope prefilled from the record, including the tags array
         ->and(projectFindNode($form, 'text-input')['props']['default'])->toBe('Renderer audit')
         ->and(projectFindNode($form, 'select')['props']['default'])->toBe('done')
         ->and(projectFindNode($form, 'date-picker')['props']['default'])->toBe('2026-09-15')
-        ->and(projectFindNode($form, 'textarea')['props']['default'])->toBe('Sweep the adapters.')
+        // ADR-0056 D5: `description` is a markdown editor now, not a textarea.
+        // The assertion moved with the field rather than being deleted, because
+        // what it pins is the ADR-0029 fill, which is the same guarantee either
+        // way: a text column's value reaches the field as its default. (The form
+        // still contains textareas, inside the Builder's blocks, so searching for
+        // one here would silently find the wrong node and read no default at all.)
+        ->and(projectFindNode($form, 'markdown-editor')['props']['default'])->toBe('Sweep the adapters.')
         ->and(projectFindNode($form, 'tags-input')['props']['default'])->toBe(['vue', 'wire']);
 });
 

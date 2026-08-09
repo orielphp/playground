@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+// ADR-0056: the project form's `description` is a markdown editor, so reading and
+// writing it means going through CodeMirror rather than through a textarea
+// selector. EasyMDE hides the original textarea, so `fill('textarea >> nth=0')`
+// silently targets an element the reader cannot reach and times out.
+const MARKDOWN_SET = 'document.querySelector(".CodeMirror").CodeMirror.setValue';
+const MARKDOWN_GET = 'document.querySelector(".CodeMirror").CodeMirror.getValue()';
+
 use App\Models\Project;
 use App\Models\Task;
 
@@ -36,11 +43,21 @@ function seedProjectWithTasks(int $count = 8): Project
 it('keeps the parent form dirty state through a nested table pagination', function () {
     $project = seedProjectWithTasks();
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
         ->assertSee('Task 01')
         // Type into the parent form WITHOUT saving.
-        ->fill('[placeholder="Project name"]', 'Edited but not saved')
-        ->fill('textarea >> nth=0', 'A description in progress')
+        ->fill('[placeholder="Project name"]', 'Edited but not saved');
+
+    // ADR-0056: `description` is a markdown editor now, so it is typed into
+    // through CodeMirror rather than through a textarea selector. This is the
+    // same property under test and a STRONGER case for it: a field that mounts a
+    // third-party widget is exactly the kind that would lose its state to a
+    // remount, which is what this test exists to catch. It is a separate
+    // statement because script() returns the VALUE, not the page, so a chained
+    // call after it lands on null.
+    $page->script(MARKDOWN_SET.'("A description in progress")');
+
+    $page
         // Page the relation table, which is a real Inertia visit that
         // re-serializes the whole envelope, form node included.
         ->click('[data-slot="pagination-next"]')
@@ -49,7 +66,7 @@ it('keeps the parent form dirty state through a nested table pagination', functi
         // props, or the form node acquired a per-request key and remounted,
         // both of these would be back to the record's stored values.
         ->assertValue('[placeholder="Project name"]', 'Edited but not saved')
-        ->assertValue('textarea >> nth=0', 'A description in progress')
+        ->assertScript(MARKDOWN_GET, 'A description in progress')
         ->assertNoJavaScriptErrors();
 });
 
@@ -324,14 +341,17 @@ it('patches rather than remounts the parent form when the region reloads', funct
 it('leaves the parent form untouched while the region pages, sorts, and filters', function () {
     $project = seedProjectWithTasks();
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->fill('[placeholder="Project name"]', 'Still unsaved')
-        ->fill('textarea >> nth=0', 'A description in progress')
-        ->click('[data-slot="pagination-next"]')
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->fill('[placeholder="Project name"]', 'Still unsaved');
+
+    // Separate statement: script() returns the value rather than the page.
+    $page->script(MARKDOWN_SET.'("A description in progress")');
+
+    $page->click('[data-slot="pagination-next"]')
         ->assertSee('Task 06')
         ->click('[data-slot="table-head"] >> text="Title"')
         ->assertValue('[placeholder="Project name"]', 'Still unsaved')
-        ->assertValue('textarea >> nth=0', 'A description in progress')
+        ->assertScript(MARKDOWN_GET, 'A description in progress')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
