@@ -17,6 +17,7 @@ use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
+use App\Http\Controllers\TaskReorderController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielFilterPlacementPage;
@@ -105,6 +106,13 @@ Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->nam
 // carries the refresh effect, because an inline edit stales the region's
 // summary and does not navigate.
 Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell');
+
+// ADR-0055 D4: the app-owned reorder endpoint, the second non-navigating
+// mutation. Oriel routes nothing and grants nothing: the table declares WHERE to
+// post through reorderUsing(), and this route is the gate. Parent-scoped like
+// the cell edit above, so a claim about another project's tasks cannot reach
+// this project's sequence column.
+Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder');
 Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
 // ADR-0040 S1: the selection envelope reaches a PLAIN toolbar action, so this
 // route reads the same {records, mode, deselected} body a bulk route reads.

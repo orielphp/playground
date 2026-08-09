@@ -200,6 +200,18 @@ class TasksRelationManager extends RelationManager
             // The editable variant swaps in the writable `done` toggle; see
             // columns() for why the two variants differ there.
             ->columns(self::columns($parent))
+            // ADR-0055 D4/D6: reordering is offered on the EDITABLE variant only,
+            // and the two calls are the whole authoring surface. reorderable()
+            // names the sequence column; reorderUsing() names the route this app
+            // owns. The read-only View page gets neither, which is the same
+            // suppression as the `done` toggle: read-only means no write endpoint
+            // reaches the client at all, rather than a control that looks live
+            // and is not.
+            ->reorderable('position')
+            ->reorderUsing(
+                sprintf('/oriel-projects/%s/tasks/reorder', $parent->getKey()),
+                'patch',
+            )
             ->toolbarActions([
                 Action::make('New task')
                     ->action(static::getUrl($resource, 'store', $parent))
