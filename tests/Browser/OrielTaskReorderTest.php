@@ -173,6 +173,30 @@ it('suppresses the header sort control while the mode is on, and gives it back w
     expect($off->script(reorderCardCount('table-sort-column')))->toBeGreaterThan(0);
 });
 
+it('hides the selection-carrying controls while reordering, and gives them back after', function () {
+    // The D5 matrix cell: the selection is PRESERVED across the mode toggle, but
+    // a reorder is not an operation on the selection, so every control that acts
+    // on one goes away while the mode is on. Shipped with its positive control,
+    // because "the bulk menu is absent" passes just as happily on a bulk menu
+    // that is merely broken.
+    $project = reorderSeedTasks();
+
+    // OFF: select a row, and the bulk-actions menu appears.
+    $off = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+    $off->click('[data-oriel-row-key="'.$project->tasks()->orderBy('id')->first()->id.'"] [data-slot="table-select-row"]');
+    expect($off->script(reorderCardCount('table-bulk-actions')))->toBe(1);
+
+    // ON: the same table in reorder mode draws neither the checkbox nor the menu.
+    $on = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
+    expect($on->script(reorderCardCount('table-bulk-actions')))->toBe(0)
+        ->and($on->script(reorderCardCount('table-select-row')))->toBe(0)
+        // ...while the handle it was displaced by IS there, so this is a
+        // displacement rather than a table that failed to render.
+        ->and($on->script(reorderCardCount('table-reorder-handle')))->toBe(4);
+
+    $on->assertNoJavaScriptErrors();
+});
+
 // ---------------------------------------------------------------------------
 // The two input paths (rule 9: assert the request)
 // ---------------------------------------------------------------------------
