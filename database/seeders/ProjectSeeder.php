@@ -57,6 +57,16 @@ class ProjectSeeder extends Seeder
         // the browser suite drives is real rather than a single page.
         $flagshipTasks = Task::factory()->count(14)->create(['project_id' => $flagship->id]);
 
+        // ADR-0055 D6: the reorder sequence, stamped in TENS rather than 1..N.
+        // The gaps are the demo. Posture seven permutes the values the claimed
+        // rows already hold, so after a filtered drag the surviving positions are
+        // still 10, 20, 30 in a new assignment; had the seed been 1..N the
+        // permutation would be indistinguishable from v5's renumbering, and the
+        // browser pin that reads the DB would pass on either.
+        foreach ($flagshipTasks->values() as $index => $task) {
+            $task->forceFill(['position' => ($index + 1) * 10])->save();
+        }
+
         // The ADR-0047 BelongsToMany demo: three named, stable users attached
         // as collaborators with distinct roles. Ada, Grace, and Alan are the
         // ADR-0030 fixed accounts UserSeeder always creates first, so their
@@ -113,7 +123,16 @@ class ProjectSeeder extends Seeder
             ],
         ]);
 
-        Task::factory()->count(3)->create(['project_id' => $audit->id]);
+        // The second project's tasks are stamped too, and their positions
+        // OVERLAP the flagship's on purpose: a sequence is scoped by the table's
+        // own query, so two projects sharing the numbers 10, 20, 30 is the normal
+        // case rather than a collision, and a write that reached past its parent
+        // would show up here.
+        $auditTasks = Task::factory()->count(3)->create(['project_id' => $audit->id]);
+
+        foreach ($auditTasks->values() as $index => $task) {
+            $task->forceFill(['position' => ($index + 1) * 10])->save();
+        }
 
         Project::factory()->count(10)->create();
     }
