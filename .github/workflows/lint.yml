@@ -92,9 +92,14 @@ jobs:
         working-directory: oriel-playground
         run: php artisan key:generate
 
+      # --with-form is not optional here: vite.config.ts configures the plugin
+      # with `formVariants: true`, so every hand-written `login.form` /
+      # `profile.update.form` call site depends on the form variants existing.
+      # A bare generate omits them and vue-tsc reports 15 TS2339 errors that no
+      # local run can reproduce, because locally the Vite plugin wrote the tree.
       - name: Generate Wayfinder route and action modules
         working-directory: oriel-playground
-        run: php artisan wayfinder:generate
+        run: php artisan wayfinder:generate --with-form
 
       # vue-tsc over the hand-written sources. Wayfinder's generated output is
       # excluded in tsconfig.json, because it is gitignored, regenerated on every
