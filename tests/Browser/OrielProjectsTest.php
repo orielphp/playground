@@ -846,3 +846,33 @@ it('shows the placeholder for an empty value rather than a blank gap', function 
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// Part 0b (2026-08-10, carried from the ADR-0058 session's visual pass). The
+// projects index toolbar measured a 495px scroll extent against a 390px
+// viewport, so every narrow-width visit to this page arrived with a horizontal
+// scrollbar the reader never asked for. Rule 3(c): the assertion is the
+// document's own resolved scroll extent, never the presence of a wrap class,
+// which passes just as happily on a toolbar that still overflows. The desktop
+// case beneath it is the positive control, proving the probe can observe an
+// overflow-free document rather than always reporting one.
+it('keeps the projects toolbar inside the viewport at 390', function () {
+    seedTwoProjects();
+
+    $extent = withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->resize(390, 844)
+        ->script('(() => { const d = document.documentElement;'
+            .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()');
+
+    expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
+});
+
+it('keeps the projects toolbar inside the viewport at desktop width', function () {
+    seedTwoProjects();
+
+    $extent = withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->resize(1280, 900)
+        ->script('(() => { const d = document.documentElement;'
+            .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()');
+
+    expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
+});
