@@ -19,6 +19,14 @@ use App\Models\Project;
 const MARKDOWN_FIELD = '.oriel-markdown';
 const PREVIEW_PANE = '.oriel-markdown-preview';
 
+/**
+ * Scoped in ADR-0057, when the edit page gained a SECOND editor whose toolbar is
+ * also named "Formatting". These assertions were never wrong about what they
+ * asserted, only about which element they meant, so they were scoped rather than
+ * weakened.
+ */
+const MARKDOWN_TOOLBAR = '.oriel-markdown-field [role="toolbar"]';
+
 function seedMarkdownProject(string $description = ''): Project
 {
     return Project::factory()->create([
@@ -48,8 +56,8 @@ it('mounts the lazily imported editor and renders Oriels own toolbar, axe-clean 
     // rather than the bare textarea underneath.
     $page->assertPresent('.CodeMirror')
         // Oriel's toolbar, not EasyMDE's (which would have carried `fa` classes).
-        ->assertPresent('[role="toolbar"]')
-        ->assertAttribute('[role="toolbar"]', 'aria-label', 'Formatting')
+        ->assertPresent(MARKDOWN_TOOLBAR)
+        ->assertAttribute(MARKDOWN_TOOLBAR, 'aria-label', 'Formatting')
         ->assertNoAccessibilityIssues();
 
     // The reader's stored markdown reached the editor.
@@ -68,7 +76,7 @@ it('gives every icon-only toolbar button an accessible name, and the toolbar ONE
     $page = editMarkdown(seedMarkdownProject());
 
     $names = $page->script(
-        'Array.from(document.querySelectorAll(\'[role="toolbar"] button\')).map(b => b.getAttribute("aria-label"))',
+        'Array.from(document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button\')).map(b => b.getAttribute("aria-label"))',
     );
 
     expect($names)->not->toBeEmpty();
@@ -80,7 +88,7 @@ it('gives every icon-only toolbar button an accessible name, and the toolbar ONE
     // The ARIA toolbar pattern: one tab stop for the whole group, so reaching the
     // editing surface costs one Tab rather than thirteen.
     expect($page->script(
-        'document.querySelectorAll(\'[role="toolbar"] button[tabindex="0"]\').length',
+        'document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button[tabindex="0"]\').length',
     ))->toBe(1);
 });
 
@@ -88,7 +96,7 @@ it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not 
     $page = editMarkdown(seedMarkdownProject());
 
     $sizes = $page->script(
-        'Array.from(document.querySelectorAll(\'[role="toolbar"] button\')).map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })',
+        'Array.from(document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button\')).map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })',
     );
 
     expect($sizes)->not->toBeEmpty();
@@ -110,7 +118,7 @@ it('wraps the selection when a toolbar button is pressed', function () {
 
     // Select "words" (characters 6..11) and press Bold.
     $page->script('(() => { const cm = document.querySelector(".CodeMirror").CodeMirror; cm.setSelection({line:0,ch:6},{line:0,ch:11}); })()');
-    $page->click('[role="toolbar"] button[aria-label="Bold"]');
+    $page->click(MARKDOWN_TOOLBAR.' button[aria-label="Bold"]');
 
     expect($page->script('document.querySelector(".CodeMirror").CodeMirror.getValue()'))
         ->toBe('plain **words** here');

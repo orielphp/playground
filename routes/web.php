@@ -14,6 +14,7 @@ use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\ProjectMarkdownController;
+use App\Http\Controllers\ProjectRichController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\StackOptionsController;
@@ -146,6 +147,14 @@ Route::post('oriel-projects/markdown/preview', [ProjectMarkdownController::class
 Route::post('oriel-projects/markdown/attachments', [ProjectMarkdownController::class, 'attach'])
     ->middleware('throttle:30,1')
     ->name('oriel-projects.markdown.attach');
+
+// ADR-0057 D4. ONE route where the markdown sibling has two: a rich editor needs
+// no preview endpoint, because its editing surface already shows the finished
+// document. Same URL contract, same throttle reasoning, and Oriel still routes
+// nothing.
+Route::post('oriel-projects/rich/attachments', [ProjectRichController::class, 'attach'])
+    ->middleware('throttle:30,1')
+    ->name('oriel-projects.rich.attach');
 
 Route::post('oriel-projects/upload', ProjectUploadController::class)
     ->middleware('throttle:30,1')
