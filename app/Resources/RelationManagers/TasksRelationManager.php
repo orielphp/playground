@@ -5,6 +5,7 @@ namespace App\Resources\RelationManagers;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Project;
+use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -19,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
@@ -212,6 +214,27 @@ class TasksRelationManager extends RelationManager
                 sprintf('/oriel-projects/%s/tasks/reorder', $parent->getKey()),
                 'patch',
             )
+            // ADR-0058, and this table is where grouping x reordering is
+            // observable, because it is the one that can do both. Declaring the
+            // pair is LEGAL, which is v5's own rule: the two take turns rather
+            // than conflict, so grouping steps aside while reorder mode is on and
+            // comes back when it is off. Refusing the pair at construction would
+            // forbid a table v5 supports and a reader uses coherently.
+            //
+            // `done` is a boolean, so its raw keys are 0 and 1 and its titles
+            // would be too. getTitleFromRecordUsing() is what makes them read,
+            // and it is also the clearest demonstration of D1's verdict: this
+            // closure runs on the SERVER, because a closure cannot travel on a
+            // wire, which is why the finished title is what reaches the client.
+            ->groups([
+                Group::make('done')
+                    ->label('Progress')
+                    ->titlePrefixedWithLabel(false)
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(
+                        fn (Task $record): string => $record->done ? 'Completed' : 'Outstanding',
+                    ),
+            ])
             ->toolbarActions([
                 Action::make('New task')
                     ->action(static::getUrl($resource, 'store', $parent))
