@@ -36,6 +36,7 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -797,6 +798,30 @@ class ProjectResource extends Resource
             // what distinguishes it from a bulk action, which is revealed by a
             // selection instead.
             ->selectable()
+            // ADR-0058. Declared WITHOUT a defaultGroup(), so the table opens
+            // ungrouped and grouping is something the reader turns on: which is
+            // also what keeps every table shipped before this one byte identical
+            // until somebody asks for it.
+            //
+            // Two groups, chosen to exercise both halves of the ordering
+            // verdict. status is a plain column, so its clause is a bare
+            // `order by "status"`. owner.name is a RELATION path, and the
+            // roadmap filed that branch as the one ADR-0045's vocabulary could
+            // not reach; it compiles to the correlated subquery ADR-0055 D1
+            // already built, with no new vocabulary member.
+            ->groups([
+                Group::make('status')->collapsible(),
+                Group::make('owner.name')
+                    ->label('Owner')
+                    // The prefix is dropped here and kept on status above, so
+                    // one demo shows both readings of v5's default.
+                    ->titlePrefixedWithLabel(false)
+                    ->getDescriptionFromRecordUsing(
+                        fn (Project $record): ?string => $record->owner === null
+                            ? 'Projects nobody owns yet'
+                            : null,
+                    ),
+            ])
             // Declaring toolbarActions() opts OUT of the resource's default
             // create action (ListRecords only supplies a DEFAULT), so the
             // "New project" button is restated here rather than silently lost.
