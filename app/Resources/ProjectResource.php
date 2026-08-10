@@ -26,6 +26,7 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -173,6 +174,15 @@ class ProjectResource extends Resource
                         // since() on an entry, beside the table column that uses
                         // it: one instant, one shared client clock.
                         TextEntry::make('created_at')->label('Created')->since()->dateTimeTooltip(),
+                        // ADR-0057 D5, the read side, and the ONLY place stored
+                        // rich content becomes markup on a page. It is sanitized
+                        // by the server on its way to the wire, so what the
+                        // renderer v-htmls has already lost every script, every
+                        // handler and every class the stylesheet does not define.
+                        TextEntry::make('body')
+                            ->label('Body')
+                            ->html()
+                            ->placeholder('No body'),
                     ]),
             ]),
             // ADR-0036 shipped KeyValueEntry and RepeatableEntry with no record
@@ -295,6 +305,29 @@ class ProjectResource extends Resource
             ->fileAttachmentsMaxSize(2048);
     }
 
+    /**
+     * ADR-0057's demo field, built through ONE factory that the form and the
+     * attachment endpoint both call, for the reason ADR-0056's does: the
+     * boundary's answers depend on the field's own declarations, so constructing
+     * it inline in the controller would let the endpoint's accepted types and size
+     * ceiling drift from the form's.
+     *
+     * The toolbar is left at its default deliberately. That default IS Filament
+     * v5's six groups, so the demo shows what an author gets for free rather than
+     * a hand-picked subset, and the table button is in it, which is what makes the
+     * docked cell-operation toolbar reachable.
+     */
+    public static function bodyEditor(): RichEditor
+    {
+        return RichEditor::make('body')
+            ->label('Body')
+            ->placeholder('Format directly here. Bold, headings, alignment, a table, an image.')
+            ->helperText('What you type is stored as HTML, verbatim. It is sanitized where it is displayed, not on the way in.')
+            ->fileAttachmentsUsing('/oriel-projects/rich/attachments')
+            ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+            ->fileAttachmentsMaxSize(2048);
+    }
+
     public static function form(Form $form): Form
     {
         // The one authored form serves Create and Edit: the page hands it in
@@ -381,6 +414,12 @@ class ProjectResource extends Resource
                         // below so the two endpoints that serve it cannot drift
                         // from the field they serve.
                         self::descriptionEditor(),
+                        // ADR-0057: the rich editor, beside its sibling rather
+                        // than instead of it. The two share a toolbar concern and
+                        // an attachment contract and share no engine, no state
+                        // format and no widget, which is only visible with both
+                        // on one record.
+                        self::bodyEditor(),
                         TagsInput::make('tags')
                             ->label('Tags')
                             ->placeholder('Add a tag')

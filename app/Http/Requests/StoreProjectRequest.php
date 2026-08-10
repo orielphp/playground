@@ -31,6 +31,13 @@ class StoreProjectRequest extends FormRequest
             'status' => ['required', 'in:planned,active,done'],
             'due_date' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:2000'],
+            // ADR-0057. A plain string rule, because the state IS a string: the
+            // rich editor is a text field and the FormRequest sees exactly what
+            // the column stores. The ceiling is generous because this counts HTML
+            // characters rather than the plain text inside them, which is the one
+            // real difference from Filament v5, whose own length constraints parse
+            // the document and measure getText() instead.
+            'body' => ['nullable', 'string', 'max:20000'],
             'tags' => ['array', 'max:8'],
             'tags.*' => ['string', 'max:50'],
             // The ADR-0031 security stance, pinned: async options never create

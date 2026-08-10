@@ -28,6 +28,18 @@ class ProjectSeeder extends Seeder
         $flagship = Project::factory()->create([
             'name' => 'Wire protocol v2',
             'status' => 'active',
+            // ADR-0057's demo body. Deliberately exercises every part of the
+            // display path at once: a heading, an alignment CLASS (never an
+            // inline style), a table, a list, a relative internal link, and an
+            // image that carries an alt. It is stored exactly as the editor
+            // emits it, and sanitized where it is read.
+            'body' => '<h2>Where the protocol is going</h2>'
+                .'<p class="oriel-align-center">Two versions, one wire.</p>'
+                .'<p>The <strong>envelope</strong> keeps its shape, and the <em>node</em> gains a discriminator. '
+                .'See the <a href="/oriel-projects">project list</a> for what already speaks it.</p>'
+                .'<ul><li>Additive by default</li><li>Breaking changes are an ADR</li></ul>'
+                .'<table><tbody><tr><th>Version</th><th>Status</th></tr>'
+                .'<tr><td>v1</td><td>Shipped</td></tr><tr><td>v2</td><td>Drafting</td></tr></tbody></table>',
             'due_date' => now()->addMonth()->format('Y-m-d'),
             'tags' => ['sdui', 'wire'],
             'stack' => ['laravel', 'vue'],
