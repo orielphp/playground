@@ -27,7 +27,14 @@ class ProfileFormRequest extends FormRequest
             'reminder' => ['nullable', 'date_format:Y-m-d'],
             'contact_preference' => ['required', 'in:email,phone,none'],
             'interests' => ['array'],
-            'interests.*' => ['string', 'in:news,offers,research'],
+            'interests.*' => ['string', 'in:news,offers,research,events,beta'],
+            // ADR-0060: the locked key-value. The keys are the application's,
+            // so the rule names them rather than accepting any map -- which is
+            // what editableKeys(false) is claiming on the client, restated
+            // here where it is actually enforced.
+            'limits' => ['array'],
+            'limits.seats' => ['nullable', 'numeric'],
+            'limits.projects' => ['nullable', 'numeric'],
             'skills' => ['array', 'max:5'],
             'skills.*' => ['string', 'distinct', 'max:30'],
             'metadata' => ['array'],

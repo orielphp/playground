@@ -104,9 +104,23 @@ class OrielProfilePage extends Page
                                                         'none' => 'We will keep your profile but never reach out.',
                                                     ])
                                                     ->default('email'),
+                                                // ADR-0060's mutation seam. Enough options
+                                                // that a search really narrows the list, so
+                                                // select-all under a filter is observably
+                                                // different from select-all over everything
+                                                // -- which is the whole behaviour, and the
+                                                // difference only shows in what is SUBMITTED.
                                                 CheckboxList::make('interests')
                                                     ->label('Interests')
-                                                    ->options(['news' => 'Product news', 'offers' => 'Offers', 'research' => 'Research invites'])
+                                                    ->options([
+                                                        'news' => 'Product news',
+                                                        'offers' => 'Offers',
+                                                        'research' => 'Research invites',
+                                                        'events' => 'Product events',
+                                                        'beta' => 'Beta programme',
+                                                    ])
+                                                    ->searchable()
+                                                    ->bulkToggleable()
                                                     ->grow(false),
                                             ])->from('md'),
                                         ]),
@@ -135,6 +149,21 @@ class OrielProfilePage extends Page
                                                 ->keyLabel('Property')
                                                 ->valueLabel('Detail')
                                                 ->reorderable()
+                                                ->columnSpanFull(),
+                                            // ADR-0060: the locked shape. The keys
+                                            // belong to the application, so the
+                                            // reader edits values and nothing
+                                            // else. A locked key is readonly
+                                            // rather than disabled, so it keeps
+                                            // its place in the tab order.
+                                            KeyValue::make('limits')
+                                                ->label('Limits')
+                                                ->keyLabel('Setting')
+                                                ->valueLabel('Value')
+                                                ->default(['seats' => '5', 'projects' => '20'])
+                                                ->editableKeys(false)
+                                                ->addable(false)
+                                                ->deletable(false)
                                                 ->columnSpanFull(),
                                         ]),
                                 ]),

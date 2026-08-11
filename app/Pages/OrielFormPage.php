@@ -4,6 +4,7 @@ namespace App\Pages;
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
@@ -34,13 +35,31 @@ class OrielFormPage extends Page
                             TextInput::make('name')
                                 ->label('Your name')
                                 ->placeholder('Ada Lovelace')
+                                ->maxLength(80)
                                 ->required(),
                             TextInput::make('email')
                                 ->label('Email address')
                                 ->placeholder('ada@example.com')
                                 ->helperText('We will only use this to reply.')
+                                // ADR-0060: the affixes ride the shared concern,
+                                // so the same six setters work on the select and
+                                // the pickers below without a second emitter.
+                                ->prefixIcon('mail')
+                                ->inputType('email')
+                                ->inputMode('email')
+                                ->maxLength(120)
                                 ->required()
                                 ->live(onBlur: true),
+                            // The affix pair a currency field is the archetype
+                            // for, and the one place a suffix carries meaning
+                            // rather than decoration.
+                            TextInput::make('budget')
+                                ->label('Budget')
+                                ->prefix('$')
+                                ->suffix('USD')
+                                ->inputType('number')
+                                ->inputMode('decimal')
+                                ->step('0.01'),
                             Select::make('topic')
                                 ->label('Topic')
                                 ->placeholder('What is this about?')
@@ -52,10 +71,26 @@ class OrielFormPage extends Page
                             Textarea::make('message')
                                 ->label('Message')
                                 ->placeholder('How can we help?')
-                                ->rows(6)
+                                // ADR-0060: rows() is the STARTING height under
+                                // autosize, which is v5's meaning for it too.
+                                ->rows(3)
+                                ->autosize()
+                                ->maxLength(500)
                                 ->required(),
                             Toggle::make('subscribe')
-                                ->label('Keep me posted about product news'),
+                                ->label('Keep me posted about product news')
+                                // ADR-0060. The same four setters work on a
+                                // ToggleColumn, because they are one concern.
+                                ->onIcon('check')
+                                ->offIcon('circle-x')
+                                ->onColor('success'),
+                            // inline(false) stacks the label above the box,
+                            // which is what a label this long needs. The
+                            // default (beside) is what every other checkbox
+                            // in this workspace still renders.
+                            Checkbox::make('terms')
+                                ->label('I have read the terms of service and accept every one of them')
+                                ->inline(false),
                             // The ADR-0049 D4 leaf fields, round-tripping through
                             // a real form beside the fields that shipped before
                             // them. All four are native controls by default; the
