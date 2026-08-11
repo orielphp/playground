@@ -68,12 +68,28 @@ class OrielDashboardPage extends Page
                     ->iconColor('warning'),
             ]),
 
+            // TWO charts, because the ADR-0059 amendment of 2026-08-11 made the
+            // data table's posture an author choice and a one-posture demo does
+            // not demo a choice. This one takes the DEFAULT: the table is in the
+            // document for assistive technology and carries no visible
+            // disclosure, which is what a glanceable summary chart wants.
             Chart::make('Projects created')
                 ->chartType('bar')
                 ->description('The last six months, by month created.')
                 ->labels($this->monthLabels())
                 ->dataset('Created', $this->projectsCreatedPerMonth())
                 ->maxHeight('14rem'),
+
+            // And this one opts in. A seven-day completion trend is a chart
+            // people read numbers off rather than glance at, so the visible
+            // drill-down earns the row it costs.
+            Chart::make('Tasks completed')
+                ->chartType('line')
+                ->description('The last seven days.')
+                ->labels($this->dayLabels())
+                ->dataset('Completed', $this->tasksCompletedPerDay())
+                ->maxHeight('14rem')
+                ->dataTable(),
 
             Region::make(self::LIVE_REGION),
         ];
@@ -127,6 +143,23 @@ class OrielDashboardPage extends Page
         }
 
         return $days;
+    }
+
+    /**
+     * The seven days `tasksCompletedPerDay()` counts, in the same order and
+     * formatted on the SERVER, which is why the renderer needs no time scale.
+     *
+     * @return list<string>
+     */
+    private function dayLabels(): array
+    {
+        $labels = [];
+
+        for ($offset = 6; $offset >= 0; $offset--) {
+            $labels[] = Carbon::today()->subDays($offset)->format('D');
+        }
+
+        return $labels;
     }
 
     /**

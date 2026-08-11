@@ -160,8 +160,11 @@ it('names the chart canvas and carries the same numbers in a real table', functi
     // The long description, which is where a canvas's data becomes assertable
     // at all. Two projects were seeded, one this month and one last, so the
     // series is a real reading of the database rather than a fixture echo.
+    // Scoped to the FIRST chart: the page renders a second one in the opted-in
+    // posture (the 2026-08-11 amendment), and an unscoped query would read both
+    // series as one.
     $cells = $page->script(
-        "Array.from(document.querySelectorAll('[data-slot=\"chart-table\"] tbody tr td')).map(function (e) { return e.textContent.trim(); })"
+        "Array.from(document.querySelectorAll('[data-slot=\"chart\"]')[0].querySelectorAll('[data-slot=\"chart-table\"] tbody tr td')).map(function (e) { return e.textContent.trim(); })"
     );
 
     expect($cells)->toHaveCount(6)
@@ -170,19 +173,92 @@ it('names the chart canvas and carries the same numbers in a real table', functi
         ->and($cells[4])->toBe('1');
 });
 
-it('opens the data table on demand and leaves it out of the way when closed', function () {
+// ADR-0059 amendment (2026-08-11): the data table is VISUALLY opt-in. The page
+// renders one chart in each posture, so the suppression assertion and its
+// positive control sit on the same render rather than in different runs.
+it('leaves the default chart with no visible disclosure while keeping its numbers in the document', function () {
     seedDashboard();
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 
-    // Closed by default: the disclosure is an affordance, not a second chart.
-    expect($page->script("document.querySelector('[data-slot=\"chart-table\"]').open"))->toBeFalse();
+    $posture = $page->script(<<<'JS'
+        (function () {
+            var chart = document.querySelectorAll('[data-slot="chart"]')[0];
+            var table = chart.querySelector('[data-slot="chart-table"]');
+
+            return {
+                summaries: chart.querySelectorAll('summary').length,
+                details: chart.querySelectorAll('details').length,
+                tagName: table === null ? null : table.tagName,
+                screenReaderOnly: table === null ? null : table.classList.contains('sr-only'),
+                painted: table === null ? null : Math.round(table.getBoundingClientRect().height),
+                cells: Array.from(chart.querySelectorAll('[data-slot="chart-table"] tbody tr td')).map(function (e) {
+                    return e.textContent.trim();
+                }),
+            };
+        })()
+    JS);
+
+    // The suppressed half: no disclosure control anywhere on this chart.
+    expect($posture['summaries'])->toBe(0)
+        ->and($posture['details'])->toBe(0);
+
+    // The positive control, in three parts, because "absent" and "present but
+    // screen-reader-only" are indistinguishable to a presence assertion. The
+    // table is in the DOM, it is the sr-only wrapper rather than a details, and
+    // it still carries every number the canvas plots.
+    expect($posture['tagName'])->toBe('DIV')
+        ->and($posture['screenReaderOnly'])->toBeTrue()
+        ->and($posture['cells'])->toHaveCount(6)
+        ->and(array_sum(array_map('intval', $posture['cells'])))->toBe(2);
+
+    // sr-only is a clip, not a display:none, so it occupies no row: the visible
+    // geometry is what changed, and geometry is what is asserted (rule 3(c)).
+    expect($posture['painted'])->toBeLessThanOrEqual(1);
+});
+
+it('opens the opted-in chart\'s data table on demand and leaves it out of the way when closed', function () {
+    seedDashboard();
+
+    $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
+
+    // The second chart called ->dataTable(), so it renders the ADR-0059
+    // disclosure. Closed by default: an affordance, not a second chart.
+    $opened = $page->script(<<<'JS'
+        (function () {
+            var chart = document.querySelectorAll('[data-slot="chart"]')[1];
+            var table = chart.querySelector('[data-slot="chart-table"]');
+
+            return { tagName: table.tagName, open: table.open, summary: chart.querySelector('summary').textContent.trim() };
+        })()
+    JS);
+
+    expect($opened['tagName'])->toBe('DETAILS')
+        ->and($opened['open'])->toBeFalse()
+        ->and($opened['summary'])->toBe('View as data table');
+
+    // Exactly one summary exists on the page, which is itself the amendment:
+    // the default chart above contributes none.
+    expect($page->script('document.querySelectorAll("summary").length'))->toBe(1);
 
     $page->click('[data-slot="chart-table"] summary');
 
-    expect($page->script("document.querySelector('[data-slot=\"chart-table\"]').open"))->toBeTrue()
-        ->and($page->script("document.querySelector('[data-slot=\"chart-table\"] table caption').textContent.trim()"))
-        ->toContain('Projects created');
+    $after = $page->script(<<<'JS'
+        (function () {
+            var chart = document.querySelectorAll('[data-slot="chart"]')[1];
+            var table = chart.querySelector('[data-slot="chart-table"]');
+
+            return {
+                open: table.open,
+                caption: table.querySelector('table caption').textContent.trim(),
+                painted: Math.round(table.querySelector('table').getBoundingClientRect().height),
+            };
+        })()
+    JS);
+
+    expect($after['open'])->toBeTrue()
+        ->and($after['caption'])->toContain('Tasks completed')
+        ->and($after['painted'])->toBeGreaterThan(1);
 });
 
 // ---------------------------------------------------------------------------
