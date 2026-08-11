@@ -10,6 +10,7 @@ import { useAppearance } from '@/composables/useAppearance';
 // persistent Inertia layout, so it survives navigation between the pages.
 const NAV = [
     { href: '/oriel-check', label: 'Check' },
+    { href: '/oriel-dashboard', label: 'Dashboard' },
     { href: '/oriel-form', label: 'Form' },
     { href: '/oriel-actions', label: 'Actions' },
     { href: '/oriel-users', label: 'Users' },

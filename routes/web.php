@@ -22,6 +22,7 @@ use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReorderController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
+use App\Pages\OrielDashboardPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
@@ -188,6 +189,11 @@ Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-fi
 // riding along on the POST is the tree that decides the acted-on set.
 Page::route('oriel-query-builder', OrielQueryBuilderPage::class, 'oriel-query-builder');
 Route::post('oriel-query-builder/bulk-archive', QueryBuilderBulkController::class)->name('oriel-query-builder.bulk-archive');
+
+// ADR-0059: the dashboard. A plain GET, because nothing on it re-evaluates a
+// form; the polling half is an ordinary ADR-0039 region reload against this
+// same route, which is exactly why it needs no endpoint of its own.
+Route::get('oriel-dashboard', OrielDashboardPage::class)->name('oriel-dashboard');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
