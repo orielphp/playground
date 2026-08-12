@@ -626,9 +626,10 @@ it('spans the summary heading across the leading unsummarized columns', function
         "document.querySelector('[data-oriel-summary-heading]').getAttribute('colspan')"
     );
 
-    // name, is_featured, status, code all carry no summary, so the heading owns
-    // that leading run of four and budget is the first tail cell.
-    expect((int) $span)->toBe(4);
+    // name, is_featured, status, reviewer_id, code all carry no summary, so the
+    // heading owns that leading run of five (one more since ADR-0061 V1 added the
+    // reviewer cell) and budget is the first tail cell.
+    expect((int) $span)->toBe(5);
 });
 
 it('gives the footer row the same painted width as a body row', function () {
@@ -940,4 +941,264 @@ it('keeps the projects toolbar inside the viewport at desktop width', function (
             .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()');
 
     expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
+});
+
+// ---- ADR-0061 V1: the per-row options, where the listbox really opens ----
+
+/**
+ * The reviewer cell's own trigger. Unscoped, `[data-slot="table-edit-select"]`
+ * matches the status cell too, and nth-based selection would silently follow a
+ * column reorder; the accessible name is the stable identity, and it is the one
+ * ADR-0033 C1 composes.
+ */
+const REVIEWER_CELL = '[data-slot="table-edit-select"][aria-label="Reviewer for Apollo"]';
+
+/**
+ * Rule 9 at the browser layer: the per-row fetch is something the CLIENT does,
+ * and the rendered listbox would look identical if the server had embedded the
+ * list. So the assertion is the REQUEST, read off the resource timeline across
+ * BOTH transports (the fetch rides Inertia's http client, whose initiatorType is
+ * not guaranteed to be one of them), and it returns the request's own path so the
+ * substituted row key is the thing asserted rather than merely that something
+ * was fetched.
+ */
+/**
+ * The option labels in the OPEN listbox, in order, as one string. Scoped on
+ * purpose: `assertDontSee` is page-wide, and the owner's name also appears in the
+ * stacked-avatar alt text, so a page-wide absence assertion would be asserting
+ * something else entirely. The selectable placeholder is a real option and is
+ * included, because leaving it out would hide the difference between a row that
+ * offers nothing and a row that cannot be cleared.
+ */
+function openListboxOptions(): string
+{
+    return <<<'JS'
+    Array.from(document.querySelectorAll('[role="listbox"] [role="option"]'))
+        .map(function (el) { return el.textContent.trim(); })
+        .join(' | ')
+    JS;
+}
+
+function reviewerOptionRequests(): string
+{
+    return <<<'JS'
+(function () {
+    var hits = window.performance.getEntriesByType('resource').filter(function (e) {
+        return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+            && e.name.indexOf('/reviewer-options') !== -1;
+    });
+
+    return hits.length + '|' + hits.map(function (e) {
+        var url = new URL(e.name);
+
+        return url.pathname + url.search;
+    }).join(',');
+})()
+JS;
+}
+
+function seedApolloWithOwner(): array
+{
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $grace = User::factory()->create(['name' => 'Grace Hopper']);
+
+    return [
+        Project::factory()->create([
+            'name' => 'Apollo',
+            'status' => 'planned',
+            'code' => 'AB-123',
+            'owner_id' => $ada->id,
+            'reviewer_id' => null,
+        ]),
+        $ada,
+        $grace,
+    ];
+}
+
+it('fetches a reviewer list once, on open, for that row only', function () {
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    // Nothing on mount: a table of lazy cells costs no requests to render.
+    expect($page->script(reviewerOptionRequests()))->toBe('0|');
+
+    $page->click(REVIEWER_CELL)
+        ->assertVisible('[role="listbox"]')
+        ->assertNoJavaScriptErrors();
+
+    // Ada owns Apollo, so the row does not offer her; Grace is offered. This is
+    // the row's own declaration answering, not a table-wide list.
+    expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper');
+
+    // Exactly one request, carrying THIS row's key and the empty term the lazy
+    // mode asks for.
+    expect($page->script(reviewerOptionRequests()))
+        ->toBe("1|/oriel-projects/{$apollo->id}/reviewer-options?search=");
+
+    // Closing and reopening asks nothing further: one list per cell. Escape goes
+    // to the LISTBOX, not the body: the open portal is a dismissable layer, so a
+    // key sent elsewhere leaves it open and the next click lands on the overlay.
+    $page->keys('[role="listbox"]', ['Escape'])
+        ->click(REVIEWER_CELL)
+        ->assertVisible('[role="listbox"]');
+
+    expect($page->script(reviewerOptionRequests()))
+        ->toBe("1|/oriel-projects/{$apollo->id}/reviewer-options?search=");
+});
+
+it('commits a lazily-fetched reviewer through the cell edit endpoint', function () {
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->click('[role="option"]:has-text("Grace Hopper")')
+        ->assertNoJavaScriptErrors();
+
+    expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
+
+    // The trigger now names the value, and the page never navigated.
+    $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
+});
+
+it('says a row offers nothing rather than opening an empty box', function () {
+    // One user, who owns the project: the reviewer set for this row is empty,
+    // which a table-wide list could never be.
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->assertVisible('[data-slot="table-edit-select-empty"]')
+        ->assertSee('No options')
+        ->assertNoJavaScriptErrors();
+
+    // The only option is the one that clears the value, which this column allows;
+    // no candidate is announced, because this row has none.
+    expect($page->script(openListboxOptions()))->toBe('Unassigned');
+
+    // The positive control for that suppression, in the same table: the status
+    // cell beside it opens with real options, so "no options" is this row's
+    // answer rather than a broken listbox.
+    $page->keys('[role="listbox"]', ['Escape'])
+        ->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
+        // Scoped to one: two options resolve here, which is the point, and an
+        // unscoped role selector is a strict-mode violation rather than a wrong
+        // answer.
+        ->assertVisible('[role="option"]:has-text("Active")');
+
+    expect($page->script(openListboxOptions()))->toBe('Planned | Active');
+});
+
+it('offers only the transitions this row allows, and refuses the rest', function () {
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'planned']);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    // planned may become active. It may not become done, and the option is not
+    // even rendered, because the list is this row's own.
+    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
+        ->assertVisible('[role="listbox"]')
+        ->assertNoJavaScriptErrors();
+
+    expect($page->script(openListboxOptions()))->toBe('Planned | Active');
+});
+
+it('surfaces the refusal in the cell when the row moved under a stale list', function () {
+    // The reader-facing half of the boundary, reached the way a reader really
+    // reaches it: the listbox cannot offer an out-of-row value, but a page can go
+    // stale. This one opens the list while the project is planned, the row moves
+    // to done underneath it (another tab, another user), and the stale choice is
+    // then committed. The server refuses it because the whitelist is re-derived
+    // from the row as it is NOW, and the cell says so.
+    $project = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'code' => 'AB-123']);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
+        ->assertVisible('[role="listbox"]')
+        ->assertSee('Active');
+
+    $project->forceFill(['status' => 'done'])->save();
+
+    $page->click('[role="option"]:has-text("Active")')
+        // ADR-0033 D3: rejected, so a toast explains and the cell returns to the
+        // value it held before the commit rather than sitting there looking saved.
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Could not save')
+        ->assertNoJavaScriptErrors();
+
+    // Nothing was written: a done project does not go back to active.
+    expect($project->fresh()->status)->toBe('done');
+});
+
+// ---- ADR-0061 D5: a cell that mints its own option (past v5) ----
+
+it('creates a reviewer from inside the cell and commits the new option', function () {
+    // One user, who owns the project, so the row starts with nothing to choose:
+    // the create affordance is the only way out, which is what D5 is for.
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $apollo = Project::factory()->create([
+        'name' => 'Apollo',
+        'status' => 'planned',
+        'owner_id' => $ada->id,
+        'reviewer_id' => null,
+    ]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->assertVisible('[data-slot="table-edit-select-empty"]')
+        // The affordance lives inside the listbox, because a 32px cell has no
+        // room beside the trigger.
+        ->click('[data-slot="table-edit-select-create"]')
+        // The listbox closes before the dialog opens: a dialog inside an open
+        // reka Select would sit in the region that select marks aria-hidden.
+        ->assertMissing('[role="listbox"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSee('New reviewer')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Grace Hopper')
+        ->fill('[data-slot="dialog-content"] input >> nth=1', 'grace@example.com')
+        ->click('[data-slot="dialog-content"] button:has-text("Create")')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+
+    // The whole chain: the route created the user, flashed the pair against the
+    // token this cell minted, and the cell committed it through its own edit
+    // endpoint — so the created option is also the row's saved value.
+    $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
+
+    expect($grace->name)->toBe('Grace Hopper')
+        ->and($apollo->fresh()->reviewer_id)->toBe($grace->id);
+
+    // ...and the cell names it, without a re-render of the page.
+    $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
+});
+
+it('routes a created pair to the cell that opened the modal, not its neighbour', function () {
+    // The two-candidate staging (ADR-0053's routing rule at cell scale): two
+    // reviewer cells, both able to create. The pair must reach the one that
+    // minted the token, and the other must not move.
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
+    $borealis = Project::factory()->create(['name' => 'Borealis', 'status' => 'planned', 'owner_id' => $ada->id]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"][aria-label="Reviewer for Borealis"]')
+        ->click('[data-slot="table-edit-select-create"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Grace Hopper')
+        ->fill('[data-slot="dialog-content"] input >> nth=1', 'grace@example.com')
+        ->click('[data-slot="dialog-content"] button:has-text("Create")')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+
+    $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
+
+    // Borealis took it; Apollo, whose cell holds no token, did not.
+    expect($borealis->fresh()->reviewer_id)->toBe($grace->id)
+        ->and($apollo->fresh()->reviewer_id)->toBeNull();
 });

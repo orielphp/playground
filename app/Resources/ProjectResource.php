@@ -5,6 +5,7 @@ namespace App\Resources;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
+use App\Models\User;
 use App\Resources\Pages\EditProject;
 use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
@@ -643,8 +644,18 @@ class ProjectResource extends Resource
                 // ADR-0033 C2: an inline select over static options. Those
                 // declared options ARE the server-side whitelist; a value
                 // outside them is refused before any rule runs.
+                // ADR-0061 V1: a PER-ROW option source. The allowed next
+                // statuses are read off the row, so a planned project may become
+                // active and never jump straight to done. The list rides each
+                // cell rather than the column, and the same closure is what
+                // Table::validateEdit() re-runs to decide whether a submitted
+                // value was ever on offer to THAT row.
                 SelectColumn::make('status')
-                    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+                    ->options(fn (Project $record): array => match ($record->status) {
+                        'planned' => ['planned' => 'Planned', 'active' => 'Active'],
+                        'active' => ['active' => 'Active', 'done' => 'Done'],
+                        default => ['done' => 'Done'],
+                    })
                     ->selectablePlaceholder(false)
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
                     ->rules(['required'])
@@ -662,6 +673,39 @@ class ProjectResource extends Resource
                 // ADR-0033 C2: an inline text input. rules() here is the D2b
                 // divergence in use; ADR-0005 still holds for forms, where the
                 // FormRequest remains the sole authority.
+                // ADR-0061 V1: the LAZY half of the same mode. A reviewer may
+                // be anyone except the project's own owner, which makes the set
+                // per row; optionsUrl() means no cell embeds it, and the route it
+                // names answers from this very closure through
+                // Table::editOptions(), so the list a reader is offered and the
+                // list the server will accept are one declaration. The cell still
+                // names the current reviewer with no request at all, through
+                // getOptionLabelUsing().
+                SelectColumn::make('reviewer_id')
+                    ->label('Reviewer')
+                    ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
+                    ->options(fn (Project $record): array => User::query()
+                        ->when(
+                            $record->owner_id !== null,
+                            fn (EloquentBuilder $query): EloquentBuilder => $query->whereKeyNot($record->owner_id),
+                        )
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->optionsUrl('/oriel-projects/{key}/reviewer-options')
+                    ->getOptionLabelUsing(fn (Project $record): ?string => $record->reviewer?->name)
+                    ->placeholder('Unassigned')
+                    // ADR-0061 D5, past v5: v5's SelectColumn has no create-option
+                    // surface at all. The cell mints one through the ADR-0046
+                    // channel it shares with the form select, and the created pair
+                    // is then committed through the cell's own edit endpoint, so
+                    // the per-row whitelist still governs it.
+                    ->createOptionForm([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('email')->label('Email')->required(),
+                    ])
+                    ->createOptionUrl('/oriel-projects/{key}/reviewers')
+                    ->createOptionModalHeading('New reviewer'),
                 TextInputColumn::make('code')
                     ->label('Code')
                     ->placeholder('AB-123')
