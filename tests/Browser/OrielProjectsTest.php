@@ -286,6 +286,71 @@ it('passes axe with the stack and owner lists open (settled) in both modes (ADR-
         ->assertNoJavaScriptErrors();
 });
 
+/**
+ * Counts the options requests the CLIENT actually made, off the performance
+ * timeline, across BOTH transports. Rule 9's own territory: the rendered list
+ * is byte-identical whether the page fetched it once, twice, or on every open,
+ * so only the request count can tell a working preload from a broken one.
+ *
+ * `$field` narrows to one select's endpoint; the two demo selects share a page
+ * precisely so a mutant has to choose which one to break.
+ */
+function optionsRequestCount(string $field): string
+{
+    $needle = json_encode("/options/{$field}", JSON_THROW_ON_ERROR);
+
+    return <<<JS
+    (function () {
+        return String(window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+        }).length);
+    })()
+    JS;
+}
+
+// ADR-0061 D1 rule-9 evidence, completed 2026-08-12. The feature tests pin the
+// SERIALIZED shape (options present or absent); this pins the LIFECYCLE, which
+// only a real browser can show. The eager control sits beside the lazy subject
+// because "fires no request" and "is broken" look identical without one.
+it('fetches lazy options once on first open and never again, while the eager control never fetches (ADR-0061 D1)', function () {
+    seedTwoProjects();
+    User::factory()->count(3)->create();
+
+    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
+
+    // The parity floor: v5's options request is not made on mount either.
+    $page->assertScript(optionsRequestCount('owner_id'), '0')
+        ->assertScript(optionsRequestCount('reviewer_id'), '0');
+
+    // Lazy: the list is empty until it is opened, so opening costs exactly one.
+    $page->click('[data-oriel-select="owner_id"] input')
+        ->assertVisible('[data-oriel-select-listbox]')
+        ->assertScript(optionsRequestCount('owner_id'), '1');
+
+    // Re-open is deduped, which is where Oriel exceeds v5: v5 re-requests the
+    // identical list on every open, with no cache keyed by anything.
+    $page->click('[data-oriel-select="owner_id"] input')
+        ->click('[data-oriel-select="owner_id"] input')
+        ->assertVisible('[data-oriel-select-listbox]')
+        ->assertScript(optionsRequestCount('owner_id'), '1')
+        ->assertNoJavaScriptErrors();
+});
+
+it('renders the eager select from the wire with no request at all (ADR-0061 D1, the positive control)', function () {
+    seedTwoProjects();
+    User::factory()->count(3)->create();
+
+    // The positive half: options really are present, so the zero above is a
+    // working preload rather than a select that failed to open.
+    withoutMotion(visit('/oriel-projects/create')->inLightMode())
+        ->click('[data-oriel-select="reviewer_id"] input')
+        ->assertVisible('[data-oriel-select-listbox]')
+        ->assertVisible('[data-oriel-select-option] >> nth=0')
+        ->assertScript(optionsRequestCount('reviewer_id'), '0')
+        ->assertNoJavaScriptErrors();
+});
+
 // ---- ADR-0033: editable columns, cell links, and cell actions ----
 
 /**
