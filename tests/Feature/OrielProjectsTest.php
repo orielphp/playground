@@ -386,7 +386,13 @@ it('serializes the stack multiple select with the generic optionsUrl and the com
         ]);
 });
 
-it('serializes the owner relationship select with the resource options route and the truncated preload (ADR-0031)', function () {
+// BREAKING, ADR-0061 D1. These two tests pinned ADR-0031's preload-by-
+// construction and are the only place in the workspace that did, which is worth
+// recording: the core suite's own searchable-relationship tests called
+// searchResults() or read the injected url, so none of them read the serialized
+// options and the change would have landed silently there. It did not land
+// silently here, which is what a pin is for.
+it('serializes the owner relationship select LAZILY, with the route and no options (ADR-0061 D1)', function () {
     User::factory()->count(7)->create();
 
     $props = projectPageProps('/oriel-projects/create');
@@ -394,12 +400,28 @@ it('serializes the owner relationship select with the resource options route and
 
     expect($owner['props']['searchable'])->toBeTrue()
         ->and($owner['props']['optionsUrl'])->toBe('/oriel-projects/options/owner_id')
-        // optionsLimit(5) caps the preload below the seven users.
-        ->and($owner['props']['options'])->toHaveCount(5)
+        // v5's default, taken from 2026-08-12: a searchable relationship select
+        // carries no option list, and the flag tells the client the endpoint
+        // owns the unsearched first page too.
+        ->and($owner['props'])->not->toHaveKey('options')
+        ->and($owner['props']['lazyOptions'])->toBeTrue()
         ->and($owner['props'])->not->toHaveKey('selectedOptions');
 });
 
-it('guarantees the edit value beyond the truncated preload through selectedOptions (ADR-0031 D5)', function () {
+it('serializes the reviewer select EAGERLY under preload(), which is the control for the row above (ADR-0061 D1)', function () {
+    User::factory()->count(7)->create();
+
+    $props = projectPageProps('/oriel-projects/create');
+    $reviewer = projectFindField($props['envelope']['schema'], 'reviewer_id');
+
+    expect($reviewer['props']['searchable'])->toBeTrue()
+        // optionsLimit(5) caps the preload below the seven users, exactly as it
+        // capped the owner select before the default moved.
+        ->and($reviewer['props']['options'])->toHaveCount(5)
+        ->and($reviewer['props'])->not->toHaveKey('lazyOptions');
+});
+
+it('guarantees the edit value in the lazy mode through selectedOptions (ADR-0031 D5, ADR-0061 D1)', function () {
     User::factory()->count(6)->create();
     $owner = User::factory()->create(['name' => 'Amara Okafor']);
     $project = Project::factory()->create(['owner_id' => $owner->id]);
@@ -407,8 +429,12 @@ it('guarantees the edit value beyond the truncated preload through selectedOptio
     $props = projectPageProps("/oriel-projects/{$project->id}/edit");
     $field = projectFindField($props['envelope']['schema'], 'owner_id');
 
+    // The guarantee gets STRONGER under lazy loading rather than weaker: there
+    // is no options list at all now, so the selected pair is the only thing
+    // that can render the current value, and it is still resolved server-side
+    // through a targeted whereIn rather than by a fetch on mount.
     expect($field['props']['default'])->toBe($owner->id)
-        ->and(collect($field['props']['options'])->pluck('value')->all())->not->toContain($owner->id)
+        ->and($field['props'])->not->toHaveKey('options')
         ->and($field['props']['selectedOptions'])->toBe([['value' => $owner->id, 'label' => 'Amara Okafor']]);
 });
 

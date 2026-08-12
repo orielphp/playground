@@ -388,11 +388,21 @@ class ProjectResource extends Resource
                         // whoever is waiting" are indistinguishable. The edit path
                         // rides the same staging rather than getting a degenerate
                         // one of its own, so the pin covers both message types.
+                        // ADR-0061 D1 stages its two preload modes HERE rather
+                        // than on a page of their own, because the mutation
+                        // check needs two candidates a mutant can confuse. Owner
+                        // above takes the new default and is LAZY: no options on
+                        // the wire, one request when the list first opens. This
+                        // one opts back in with preload(), so its options ride
+                        // the node and opening it must cost nothing. A client
+                        // that refires per open, or one that fetches for a
+                        // preloaded field, breaks exactly one of the two.
                         Select::make('reviewer_id')
                             ->label('Reviewer')
                             ->placeholder('Search people')
                             ->relationship('reviewer', 'name')
                             ->searchable()
+                            ->preload()
                             ->optionsLimit(5)
                             ->createOptionForm([
                                 TextInput::make('name')->label('Name')->required(),
