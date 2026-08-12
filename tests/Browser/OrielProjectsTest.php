@@ -945,6 +945,12 @@ it('keeps the projects toolbar inside the viewport at desktop width', function (
 
 // ---- ADR-0061 V1: the per-row options, where the listbox really opens ----
 
+/** One row's reviewer create affordance, scoped by the row it sits in. */
+function reviewerCreateIn(string $project): string
+{
+    return '[data-slot="table-body"] tr:has([aria-label="Reviewer for '.$project.'"]) [data-slot="table-edit-select-create"]';
+}
+
 /**
  * The reviewer cell's own trigger. Unscoped, `[data-slot="table-edit-select"]`
  * matches the status cell too, and nth-based selection would silently follow a
@@ -1149,14 +1155,10 @@ it('creates a reviewer from inside the cell and commits the new option', functio
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode());
 
-    $page->click(REVIEWER_CELL)
-        ->assertVisible('[data-slot="table-edit-select-empty"]')
-        // The affordance lives inside the listbox, because a 32px cell has no
-        // room beside the trigger.
-        ->click('[data-slot="table-edit-select-create"]')
-        // The listbox closes before the dialog opens: a dialog inside an open
-        // reka Select would sit in the region that select marks aria-hidden.
-        ->assertMissing('[role="listbox"]')
+    // The affordance sits BESIDE the trigger, not inside the listbox: a button
+    // inside reka's role="listbox" is a critical aria-required-children
+    // violation, which measuring the open cell is what found.
+    $page->click(reviewerCreateIn('Apollo'))
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertSee('New reviewer')
         ->fill('[data-slot="dialog-content"] input >> nth=0', 'Grace Hopper')
@@ -1177,6 +1179,67 @@ it('creates a reviewer from inside the cell and commits the new option', functio
     $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
 });
 
+it('narrows the row own transitions after the edit that changed them', function () {
+    // Rule 11, the property the live pass actually observed: after committing
+    // planned -> active, REOPENING the cell must offer the new set. The server
+    // answers with it; the cell used to keep the set it was painted with, so the
+    // stale list stayed on screen and only a real navigation fixed it.
+    $project = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned']);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
+        ->click('[role="option"]:has-text("Active")')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->fresh()->status)->toBe('active');
+
+    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
+        ->assertVisible('[role="listbox"]');
+
+    // Planned is gone and Done has appeared, without a navigation.
+    expect($page->script(openListboxOptions()))->toBe('Active | Done')
+        ->and($page->assertPathIs('/oriel-projects'))->not->toBeNull();
+});
+
+it('keeps the create affordance in the cell without growing the row', function () {
+    // Rule 3(c): the affordance is a control in a cell, so this asserts computed
+    // geometry. It moved OUT of the listbox after the open-cell axe measurement
+    // reported a critical aria-required-children violation, and out is also where
+    // it stops needing a scroll past fifty options to reach: the vendored
+    // SelectContent renders its slot inside reka's scroll viewport.
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    User::factory()->count(40)->create();
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode())->resize(1280, 900);
+
+    // Visible with nothing opened at all, which is the whole point of the move.
+    $page->assertVisible('[data-slot="table-edit-select-create"]');
+
+    $geometry = $page->script(<<<'JS'
+    (function () {
+        var trigger = document.querySelector('[data-slot="table-edit-select"][aria-label^="Reviewer"]');
+        var cell = trigger.closest('td');
+        var create = cell.querySelector('[data-slot="table-edit-select-create"]');
+        var box = cell.getBoundingClientRect();
+        var button = create.getBoundingClientRect();
+        var triggerBox = trigger.getBoundingClientRect();
+
+        return [
+            create !== null,
+            button.right <= box.right + 1,
+            Math.round((button.top + button.height / 2) - (triggerBox.top + triggerBox.height / 2)),
+            Math.round(trigger.closest('tr').getBoundingClientRect().height) < 64,
+        ].join(',');
+    })()
+    JS);
+
+    // In its own cell, inside the cell's box, optically centred against the
+    // trigger, and the row still a single line high.
+    expect($geometry)->toBe('true,true,0,true');
+});
+
 it('routes a created pair to the cell that opened the modal, not its neighbour', function () {
     // The two-candidate staging (ADR-0053's routing rule at cell scale): two
     // reviewer cells, both able to create. The pair must reach the one that
@@ -1187,8 +1250,8 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode());
 
-    $page->click('[data-slot="table-edit-select"][aria-label="Reviewer for Borealis"]')
-        ->click('[data-slot="table-edit-select-create"]')
+    // Scoped to Borealis's own row, so the token under test is that cell's.
+    $page->click(reviewerCreateIn('Borealis'))
         ->assertVisible('[data-slot="dialog-content"]')
         ->fill('[data-slot="dialog-content"] input >> nth=0', 'Grace Hopper')
         ->fill('[data-slot="dialog-content"] input >> nth=1', 'grace@example.com')
