@@ -44,7 +44,10 @@ class TaskCellController extends Controller
         $table = TasksRelationManager::editableTable($project);
 
         try {
-            $value = $table->validateEdit($column, $request->input('value'));
+            // The parent-scoped record, per ADR-0061 V1's required third
+            // argument: the row whose whitelist this edit is checked against is
+            // the one this route resolved, never one the request named.
+            $value = $table->validateEdit($column, $request->input('value'), $task);
         } catch (ValidationException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),

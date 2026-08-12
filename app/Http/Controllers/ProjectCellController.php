@@ -40,7 +40,11 @@ class ProjectCellController extends Controller
         try {
             // One call, four refusals. Everything it checks is read from the
             // builder; nothing is taken on trust from the request.
-            $value = $table->validateEdit($column, $request->input('value'));
+            // The RECORD is the third argument since ADR-0061 V1, and it is
+            // required: a SelectColumn may declare its options per row, so the
+            // whitelist is that declaration re-run against THIS project. A value
+            // another row was offered is refused here.
+            $value = $table->validateEdit($column, $request->input('value'), $project);
         } catch (ValidationException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),

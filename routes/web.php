@@ -14,6 +14,8 @@ use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
 use App\Http\Controllers\ProjectMarkdownController;
+use App\Http\Controllers\ProjectReviewerCreateController;
+use App\Http\Controllers\ProjectReviewerOptionsController;
 use App\Http\Controllers\ProjectRichController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
@@ -103,6 +105,19 @@ ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 // anything (D2). The cell action's archive route is an ordinary Inertia visit
 // (L2b), unlike the edit above, which deliberately does not navigate.
 Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell');
+
+// ADR-0061 V1: the per-row options endpoint the reviewer cell fetches from. A
+// read-only GET, addressed by the row key the column's optionsUrl carries, and
+// answered from the column's own declared source through Table::editOptions(),
+// so the offered set cannot be wider than the set the cell edit above accepts.
+Route::get('oriel-projects/{project}/reviewer-options', ProjectReviewerOptionsController::class)
+    ->name('oriel-projects.reviewer-options');
+
+// ADR-0061 D5: the create-option route the reviewer CELL posts to, row-scoped
+// because the column's createOptionUrl carries {key}. An ordinary Inertia visit
+// that flashes CreatedOption; the cell holds the token that routes the pair back.
+Route::post('oriel-projects/{project}/reviewers', ProjectReviewerCreateController::class)
+    ->name('oriel-projects.reviewers.store');
 
 // ADR-0039 R5: the same inline-edit endpoint one level down, for the tasks
 // region. It is parent-scoped like every other relation route, and its response

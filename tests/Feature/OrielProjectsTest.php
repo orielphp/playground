@@ -150,14 +150,24 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         // second money column is keyed off a JSON path because a duplicate
         // column key is refused outright, and the stacked avatar row is an
         // ImageColumn over a list-valued accessor.
-        ->toBe(['name', 'is_featured', 'status', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner.name', 'metadata.region', 'archived_at'])
+        ->toBe(['name', 'is_featured', 'status', 'reviewer_id', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner.name', 'metadata.region', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at VIEW
         // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
         // ADR-0033: status is now an editable SelectColumn, so its cell carries
         // the raw stored value (never the label) plus its per-record tooltip.
+        // ADR-0061 V1 adds this row's OWN option list, which for an active
+        // project is active and done: the transitions are read off the record, so
+        // this cell cannot offer planned and the server will not accept it.
         ->and($table['props']['rows'][0]['status'])
-        ->toBe(['value' => 'active', 'tooltip' => 'In flight right now']);
+        ->toBe([
+            'value' => 'active',
+            'tooltip' => 'In flight right now',
+            'options' => [
+                ['value' => 'active', 'label' => 'Active'],
+                ['value' => 'done', 'label' => 'Done'],
+            ],
+        ]);
 
     // The Create action, now RESTATED by the resource rather than supplied by
     // the ListRecords default: declaring toolbarActions() for the ADR-0040 S1
@@ -508,12 +518,15 @@ it('emits the editable block only for columns the author declared editable', fun
         ->and($columns['is_featured']['editable'])
         ->toBe(['url' => '/oriel-projects/{key}/cell', 'method' => 'patch'])
         ->and($columns['status']['type'])->toBe('select')
-        ->and($columns['status']['options'])->toBe([
-            ['value' => 'planned', 'label' => 'Planned'],
-            ['value' => 'active', 'label' => 'Active'],
-            ['value' => 'done', 'label' => 'Done'],
-        ])
+        // ADR-0061 V1: the options moved to the CELLS, so the column carries the
+        // marker and no list at all.
+        ->and($columns['status']['optionsPerRecord'])->toBeTrue()
+        ->and($columns['status'])->not->toHaveKey('options')
         ->and($columns['status']['selectablePlaceholder'])->toBeFalse()
+        // The lazy sibling adds the endpoint, still with no list on the wire.
+        ->and($columns['reviewer_id']['optionsUrl'])->toBe('/oriel-projects/{key}/reviewer-options')
+        ->and($columns['reviewer_id']['optionsPerRecord'])->toBeTrue()
+        ->and($columns['reviewer_id'])->not->toHaveKey('options')
         ->and($columns['code']['type'])->toBe('text-input')
         ->and($columns['code']['placeholder'])->toBe('AB-123');
 
@@ -572,7 +585,19 @@ it('persists a committed edit and answers with the re-serialized cell', function
     expect($project->fresh()->status)->toBe('active')
         // ADR-0033 D4: the server's cell, decoration recomputed, so the client
         // never has to guess at a value only a server closure can produce.
-        ->and($response->json('cell'))->toBe(['value' => 'active', 'tooltip' => 'In flight right now']);
+        // ADR-0061 V1 falls out of D4 for free: the re-serialized cell carries
+        // the options the row offers NOW, so a project that just became active
+        // immediately offers done and no longer offers planned. The client could
+        // not have derived that, which is the whole reason the response carries a
+        // cell rather than an ok.
+        ->and($response->json('cell'))->toBe([
+            'value' => 'active',
+            'tooltip' => 'In flight right now',
+            'options' => [
+                ['value' => 'active', 'label' => 'Active'],
+                ['value' => 'done', 'label' => 'Done'],
+            ],
+        ]);
 });
 
 it('persists a toggle edit through the same one endpoint', function (): void {
@@ -947,4 +972,123 @@ it('searches the projects table through a relation path', function () {
     // have come through the relation.
     expect(collect(projectsTableProps('?search=Lovelace')['rows'])->pluck('_key')->all())
         ->toBe([(string) $hers->id]);
+});
+
+// ---- ADR-0061 V1: the per-row boundary, over HTTP ----
+
+/**
+ * Two projects whose reviewer sets differ, because each excludes its own owner.
+ * A boundary test against rows that offered the same thing would pass with the
+ * record ignored, which is the whole failure mode being pinned here.
+ */
+function seedProjectsWithDistinctOwners(): array
+{
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $grace = User::factory()->create(['name' => 'Grace Hopper']);
+
+    return [
+        Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]),
+        Project::factory()->create(['name' => 'Borealis', 'status' => 'active', 'owner_id' => $grace->id]),
+        $ada,
+        $grace,
+    ];
+}
+
+it('serves each row its own options, from the column declaration', function (): void {
+    [$apollo, $borealis, $ada, $grace] = seedProjectsWithDistinctOwners();
+
+    $forApollo = $this->getJson("/oriel-projects/{$apollo->id}/reviewer-options");
+    $forBorealis = $this->getJson("/oriel-projects/{$borealis->id}/reviewer-options");
+
+    $forApollo->assertOk();
+
+    // Apollo's owner is Ada, so Ada is not offered as its reviewer; Borealis
+    // offers her, and withholds Grace. The two answers are what makes this
+    // per-row rather than one narrower list.
+    expect($forApollo->json())->toBe([['value' => $grace->id, 'label' => 'Grace Hopper']])
+        ->and($forBorealis->json())->toBe([['value' => $ada->id, 'label' => 'Ada Lovelace']]);
+});
+
+it('filters the served options by the search term', function (): void {
+    [$apollo] = seedProjectsWithDistinctOwners();
+
+    expect($this->getJson("/oriel-projects/{$apollo->id}/reviewer-options?search=grace")->json())
+        ->toHaveCount(1)
+        ->and($this->getJson("/oriel-projects/{$apollo->id}/reviewer-options?search=nobody")->json())
+        ->toBe([]);
+});
+
+// THE BOUNDARY (ADR-0061 D2). Both halves of the same claim: a value that is a
+// real option of the column but not of THIS row is refused, and the row that
+// does offer it accepts it.
+it('refuses a status this row was never offered and accepts the one it was', function (): void {
+    $planned = Project::factory()->create(['status' => 'planned']);
+    $active = Project::factory()->create(['status' => 'active']);
+
+    $this->patchJson("/oriel-projects/{$planned->id}/cell", [
+        'key' => (string) $planned->id,
+        'column' => 'status',
+        'value' => 'done',
+    ])->assertStatus(422);
+
+    expect($planned->fresh()->status)->toBe('planned');
+
+    // The positive control: done is refused above because of the ROW, not
+    // because the column stopped offering it.
+    $this->patchJson("/oriel-projects/{$active->id}/cell", [
+        'key' => (string) $active->id,
+        'column' => 'status',
+        'value' => 'done',
+    ])->assertOk();
+
+    expect($active->fresh()->status)->toBe('done');
+
+    // ...and the transition this row DID offer goes through.
+    $this->patchJson("/oriel-projects/{$planned->id}/cell", [
+        'key' => (string) $planned->id,
+        'column' => 'status',
+        'value' => 'active',
+    ])->assertOk();
+
+    expect($planned->fresh()->status)->toBe('active');
+});
+
+it('refuses a lazily-fetched value that belongs to a different row', function (): void {
+    [$apollo, $borealis, $ada, $grace] = seedProjectsWithDistinctOwners();
+
+    // Ada is a legitimate option of this column, served to Borealis one test
+    // above. She is Apollo's owner, so Apollo never offered her, and the client
+    // having fetched her from somewhere is not authority.
+    $this->patchJson("/oriel-projects/{$apollo->id}/cell", [
+        'key' => (string) $apollo->id,
+        'column' => 'reviewer_id',
+        'value' => $ada->id,
+    ])->assertStatus(422);
+
+    expect($apollo->fresh()->reviewer_id)->toBeNull();
+
+    // The same value, the row that offers it: accepted.
+    $this->patchJson("/oriel-projects/{$borealis->id}/cell", [
+        'key' => (string) $borealis->id,
+        'column' => 'reviewer_id',
+        'value' => $ada->id,
+    ])->assertOk();
+
+    expect($borealis->fresh()->reviewer_id)->toBe($ada->id);
+});
+
+it('names the current reviewer on the cell without serving the list', function (): void {
+    [$apollo, , , $grace] = seedProjectsWithDistinctOwners();
+    $apollo->update(['reviewer_id' => $grace->id]);
+
+    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $row = collect($table['props']['rows'])->firstWhere('_key', (string) $apollo->id);
+
+    // The ADR-0031 D5 guarantee at cell scale: the pair for the held value and
+    // nothing else, so the label is right on arrival and the list still costs a
+    // request only if the reader opens it.
+    expect($row['reviewer_id'])->toBe([
+        'value' => $grace->id,
+        'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']],
+    ]);
 });
