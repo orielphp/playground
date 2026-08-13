@@ -484,3 +484,82 @@ it('keeps the builder inside its column at a narrow width', function () {
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+// ---- The picker levers (ADR-0063 V2) ----
+
+/**
+ * The painted geometry of the open picker. Rule 3(c) in its strictest reading,
+ * because this exact surface is where a geometry assertion has already been the
+ * WRONG geometry once: the first build of these levers passed a resolved
+ * track-count and max-width assertion while the painted menu was ~128px wide,
+ * its label wrapped to three lines inside the first track, and its entries
+ * overlapped. So what is asserted now is the width a TRACK actually paints,
+ * the width the PANEL actually paints, and the label sitting full-width above
+ * the grid rather than inside it.
+ */
+const PICKER_GEOMETRY_JS = <<<'JS'
+    (function () {
+        var panel = document.querySelector('[data-slot="oriel-builder-picker"]');
+        var entries = panel.querySelector('[data-slot="oriel-builder-picker-entries"]');
+        var label = panel.querySelector('[data-slot="dropdown-menu-label"]');
+        var items = Array.from(entries.querySelectorAll('[role="menuitem"]'));
+        var style = getComputedStyle(entries);
+
+        return {
+            panelWidth: panel.getBoundingClientRect().width,
+            display: style.display,
+            columnGap: parseFloat(style.columnGap) || 0,
+            entriesWidth: entries.getBoundingClientRect().width,
+            trackWidths: items.map(function (item) { return item.getBoundingClientRect().width; }),
+            labelWidth: label.getBoundingClientRect().width,
+            labelTop: label.getBoundingClientRect().top,
+            firstItemTop: items.length ? items[0].getBoundingClientRect().top : null,
+        };
+    })()
+JS;
+
+function assertPickerPaintsUsableTracks(string $mode): void
+{
+    $project = seedContentProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
+
+    $page->click(ADD_BLOCK)->assertVisible(PICKER);
+
+    $geometry = $page->script(PICKER_GEOMETRY_JS);
+
+    // The panel paints the DERIVED width: blockPickerColumns(2) derives md
+    // (28rem = 448px), v5's own coupling. The shed build painted ~128px here.
+    expect($geometry['panelWidth'])->toBeGreaterThan(440.0, "[{$mode}] panel width")
+        ->and($geometry['panelWidth'])->toBeLessThan(456.0, "[{$mode}] panel width");
+
+    // Two real tracks: each of the three entries paints at half the row minus
+    // the gap, and every track is wide enough to read.
+    expect($geometry['display'])->toBe('grid', "[{$mode}] entries display");
+
+    $expectedTrack = ($geometry['entriesWidth'] - $geometry['columnGap']) / 2;
+
+    expect($geometry['trackWidths'])->toHaveCount(3);
+
+    foreach ($geometry['trackWidths'] as $position => $width) {
+        expect(abs($width - $expectedTrack))->toBeLessThan(2.0, "[{$mode}] track {$position} painted {$width}, expected ~{$expectedTrack}");
+        expect($width)->toBeGreaterThan(150.0, "[{$mode}] track {$position} usable width");
+    }
+
+    // The label spans the menu ABOVE the grid — never a wrapping cell in it.
+    expect($geometry['labelWidth'])->toBeGreaterThan($expectedTrack * 1.5, "[{$mode}] label spans the menu");
+    expect($geometry['labelTop'])->toBeLessThan($geometry['firstItemTop'], "[{$mode}] label above the entries");
+
+    // The open, settled picker is its own axe target (non-default widget state).
+    $page->assertNoAccessibilityIssues();
+
+    $page->assertNoJavaScriptErrors();
+}
+
+it('paints the derived-width panel and two usable tracks with the label above them, in light mode', function () {
+    assertPickerPaintsUsableTracks('light');
+});
+
+it('paints the derived-width panel and two usable tracks with the label above them, in dark mode', function () {
+    assertPickerPaintsUsableTracks('dark');
+});
