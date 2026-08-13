@@ -459,8 +459,10 @@ it('serves the stack options endpoint as pairs respecting its query (ADR-0031 D1
 });
 
 it('serves the resource options route for the owner search and 404s the rest (ADR-0031 D2)', function () {
-    User::factory()->create(['name' => 'Grace Hopper']);
-    User::factory()->create(['name' => 'Ada Lovelace']);
+    // Explicit emails, because owner_id searches them too since ADR-0061 V2 and
+    // the factory's random address could otherwise hold the term by accident.
+    User::factory()->create(['name' => 'Grace Hopper', 'email' => 'gh@example.com']);
+    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'al@example.com']);
 
     $grace = User::query()->where('name', 'Grace Hopper')->firstOrFail();
 
@@ -471,6 +473,32 @@ it('serves the resource options route for the owner search and 404s the rest (AD
     // Unknown fields and fields without an async surface 404.
     $this->getJson('/oriel-projects/options/nope')->assertNotFound();
     $this->getJson('/oriel-projects/options/name')->assertNotFound();
+});
+
+it('ORs the owner search across the declared columns, name and email (ADR-0061 V2)', function () {
+    User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+    User::factory()->create(['name' => 'Grace Hopper', 'email' => 'gh@example.com']);
+
+    $alan = User::query()->where('name', 'Alan Turing')->firstOrFail();
+
+    // "alan@" is in Alan's EMAIL and in nobody's name, so this result can only
+    // come from the second declared column. The mutation staging, at the route.
+    $this->getJson('/oriel-projects/options/owner_id?search=alan%40')
+        ->assertOk()
+        ->assertExactJson([['value' => $alan->id, 'label' => 'Alan Turing']]);
+
+    // The positive control for the first column: the same field still matches a
+    // name, so the OR is a union rather than a swap.
+    $this->getJson('/oriel-projects/options/owner_id?search=Turing')
+        ->assertOk()
+        ->assertExactJson([['value' => $alan->id, 'label' => 'Alan Turing']]);
+
+    // The reviewer select declares no columns, so it keeps the title-attribute
+    // fallback and cannot see an email at all. This is what makes the pair above
+    // a real reading rather than "any search finds anything".
+    $this->getJson('/oriel-projects/options/reviewer_id?search=alan%40')
+        ->assertOk()
+        ->assertExactJson([]);
 });
 
 it('rejects an owner outside users and a stack member outside the catalogue (ADR-0031 SECURITY PIN)', function () {

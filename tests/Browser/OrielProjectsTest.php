@@ -351,6 +351,33 @@ it('renders the eager select from the wire with no request at all (ADR-0061 D1, 
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0061 V2 rule-9 evidence. The feature test pins the ROUTE's answer; this
+// pins the whole chain a reader actually drives — keystroke, debounced request,
+// and the option the server sent back — for a term that exists only in the
+// SECOND declared column. The reviewer select beside it declares no columns and
+// so cannot see an email at all, which is what makes the pair a reading rather
+// than "any search finds anything".
+it('finds an owner by the second declared search column and labels it by name (ADR-0061 V2)', function () {
+    seedTwoProjects();
+    User::factory()->count(3)->create();
+    $alan = User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
+
+    // "alan@" is in the email and in no name. The option that comes back is
+    // labelled by NAME, because the columns are SQL and never the label source.
+    $page->fill('[data-oriel-select="owner_id"] input', 'alan@')
+        ->assertVisible('[data-oriel-select-option="'.$alan->id.'"]')
+        ->assertSeeIn('[data-oriel-select-option="'.$alan->id.'"]', 'Alan Turing');
+
+    // The negative control on the twin select, whose search is the title
+    // attribute alone: the same term finds nobody there.
+    $page->click('[data-oriel-select="reviewer_id"] input')
+        ->fill('[data-oriel-select="reviewer_id"] input', 'alan@')
+        ->assertMissing('[data-oriel-select-option="'.$alan->id.'"]')
+        ->assertNoJavaScriptErrors();
+});
+
 // ---- ADR-0033: editable columns, cell links, and cell actions ----
 
 /**
