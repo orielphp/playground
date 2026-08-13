@@ -364,11 +364,18 @@ class ProjectResource extends Resource
                         // exactly what selectedOptions already renders, so a
                         // searchable select shows the new person by name with
                         // no options reload and no second request.
+                        // ADR-0061 V2: the declared search columns. The reader can
+                        // find a person by NAME or by EMAIL, and the staging is
+                        // deliberate — "alan@" is in Alan Turing's email and in
+                        // nobody's name, so a search that only ever reads the
+                        // first declared column comes back empty. Email is never
+                        // shown as a label, which is the point: the columns are
+                        // SQL and do not reach the wire.
                         Select::make('owner_id')
                             ->label('Owner')
                             ->placeholder('Search people')
                             ->relationship('owner', 'name')
-                            ->searchable()
+                            ->searchable(['name', 'email'])
                             ->optionsLimit(5)
                             ->createOptionForm([
                                 TextInput::make('name')->label('Name')->required(),
