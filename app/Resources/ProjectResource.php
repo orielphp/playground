@@ -599,6 +599,12 @@ class ProjectResource extends Resource
                         ->reorderable()
                         ->collapsible()
                         ->cloneable()
+                        // ADR-0063 V2. Two picker columns from lg up, and the
+                        // menu width DERIVES from that count (2 to md), which
+                        // is v5's own coupling: the columns lever alone in a
+                        // trigger-sized menu is what the first build shipped
+                        // and shed.
+                        ->blockPickerColumns(2)
                         ->maxItems(6),
                 ]),
         ]);

@@ -127,6 +127,18 @@ it('reaches a per-block maxItems and a per-block columns to only the template th
         ->and($quote['props'])->not->toHaveKey('columns');
 });
 
+it('carries the picker levers on the wire: the declared columns and the width they derive', function (): void {
+    // ADR-0063 V2. blockPickerColumns(2) rides as declared, and the width the
+    // menu needs to hold two tracks derives server-side (2 to md, v5's own
+    // table), so the client never has to know the coupling exists.
+    $node = builderNode(AssertableInertia::fromTestResponse(
+        $this->get(route('projects.create'))->assertOk(),
+    ));
+
+    expect($node['props']['blockPickerColumns'])->toBe(2)
+        ->and($node['props']['blockPickerWidth'])->toBe('md');
+});
+
 it('expands a stored project as children, one builder-item per block, named at the real index with stored data as default', function (): void {
     $project = contentProject([
         ['type' => 'paragraph', 'data' => ['body' => 'Ship it.']],
