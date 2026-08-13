@@ -38,6 +38,15 @@ class ProjectLabelsRelationManager extends RelationManager
 
     protected static ?string $recordLabel = 'label';
 
+    /**
+     * ADR-0061 V4: the labels picker embeds its options in the attach modal rather
+     * than fetching them, because the label catalogue is small and fixed. It is the
+     * eager half of the pair — the collaborators picker beside it stays lazy — so
+     * "fired no request" and "failed to open" are two readings rather than one, and
+     * a client that fetched for a preloaded picker breaks exactly one of them.
+     */
+    protected static bool $preloadRecordSelect = true;
+
     public function table(Table $table): Table
     {
         return $table->columns(self::columns());

@@ -141,6 +141,61 @@ it('posts the picked record id AND the pivot role in the attach body', function 
     expect($project->fresh()->collaborators()->whereKey($olive->id)->first()?->pivot->role)->toBe('viewer');
 });
 
+// ADR-0061 V4 rule-9 evidence. Which picker fetches and which does not is a
+// CLIENT behaviour, and the painted option list looks identical either way, so
+// the request count is the only thing that can tell the two levers apart.
+it('opens the preloaded labels picker with options and no request, where the un-preloaded one opens empty (ADR-0061 V4)', function () {
+    $project = collaboratorProject();
+
+    $count = function (string $relationship): string {
+        $needle = json_encode("/{$relationship}/attachable", JSON_THROW_ON_ERROR);
+
+        return <<<JS
+        (function () {
+            return String(window.performance.getEntriesByType('resource').filter(function (e) {
+                return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                    && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+            }).length);
+        })()
+        JS;
+    };
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    // Neither picker has been opened, so neither has asked for anything.
+    $page->assertScript($count('labels'), '0')
+        ->assertScript($count('collaborators'), '0');
+
+    // The PRELOADED picker: its options rode the modal, so opening it and reading
+    // a real option costs nothing. The positive control is the option itself —
+    // "fired no request" and "failed to open" are one reading without it.
+    $page->click(LABELS_CARD.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->click('[data-oriel-select="recordId"] input')
+        ->assertVisible('[data-oriel-select-listbox] [data-oriel-select-option]')
+        ->assertScript($count('labels'), '0')
+        ->assertNoJavaScriptErrors();
+
+    // THE CONTRAST, on the same page: the un-preloaded collaborators picker opens
+    // with no options at all and asks for nothing either, because it waits for a
+    // term. Its list only exists once one is typed — which is the pre-V4 shape,
+    // kept, and the reason preloadRecordSelect() is worth having.
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->click(COLLABORATORS.' >> text="Attach"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->click('[data-oriel-select="recordId"] input')
+        ->assertMissing('[data-oriel-select-listbox] [data-oriel-select-option]')
+        ->assertScript($count('collaborators'), '0');
+
+    // And once a term is typed it really does fetch, so the zero above is a
+    // waiting picker rather than a broken one.
+    $page->fill('[data-oriel-select="recordId"] input', 'Olive')
+        ->waitForText('Olive Owner', 8)
+        ->assertScript($count('collaborators'), '1')
+        ->assertNoJavaScriptErrors();
+});
+
 it('shows the attached collaborator with the pivot role in its own column', function () {
     $project = collaboratorProject();
 
