@@ -46,6 +46,7 @@ use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Uploads\Upload;
 use Phiki\Grammar\Grammar;
@@ -383,6 +384,13 @@ class ProjectResource extends Resource
                             ])
                             ->createOptionUrl(route('oriel-projects.owners.store', absolute: false))
                             ->createOptionModalHeading('New person')
+                            // ADR-0061 V3: one pair of Oriel-only setters tuning BOTH
+                            // option modals, which is the dated ADR-0053 amendment.
+                            // Declared on this select only, so the reviewer select
+                            // below keeps the defaults and the difference is visible
+                            // side by side on one page.
+                            ->optionModalSubmitActionLabel('Add person')
+                            ->optionModalWidth(Width::TwoExtraLarge)
                             ->editOptionForm([
                                 TextInput::make('name')->label('Name')->required(),
                                 TextInput::make('email')->label('Email')->required(),

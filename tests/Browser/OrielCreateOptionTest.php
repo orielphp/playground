@@ -271,6 +271,43 @@ it('creates a person from the page-level project form and selects it there', fun
     expect(User::query()->where('email', 'amara@example.com')->exists())->toBeTrue();
 });
 
+// ADR-0061 V3. Rule 3(c): a declared width is GEOMETRY, so this measures the
+// resolved box rather than asserting a class is present. The submit label is the
+// reader-facing half and is read off the button's own text.
+it('paints the option modal at the declared width and labels its submit button (ADR-0061 V3)', function () {
+    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode())
+        ->click('[data-oriel-select-create-for="owner_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        // The declared submit label replaces the localized "Create" default.
+        ->assertSeeIn('[data-slot="dialog-content"] button[type="submit"]', 'Add person');
+
+    // 2xl resolves to a 42rem cap. Measured against the twin below rather than
+    // against a literal, because the point is that the declaration MOVED it.
+    $ownerWidth = (int) $page->script(<<<'JS'
+    Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
+    JS);
+
+    $page->click('[data-slot="dialog-content"] [data-slot="dialog-close"], [data-slot="dialog-content"] button:has-text("Cancel")')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    // The reviewer select declares neither setter, so its modal keeps the
+    // defaults: narrower, and labelled "Create". The positive control that makes
+    // the measurement above a reading rather than a coincidence.
+    $page->click('[data-oriel-select-create-for="reviewer_id"]')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertSeeIn('[data-slot="dialog-content"] button[type="submit"]', 'Create');
+
+    $reviewerWidth = (int) $page->script(<<<'JS'
+    Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
+    JS);
+
+    expect($ownerWidth)->toBeGreaterThan($reviewerWidth);
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('creates a team from inside a wizard step and gates that step on it', function () {
     Team::create(['name' => 'Platform']);
 
