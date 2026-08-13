@@ -8,7 +8,9 @@ use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -156,6 +158,36 @@ class OrielProfilePage extends Page
                                             // else. A locked key is readonly
                                             // rather than disabled, so it keeps
                                             // its place in the tab order.
+                                            // ADR-0063. The header-less item, which
+                                            // needs a repeater declaring none of
+                                            // the controls the header is the only
+                                            // place to draw: core REFUSES
+                                            // itemHeaders(false) beside
+                                            // reorderable(), collapsible() or
+                                            // cloneable(), where v5 accepts the
+                                            // combination and leaves those
+                                            // controls undrawable. A fixed-length
+                                            // list is the coherent use: minItems
+                                            // equals maxItems, so there is nothing
+                                            // to add and nothing to remove, and
+                                            // the removal control the header would
+                                            // have carried is not missed.
+                                            Repeater::make('references')
+                                                ->label('References')
+                                                ->helperText('Exactly two, so these rows need no chrome of their own.')
+                                                ->itemHeaders(false)
+                                                ->minItems(2)
+                                                ->maxItems(2)
+                                                ->defaultItems(2)
+                                                ->schema([
+                                                    TextInput::make('name')
+                                                        ->label('Name')
+                                                        ->placeholder('Grace Hopper'),
+                                                    TextInput::make('email')
+                                                        ->label('Email')
+                                                        ->placeholder('grace@example.com'),
+                                                ])
+                                                ->columnSpanFull(),
                                             KeyValue::make('limits')
                                                 ->label('Limits')
                                                 ->keyLabel('Setting')

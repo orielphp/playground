@@ -128,6 +128,72 @@ it('persists the submitted array onto the record it came from', function (): voi
     expect($project->checklist['meta'])->toBe(['Owner' => 'Ana']);
 });
 
+/**
+ * ADR-0063, closing ADR-0062's D5 gap. A KeyValue inside a repeater item is a
+ * combination neither Oriel nor Filament v5 exercised anywhere: v5 nests it in no
+ * test, no demo page and no doc, so what these pins assert is the contract rather
+ * than a mirror of one.
+ *
+ * The interesting part is the DEPTH of the state: the map's own keys sit two
+ * levels below the repeater's name (`checklist_items.0.meta.colour`), where every
+ * other field inside an item is one.
+ */
+it('round-trips an object-valued field inside an item, through fill, validate and persist', function (): void {
+    $project = checklistProject([
+        ['label' => 'Kick-off', 'state' => 'Done', 'meta' => ['owner' => 'Ana', 'room' => '2B']],
+    ]);
+
+    // FILL: the stored map arrives as that item's own KeyValue default, named at
+    // the item's path.
+    $node = repeaterNode(AssertableInertia::fromTestResponse(
+        $this->get(route('projects.edit', $project))->assertOk(),
+    ));
+
+    $meta = $node['children'][0]['children'][2]['props'];
+
+    expect($meta['name'])->toBe('checklist_items.0.meta')
+        ->and($meta['default'])->toBe(['owner' => 'Ana', 'room' => '2B'])
+        ->and($meta['keyLabel'])->toBe('Attribute')
+        // The template's copy is blank and wildcard-named, so a row added with no
+        // round trip starts with an empty map rather than the first item's.
+        ->and($node['slots']['template'][0]['children'][2]['props']['name'])->toBe('checklist_items.*.meta')
+        ->and($node['slots']['template'][0]['children'][2]['props'])->not->toHaveKey('default');
+
+    // PERSIST: the submitted map lands under its own item, and the two items'
+    // maps stay their own.
+    $this->put(route('projects.update', $project), [
+        'name' => $project->name,
+        'status' => 'active',
+        'checklist_items' => [
+            ['label' => 'First', 'state' => 'Done', 'meta' => ['owner' => 'Bo']],
+            ['label' => 'Second', 'state' => 'Todo', 'meta' => []],
+        ],
+    ])->assertRedirect();
+
+    expect($project->refresh()->checklist['items'])->toBe([
+        ['label' => 'First', 'state' => 'Done', 'meta' => ['owner' => 'Bo']],
+        ['label' => 'Second', 'state' => 'Todo', 'meta' => []],
+    ]);
+});
+
+it('routes a failure inside an item map to that map, under that item', function (): void {
+    $project = checklistProject();
+
+    // The rule is `checklist_items.*.meta.*`, so a bad VALUE inside one item's map
+    // must come back keyed to that item's map member and not to the repeater or
+    // to the sibling item.
+    $response = $this->putJson(route('projects.update', $project), [
+        'name' => $project->name,
+        'status' => 'active',
+        'checklist_items' => [
+            ['label' => 'Fine', 'state' => 'Done', 'meta' => ['owner' => 'Ana']],
+            ['label' => 'Also fine', 'state' => 'Todo', 'meta' => ['owner' => str_repeat('x', 61)]],
+        ],
+    ])->assertStatus(422);
+
+    expect(array_keys($response->json('errors')))->toBe(['checklist_items.1.meta.owner']);
+});
+
 it('answers an invalid item with a key naming that item, not the field', function (): void {
     $project = checklistProject();
 
