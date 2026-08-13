@@ -281,16 +281,29 @@ it('applies the base filter from its switch and shows a label-only chip (ADR-003
         ->assertNoJavaScriptErrors();
 });
 
+/**
+ * One searchable filter's own region. Since ADR-0061 V5 the demo carries two of
+ * them in one popover (a lazy `team` and a preloaded `team_eager`), so an
+ * unscoped `[data-oriel-filter-option]` matches both lists and cannot say which
+ * one it read.
+ */
+function filterRegion(string $name): string
+{
+    return '[data-oriel-filter-searchable-for="'.$name.'"]';
+}
+
 it('narrows through the team relationship filter (ADR-0030 D4)', function () {
     $platform = Team::create(['name' => 'Platform']);
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
     User::factory()->create(['name' => 'Nia Nowhere']);
 
     // The team filter is searchable (ADR-0031 D7), so its control is the
-    // popover combobox: a filter input over press-button option rows.
+    // popover combobox: a filter input over press-button option rows. Since
+    // ADR-0061 V5 it is also LAZY, so the option row below arrives from the
+    // endpoint after the popover opens rather than off the page.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
-        ->click('[data-oriel-filter-option="'.$platform->id.'"]')
+        ->click(filterRegion('team').' [data-oriel-filter-option="'.$platform->id.'"]')
         ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
         ->assertDontSee('Nia Nowhere')
@@ -304,15 +317,96 @@ it('narrows the searchable team filter options by the typed query before applyin
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
     User::factory()->create(['name' => 'Des Designer', 'team_id' => $design->id]);
 
+    // The PRELOADED twin, whose narrowing is still client-side over the options
+    // that rode the node — which is what this test was always about. The lazy
+    // one's narrowing is a server round trip and is covered separately below.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
-        ->assertVisible('[data-oriel-filter-option="'.$design->id.'"]')
-        ->fill('[data-oriel-filter-search-input]', 'plat')
-        ->assertMissing('[data-oriel-filter-option="'.$design->id.'"]')
-        ->click('[data-oriel-filter-option="'.$platform->id.'"]')
+        ->assertVisible(filterRegion('team_eager').' [data-oriel-filter-option="'.$design->id.'"]')
+        ->fill(filterRegion('team_eager').' [data-oriel-filter-search-input]', 'plat')
+        ->assertMissing(filterRegion('team_eager').' [data-oriel-filter-option="'.$design->id.'"]')
+        ->click(filterRegion('team_eager').' [data-oriel-filter-option="'.$platform->id.'"]')
         ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
         ->assertDontSee('Des Designer')
+        ->assertNoJavaScriptErrors();
+});
+
+/**
+ * Counts the filter options requests the CLIENT actually made, off the
+ * performance timeline and across BOTH transports — the same rule-9 instrument
+ * ADR-0061 D1 used for the field, pointed at a filter's route.
+ */
+function filterOptionsRequestCount(string $name): string
+{
+    $needle = json_encode("/options/{$name}", JSON_THROW_ON_ERROR);
+
+    return <<<JS
+    (function () {
+        return String(window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+        }).length);
+    })()
+    JS;
+}
+
+// ADR-0061 V5 rule-9 evidence. The feature tests pin the SERIALIZED shape
+// (options present for eager, absent for lazy); only the browser can show the
+// LIFECYCLE, because the painted list is identical either way.
+it('fetches the lazy filters first page when the filters open, while the preloaded twin fetches nothing (ADR-0061 V5)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    // Nothing on mount: the filters popover has not been opened.
+    $page->assertScript(filterOptionsRequestCount('team'), '0')
+        ->assertScript(filterOptionsRequestCount('team_eager'), '0');
+
+    $page->click('[data-slot="table-filters-trigger"]')
+        // The lazy list is painted from the endpoint's answer...
+        ->assertVisible(filterRegion('team').' [data-oriel-filter-option="'.$platform->id.'"]')
+        ->assertScript(filterOptionsRequestCount('team'), '1')
+        // ...and the preloaded twin paints the SAME option having asked nothing.
+        // The positive control beside the zero: "fired no request" and "failed to
+        // render" are one reading without it.
+        ->assertVisible(filterRegion('team_eager').' [data-oriel-filter-option="'.$platform->id.'"]')
+        ->assertScript(filterOptionsRequestCount('team_eager'), '0')
+        ->assertNoJavaScriptErrors();
+});
+
+// Rule 3(c): a panel whose height grows with its content is geometry, so this
+// asserts resolved extents rather than presence. Found by measuring during
+// ADR-0061 V5 — adding a fifth filter pushed the panel 69px past a 900px
+// viewport with max-height:none and overflow-y:visible, so the last filter's
+// option rows were painted, focusable and unreachable. Presence and axe both
+// passed on it.
+it('bounds the filters panel to the space it has and scrolls inside it (ADR-0061 V5)', function () {
+    seedThreeUsers();
+    Team::create(['name' => 'Platform']);
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-filters-trigger"]')
+        ->assertVisible('[data-slot="table-filters"]');
+
+    // It ends at or above the viewport's bottom edge, whatever it holds.
+    $page->assertScript(<<<'JS'
+    (function () {
+        var p = document.querySelector('[data-slot="table-filters"]');
+        var b = p.getBoundingClientRect();
+        return String(b.top >= 0 && Math.round(b.bottom) <= window.innerHeight);
+    })()
+    JS, 'true')
+        // And the overflow is reachable rather than clipped: a bounded panel that
+        // does not scroll hides the same rows a tall one did.
+        ->assertScript("getComputedStyle(document.querySelector('[data-slot=\"table-filters\"]')).overflowY", 'auto')
+        ->assertScript(<<<'JS'
+    (function () {
+        var p = document.querySelector('[data-slot="table-filters"]');
+        return String(getComputedStyle(p).maxHeight !== 'none');
+    })()
+    JS, 'true')
         ->assertNoJavaScriptErrors();
 });
 

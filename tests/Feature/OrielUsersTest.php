@@ -297,15 +297,29 @@ it('exposes the four declared filters with their per-type wire shapes (ADR-0030 
             'type' => 'base',
             'toggle' => true,
         ])
-        // The relationship select resolves its options at serialization; it
-        // is searchable (ADR-0031 D7), so the popover renders the combobox.
+        // The relationship select is searchable (ADR-0031 D7), so the popover
+        // renders the combobox — and since ADR-0061 V5 it is LAZY by default,
+        // v5's own default, so NO options ride the node and the resource's own
+        // options route travels instead. This assertion is the BREAKING change,
+        // read off the wire.
         ->and($filters[3])->toBe([
             'name' => 'team',
             'label' => 'Team',
+            'options' => [],
+            'searchable' => true,
+            'optionsUrl' => '/oriel-users/options/team',
+            'lazyOptions' => true,
+        ])
+        // The eager twin, whose preload() opts back in: its options DO ride the
+        // node and it carries no lazy flag. The positive control for the pair.
+        ->and($filters[4])->toBe([
+            'name' => 'team_eager',
+            'label' => 'Team (preloaded)',
             'options' => [
                 ['value' => (string) $team->id, 'label' => 'Platform'],
             ],
             'searchable' => true,
+            'optionsUrl' => '/oriel-users/options/team_eager',
         ]);
 });
 
@@ -390,7 +404,16 @@ it('applies the relationship filter as whereHas on the team key (ADR-0030 D4)', 
     User::factory()->create(['name' => 'Cara']);
 
     expect(array_column(usersTableProps('?filter[team][value]='.$platform->id)['rows'], 'name'))->toBe(['Ada'])
-        ->and(usersTableProps('?filter[team][value]=999')['pagination']['total'])->toBe(3);
+        // A CONSEQUENCE OF ADR-0061 V5's breaking default, recorded here rather
+        // than absorbed. This filter is lazy now, so it has no complete declared
+        // whitelist and its value applies as a bound parameter — the ADR-0031 D7
+        // posture an optionsUrl filter has always had. An unknown key therefore
+        // matches nothing through whereHas instead of being silently ignored, so
+        // a stale filter value shows an empty table rather than every record.
+        ->and(usersTableProps('?filter[team][value]=999')['pagination']['total'])->toBe(0)
+        // The eager twin keeps the whitelist, because its options really are
+        // complete: there an unknown key is still dropped and every row remains.
+        ->and(usersTableProps('?filter[team_eager][value]=999')['pagination']['total'])->toBe(3);
 });
 
 it('reproduces a combined search, filter, sort, and page from the URL', function () {
@@ -1105,13 +1128,39 @@ it('marks the team filter searchable on the wire with the filter combobox chrome
     $team = collect($table['filters'])->firstWhere('name', 'team');
 
     expect($team['searchable'])->toBeTrue()
-        ->and($team)->not->toHaveKey('optionsUrl')
+        // Since ADR-0061 V5 this filter DOES carry an optionsUrl, and the author
+        // never wrote one: the resource injects its own options route, which is
+        // what makes the breaking lazy default survivable at all. Before V5 a
+        // filter's url was author-supplied only.
+        ->and($team['optionsUrl'])->toBe('/oriel-users/options/team')
         ->and($table['translations'])->toMatchArray([
             'filterSearchPrompt' => 'Start typing to search…',
             'filterLoading' => 'Loading…',
             'filterNoResults' => 'No results found',
             'filterNoOptions' => 'No options',
         ]);
+});
+
+it('answers the injected filter options route from the filters own declaration (ADR-0061 V5)', function () {
+    $platform = Team::create(['name' => 'Platform']);
+    Team::create(['name' => 'Design']);
+    User::factory()->create();
+
+    // The route the resource injected, serving the filter that never declared a
+    // url. Before V5 this 404'd, because searchOptions() consulted the form's
+    // fields and the table's action schemas and never the filters.
+    test()->getJson('/oriel-users/options/team?search=platf')
+        ->assertOk()
+        ->assertExactJson([['value' => (string) $platform->id, 'label' => 'Platform']]);
+
+    // An empty term is the unsearched first page the lazy list opens with.
+    test()->getJson('/oriel-users/options/team?search=')
+        ->assertOk()
+        ->assertJsonCount(2);
+
+    // A filter with no async search is not reachable through it, so the route
+    // still 404s rather than answering for anything named.
+    test()->getJson('/oriel-users/options/role')->assertNotFound();
 });
 
 it('rejects a team outside teams on update (ADR-0031 SECURITY PIN)', function () {

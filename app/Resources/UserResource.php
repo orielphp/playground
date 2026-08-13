@@ -175,8 +175,24 @@ class UserResource extends Resource
                     ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
                     ->toggle(),
                 // searchable() (ADR-0031 D7): the popover control becomes the
-                // combobox, filtering the preloaded team options client-side.
+                // combobox. ADR-0061 V5 changed what that costs: a searchable
+                // relationship filter is now LAZY by default, v5's own default, so
+                // no team options ride the table node and the endpoint owns the
+                // list. The url is not written here — the resource injects its own
+                // options route, exactly as it already did for a form select.
                 SelectFilter::make('team')->relationship('team', 'name')->searchable(),
+                // The eager twin, and the reason there are two: with one filter,
+                // "fires no request" and "failed to open" are the same reading. This
+                // one opts back in with preload(), so its options ride the node and
+                // opening the filters must cost nothing for it. A mutant that
+                // fetches for a preloaded filter, or embeds for a lazy one, breaks
+                // exactly one of the pair.
+                SelectFilter::make('team_eager')
+                    ->label('Team (preloaded)')
+                    ->attribute('team_id')
+                    ->relationship('team', 'name')
+                    ->searchable()
+                    ->preload(),
             ])
             // ADR-0040 S2: the workspace owner cannot be selected, so the row
             // draws no checkbox, header select-all skips it, and (the part that
