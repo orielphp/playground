@@ -187,9 +187,11 @@ it('adds, removes and reorders rows, and submits them in the order they are pain
         ->map(fn (string $body): mixed => json_decode($body, true))
         ->first(fn (mixed $decoded): bool => is_array($decoded) && array_key_exists('checklist_items', $decoded));
 
+    // Each row carries the untouched KeyValue's empty map (ADR-0063 V1: the
+    // demo's meta field seeds {} at depth, which json_decode reads as []).
     expect($submitted['checklist_items'])->toBe([
-        ['label' => 'Charlie', 'state' => 'Done'],
-        ['label' => 'Alpha', 'state' => 'Todo'],
+        ['label' => 'Charlie', 'state' => 'Done', 'meta' => []],
+        ['label' => 'Alpha', 'state' => 'Todo', 'meta' => []],
     ]);
 
     // ...and it is a LIST, never a map keyed by anything the client invented
@@ -197,8 +199,8 @@ it('adds, removes and reorders rows, and submits them in the order they are pain
     expect(array_keys($submitted['checklist_items']))->toBe([0, 1]);
 
     expect($project->fresh()->checklist_items)->toBe([
-        ['label' => 'Charlie', 'state' => 'Done'],
-        ['label' => 'Alpha', 'state' => 'Todo'],
+        ['label' => 'Charlie', 'state' => 'Done', 'meta' => []],
+        ['label' => 'Alpha', 'state' => 'Todo', 'meta' => []],
     ]);
 });
 
@@ -752,7 +754,9 @@ function assertSurvivingRowsPaintClean(string $mode): void
         expect($row['heading'])->toBe($after['neutral'], "[{$mode}] row {$position} heading");
         expect($row['labels'])->each->toBe($after['neutral']);
         expect($row['value'])->toBe($after['neutral'], "[{$mode}] row {$position} value");
-        expect($row['invalid'])->toBe([null, null], "[{$mode}] row {$position} data-invalid");
+        // Three fields per row since ADR-0063 V1's demo: label, state, and the
+        // KeyValue map. All clean is still the property.
+        expect($row['invalid'])->toBe([null, null, null], "[{$mode}] row {$position} data-invalid");
         expect($row['aria'])->toBe([null, null], "[{$mode}] row {$position} aria-invalid");
     }
 

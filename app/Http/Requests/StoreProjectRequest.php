@@ -61,6 +61,13 @@ class StoreProjectRequest extends FormRequest
             'checklist_items' => ['array', 'max:6'],
             'checklist_items.*.label' => ['required', 'string', 'max:120'],
             'checklist_items.*.state' => ['required', 'in:Todo,In progress,Done'],
+            // ADR-0063 (ADR-0062 D5). A KeyValue inside a repeater item: the
+            // submitted value is an OBJECT at `checklist_items.0.meta`, so its
+            // rules address the map and then its members, which is two levels of
+            // nesting below the field's own name. Filament nests this nowhere in
+            // its own suite, so the shape is Oriel's to define.
+            'checklist_items.*.meta' => ['array', 'max:4'],
+            'checklist_items.*.meta.*' => ['string', 'max:60'],
 
             // ADR-0043 B1. The heterogeneous case: a block's rules depend on its
             // own `type`, not on its position, so a flat wildcard ruleset cannot
