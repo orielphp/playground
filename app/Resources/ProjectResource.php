@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -535,6 +536,19 @@ class ProjectResource extends Resource
                                 ->label('Status')
                                 ->placeholder('Pick a status')
                                 ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
+                            // ADR-0063 (ADR-0062 D5). A compound field whose value
+                            // is an OBJECT, inside an item. The Builder's quote
+                            // block already demos an array-valued TagsInput at
+                            // depth; this is the map-valued case, and it is the
+                            // combination neither Oriel nor Filament exercised
+                            // anywhere before now. Its pairs submit under
+                            // `checklist_items.0.meta`, two levels below the
+                            // repeater's own name.
+                            KeyValue::make('meta')
+                                ->label('Notes')
+                                ->keyLabel('Attribute')
+                                ->valueLabel('Detail')
+                                ->addActionLabel('Add note'),
                         ]),
                 ]),
 
