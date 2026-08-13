@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -46,6 +47,7 @@ use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Uploads\Upload;
@@ -517,6 +519,15 @@ class ProjectResource extends Resource
                         ->reorderable()
                         ->collapsible()
                         ->cloneable()
+                        // ADR-0063. The heading is a step's own label and a long
+                        // one is worth reading whole, so this row wraps where the
+                        // default truncates. v5's default is truncate-on and so is
+                        // Oriel's, which is why only the false case is a demo.
+                        ->truncateItemLabel(false)
+                        // ADR-0063. The add control sits at the end here and at the
+                        // start on the Builder below, so the two placements are
+                        // visible side by side on one page.
+                        ->addActionAlignment(Alignment::End)
                         ->defaultItems(1)
                         ->maxItems(6)
                         ->schema([
@@ -525,6 +536,19 @@ class ProjectResource extends Resource
                                 ->label('Status')
                                 ->placeholder('Pick a status')
                                 ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
+                            // ADR-0063 (ADR-0062 D5). A compound field whose value
+                            // is an OBJECT, inside an item. The Builder's quote
+                            // block already demos an array-valued TagsInput at
+                            // depth; this is the map-valued case, and it is the
+                            // combination neither Oriel nor Filament exercised
+                            // anywhere before now. Its pairs submit under
+                            // `checklist_items.0.meta`, two levels below the
+                            // repeater's own name.
+                            KeyValue::make('meta')
+                                ->label('Notes')
+                                ->keyLabel('Attribute')
+                                ->valueLabel('Detail')
+                                ->addActionLabel('Add note'),
                         ]),
                 ]),
 
