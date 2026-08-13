@@ -5,6 +5,7 @@ use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use Illuminate\Http\Request;
@@ -125,6 +126,57 @@ it('narrows the picker by the search query', function () {
     );
 
     expect($labels)->toBe(['Searchable Sam']);
+});
+
+it('searches the picker across the declared columns, not the record title alone (ADR-0061 V4)', function () {
+    $project = collabSeedProject();
+
+    User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+    User::factory()->create(['name' => 'Grace Hopper', 'email' => 'gh@example.com']);
+
+    $labels = fn (string $term): array => array_column(
+        $this->getJson("/oriel-projects/{$project->id}/collaborators/attachable?search=".urlencode($term))->assertOk()->json(),
+        'label',
+    );
+
+    // "alan@" is in the email and in no name, so this result can only come from
+    // the second declared column.
+    expect($labels('alan@'))->toBe(['Alan Turing'])
+        // The positive control for the first: the same picker still matches names,
+        // so the OR is a union and not a swap.
+        ->and($labels('Turing'))->toBe(['Alan Turing']);
+});
+
+it('escapes LIKE metacharacters in the picker search (ADR-0061 V4)', function () {
+    $project = collabSeedProject();
+    User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+    // The adjacent defect V4 fixed: the picker interpolated the term raw, so a
+    // reader searching for % matched every attachable record.
+    expect($this->getJson("/oriel-projects/{$project->id}/collaborators/attachable?search=%25")->assertOk()->json())
+        ->toBe([]);
+});
+
+it('embeds the labels picker options in the attach modal and fetches nothing for it (ADR-0061 V4)', function () {
+    $project = collabSeedProject();
+    $label = Label::create(['name' => 'Embedded Ellie']);
+
+    $node = ProjectLabelsRelationManager::attachAction(ProjectResource::class, $project)->toNode();
+    $picker = $node['children'][0];
+
+    // options AND optionsUrl coexist: the list rides the modal and the url still
+    // serves search.
+    expect(array_column($picker['props']['options'], 'label'))->toContain('Embedded Ellie')
+        ->and($picker['props']['optionsUrl'])->toContain('attachable')
+        ->and($picker['props'])->not->toHaveKey('lazyOptions')
+        ->and($label->exists)->toBeTrue();
+
+    // The lazy control beside it: the collaborators picker on the same page
+    // embeds nothing, so a mutant has to choose.
+    $collaborators = CollaboratorsRelationManager::attachAction(ProjectResource::class, $project, [])->toNode()['children'][0];
+
+    expect($collaborators['props'])->not->toHaveKey('options')
+        ->and($collaborators['props']['optionsUrl'])->toContain('attachable');
 });
 
 it('detaches a collaborator, removing the pivot row and leaving the user intact', function () {

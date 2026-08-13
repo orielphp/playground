@@ -37,6 +37,17 @@ class CollaboratorsRelationManager extends RelationManager
 
     protected static ?string $recordLabel = 'collaborator';
 
+    /**
+     * ADR-0061 V4: the picker searches a name OR an email, where it used to search
+     * the record title attribute alone. The staging is deliberate — "alan@" is in
+     * Alan Turing's email and in nobody's name, so a picker that fell back to the
+     * title attribute answers nothing for it, and one that searched the WRONG
+     * declared column answers the wrong person.
+     *
+     * @var list<string>|null
+     */
+    protected static ?array $recordSelectSearchColumns = ['name', 'email'];
+
     public function table(Table $table): Table
     {
         return $table->columns(self::columns());
