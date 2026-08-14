@@ -14,9 +14,12 @@ use App\Models\Project;
 // over the same JSON column the view page reads read-only.
 
 /** The one repeater on the page, and the parts of it a test addresses. */
-const REPEATER = '[data-slot="oriel-repeater"]';
+// Scoped to the checklist field: ADR-0064 put two more repeaters (the
+// simple and table mode demos) on this form, and a bare data-slot selector
+// resolves to three elements, which Playwright's strict locators refuse.
+const REPEATER = '[data-oriel-repeater="checklist_items"]';
 
-const ITEM = '[data-slot="oriel-repeater-item"]';
+const ITEM = '[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-item"]';
 
 const GRIP = '[data-oriel-repeater-grip]';
 
@@ -26,14 +29,14 @@ const GRIP = '[data-oriel-repeater-grip]';
  * distinguishing the two levels is the whole of what D1 got wrong.
  */
 const FIELD_ERROR_JS = <<<'JS'
-    Array.from(document.querySelectorAll('[data-slot="oriel-repeater"] [data-slot="field-error"]'))
+    Array.from(document.querySelectorAll('[data-oriel-repeater="checklist_items"] [data-slot="field-error"]'))
         .filter(function (error) { return error.closest('[data-slot="oriel-repeater-item"]') === null; })
         .map(function (error) { return error.textContent.trim(); })
 JS;
 
 /** Every item's heading, step value and own error messages, in painted order. */
 const ITEMS_JS = <<<'JS'
-    Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (item) {
+    Array.from(document.querySelectorAll('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-item"]')).map(function (item) {
         return {
             heading: (item.querySelector('[data-slot="oriel-repeater-item-label"]') || {}).textContent.trim(),
             step: (item.querySelector('[data-slot="input"]') || {}).value,
@@ -63,13 +66,13 @@ const ROW_PAINT_JS = <<<'JS'
             }
         }
 
-        var repeater = document.querySelector('[data-slot="oriel-repeater"]');
+        var repeater = document.querySelector('[data-oriel-repeater="checklist_items"]');
         var colour = function (element) { return getComputedStyle(element).color; };
 
         return {
             neutral: neutral,
             fieldLabel: colour(repeater.querySelector('[data-slot="field-label"]')),
-            rows: Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (item) {
+            rows: Array.from(document.querySelectorAll('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-item"]')).map(function (item) {
                 return {
                     heading: colour(item.querySelector('[data-slot="oriel-repeater-item-label"]')),
                     labels: Array.from(item.querySelectorAll('[data-slot="field-label"]')).map(colour),
@@ -296,7 +299,7 @@ it('falls back to a position when a closure label cannot resolve, and renumbers'
     // null for a blank row, so nothing resolves and the position is drawn.
     $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
 
-    $page->click('[data-slot="oriel-repeater-add"]');
+    $page->click('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-add"]');
 
     expect(array_column($page->script(ITEMS_JS), 'heading'))->toBe(['Item 1', 'Item 2']);
 
@@ -333,19 +336,19 @@ it('still binds the drag after the list has been emptied and refilled', function
 
     // Wait for the app to mount before probing: assertScript does not retry.
     $page->assertVisible(ITEM.' >> nth=0')
-        ->assertScript(sortableBoundTo('[data-slot="oriel-repeater-items"]'), true);
+        ->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-items"]'), true);
 
     $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]')
-        ->assertVisible('[data-slot="oriel-repeater-empty"]')
-        ->click('[data-slot="oriel-repeater-add"]')
-        ->click('[data-slot="oriel-repeater-add"]')
+        ->assertVisible('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-empty"]')
+        ->click('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-add"]')
+        ->click('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-add"]')
         ->assertScript('document.querySelectorAll(\''.ITEM.'\').length', 2);
 
-    $page->assertScript(sortableBoundTo('[data-slot="oriel-repeater-items"]'), true);
+    $page->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-items"]'), true);
 
     // The probe discriminates: it reads false on an element that never had a
     // Sortable, so the two assertions above are not both passing on a stub.
-    $page->assertScript(sortableBoundTo('[data-slot="oriel-repeater"]'), false);
+    $page->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"]'), false);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -493,7 +496,7 @@ it('scans an empty, a populated, and an erroring repeater in both modes', functi
             : visit('/oriel-projects/create')->inLightMode());
 
         $empty->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]')
-            ->assertVisible('[data-slot="oriel-repeater-empty"]')
+            ->assertVisible('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-empty"]')
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
@@ -538,7 +541,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
 
     $page->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-add"]')
         ->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-add"]')
-        ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] '.ITEM.'\').length', 2);
+        ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.'\').length', 2);
 
     // ...and once it has rows, the binding is there, which is the rebind the
     // watched element buys and the mounted-only binding never did.
@@ -546,7 +549,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
 
     // Fill only the second row, so the FIRST one fails and the message has to
     // land on it rather than on the row the reader actually filled.
-    $page->fill('[data-slot="dialog-content"] '.ITEM.' >> nth=1 >> [placeholder="What this step is"]', 'Second step')
+    $page->fill('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> [placeholder="What this step is"]', 'Second step')
         ->click('[data-slot="dialog-content"] >> text="Create task"');
 
     // The modal stays open on a failed submit (ADR-0018), with the error routed
@@ -565,7 +568,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
     expect($errors)->toBe([['The steps_items.0.body field is required.'], []]);
 
     // Fix it and the modal closes on success, rows and order intact.
-    $page->fill('[data-slot="dialog-content"] '.ITEM.' >> nth=0 >> [placeholder="What this step is"]', 'First step')
+    $page->fill('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=0 >> [placeholder="What this step is"]', 'First step')
         ->click('[data-slot="dialog-content"] >> text="Create task"')
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertSee('Ship the thing')
@@ -595,7 +598,7 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     $page->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
         ->assertVisible('[data-slot="dialog-content"]')
-        ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] '.ITEM.'\').length', 2);
+        ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.'\').length', 2);
 
     // The VALUES came from the record, through the prefill channel.
     $steps = $page->script(<<<'JS'
@@ -618,8 +621,8 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     expect($headings)->toBe(['Item 1', 'Item 2']);
 
-    $page->click('[data-slot="dialog-content"] '.ITEM.' >> nth=1 >> '.GRIP)
-        ->keys('[data-slot="dialog-content"] '.ITEM.' >> nth=1 >> '.GRIP, ['ArrowUp'])
+    $page->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP)
+        ->keys('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP, ['ArrowUp'])
         ->click('[data-slot="dialog-content"] >> text="Save changes"')
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertNoJavaScriptErrors();
@@ -644,7 +647,7 @@ it('scans a relation manager modal holding a populated repeater, in both modes',
             : visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
         $page->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
-            ->assertVisible('[data-slot="dialog-content"] '.ITEM.' >> nth=0')
+            ->assertVisible('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=0')
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
@@ -817,15 +820,17 @@ it('stops marking a wizard step once the row that failed it is gone', function (
         ->click('form [data-slot="wizard-next"]')
         ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step');
 
-    // A blank task fails `tasks.*.name`, so the gate holds the step and marks it.
-    $page->click('[data-slot="oriel-repeater-add"]')
+    // A blank task fails `tasks.*.name`, so the gate holds the step and marks
+    // it. The wizard's repeater is its own `tasks` field, not the project
+    // form's, so it anchors on its own name.
+    $page->click('[data-oriel-repeater="tasks"] [data-slot="oriel-repeater-add"]')
         ->click('form [data-slot="wizard-next"]')
         ->assertPresent('[data-oriel-wizard-step="people"] [data-oriel-wizard-step-error]');
 
     // Remove the row the failure belongs to. Its key is dropped rather than left
     // in the bag, so the marker goes with it: a step marked as erroring while
     // nothing inside it can show an error is a dead end for a reader.
-    $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]')
+    $page->click('[data-oriel-repeater="tasks"] [data-slot="oriel-repeater-item"] >> nth=0 >> [aria-label="Remove item 1"]')
         ->assertMissing('[data-oriel-wizard-step-error]');
 
     // Positive control: the marking still works on the step that IS failing.
