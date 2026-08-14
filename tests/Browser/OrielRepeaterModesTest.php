@@ -12,14 +12,15 @@ use App\Models\Project;
 // real table, and the geometry at 390 must scroll in its own box rather than
 // the page.
 //
-// The page holds three repeaters (checklist, attendees, budget) in that DOM
-// order, so the two modes are addressed by position. Every const and function
+// The page holds three repeaters, so every locator anchors on the field's own
+// data-oriel-repeater attribute (Playwright strict locators refuse a selector
+// resolving to three elements). Every const and function
 // here is prefixed: Pest browser files share one global namespace, and
 // OrielRepeaterTest already owns the bare names (the seedThreeUsers precedent).
 
-const MODES_SIMPLE = '[data-slot="oriel-repeater"] >> nth=1';
+const MODES_SIMPLE = '[data-oriel-repeater="attendee_emails"]';
 
-const MODES_TABLE = '[data-slot="oriel-repeater"] >> nth=2';
+const MODES_TABLE = '[data-oriel-repeater="budget_lines"]';
 
 const MODES_ITEM = '[data-slot="oriel-repeater-item"]';
 
@@ -45,14 +46,14 @@ JS;
 
 /** The simple repeater's rows: each row's single input value, in painted order. */
 const MODES_SIMPLE_ROWS_JS = <<<'JS'
-    Array.from(document.querySelectorAll('[data-slot="oriel-repeater"]')[1]
+    Array.from(document.querySelector('[data-oriel-repeater="attendee_emails"]')
         .querySelectorAll('[data-slot="oriel-repeater-item"]'))
         .map(function (item) { return item.querySelector('input').value; })
 JS;
 
 /** The simple repeater's per-row error texts, in painted order. */
 const MODES_SIMPLE_ERRORS_JS = <<<'JS'
-    Array.from(document.querySelectorAll('[data-slot="oriel-repeater"]')[1]
+    Array.from(document.querySelector('[data-oriel-repeater="attendee_emails"]')
         .querySelectorAll('[data-slot="oriel-repeater-item"]'))
         .map(function (item) {
             return Array.from(item.querySelectorAll('[data-slot="field-error"]'))
