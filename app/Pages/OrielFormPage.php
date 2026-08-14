@@ -95,10 +95,28 @@ class OrielFormPage extends Page
                             // a real form beside the fields that shipped before
                             // them. All four are native controls by default; the
                             // pickers accept native(false) for the vendored one.
+                            // ADR-0066: seconds(false) shortens what is STORED, not
+                            // only what is shown, so this field's rule is
+                            // `date_format:Y-m-d H:i` and not `Y-m-d H:i:s`.
                             DateTimePicker::make('call_at')
                                 ->label('Best time to call')
                                 ->seconds(false)
                                 ->minutesStep(15),
+                            // The other half of the storage contract on one page:
+                            // format() elects the T separator the HTML5 control
+                            // itself uses, so this field stores
+                            // `2026-08-14T09:30:00` where call_at above stores
+                            // `2026-08-14 09:30`. Two pickers, two contracts, two
+                            // different date_format rules — which is the whole
+                            // reason the format has to be declarable rather than
+                            // assumed. native(false) also makes this the vendored
+                            // calendar-plus-time panel, where displayFormat is read.
+                            DateTimePicker::make('follow_up_at')
+                                ->label('Follow-up slot')
+                                ->native(false)
+                                ->format('Y-m-d\TH:i:s')
+                                ->displayFormat('D j M Y, H:i')
+                                ->placeholder('Choose a follow-up slot'),
                             TimePicker::make('reminder_at')
                                 ->label('Daily reminder')
                                 ->seconds(false),
