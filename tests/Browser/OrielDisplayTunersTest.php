@@ -384,10 +384,11 @@ it('round-trips all four leaf fields through a real submit', function () {
     );
 
     expect($state['datetime'])->toBe('2026-08-01T14:30')
-        // Normalised to the H:i:s wire shape the core declares for a TimePicker,
-        // rather than left as the HH:MM the native control accepts: the field
-        // owns the wire format, and this is where that is observable.
-        ->and($state['time'])->toBe('09:15:00')
+        // The field owns the stored format and this is where that is observable.
+        // ADR-0066 moved it: this TimePicker declares seconds(false), so the
+        // stored string is `H:i` and no :00 is invented for a unit the reader
+        // cannot set. It used to read 09:15:00.
+        ->and($state['time'])->toBe('09:15')
         ->and($state['colour'])->toBe('#2563eb')
         ->and($state['hidden'])->toBe('playground-form');
 

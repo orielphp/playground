@@ -26,11 +26,27 @@ class ContactFormRequest extends FormRequest
             // The ADR-0049 leaf fields. The FormRequest is the sole validation
             // authority (ADR-0005), so these rules live here and not on the
             // fields, exactly as every other field's do.
-            'call_at' => ['nullable', 'date'],
-            // H:i:s, which is the wire shape a TimePicker declares, not the HH:MM the
-            // native control displays. Getting this wrong is a 422 on submit and
-            // nothing else, which is exactly how the browser layer caught it.
-            'reminder_at' => ['nullable', 'date_format:H:i:s'],
+            // ADR-0066: each picker's rule names the format that field STORES, and
+            // `date_format` is the authority for it (ADR-0005 keeps validation
+            // here). These three are deliberately all different, because the three
+            // fields declare three different contracts.
+            //
+            // A tolerant `date` rule used to sit on call_at, and that is exactly
+            // how the T-versus-space disagreement stayed invisible: a tolerant rule
+            // absorbs either separator, so nothing ever failed and nothing was ever
+            // right. Naming the format is what makes a wrong one a 422.
+            //
+            // seconds(false) on the field means the stored string carries no
+            // seconds, so the rule must not ask for them.
+            'call_at' => ['nullable', 'date_format:Y-m-d H:i'],
+            // format('Y-m-d\TH:i:s') on the field. Note the escape: in a
+            // single-quoted PHP string `\T` is the date() escape for a literal T,
+            // which is what makes this rule match and `Y-m-d H:i:s` not.
+            'follow_up_at' => ['nullable', 'date_format:Y-m-d\TH:i:s'],
+            // H:i, not H:i:s, because this TimePicker hides its seconds and so
+            // stores none. Getting this wrong is a 422 on submit and nothing else,
+            // which is exactly how the browser layer caught it the first time.
+            'reminder_at' => ['nullable', 'date_format:H:i'],
             'brand_colour' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             // ADR-0060. maxLength()/minLength() on the field are the browser's
             // own attributes and constrain typing only; these are what actually

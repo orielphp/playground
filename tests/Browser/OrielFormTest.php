@@ -111,6 +111,133 @@ it('shows a success toast, resets the fields, and clears errors on a valid submi
         ->assertNoJavaScriptErrors();
 });
 
+/*
+ * ADR-0066, rule 9. The storage format is something the CLIENT produces: the
+ * server hands over a schema and never sees the submit, so the only place the
+ * contract is observable is the request body the browser sends. Asserting the DOM
+ * would prove nothing — a native control displays the same picked instant whatever
+ * string the field then stores.
+ *
+ * It matters that this reads the RAW body rather than a saved record. The contact
+ * route validates and persists nothing, but the general trap is real and is why
+ * D4 put the mutation here: a tolerant rule or an Eloquent cast downstream will
+ * happily absorb a wrongly-separated string, so an assertion taken after either
+ * one passes on the defect. This runs before any of that.
+ */
+/*
+ * Prefixed, like every other probe in this suite. Test files share ONE global
+ * constant namespace across a Pest run, so a generic `RECORD_BODIES_JS` collides
+ * with OrielCreateOptionTest's own — and the first definition wins, which means
+ * this test silently installs the OTHER file's probe, writing a window variable
+ * this file never reads. It passes in isolation and reads null in the suite,
+ * which is the vacuous-pass shape rather than a visible failure.
+ */
+const STORAGE_RECORD_BODIES_JS = <<<'JS'
+    window.__storageBodies = [];
+
+    // Both transports. Inertia's submit rides XHR while Precognition rides fetch,
+    // and a probe on one alone would silently observe nothing on the other.
+    if (!window.__storageSendProbe) {
+        window.__storageSendProbe = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function (body) {
+            if (typeof body === 'string') {
+                window.__storageBodies.push(body);
+            }
+            return window.__storageSendProbe.call(this, body);
+        };
+    }
+
+    if (!window.__storageFetchProbe) {
+        window.__storageFetchProbe = window.fetch;
+        window.fetch = function (input, init) {
+            if (init && typeof init.body === 'string') {
+                window.__storageBodies.push(init.body);
+            }
+            return window.__storageFetchProbe.call(this, input, init);
+        };
+    }
+JS;
+
+/** The last submitted value for a key, read off the captured request bodies. */
+function submittedStorageValue(mixed $page, string $key): mixed
+{
+    $bodies = $page->script('window.__storageBodies');
+
+    foreach (array_reverse((array) $bodies) as $body) {
+        $decoded = json_decode((string) $body, true);
+
+        if (is_array($decoded) && array_key_exists($key, $decoded)) {
+            return $decoded[$key];
+        }
+    }
+
+    return null;
+}
+
+it('submits each picker in the format its own field declares', function () {
+    $page = withoutMotion(visit('/oriel-form')->inLightMode());
+
+    $page->script(STORAGE_RECORD_BODIES_JS);
+
+    // The three temporal fields, each filled through the control a reader uses.
+    // call_at is a native datetime-local with its seconds spinner hidden, so the
+    // browser hands back a T-separated value one component short; reminder_at is a
+    // native time input doing the same on its own axis.
+    $page->fill('[placeholder="Ada Lovelace"]', 'Ada Lovelace')
+        ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('[data-slot="select-trigger"]')
+        ->click('Sales')
+        ->fill('[placeholder="How can we help?"]', 'Hello there, this is a test message.')
+        ->fill('input[type="datetime-local"]', '2026-08-14T09:30')
+        ->fill('input[type="time"]', '09:30');
+
+    // The vendored date-time panel: a calendar day plus the hour/minute inputs,
+    // which is the path that composes the string rather than normalising one.
+    // Today's cell is the one day guaranteed present in the month the calendar
+    // opens on, so targeting it keeps the test stable as the date moves.
+    $today = date('Y-m-d');
+
+    $page->click('button:has-text("Choose a follow-up slot")')
+        ->click('[data-slot="calendar-cell-trigger"][data-value="'.$today.'"]');
+
+    $page->submit()->assertSee('Message sent');
+
+    // seconds(false): no seconds invented, and the separator rewritten from the
+    // T the control reported back to the space the field declares.
+    expect(submittedStorageValue($page, 'call_at'))->toBe('2026-08-14 09:30');
+
+    // seconds(false) on the time-only field, the same rule on its own axis.
+    expect(submittedStorageValue($page, 'reminder_at'))->toBe('09:30');
+
+    // format('Y-m-d\TH:i:s'): the T separator and full precision, from the
+    // vendored control, on the same page as the space-separated field above.
+    // Two contracts, two strings, one submit.
+    expect(submittedStorageValue($page, 'follow_up_at'))->toBe($today.'T00:00:00');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('renders the vendored date-time panel and its declared display format accessibly', function () {
+    // The trigger's displayFormat was read by nothing before ADR-0066 D2, so this
+    // surface never existed to scan: an OPEN vendored calendar-plus-time panel in
+    // dark mode is its own axe target (the ADR-0027 datepicker-axe history, where a
+    // mid-transition scan and an unnamed dialog each passed on a real defect).
+    $page = withoutMotion(visit('/oriel-form')->inDarkMode());
+
+    $page->click('button:has-text("Choose a follow-up slot")')
+        ->assertVisible('[data-slot="calendar"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    // A picked value now renders through the declared format rather than the
+    // locale default: "Fri 14 Aug 2026, 00:00" shape, not "Aug 14, 2026".
+    $page->click('[data-slot="calendar-cell-trigger"][data-value="'.date('Y-m-d').'"]');
+
+    $label = $page->script('document.querySelector(\'[data-slot="popover-trigger"][aria-label="Follow-up slot"]\').textContent.trim()');
+
+    expect($label)->toMatch('/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/');
+});
+
 it('renders the form in dark mode on the initial state', function () {
     $page = visit('/oriel-form')->inDarkMode();
 
