@@ -157,6 +157,34 @@ class OrielActionsPage extends Page
                             TextInput::make('title')->label('Title'),
                         ]),
                 ]),
+            // ADR-0065: the two members that took the effects channel past the
+            // modal vocabulary it started with.
+            Section::make('Effects that are not about modals')
+                ->schema([
+                    Text::make('A notification the server can take back (ADR-0065 D3). Send it under an id you chose, and a later request can close that exact toast. It is persistent, because a toast that dismisses itself gives the server nothing to close.'),
+                    Action::make('Send the sticky notice')
+                        ->action(route('oriel-actions.notify-sticky', absolute: false)),
+                    Action::make('Dismiss it from the server')
+                        ->action(route('oriel-actions.dismiss-sticky', absolute: false))
+                        ->color('gray'),
+                    Text::make('A window event (ADR-0065 D2). This one renders nothing at all: it dispatches a DOM CustomEvent so the page\'s own JavaScript can react. Open the console and listen for "oriel-playground:announced" to see it arrive.'),
+                    Action::make('Announce to the page')
+                        ->action(route('oriel-actions.announce', absolute: false))
+                        ->color('gray'),
+                    // ADR-0065 D1: literal prefill. The same prefill() verb, given
+                    // data instead of a url, so the modal opens on values the
+                    // server already knew and fetches nothing. Compare with the
+                    // prefilled row action on the users table, which fetches.
+                    Text::make('A modal prefilled with no round trip (ADR-0065 D1). prefill() given an array carries the values on the node itself, so the form opens filled the instant it appears.'),
+                    Action::make('Edit the saved draft')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->modalHeading('Saved draft')
+                        ->prefill(['title' => 'Quarterly report', 'summary' => 'Numbers are up.'])
+                        ->schema([
+                            TextInput::make('title')->label('Title'),
+                            TextInput::make('summary')->label('Summary'),
+                        ]),
+                ]),
             Section::make('Multi-step modals and chains')
                 ->schema([
                     Text::make('A multi-step modal (ADR-0041): Action::steps() puts a wizard in the modal body, so three gated steps need one route and one FormRequest. Each Next validates only its own step.'),

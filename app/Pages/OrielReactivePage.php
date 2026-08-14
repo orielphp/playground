@@ -148,6 +148,54 @@ class OrielReactivePage extends Page
                                 ]),
                         ]),
                 ]),
+
+            // ADR-0065 D4: the SAVED order, which is the shape that found the
+            // first-render seed gap.
+            //
+            // Everything above starts empty, and that is exactly why nothing here
+            // ever exercised a prefilled first render: a blank row has chosen
+            // nothing, so a per-row condition resolving to false looks correct. A
+            // form filled from a record is the case where it is not. The first line
+            // below charges by the hour and its Hours field belongs on screen the
+            // moment the page paints, with no round trip; the second charges a fixed
+            // price and is the positive control that the first is a resolved
+            // condition rather than a field that simply always renders.
+            Section::make('A saved order')
+                ->description('This form opens on values it was filled with, the way an edit screen does. Each line already shows the right shape on the first paint, before anything has been sent to the server.')
+                ->schema([
+                    Form::make(route('oriel-reactive.store', absolute: false))
+                        ->submitLabel('Save order')
+                        ->schema([
+                            TextInput::make('reference')
+                                ->label('Reference')
+                                ->placeholder('ORD-1024'),
+
+                            Repeater::make('saved_lines')
+                                ->label('Saved lines')
+                                ->addActionLabel('Add a saved line')
+                                ->schema([
+                                    TextInput::make('description')
+                                        ->label('Description')
+                                        ->placeholder('Consulting'),
+                                    Select::make('kind')
+                                        ->label('Charged by')
+                                        ->placeholder('Choose')
+                                        ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
+                                        ->live(),
+                                    TextInput::make('worked_hours')
+                                        ->label('Worked hours')
+                                        ->placeholder('8')
+                                        ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+                                ]),
+                        ])
+                        ->fill([
+                            'reference' => 'ORD-1024',
+                            'saved_lines' => [
+                                ['description' => 'Advisory retainer', 'kind' => 'hours'],
+                                ['description' => 'Fixed audit', 'kind' => 'fixed'],
+                            ],
+                        ]),
+                ]),
         ];
     }
 }

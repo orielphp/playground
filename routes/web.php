@@ -242,6 +242,11 @@ Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->na
 Route::post('oriel-actions/notify-with-actions', [OrielActionsController::class, 'notifyWithActions'])->name('oriel-actions.notify-with-actions');
 Route::post('oriel-actions/notify-persistent', [OrielActionsController::class, 'notifyPersistent'])->name('oriel-actions.notify-persistent');
 Route::post('oriel-actions/notify-replace', [OrielActionsController::class, 'notifyReplace'])->name('oriel-actions.notify-replace');
+// ADR-0065: the two new effect members. The sticky pair is one notification and
+// the server-side close of it; the announce fires a window event and renders nothing.
+Route::post('oriel-actions/notify-sticky', [OrielActionsController::class, 'notifySticky'])->name('oriel-actions.notify-sticky');
+Route::post('oriel-actions/dismiss-sticky', [OrielActionsController::class, 'dismissSticky'])->name('oriel-actions.dismiss-sticky');
+Route::post('oriel-actions/announce', [OrielActionsController::class, 'announce'])->name('oriel-actions.announce');
 
 // ADR-0035 Part B: endpoints that fail on purpose, so the non-visit failure
 // semantics are demonstrable and drivable. A prefill fetch and an options fetch

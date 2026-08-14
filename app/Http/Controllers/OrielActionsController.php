@@ -114,6 +114,57 @@ class OrielActionsController extends Controller
     }
 
     /**
+     * ADR-0065 D3, the sender half. A persistent notification under a PREDICTABLE
+     * id, which is what makes closing it later possible at all: an id nobody chose
+     * is random, so nothing can name it afterwards. Persistence is what makes
+     * closing worth doing, since anything else has usually gone by itself, and
+     * v5's own documented example pairs the two the same way.
+     */
+    public function notifySticky(): RedirectResponse
+    {
+        Notification::make('sticky-notice')
+            ->title('Export in progress')
+            ->body('This one stays until the server says otherwise.')
+            ->icon('circle-alert')
+            ->iconColor('info')
+            ->persistent()
+            ->send();
+
+        return back();
+    }
+
+    /**
+     * ADR-0065 D3, the closing half. The server dismisses a toast it sent earlier,
+     * by the id it sent it under.
+     *
+     * Closing an id that is no longer on screen does nothing and says nothing,
+     * which is deliberate: the reader may have dismissed it by hand a moment
+     * before, and that is not an error worth reporting to anyone.
+     */
+    public function dismissSticky(): RedirectResponse
+    {
+        Effect::closeNotification('sticky-notice')->send();
+
+        return back();
+    }
+
+    /**
+     * ADR-0065 D2. The server tells the PAGE'S OWN JavaScript that something
+     * happened, and Oriel neither knows nor cares what listens.
+     *
+     * Nothing renders from this. That is the point: the effect leaves Oriel
+     * entirely, arriving as an ordinary window CustomEvent whose `detail` is the
+     * payload built here. What a listener does with it is the host's business, and
+     * the host is the only thing that registers one.
+     */
+    public function announce(): RedirectResponse
+    {
+        Effect::event('oriel-playground:announced', ['source' => 'the actions demo'])->send();
+
+        return back();
+    }
+
+    /**
      * The multi-step modal's submit (ADR-0041 S1). One route for the whole
      * wizard: each step's Next reaches this same URL as a precognitive
      * validate-only request scoped to that step, so the body below runs only on a

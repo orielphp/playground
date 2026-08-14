@@ -290,10 +290,17 @@ it('fills a field from a server side afterStateUpdated hook', function () {
 // is the exact failure a template-described collection would produce.
 // ---------------------------------------------------------------------------
 
-/** The label texts inside each repeater row, in row order. */
+/**
+ * The label texts inside each row of the `lines` repeater, in row order.
+ *
+ * Anchored on its own field rather than on every repeater the page renders. The
+ * page gained a second one with the ADR-0065 saved-order demo, and a global
+ * `[data-slot="oriel-repeater-item"]` then counted both, which is the same
+ * anchoring lesson the repeater-modes suite recorded.
+ */
 const ROW_LABELS_JS = <<<'JS'
     JSON.stringify(
-        Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (row) {
+        Array.from(document.querySelectorAll('[data-oriel-repeater="lines"] [data-slot="oriel-repeater-item"]')).map(function (row) {
             return Array.from(row.querySelectorAll('label')).map(function (label) {
                 return label.textContent.trim();
             });
@@ -307,7 +314,7 @@ it('reveals a row conditional field in ONE row and not in its sibling', function
     // The repeater opens with one row, so one Add makes the pair: two lines, so
     // there is a sibling for the reveal to leave alone.
     $page->click('Add a line')
-        ->assertScript("document.querySelectorAll('[data-slot=\"oriel-repeater-item\"]').length", 2);
+        ->assertScript("document.querySelectorAll('[data-oriel-repeater=\"lines\"] [data-slot=\"oriel-repeater-item\"]').length", 2);
 
     // Both rows start short: this is the positive control for the assertion below,
     // and it is also the client-added shape, which has had no round trip yet.
@@ -357,4 +364,92 @@ it('passes accessibility with a row conditional revealed, in both modes', functi
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0065 D4: the FIRST-RENDER seed.
+//
+// Everything above chooses a value and then waits for the round trip that answers
+// it. This is the opposite property and it needs its own pins: a form filled from
+// a record must already be the right shape when it paints, with nothing sent.
+//
+// The whole point is a transient. "The Hours field is on screen" passes just as
+// happily on a page that painted the wrong shape and then corrected itself a
+// round trip later, which is precisely the defect. So the shape assertion ships
+// beside a ZERO-REQUEST assertion (the ADR-0050 precedent), and the two together
+// say the shape was right BEFORE anything could have fixed it.
+// ---------------------------------------------------------------------------
+
+/** The label texts inside each SAVED row, in row order. */
+const SAVED_ROW_LABELS_JS = <<<'JS'
+    JSON.stringify(
+        Array.from(document.querySelectorAll('[data-oriel-repeater="saved_lines"] [data-slot="oriel-repeater-item"]')).map(function (row) {
+            return Array.from(row.querySelectorAll('label')).map(function (label) {
+                return label.textContent.trim();
+            });
+        })
+    )
+JS;
+
+it('paints a prefilled row in its CORRECT shape on the first render', function () {
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    $page->assertSee('A saved order');
+
+    $rows = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
+
+    // THE OBSERVED PROPERTY (rule 11). Line one charges by the hour, so its Worked
+    // hours field is there; line two charges a fixed price, so it is not. The
+    // sibling is the positive control: a seed that revealed everything, or a
+    // renderer that drew the field unconditionally, fails on row two.
+    expect($rows)->toHaveCount(2)
+        ->and($rows[0])->toContain('Worked hours')
+        ->and($rows[1])->not->toContain('Worked hours');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('makes NO reactive request while painting that shape', function () {
+    // The half that makes the assertion above mean "on the first render" rather
+    // than "eventually". Without it the pin passes on the defect, because the
+    // wrong shape corrects itself on the first round trip and the read lands after.
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    $page->script(PROBE_JS);
+    $page->assertSee('A saved order');
+
+    // Nothing has been touched, so nothing should have been asked of the server.
+    $calls = $page->script('window.__orielCalls') ?? [];
+
+    expect(collect($calls)->filter(
+        fn (array $call): bool => str_contains((string) ($call['url'] ?? ''), REACTIVE_PATH)
+    ))->toBeEmpty();
+
+    // And the shape is still correct with that established, which is the two
+    // assertions joined rather than merely adjacent.
+    $rows = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
+
+    expect($rows[0])->toContain('Worked hours')
+        ->and($rows[1])->not->toContain('Worked hours');
+});
+
+it('still re-evaluates a prefilled row when the reader changes it', function () {
+    // THE POSITIVE CONTROL for the seed fix itself. A seed that somehow froze the
+    // shape would pass both pins above and be badly broken; this asserts the round
+    // trip still works on top of a seeded row, in both directions.
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    $page->assertSee('A saved order');
+
+    // Row two is the fixed-price line. Switching it to Hours must REVEAL its field.
+    $page->click('[data-oriel-select="saved_lines.1.kind"]')
+        ->click('[role="option"] >> text="Hours"')
+        ->assertVisible('[placeholder="8"] >> nth=1');
+
+    $after = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
+
+    expect($after[1])->toContain('Worked hours')
+        ->and($after[0])->toContain('Worked hours');
+
+    $page->assertNoJavaScriptErrors();
 });
