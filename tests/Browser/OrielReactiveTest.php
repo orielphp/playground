@@ -329,7 +329,12 @@ it('reveals a row conditional field in ONE row and not in its sibling', function
         // Waits on the REVEALED FIELD rather than on the text "Hours", which the
         // select's own displayed value already satisfies the moment it is picked:
         // that wait returned before the round trip had been applied.
-        ->assertVisible('[placeholder="8"]');
+        //
+        // Anchored on THIS repeater. The saved-order demo renders the same
+        // placeholder and renders it already visible, so an unscoped wait matched
+        // that one and returned before this row's round trip had happened at all,
+        // which made this test flake roughly one run in three.
+        ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]');
 
     $after = json_decode((string) $page->script(ROW_LABELS_JS), true);
 
@@ -345,11 +350,11 @@ it('keeps what the reader typed in a row when that row shape changes', function 
     // wipe the line the reader was in the middle of writing.
     $page = withoutMotion(visit('/oriel-reactive'));
 
-    $page->fill('[placeholder="Consulting"] >> nth=0', 'Design review')
+    $page->fill('[data-oriel-repeater="lines"] [placeholder="Consulting"] >> nth=0', 'Design review')
         ->click('[data-oriel-select="lines.0.kind"]')
         ->click('[role="option"] >> text="Hours"')
-        ->assertVisible('[placeholder="8"]')
-        ->assertValue('[placeholder="Consulting"] >> nth=0', 'Design review')
+        ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]')
+        ->assertValue('[data-oriel-repeater="lines"] [placeholder="Consulting"] >> nth=0', 'Design review')
         ->assertNoJavaScriptErrors();
 });
 
@@ -360,7 +365,7 @@ it('passes accessibility with a row conditional revealed, in both modes', functi
 
         $page->click('[data-oriel-select="lines.0.kind"]')
             ->click('[role="option"] >> text="Hours"')
-            ->assertVisible('[placeholder="8"]')
+            ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]')
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
@@ -444,7 +449,7 @@ it('still re-evaluates a prefilled row when the reader changes it', function () 
     // Row two is the fixed-price line. Switching it to Hours must REVEAL its field.
     $page->click('[data-oriel-select="saved_lines.1.kind"]')
         ->click('[role="option"] >> text="Hours"')
-        ->assertVisible('[placeholder="8"] >> nth=1');
+        ->assertVisible('[data-oriel-repeater="saved_lines"] [placeholder="8"] >> nth=1');
 
     $after = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
 
