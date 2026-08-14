@@ -21,13 +21,17 @@ function checklistProject(array $items = []): Project
     ]);
 }
 
-/** The repeater node out of the edit page's envelope. */
-function repeaterNode(AssertableInertia $page): array
+/**
+ * The checklist repeater node out of the edit page's envelope. Named, since
+ * ADR-0064 put two more repeaters (the simple and table mode demos) on the
+ * same form and this helper's walk used to keep the LAST one it saw.
+ */
+function repeaterNode(AssertableInertia $page, string $name = 'checklist_items'): array
 {
     $found = null;
 
-    $walk = function (array $node) use (&$walk, &$found): void {
-        if (($node['type'] ?? null) === 'repeater') {
+    $walk = function (array $node) use (&$walk, &$found, $name): void {
+        if (($node['type'] ?? null) === 'repeater' && ($node['props']['name'] ?? null) === $name) {
             $found = $node;
 
             return;

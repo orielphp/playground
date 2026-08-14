@@ -36,9 +36,11 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -549,6 +551,68 @@ class ProjectResource extends Resource
                                 ->keyLabel('Attribute')
                                 ->valueLabel('Detail')
                                 ->addActionLabel('Add note'),
+                        ]),
+                ]),
+
+            // ADR-0064 D1. The simple() mode: ONE field repeated as a FLAT list
+            // of values, riding another key of the same checklist JSON column.
+            // The submitted body is `attendee_emails: ["a@x", "b@x"]`, so the
+            // FormRequest's rules are `attendee_emails` and `attendee_emails.*`
+            // against the values themselves — no keyed rows anywhere.
+            Section::make('Attendees')
+                ->description('A simple repeater: one field, a flat list, no item chrome')
+                ->schema([
+                    Repeater::make('attendee_emails')
+                        ->label('Attendee emails')
+                        ->helperText('Each row is one value; the list submits flat.')
+                        ->addActionLabel('Add attendee')
+                        ->reorderable()
+                        ->cloneable()
+                        // Zero, deliberately: a blank attendee row would fail
+                        // `attendee_emails.*`'s required|email on every create
+                        // submit that never touched this section.
+                        ->defaultItems(0)
+                        ->maxItems(5)
+                        ->simple(TextInput::make('email')->label('Attendee email')),
+                ]),
+
+            // ADR-0064 D2. The table() mode: the same keyed rows the Checklist
+            // repeater stores, presented as table rows under column headings.
+            // Presentation only — the submitted body is byte-identical to what
+            // the stacked rendering would send. The Item column's heading
+            // asterisk derives from the field's own required(); the kind Select
+            // is live so hiding a note's amount empties exactly that cell while
+            // its heading stays (the per-row conditional, ADR-0053 B4, in table
+            // clothes).
+            Section::make('Budget')
+                ->description('A table repeater: rows under headings, one column per field')
+                ->schema([
+                    Repeater::make('budget_lines')
+                        ->label('Budget lines')
+                        ->addActionLabel('Add line')
+                        ->reorderable()
+                        ->cloneable()
+                        // Zero for the same reason as the attendees above: a
+                        // blank line's required item would fail an untouched
+                        // create submit.
+                        ->defaultItems(0)
+                        ->maxItems(8)
+                        ->schema([
+                            TextInput::make('item')->label('Item')->required()->placeholder('Venue hire'),
+                            Select::make('kind')
+                                ->label('Kind')
+                                ->placeholder('Pick a kind')
+                                ->options(['material' => 'Material', 'service' => 'Service', 'note' => 'Note'])
+                                ->live(),
+                            TextInput::make('amount')
+                                ->label('Amount')
+                                ->placeholder('1200')
+                                ->visible(fn (Get $get): bool => $get('kind') !== 'note'),
+                        ])
+                        ->table([
+                            RepeaterTableColumn::make('Item'),
+                            RepeaterTableColumn::make('Kind')->width('11rem'),
+                            RepeaterTableColumn::make('Amount')->alignment('end')->width('8rem'),
                         ]),
                 ]),
 
