@@ -399,3 +399,126 @@ it('still dismisses a modal that did not turn its dismissals off', function () {
         ->assertMissing('[data-slot="sheet-content"]')
         ->assertNoJavaScriptErrors();
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0065: the two effect members that are not about modals, and the prefill
+// mode that is not about fetching.
+// ---------------------------------------------------------------------------
+
+it('closes a notification the server sent, by the id the server named', function () {
+    // THE OBSERVED PROPERTY (rule 11): the toast the reader can see goes away.
+    // Asserting the effect arrived would pass on a client that received it and
+    // dismissed nothing.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Send the sticky notice')
+        ->assertVisible('[data-sonner-toast]')
+        ->assertSee('Export in progress');
+
+    $page->click('Dismiss it from the server')
+        ->assertDontSee('Export in progress')
+        ->assertNoJavaScriptErrors();
+});
+
+it('leaves the sticky notice up when nothing closes it', function () {
+    // The positive control for the suppression above. "It is gone" passes just as
+    // happily on a toast that was never shown, or one that timed out by itself,
+    // and this one is persistent precisely so neither can be the explanation.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Send the sticky notice')
+        ->assertSee('Export in progress')
+        ->wait(6)
+        ->assertSee('Export in progress')
+        ->assertNoJavaScriptErrors();
+});
+
+it('can show the same notice again after the server closed it', function () {
+    // THE INTERPLAY PIN, at the layer a reader would meet it. Closing dismisses
+    // AND forgets: the ADR-0035 N1b map skips an identical repeat, so a close that
+    // only dismissed would make this notice unshowable for the life of the page.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Send the sticky notice')->assertSee('Export in progress');
+    $page->click('Dismiss it from the server')->assertDontSee('Export in progress');
+    $page->click('Send the sticky notice')
+        ->assertSee('Export in progress')
+        ->assertNoJavaScriptErrors();
+});
+
+it('dispatches a window event the page can listen for, exactly once', function () {
+    // The effect whose whole job is to leave Oriel, so the assertion is the DOM
+    // event a host listener actually receives. Counting rather than checking
+    // presence is the rule-9 idempotence pin: an effect consumed twice fires this
+    // listener twice, which nothing about the DOM would otherwise reveal.
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->script(<<<'JS'
+        window.__heard = [];
+        window.addEventListener('oriel-playground:announced', function (event) {
+            window.__heard.push(event.detail);
+        });
+    JS);
+
+    // assertScript rather than a bare read, because it WAITS. This effect renders
+    // nothing by design, so there is no visible settle point to assert first, and
+    // a plain read would race the round trip and pass vacuously on zero.
+    $page->click('Announce to the page')
+        ->assertScript('window.__heard.length', 1)
+        ->assertNoJavaScriptErrors();
+
+    $heard = $page->script('JSON.stringify(window.__heard)');
+
+    expect(json_decode((string) $heard, true))->toBe([['source' => 'the actions demo']]);
+});
+
+it('opens a literally prefilled modal with NO prefill request', function () {
+    // Rule 9. A form showing the right values proves nothing on its own: a
+    // fetching prefill produces the identical DOM a beat later. What separates the
+    // two is whether anything was asked of the server, so that is what is asserted.
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->script(<<<'JS'
+        (function () {
+            if (window.__prefillProbeInstalled) { return; }
+            window.__prefillProbeInstalled = true;
+            window.__prefillCalls = [];
+
+            var fetchImpl = window.fetch;
+            window.fetch = function (input, init) {
+                window.__prefillCalls.push(typeof input === 'string' ? input : (input && input.url) || '');
+                return fetchImpl.apply(this, arguments);
+            };
+
+            var open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                window.__prefillCalls.push(url);
+                return open.apply(this, arguments);
+            };
+        })();
+    JS);
+
+    $page->click('Edit the saved draft')
+        ->assertVisible('[role="dialog"]')
+        ->assertSee('Saved draft');
+
+    // The values are there...
+    $page->assertValue('[data-slot="dialog-content"] >> input >> nth=0', 'Quarterly report')
+        ->assertValue('[data-slot="dialog-content"] >> input >> nth=1', 'Numbers are up.');
+
+    // ...and nothing was fetched to put them there.
+    $calls = json_decode((string) $page->script('JSON.stringify(window.__prefillCalls)'), true) ?? [];
+
+    expect(collect($calls)->filter(fn (string $url): bool => str_contains($url, '/oriel-actions/notify')))->toBeEmpty();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('passes axe with the sticky notice open, in both modes', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-actions'));
+    $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
+
+    $page->click('Send the sticky notice')
+        ->assertSee('Export in progress')
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);

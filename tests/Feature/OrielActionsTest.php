@@ -67,9 +67,11 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // section added six (a slide-over, two content modals, an
                 // undismissable one with its footer action, and the chain step
                 // that cancels its parents). ADR-0041 added the multi-step modal,
-                // which is why this is 16 rather than 15: converting the chain
+                // which is why this was 16 rather than 15: converting the chain
                 // removed four ROUTES and three controller methods, not a node.
-                expect($actions)->toHaveCount(16);
+                // ADR-0065 added four: the sticky notice and its server-side
+                // dismissal, the window event, and the literally prefilled modal.
+                expect($actions)->toHaveCount(20);
 
                 expect($actions[0]['props'])
                     ->toMatchArray([
@@ -103,9 +105,9 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // The chain demo's plain trigger (ADR-0018 D6). It opens the
                 // first modal through a server effect, so it carries no modal
                 // chrome of its own on the page node. It sits behind the
-                // ADR-0035 notification, Part B, and ADR-0040 modal-breadth
-                // sections now.
-                expect($actions[14]['props'])
+                // ADR-0035 notification, Part B, ADR-0040 modal-breadth and
+                // ADR-0065 effects sections now.
+                expect($actions[18]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
@@ -131,7 +133,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(15)
+                expect($actions)->toHaveCount(19)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         'Send test notification',
@@ -146,6 +148,10 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                         'Open a read-only modal',
                         'Open an undismissable modal',
                         'Save as draft',
+                        'Send the sticky notice',
+                        'Dismiss it from the server',
+                        'Announce to the page',
+                        'Edit the saved draft',
                         'Start the setup',
                         'Start a chain that picks its own second step',
                         'Start a chain that closes out at the end',
@@ -165,9 +171,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(16)
+                expect($actions)->toHaveCount(20)
                     ->and($actions[2]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[13]['props']['label'])->toBe('Start the setup');
+                    ->and($actions[17]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),
@@ -366,10 +372,14 @@ it('points the prefill demos at the failing endpoint', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
+                // The URL modes only. ADR-0065 D1 put literal data on this same
+                // key, so what this row is about -- which endpoint a FETCHING
+                // prefill points at -- is now the string-valued subset rather
+                // than every prefill on the page.
                 $prefills = array_values(array_filter(array_map(
                     fn (array $action): mixed => $action['props']['modal']['prefill'] ?? null,
                     $actions,
-                )));
+                ), is_string(...)));
 
                 expect($prefills)->toBe([
                     '/oriel-actions/failing/401',
