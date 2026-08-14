@@ -69,6 +69,22 @@ class StoreProjectRequest extends FormRequest
             'checklist_items.*.meta' => ['array', 'max:4'],
             'checklist_items.*.meta.*' => ['string', 'max:60'],
 
+            // ADR-0064 D1. THE rule shape a simple() repeater asks of an app:
+            // the submitted value is a FLAT list of scalars, so the wildcard
+            // addresses the values themselves — `attendee_emails.*` with no
+            // trailing segment, which is also exactly the template field's own
+            // wire name.
+            'attendee_emails' => ['array', 'max:5'],
+            'attendee_emails.*' => ['required', 'email', 'max:120'],
+
+            // ADR-0064 D2. table() is presentation only, so these are ordinary
+            // keyed item rules — indistinguishable from the checklist's above,
+            // which is the submit-neutrality contract seen from the rules side.
+            'budget_lines' => ['array', 'max:8'],
+            'budget_lines.*.item' => ['required', 'string', 'max:120'],
+            'budget_lines.*.kind' => ['nullable', 'in:material,service,note'],
+            'budget_lines.*.amount' => ['nullable', 'numeric'],
+
             // ADR-0043 B1. The heterogeneous case: a block's rules depend on its
             // own `type`, not on its position, so a flat wildcard ruleset cannot
             // express them. Rule::forEach hands the closure each item, and the

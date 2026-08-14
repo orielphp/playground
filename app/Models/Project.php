@@ -29,7 +29,7 @@ class Project extends Model
      *
      * @var list<string>
      */
-    protected $appends = ['checklist_items'];
+    protected $appends = ['checklist_items', 'attendee_emails', 'budget_lines'];
 
     /**
      * @return Attribute<list<array<string, mixed>>, array<string, mixed>>
@@ -52,6 +52,61 @@ class Project extends Model
             set: fn (array $value): array => ['checklist' => json_encode([
                 ...$this->checklistArray(),
                 'items' => array_values($value),
+            ])],
+        );
+    }
+
+    /**
+     * ADR-0064 D1. The simple() repeater's demo value: a FLAT list of scalars,
+     * because that IS the mode's stored shape. Rides another key of the same
+     * checklist JSON column through the same accessor pattern as
+     * checklist_items, so the demo needs no new column.
+     *
+     * @return Attribute<list<string>, array<string, mixed>>
+     */
+    protected function attendeeEmails(): Attribute
+    {
+        return Attribute::make(
+            get: function (): array {
+                $attendees = $this->checklistArray()['attendees'] ?? null;
+
+                /** @var list<string> $emails */
+                $emails = is_array($attendees)
+                    ? array_values(array_filter($attendees, static fn (mixed $email): bool => is_string($email)))
+                    : [];
+
+                return $emails;
+            },
+            set: fn (array $value): array => ['checklist' => json_encode([
+                ...$this->checklistArray(),
+                'attendees' => array_values($value),
+            ])],
+        );
+    }
+
+    /**
+     * ADR-0064 D2. The table() repeater's demo value: ordinary keyed rows,
+     * because table mode is presentation only and the stored shape does not
+     * move. Same JSON-column ride-along as the two above.
+     *
+     * @return Attribute<list<array<string, mixed>>, array<string, mixed>>
+     */
+    protected function budgetLines(): Attribute
+    {
+        return Attribute::make(
+            get: function (): array {
+                $budget = $this->checklistArray()['budget'] ?? null;
+
+                /** @var list<array<string, mixed>> $rows */
+                $rows = is_array($budget)
+                    ? array_values(array_filter($budget, static fn (mixed $row): bool => is_array($row)))
+                    : [];
+
+                return $rows;
+            },
+            set: fn (array $value): array => ['checklist' => json_encode([
+                ...$this->checklistArray(),
+                'budget' => array_values($value),
             ])],
         );
     }
