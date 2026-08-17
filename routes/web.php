@@ -7,6 +7,7 @@ use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
+use App\Http\Controllers\OrielRelationshipController;
 use App\Http\Controllers\OrielTeamController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\OrielWizardController;
@@ -32,6 +33,7 @@ use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
+use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielWizardPage;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
@@ -227,6 +229,13 @@ Route::get('oriel-wizard', OrielWizardPage::class)->name('oriel-wizard');
 Route::post('oriel-wizard', [OrielWizardController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-wizard.store');
+
+// ADR-0067: the relationship repeater. Its own page rather than the project
+// edit screen, where TasksRelationManager already edits the same children.
+Route::get('oriel-relationship', OrielRelationshipPage::class)->name('oriel-relationship');
+Route::post('oriel-relationship', [OrielRelationshipController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-relationship.store');
 
 Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])
