@@ -270,6 +270,24 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
 
     expect($amountCellAlign)->toBe('end');
 
+    // verticalAlignment() has no assertion here because the demo no longer sets
+    // it: the visual pass found `center` wrong on a table whose every cell holds
+    // a one-line control (see ProjectResource). The prop's own geometry is pinned
+    // at the renderer instead, where a fixture can give a column an unequal
+    // height without a demo having to fake one — `repeater.test.ts` asserts the
+    // class per cell, exactly one `align-*` per cell, and that the header keeps
+    // none of it. The COMPUTED paint was verified live in the visual pass
+    // (top/middle/middle, the centred controls measured 14px off the top-aligned
+    // one), which is what found the demo wrong. What is asserted here is the
+    // DEFAULT: every cell paints top, the positive control for the omitted
+    // `start` — and it is a computed value, not a class.
+    $cellVerticalAligns = $page->script(
+        'Array.from(document.querySelectorAll(\'[data-slot="oriel-repeater-table"] tbody tr\')[0]'
+        .'.querySelectorAll(\'[data-slot="oriel-repeater-cell"]\')).map(td => getComputedStyle(td).verticalAlign)'
+    );
+
+    expect(array_unique($cellVerticalAligns))->toBe(['top']);
+
     // The asterisk is DERIVED from the item field's own required prop
     // (ADR-0064 D2): only Item declares required(), so only Item carries it.
     expect($head[1]['text'])->toContain('*')

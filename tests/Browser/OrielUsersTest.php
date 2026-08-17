@@ -606,12 +606,18 @@ it('renders the open row action menu in dark mode', function () {
 it('selects a grouped action with the keyboard from the portalled menu', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
-    visit('/oriel-users')
+    // UNSKIPPED 2026-08-17 by the depth-coverage sweep's skips half. The skip
+    // blamed the plugin's element-scoped key presses, and OrielBuilderTest's
+    // "adds a block of a chosen type by keyboard alone" was already green doing
+    // the identical portalled ArrowDown+Enter through the same keys() API — the
+    // one difference being that it wraps withoutMotion. So the wall was a
+    // transition race, not a routing limitation.
+    withoutMotion(visit('/oriel-users'))
         ->keys('[aria-label="Open menu"]', 'Enter')
         ->keys('[data-slot="dropdown-menu-content"]', 'ArrowDown')
         ->keys('[data-slot="dropdown-menu-content"]', 'Enter')
         ->assertVisible('[data-sonner-toast][data-type="success"]');
-})->skip('reka-ui portalled menu: keyboard selection (ArrowDown/Enter) does not route through the plugin\'s element-scoped key presses in this Pest browser version, the same wall as the OrielFormTest portalled-listbox precedent. The mouse path covers menu selection; keyboard is verified in the agent-browser visual review (Part F). Descoped per the session descope policy.');
+});
 
 it('shows an active-filter chip and removes only that filter from its chip control', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
