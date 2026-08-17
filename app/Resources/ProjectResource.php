@@ -609,6 +609,19 @@ class ProjectResource extends Resource
                                 ->placeholder('1200')
                                 ->visible(fn (Get $get): bool => $get('kind') !== 'note'),
                         ])
+                        // verticalAlignment() (ADR-0064 amendment 2026-08-17) is
+                        // deliberately NOT demoed here, and the rule-3(b) visual
+                        // pass is why. It was set to `center` on Kind and Amount
+                        // on the theory that a failed submit grows column 1 by its
+                        // error message and leaves the others short. It does, and
+                        // centring them was WORSE: measured 14px, the two controls
+                        // dropped out of line with the Item input the error was
+                        // pointing at, and out of line with the row's own grip and
+                        // delete chrome, which stay at the top. Every cell in this
+                        // table holds a one-line control, so `start` is both the
+                        // right alignment and the shipped default — a surface with
+                        // a genuinely tall cell (a Textarea column) is what the
+                        // prop's demo is owed, and it is filed rather than faked.
                         ->table([
                             RepeaterTableColumn::make('Item'),
                             RepeaterTableColumn::make('Kind')->width('11rem'),

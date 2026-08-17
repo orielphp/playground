@@ -90,14 +90,14 @@ it('commits the highlighted suggestion when Enter follows arrow-key roving', fun
 
     // Roving into the list with ArrowDown then pressing Enter takes the highlighted
     // suggestion rather than free text (the other half of the conditional-Enter glue).
-    visit('/oriel-profile?tab=expertise')
+    withoutMotion(visit('/oriel-profile?tab=expertise'))
         ->click($skills)
         ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
         ->keys($skills, ['ArrowDown'])
         ->keys($skills, ['Enter'])
         ->assertVisible('[aria-label="Remove Vue"]')
         ->assertNoJavaScriptErrors();
-})->skip('reka-ui combobox: arrow-key roving does not route through the Pest browser plugin\'s element-scoped key presses in this version, the same limitation recorded for the radio group and select typeahead. The keyboard-commit path is covered by the renderer unit test (form-field-wave.test.ts "commits the highlighted suggestion when Enter follows arrow-key roving") and verified live in the agent-browser visual review. Descoped per the session descope policy.');
+});
 
 it('scrolls the suggestions listbox past its height cap rather than growing the form', function () {
     $skills = '[placeholder="Add a skill and press Enter"]';
@@ -243,11 +243,24 @@ it('validates the live skills field without a full submit', function () {
 });
 
 it('navigates the radio group with the arrow keys', function () {
-    $page = visit('/oriel-profile?tab=preferences');
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
-    $page->keys('[data-slot="radio-group-item"]', ['ArrowDown'])
+    // RE-JUSTIFIED 2026-08-17 by the depth-coverage sweep's skips half, and the
+    // body is REWRITTEN even though it stays skipped, because two things about it
+    // were wrong. The selector `[data-slot="radio-group-item"]` matched all three
+    // radios, so Playwright refused it on strict mode before any key was pressed —
+    // the test could not have measured routing either way. And it asserted only
+    // `assertNoJavaScriptErrors()`, which passes on a key press that never lands,
+    // so had the routing worked this test would not have noticed. It now names one
+    // radio and asserts the roving RESULT, and in that form the skip's stated cause
+    // is CONFIRMED: the selection does not move, with an explicit click to put
+    // focus inside the group first, so it is not a focus-entry problem.
+    $page->click('[aria-label="Email"]')
+        ->keys('[aria-label="Email"]', ['ArrowDown'])
+        ->assertAttribute('[aria-label="Phone"]', 'aria-checked', 'true')
+        ->assertAttribute('[aria-label="Email"]', 'aria-checked', 'false')
         ->assertNoJavaScriptErrors();
-})->skip('reka-ui radio group: arrow-key roving focus does not route through the Pest browser plugin\'s element-scoped key presses in this version, the same limitation recorded for the select typeahead. Click selection is covered above; keyboard nav is verified in the agent-browser visual review. Descoped per the session descope policy.');
+})->skip('reka-ui radio group: arrow-key roving does not move the selection through the Pest browser plugin\'s key presses. RE-VERIFIED 2026-08-17 at pest-plugin-browser 4.3.1 / playwright 1.61.1 / reka-ui 2.10.1, with withoutMotion AND an explicit focusing click, so it is neither the transition race that turned out to explain the portalled-menu skip nor a focus-entry problem. Unlike that one, the page-level withKeyDown() primitive is not an obvious remedy here, since the press does reach an element. Click selection is covered above; keyboard nav is verified in the agent-browser visual review.');
 
 it('renders the profile form in dark mode', function () {
     $page = visit('/oriel-profile')->inDarkMode();

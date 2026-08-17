@@ -65,14 +65,26 @@ it('selects a topic with the mouse from the portalled listbox', function () {
 });
 
 it('selects a topic with the keyboard from the portalled listbox', function () {
-    $page = visit('/oriel-form');
+    // RE-JUSTIFIED 2026-08-17 by the depth-coverage sweep's skips half, with the
+    // body rewritten and the attempt recorded because it nearly went the other way.
+    // Wrapped in withoutMotion (the fix that DID unskip the portalled-MENU sibling)
+    // and switched from typeahead to ArrowDown/Enter, this test passed — on
+    // `assertNoJavaScriptErrors()` alone, which passes just as happily on a key
+    // press that never lands. Adding the assertion that names the RESULT turned it
+    // red again: the selection genuinely does not route for a reka listbox, by
+    // either keyboard path. The skip's cause holds; the previous body could not
+    // have told us either way, which is the part worth keeping.
+    $page = withoutMotion(visit('/oriel-form'));
 
-    // reka-ui select supports typeahead: with the trigger focused, typing the
-    // start of an option label selects it without a pointer.
-    $page->keys('[data-slot="select-trigger"]', ['s'])
+    $page->keys('[data-slot="select-trigger"]', ['Enter'])
+        ->keys('[data-slot="select-content"]', ['ArrowDown'])
+        ->keys('[data-slot="select-content"]', ['Enter'])
+        // The RESULT, not merely the absence of a thrown error: the previous body
+        // asserted only assertNoJavaScriptErrors(), which passes just as happily on
+        // a key press that never lands.
         ->assertSeeIn('[data-slot="select-trigger"]', 'Sales')
         ->assertNoJavaScriptErrors();
-})->skip('reka-ui portalled listbox: keyboard selection (ArrowDown/Enter and typeahead) does not route through the plugin\'s element-scoped key presses in this Pest browser version. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review. Descoped per the session descope policy.');
+})->skip('reka-ui portalled listbox: keyboard selection does not route through the Pest browser plugin\'s key presses. RE-VERIFIED 2026-08-17 at pest-plugin-browser 4.3.1 / playwright 1.61.1 / reka-ui 2.10.1, by BOTH paths (typeahead and ArrowDown/Enter) and under withoutMotion, which is what unskipped the portalled-menu sibling. The body now asserts the selected value rather than only the absence of a JS error, so a future re-attempt measures the thing instead of passing vacuously. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review.');
 
 it('flips the subscribe toggle and applies the reka-nova checked styling', function () {
     $page = visit('/oriel-form');
