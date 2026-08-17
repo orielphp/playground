@@ -144,8 +144,18 @@ it('formats the due date rather than emitting the raw datetime', function () {
     // the FORMATTING, and the row order is this table's own concern (it now
     // declares a fallback-chain default sort, ADR-0045). A positional assertion
     // here would fail on an ordering change that has nothing to do with dates.
-    expect(array_column($rows, 'due_date', 'title'))
-        ->toBe(['Undated' => '—', 'Dated' => 'Aug 16, 2026']);
+    //
+    // The key ORDER is sorted away before comparing, because `toBe()` on an
+    // associative array is assertSame, which compares key order too — so the
+    // "keyed by title" mitigation above was vacuous and the test was positional
+    // in fact while claiming not to be. It stayed green only while the wall
+    // clock sat before the hardcoded due date: this table sorts on
+    // `coalesce(due_date, created_at)` ascending, so an undated row sorts by
+    // the moment it was created, and on 2026-08-17 the dated row overtook it.
+    $formatted = array_column($rows, 'due_date', 'title');
+    ksort($formatted);
+
+    expect($formatted)->toBe(['Dated' => 'Aug 16, 2026', 'Undated' => '—']);
 });
 
 it('scopes the relation table to the parent project', function () {
