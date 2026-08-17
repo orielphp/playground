@@ -71,7 +71,7 @@ it('measures the ADR-0048 D1 candidates', function () {
     $measure('envelope');
 
     $envelopeOnly = $measure('envelope');
-    $full = $measure('envelope,regions.tasks,regions.collaborators,regions.project-labels');
+    $full = $measure('envelope,regions.tasks,regions.collaborators,regions.labels');
 
     // The form's own state, read off the envelope rather than invented: every
     // field node's name mapped to its serialized default. That map is what the
@@ -121,6 +121,19 @@ it('measures the ADR-0048 D1 candidates', function () {
         $stateBytes + $envelopeOnly['bytes'],
         $conditionBytes, 4, $conditionBytes * 4,
     ));
+
+    // Every region this measurement ASKS for has to come back, or the "full
+    // visit" it compares against is not the full visit. Found 2026-08-17 by the
+    // depth-coverage sweep: this test requested `regions.project-labels` while
+    // ProjectLabelsRelationManager::getQueryStringIdentifier() returns `labels`,
+    // so Inertia filtered the key out and the labels region was never resolved.
+    // The cheaper-than assertions below still passed, because two regions is
+    // already more than none — which is exactly how a measurement understates
+    // its own subject and stays green. Assert the keys resolve, not just that
+    // one number is smaller than another.
+    foreach (['tasks', 'collaborators', 'labels'] as $region) {
+        expect($full['body']['props']['regions'] ?? [])->toHaveKey($region);
+    }
 
     // The claim the election rested on: a re-evaluation is strictly cheaper than the
     // full visit it replaces, in both queries and bytes. If that ever reverses, the
