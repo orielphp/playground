@@ -135,6 +135,28 @@ it('REFUSES WHOLE when a row claims another project\'s task, and writes nothing'
         ->and($theirs->tasks()->count())->toBe(1);
 });
 
+it('creates NO phantom row from a cross-parent claim, asserted at the rows alone', function (): void {
+    [$ours, $theirs, $a, , , $foreign] = relSeed();
+
+    // Deliberately asserts NOTHING about the response, so the damage stays
+    // visible even when the refusal itself is what broke.
+    //
+    // MEASURED under the mutation check, and it is worse than a phantom insert:
+    // with membership resolved against the model instead of the relation the
+    // claim is accepted, so the two rows the submit did NOT name are deleted as
+    // absent AND the foreign claim creates a row here, leaving two rows where
+    // three stood. The refusal is what keeps all three.
+    $this->post('/oriel-relationship', ['tasks' => [
+        relRow($a->id, 'Renamed'),
+        relRow($foreign->id, 'Stolen'),
+    ]]);
+
+    expect($ours->tasks()->count())->toBe(3)
+        ->and($ours->tasks()->pluck('title')->all())->not->toContain('Stolen')
+        ->and($theirs->tasks()->count())->toBe(1)
+        ->and($foreign->fresh()->title)->toBe('Not ours');
+});
+
 it('accepts the identical submit once the foreign row is dropped, the refusal\'s positive control', function (): void {
     [$ours, , $a] = relSeed();
 
