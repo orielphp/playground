@@ -29,12 +29,14 @@ The sampler is a `setInterval` recording the property under test every 40ms, wit
 
 ## Doctrine (2026-07-26)
 
-Three lines that generalise corrections earlier sessions paid for. They bind the same way the standing rules do.
+Five lines that generalise corrections earlier sessions paid for. They bind the same way the standing rules do. (The header said "three" while four bullets sat under it from 2026-07-27 onward; corrected with the fifth, 2026-08-18.)
 
 - **Parity is the floor, not the ceiling.** Mirror Filament v5's behaviour and naming wherever an equivalent exists, but omit its inert controls and fix its accessibility defects, and record each departure as a deliberate divergence in the ADR and in the parity row. Precedents: the DatePicker trigger carries the accessible name v5's trigger lacks, v5's dead column manager trigger was not reproduced, and the select all checkbox carries the label v5 leaves bare.
 - **A suppression assertion needs a positive control.** "X is absent" passes just as happily when X is merely broken, so every assertion that something does not appear ships beside one that asserts it does appear under the conditions that should produce it.
 - **Research decays, decisions keep.** An ADR's verified claims about Filament v5 were verified on the day they were written. A session executing against one of them re-verifies it against current v5 source and corrects the record in a dated amendment, rather than inheriting it.
 - **A tool that cannot parse a file is not checking it.** A per-file parse error is a coverage hole, not a warning: Pint under PHP 8.3 skipped every file using an 8.4 construct (property hooks, `protected(set)`, `new Foo()->bar()`) outright, so a real style violation inside one was reported nowhere. `lint`, `lint:check`, and `types:check` therefore route through `@php` behind `composer guard:php`, which refuses to run below the declared floor (2026-07-27).
+
+- **Markup on the wire is generated or sanitized, never passed through.** The protocol HAS a markup key, so "no honest wire representation" was never the reason a raw author-markup channel is refused, and three parity rows rested on that falsified reason until the 2026-08-18 re-examination. `html` has two shipped writers and BOTH pass a belt: CodeEntry's is highlighter-generated and token-escaped by `phiki`, and `TextColumn::html()`/`TextEntry::html()` is server-sanitized through `symfony/html-sanitizer` (ADR-0057 D5, ADR-0053). This repo is where both belts are actually PROVEN, in the hostile matrices of `tests/Browser/OrielRichEditorTest.php` and its markdown sibling, each hostile assertion beside a positive control. A new markup path arrives here with its own matrix or it does not ship (2026-08-18).
 
 ## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)
 
