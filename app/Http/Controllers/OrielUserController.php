@@ -7,6 +7,7 @@ use App\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -30,7 +31,16 @@ class OrielUserController extends Controller
         // values it seeds the edit form with, reusing this one route for both
         // the prefill GET and the record detail. An ordinary Inertia visit or a
         // first load wants HTML, so it falls through to the detail page.
+        //
+        // AUTHORIZED ON ITS OWN (the 2026-08-17 security audit, finding M2). One
+        // url serves two data directions here: this GET reads the record out and
+        // the PUT below writes it. Authorizing "the Edit action" is a decision
+        // about the write, so the read asks its own question through UserPolicy
+        // rather than inheriting the answer. Any application reusing one route
+        // this way owes the same second check.
         if ($request->wantsJson()) {
+            Gate::authorize('prefill', $user);
+
             return response()->json([
                 'name' => $user->name,
                 'email' => $user->email,

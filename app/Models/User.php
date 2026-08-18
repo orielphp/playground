@@ -42,6 +42,18 @@ class User extends Authenticatable implements PasskeyUser
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
+     * The demo's one privileged record. The users table refuses to select it
+     * (ADR-0040 S2) and the prefill channel refuses to serve it, and both used to
+     * spell the address out; the rule lives here so the two cannot drift.
+     */
+    public const string WORKSPACE_OWNER_EMAIL = 'owner@example.com';
+
+    public function isWorkspaceOwner(): bool
+    {
+        return $this->email === self::WORKSPACE_OWNER_EMAIL;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

@@ -199,7 +199,7 @@ class UserResource extends Resource
             // matters) the same closure runs again server side when a mode=all
             // bulk action resolves its set, so the owner is unreachable through
             // "Select all" too. Render equals resolution.
-            ->checkIfRecordIsSelectableUsing(fn (User $user): bool => $user->email !== 'owner@example.com')
+            ->checkIfRecordIsSelectableUsing(fn (User $user): bool => ! $user->isWorkspaceOwner())
             ->recordUrl(fn (User $user) => route('oriel-users.show', $user, absolute: false))
             ->recordActions([
                 ActionGroup::make([
