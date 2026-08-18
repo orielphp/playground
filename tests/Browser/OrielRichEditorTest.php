@@ -343,6 +343,53 @@ it('LOADS A HOSTILE PAYLOAD BACK INTO THE EDITOR INERT, where no server sanitize
 });
 
 // ---------------------------------------------------------------------------
+// THE L1 FIDELITY PIN (2026-08-17 security audit)
+// ---------------------------------------------------------------------------
+
+it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one it renders', function () {
+    // The audit's residual asymmetry: Tiptap's Link allow-list carried ftp, ftps,
+    // tel, callto, sms, cid and xmpp, and the display belt carries only http,
+    // https and mailto. So a stored `tel:` link survived an edit round trip here
+    // and then vanished on display — one stored value, two renderings. The editor
+    // is now narrowed to the display belt's three, which is a FIDELITY CHANGE on
+    // stored data, and this is what it looks like.
+    $project = seedRichProject(
+        '<p>Call <a href="tel:+15551234567">the office</a> or read the '
+        .'<a href="https://example.test/handbook">handbook</a>.</p>',
+    );
+
+    $page = editRich($project);
+
+    $page->assertPresent(RICH_SURFACE.' .ProseMirror')
+        ->assertSee('the office');
+
+    $anchors = $page->script(<<<'JS'
+        (() => {
+            const surface = document.querySelector('.oriel-rich-editor .ProseMirror');
+            const hrefs = Array.from(surface.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
+
+            return {
+                tel: hrefs.filter((href) => href.toLowerCase().startsWith('tel:')).length,
+                https: hrefs.filter((href) => href.toLowerCase().startsWith('https:')).length,
+                total: hrefs.length,
+            };
+        })()
+    JS);
+
+    // The narrowing: no anchor survives for the refused scheme.
+    expect($anchors['tel'])->toBe(0)
+        // THE POSITIVE CONTROL, and it is the assertion that makes the one above
+        // mean anything: a scheme both belts accept still arrives as a link, so
+        // "no tel: anchor" is the narrowing rather than a broken editor that
+        // dropped every link, or a payload that never loaded.
+        ->and($anchors['https'])->toBe(1)
+        ->and($anchors['total'])->toBe(1);
+
+    // The text is not lost with the anchor: Tiptap drops the mark, not the node.
+    $page->assertSee('the office')->assertNoJavaScriptErrors();
+});
+
+// ---------------------------------------------------------------------------
 // STANDING RULE 9: assert what the CLIENT submits
 // ---------------------------------------------------------------------------
 
