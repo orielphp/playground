@@ -23,6 +23,7 @@ use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReorderController;
+use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielDashboardPage;
@@ -35,6 +36,7 @@ use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielWizardPage;
+use App\Pages\OrielWorkspaceSettingsPage;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
@@ -241,6 +243,16 @@ Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-profile.store');
+
+// ADR-0068: the non-navigating save. Both verbs land on the same controller and
+// run the same boundary; only what they ANSWER differs (JSON versus a redirect).
+// The route is app-owned exactly as the ADR-0033 cell edit and the ADR-0055 reorder
+// are, because who may write is the application's question.
+Route::get('oriel-workspace-settings', OrielWorkspaceSettingsPage::class)->name('oriel-workspace-settings');
+Route::patch('oriel-workspace-settings/{workspaceSetting}/save', WorkspaceSettingSaveController::class)
+    ->name('oriel-workspace-settings.save');
+Route::post('oriel-workspace-settings/{workspaceSetting}', [WorkspaceSettingSaveController::class, 'store'])
+    ->name('oriel-workspace-settings.store');
 
 Route::get('oriel-actions', OrielActionsPage::class)->name('oriel-actions');
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');

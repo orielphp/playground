@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ActingAsDemoUser;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SlowSubmits;
@@ -20,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             SlowSubmits::class,
+            // Before HandleInertiaRequests, so the viewer it resolves is the one
+            // the shared `auth.user` prop reports (ADR-0068 D5).
+            ActingAsDemoUser::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
