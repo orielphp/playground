@@ -241,8 +241,37 @@ it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)
         ->fill('input[type="date"]', '1990-05-01')
         ->submit()
         ->click('[data-oriel-tab-trigger="preferences"]')
-        ->assertSee('contact preference we can reach you on')
-        ->assertNoJavaScriptErrors();
+        ->assertSee('contact preference we can reach you on');
+
+    // The PAINTED property, not the presence of a class. The vendored Field puts
+    // `data-[invalid=true]:text-destructive` on the container, which is right for a
+    // field whose content is one control and wrong for a list of five: one failing
+    // option used to paint every option label and both bulk buttons red, so the
+    // field claimed everything in it had failed. The remedy is the ADR-0043
+    // amendment 2 `text-foreground` reset, and only a resolved colour can tell
+    // whether it is still there.
+    $painted = $page->script(<<<'JS'
+        (function () {
+            var group = document.querySelector('[role="group"][aria-invalid="true"]');
+            var field = group.closest('[data-slot="field"]');
+
+            return {
+                ownLabel: getComputedStyle(document.getElementById(group.getAttribute('aria-labelledby'))).color,
+                message: getComputedStyle(field.querySelector('[data-slot="field-error"]')).color,
+                optionLabel: getComputedStyle(group.querySelector('[data-slot="field-label"]')).color,
+                selectAll: getComputedStyle(field.querySelector('[data-slot="checkbox-list-select-all"]')).color,
+            };
+        })()
+    JS);
+
+    // The field's own label and the message carry the colour; the options and the
+    // bulk buttons do not. Asserted as a relation rather than against a literal so
+    // a theme retune cannot make this test lie.
+    expect($painted['message'])->toBe($painted['ownLabel'])
+        ->and($painted['optionLabel'])->not->toBe($painted['message'])
+        ->and($painted['selectAll'])->toBe($painted['optionLabel']);
+
+    $page->assertNoJavaScriptErrors();
 });
 
 it('leaves the interests list unmarked when the same options pass', function () {
