@@ -33,6 +33,7 @@ const NAV = [
     // pages.
     { href: '/oriel-filter-placement', label: 'Filters' },
     { href: '/oriel-query-builder', label: 'Query builder' },
+    { href: '/oriel-workspace-settings', label: 'Workspace' },
 ];
 
 const page = usePage();
