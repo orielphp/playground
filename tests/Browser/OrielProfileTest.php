@@ -224,6 +224,42 @@ it('aggregates a child-key error under the skills field (ADR-0027 D2)', function
         ->assertNoJavaScriptErrors();
 });
 
+it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)', function () {
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
+
+    // The checkbox list's sibling compound fields both had this coverage and it
+    // did not, which is how the adapter came to render only SCALAR errors: a
+    // dotted `interests.1` never reached the field at all. The reader path is
+    // the cross-field beta rule -- asking never to be contacted and then joining
+    // an invite-only programme -- because every value a checkbox list can send
+    // is one of its own options, so nothing else the reader does can fail a
+    // wildcard rule.
+    $page->click('label:has-text("Do not contact")')
+        ->click('label:has-text("Beta programme")')
+        // birthday is required and lives in the Dates panel.
+        ->click('[data-oriel-tab-trigger="dates"]')
+        ->fill('input[type="date"]', '1990-05-01')
+        ->submit()
+        ->click('[data-oriel-tab-trigger="preferences"]')
+        ->assertSee('contact preference we can reach you on')
+        ->assertNoJavaScriptErrors();
+});
+
+it('leaves the interests list unmarked when the same options pass', function () {
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
+
+    // The positive control the assertion above needs: the SAME two clicks with a
+    // reachable contact preference submit cleanly, so the message is a reaction
+    // to the rule rather than to the checkbox list being selected at all.
+    $page->click('label:has-text("Beta programme")')
+        ->click('[data-oriel-tab-trigger="dates"]')
+        ->fill('input[type="date"]', '1990-05-01')
+        ->submit()
+        ->assertSee('Profile saved')
+        ->assertDontSee('contact preference we can reach you on')
+        ->assertNoJavaScriptErrors();
+});
+
 it('validates the live skills field without a full submit', function () {
     $page = visit('/oriel-profile?tab=expertise');
 
