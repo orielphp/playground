@@ -153,6 +153,36 @@ it('returns a parent-level and a child-level error for an invalid submission (AD
         ->assertSessionHasErrors(['skills.1']);
 });
 
+it('keys a rejected interest to its child index, not to the field', function () {
+    // The wire half of the ADR-0027 D2 aggregation contract, for the one
+    // compound field whose child-error path the UI could not reach until the
+    // beta rule landed. `beta` sits at index 1, so the failure must arrive as
+    // `interests.1` rather than as `interests`: a parent key would be rendered
+    // correctly even by the scalar-only adapter the 2026-08-19 fix replaced, so
+    // this assertion is what makes the renderer pin meaningful.
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'none',
+            'interests' => ['news', 'beta'],
+        ])
+        ->assertSessionHasErrors(['interests.1'])
+        ->assertSessionDoesntHaveErrors(['interests']);
+});
+
+it('accepts the same interest when a reachable contact preference is set', function () {
+    // The positive control: `beta` is a real option rather than an inert one, so
+    // the refusal above is the cross-field rule firing and not the option being
+    // unselectable.
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'email',
+            'interests' => ['news', 'beta'],
+        ])
+        ->assertSessionHasNoErrors();
+});
+
 it('enforces the date min and max on the server', function () {
     $this->from(route('oriel-profile'))
         ->post(route('oriel-profile.store'), [
