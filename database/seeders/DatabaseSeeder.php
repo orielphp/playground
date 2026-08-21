@@ -18,5 +18,6 @@ class DatabaseSeeder extends Seeder
         $this->call(ProjectSeeder::class);
         $this->call(NotificationSeeder::class);
         $this->call(WorkspaceSettingSeeder::class);
+        $this->call(SavedViewSeeder::class);
     }
 }

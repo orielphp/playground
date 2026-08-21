@@ -20,6 +20,7 @@ use App\Http\Controllers\ProjectReviewerOptionsController;
 use App\Http\Controllers\ProjectRichController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
+use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReorderController;
@@ -71,6 +72,16 @@ Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'change
 // answers with values, and keeping it addressable is what lets the browser test
 // assert the request rather than infer it.
 Route::get('oriel-users/bulk-change-role/prefill', [OrielUserController::class, 'changeRoleBulkPrefill'])->name('oriel-users.bulk-change-role-prefill');
+// ADR-0069: the saved views endpoints. The APPLICATION registers them, inside
+// whatever middleware group should guard them, exactly as it registers every
+// other write in this playground. Oriel owns the wire, the capture, the boundary
+// and the picker; it owns no route and no table.
+//
+// The save carries the members table's live query string on its URL (the ADR-0022
+// ride-along), which is how the server captures the state the reader is looking
+// at. The delete's {key} is the view's own key, substituted by the client.
+Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
+Route::delete('saved-views/{key}', [SavedViewController::class, 'destroy'])->name('saved-views.destroy');
 Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
 Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
 Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
