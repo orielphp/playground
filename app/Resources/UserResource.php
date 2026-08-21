@@ -2,6 +2,7 @@
 
 namespace App\Resources;
 
+use App\Models\SavedView as AppSavedView;
 use App\Models\Team;
 use App\Models\User;
 use App\Resources\Pages\ListUsers;
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\SavedView as OrielSavedView;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
@@ -51,6 +53,33 @@ class UserResource extends Resource
         // A2), so it opens instantly on its schema defaults and fires no fetch.
         return $table
             ->query(User::query())
+            // ADR-0069: saved views. The APPLICATION loads them, from its own
+            // table, scoped to this reader (their own plus everything shared),
+            // and hands the boundary's own canonical payload straight back. It
+            // never inspects the parameters, because it never has to.
+            ->savedViews(self::savedViews())
+            ->saveViewUsing(route('saved-views.store', absolute: false))
+            ->deleteViewUsing(str_replace('__KEY__', '{key}', route('saved-views.destroy', ['key' => '__KEY__'], absolute: false)))
+            // The ADR-0068 D3 discipline, unchanged: anything other than a
+            // literal `true` refuses, so a signed-out reader fails closed
+            // structurally rather than by this closure's care. Creating a view
+            // needs a signed-in reader; deleting one needs OWNERSHIP, and the
+            // shared seeded view belongs to somebody else on purpose, so the
+            // refusal has a positive control.
+            ->authorizeSavedViewsUsing(function (?User $viewer, ?OrielSavedView $configuration): bool {
+                if ($viewer === null) {
+                    return false;
+                }
+
+                if ($configuration === null) {
+                    return true;
+                }
+
+                return AppSavedView::query()
+                    ->whereKey($configuration->key())
+                    ->where('user_id', $viewer->getKey())
+                    ->exists();
+            })
             // The header region (ADR-0044 H1), on the table that carries the
             // most chrome of any in the playground. It demonstrates the SPLIT
             // as much as the region: "New user" sits in the toolbar because
@@ -380,6 +409,26 @@ class UserResource extends Resource
     // The DETAILS-carrying half of the demo. Its twin, ProjectResource,
     // declares none, so the renderer's details-absent branch is exercised by
     // an ordinary resource rather than only by a unit test.
+
+    /**
+     * The views this reader may see on this table, as Oriel value objects.
+     *
+     * This is the query Oriel never writes, and the reason it does not: who may
+     * SEE a view is an ordinary application question about an ordinary application
+     * table. The scope hands back the reader's own plus everything shared.
+     *
+     * @return array<OrielSavedView>
+     */
+    private static function savedViews(): array
+    {
+        $viewer = request()->user();
+
+        return AppSavedView::query()
+            ->visibleTo('members', $viewer instanceof User ? $viewer : null)
+            ->get()
+            ->map(fn (AppSavedView $view): OrielSavedView => $view->toOriel())
+            ->all();
+    }
 
     public static function getGloballySearchableAttributes(): array
     {
