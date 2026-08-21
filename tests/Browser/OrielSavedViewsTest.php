@@ -135,6 +135,48 @@ it('lists the reader views with their scope badges', function (): void {
         ->assertPresent('[data-slot="table-saved-views-save"]');
 });
 
+it('paints the menu wide enough that no view name is clipped', function (): void {
+    // Rule 3(c), and the lesson a memory of this project already records: a track
+    // count and a max-width both passed once on an unusable picker. The vendored
+    // DropdownMenuContent sizes to the TRIGGER, and at that width these labels
+    // really did render as "Te…" and "U…". So the assertion is the painted
+    // relation a reader experiences, not the presence of a menu.
+    seedSavedViews();
+
+    $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
+    $page->click(SV_TRIGGER);
+
+    $measured = (array) $page->script(<<<'JS'
+        (function () {
+            var menu = document.querySelector('[data-slot="table-saved-views"]');
+            var trigger = document.querySelector('[data-slot="table-saved-views-trigger"]');
+            var labels = [...document.querySelectorAll('[data-slot="table-saved-view"] span')];
+
+            return {
+                menu: Math.round(menu.getBoundingClientRect().width),
+                trigger: Math.round(trigger.getBoundingClientRect().width),
+                clipped: labels.filter(function (s) { return s.scrollWidth > s.clientWidth + 1; }).length,
+            };
+        })()
+    JS);
+
+    expect($measured['clipped'])->toBe(0)
+        ->and($measured['menu'])->toBeGreaterThan($measured['trigger']);
+});
+
+it('does not make the page scroll sideways at a narrow viewport', function (): void {
+    seedSavedViews();
+
+    $page = visit('/oriel-users?as=owner@example.com')->inLightMode()->on()->mobile();
+    $page->click(SV_TRIGGER);
+
+    $measured = (array) $page->script(
+        '(function () { var d = document.documentElement; return {scroll: d.scrollWidth, client: d.clientWidth}; })()',
+    );
+
+    expect($measured['scroll'])->toBe($measured['client']);
+});
+
 // ---- Applying a view IS a navigation (rule 9) ----
 
 it('applies a view by naming it in the URL, and narrows the result set', function (): void {
