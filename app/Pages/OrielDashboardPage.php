@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
  * ADR-0059 layer 4: the dashboard, and the demo IS the composition finding.
@@ -36,6 +37,13 @@ class OrielDashboardPage extends Page
      * reloads independently.
      */
     private const string LIVE_REGION = 'live';
+
+    /**
+     * The second deferred region, below the fold, and the one that demonstrates
+     * the OTHER trigger (ADR-0070 D2b). Deliberately placed after two charts so
+     * it starts off screen at 1280 and its observer has something to observe.
+     */
+    private const string BREAKDOWN_REGION = 'breakdown';
 
     /**
      * @return array<Component>
@@ -91,19 +99,39 @@ class OrielDashboardPage extends Page
                 ->maxHeight('14rem')
                 ->dataTable(),
 
-            Region::make(self::LIVE_REGION),
+            // ADR-0070, and the PLACEMENT here is the authoring lesson rather
+            // than incidental: the label stays in content() and only the DATA is
+            // deferred. A first draft put each region's own heading inside the
+            // region, and the visual review caught what that costs — while the
+            // region is in flight the reader sees anonymous grey bars with
+            // nothing saying what is coming. v5 avoids the same thing by
+            // rendering its placeholder inside a section that is already there.
+            //
+            // The two skeleton hints differ on purpose: the live half knows its
+            // own height because a grid of two tiles is a fixed box, and the
+            // breakdown below is a list whose length is the shape that matters.
+            Text::make('This half refreshes on its own, without a navigation.')->color('gray'),
+
+            Region::make(self::LIVE_REGION)->skeleton(height: '7rem', lines: 2),
+
+            Heading::make('Budget by status')->level(2),
+
+            Region::make(self::BREAKDOWN_REGION)->skeleton(lines: 4),
         ];
     }
 
     /**
-     * @return array<string, callable(): array<Component>>
+     * @return array<string, (callable(): array<Component>)|DeferredRegion>
      */
     protected function regions(): array
     {
         return [
-            self::LIVE_REGION => fn (): array => [
-                Text::make('This half refreshes on its own, without a navigation.')->color('gray'),
-
+            // ADR-0070: the same content this region always had, arriving on its
+            // own request instead of blocking the page's first paint. The poll
+            // composes on top unchanged, which is the D4b lifecycle: the defer
+            // resolves, and only then does the timer this region's widgets
+            // declare begin.
+            self::LIVE_REGION => DeferredRegion::make(fn (): array => [
                 Grid::make(2)->schema([
                     // The stat that moves. Its value is read fresh on every
                     // region reload, which is the only reason a poll is worth
@@ -118,8 +146,59 @@ class OrielDashboardPage extends Page
                         ->pollingInterval('15s')
                         ->key('featured-projects'),
                 ]),
-            ],
+            ]),
+
+            // The visible trigger, which is Filament v5's own default: nothing
+            // is requested until the region scrolls into view. It carries no
+            // poll, because a region a reader has not looked at yet has nothing
+            // to keep fresh.
+            self::BREAKDOWN_REGION => DeferredRegion::make(fn (): array => [
+                Grid::make(2)->schema(
+                    array_map(
+                        fn (array $row): Stat => Stat::make(
+                            ucfirst((string) $row['status']),
+                            '$'.number_format((float) $row['total']),
+                        )->description(sprintf('%d project%s', $row['projects'], $row['projects'] === 1 ? '' : 's')),
+                        $this->budgetByStatus(),
+                    ),
+                ),
+            ])->whenVisible(),
         ];
+    }
+
+    /**
+     * An aggregate, read through the BASE builder rather than through Eloquent.
+     *
+     * `selectRaw` produces columns no model declares, so hydrating them onto
+     * `Project` would mean reading `$row->total` off a property that does not
+     * exist. `toBase()` says what this actually is (a grouped aggregate, not a
+     * collection of projects) and hands back plain rows, which are then narrowed
+     * by hand rather than by an annotation.
+     *
+     * @return list<array{status: string, total: float, projects: int}>
+     */
+    private function budgetByStatus(): array
+    {
+        $rows = Project::query()
+            ->toBase()
+            ->selectRaw('status, sum(budget) as total, count(*) as projects')
+            ->groupBy('status')
+            ->orderBy('status')
+            ->get();
+
+        $totals = [];
+
+        foreach ($rows as $row) {
+            $values = (array) $row;
+
+            $totals[] = [
+                'status' => (string) ($values['status'] ?? ''),
+                'total' => (float) ($values['total'] ?? 0),
+                'projects' => (int) ($values['projects'] ?? 0),
+            ];
+        }
+
+        return $totals;
     }
 
     /**
