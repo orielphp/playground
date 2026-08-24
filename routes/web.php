@@ -28,6 +28,7 @@ use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielDashboardPage;
+use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielNotificationPage;
@@ -224,6 +225,15 @@ Route::post('oriel-query-builder/bulk-archive', QueryBuilderBulkController::clas
 // form; the polling half is an ordinary ADR-0039 region reload against this
 // same route, which is exactly why it needs no endpoint of its own.
 Route::get('oriel-dashboard', OrielDashboardPage::class)->name('oriel-dashboard');
+
+// ADR-0070 D5: the interplay cells. The store route exists so the reactive form
+// inside a deferred region has somewhere real to point; nothing asserts its
+// response, because what is under test is the form's behaviour before a submit.
+// Page::route() rather than a bare Route::get, because the reactive form in one
+// of this page's regions posts state to the `_oriel/reactive` twin and the
+// ADR-0048 guard refuses to advertise an endpoint no POST route answers.
+Page::route('oriel-deferred', OrielDeferredPage::class)->name('oriel-deferred');
+Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])

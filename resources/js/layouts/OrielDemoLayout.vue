@@ -34,6 +34,10 @@ const NAV = [
     { href: '/oriel-filter-placement', label: 'Filters' },
     { href: '/oriel-query-builder', label: 'Query builder' },
     { href: '/oriel-workspace-settings', label: 'Workspace' },
+    // ADR-0070's interplay demo, appended for the same reason the two audits
+    // above appended theirs: a registered GET route nothing hrefs to is a page
+    // nobody can reach.
+    { href: '/oriel-deferred', label: 'Deferred' },
 ];
 
 const page = usePage();
