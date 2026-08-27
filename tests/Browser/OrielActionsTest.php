@@ -591,10 +591,20 @@ it('paints the toast in the top-right corner by default, which is v5s own defaul
 });
 
 it('paints the toast at the bottom-left when the host places it there', function () {
-    $page = visit('/oriel-actions?alignment=start&verticalAlignment=end')->inLightMode();
+    // withoutMotion and settledToaster, because this test SCANS: a toast reads
+    // `opacity: 0` and sits 73px low on the frame `assertVisible` returns on,
+    // and a contrast scan taken there measures the entry animation rather than
+    // the state a reader rests on -- every colour blends toward the page behind
+    // it, so text and background converge and axe reports a ratio near 1. The
+    // two centred scans below already carry this discipline; this one was
+    // added without it and failed in CI on its first run while passing on a
+    // faster machine.
+    $page = withoutMotion(visit('/oriel-actions?alignment=start&verticalAlignment=end')->inLightMode());
 
     $page->click('Send test notification')
         ->assertVisible('[data-sonner-toast]');
+
+    settledToaster($page);
 
     $box = toasterBox($page);
 
