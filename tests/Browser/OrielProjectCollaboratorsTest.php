@@ -272,13 +272,19 @@ it('bulk detaches the selected collaborators', function () {
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
 
-    $page->click(COLLABORATORS.' >> [data-slot="table-select-page"]')
+    // TWO rows ticked individually rather than the whole page, because this
+    // table declares maxSelectableRecords(2) (ADR-0071's amendment) and three
+    // collaborators are attached: select-all-on-page is refused at the cap, and
+    // that refusal has its own test below. What this one pins is unchanged —
+    // that a bulk detach removes the pivots it claimed and no records.
+    $page->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=0')
+        ->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=1')
         ->click(COLLABORATORS.' >> [data-slot="table-bulk-actions"]')
         ->click('text="Detach selected"')
         ->assertVisible('[data-slot="alert-dialog-content"]')
         ->click('[data-slot="alert-dialog-action"]');
 
-    expect($project->fresh()->collaborators()->count())->toBe(0)
+    expect($project->fresh()->collaborators()->count())->toBe(1)
         ->and(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
 });
 
@@ -395,4 +401,232 @@ it('applies a house style to every ungrouped row action, and reaches the grouped
 
     $page->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0071's three table-level members, built by that record's amendment and
+// dogfooded on the two pivot tables this file already drives.
+//
+// The POSITION assertions are rule 3(c) territory: the property under test is
+// painted position, so they read a left edge and a cell index rather than a
+// presence. Presence passed on the old renderer too — it just put the cell at
+// the other end of the row.
+// ---------------------------------------------------------------------------
+
+/**
+ * The labels table's first body row, cell by cell: what each cell holds and
+ * where it is painted. `:has-text()` is a Playwright selector rather than a CSS
+ * one, so the card is found by its own content the way every other script probe
+ * in this suite finds one, and a missing card answers a sentinel rather than an
+ * empty list.
+ */
+const LABELS_ROW_CELLS_JS = <<<'JS'
+    (function () {
+        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+            .find(function (element) { return /Labels/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
+
+        if (card === undefined) {
+            return null;
+        }
+
+        var row = card.querySelector('tbody tr');
+
+        if (row === null) {
+            return null;
+        }
+
+        return Array.from(row.children).map(function (cell) {
+            return {
+                slot: cell.getAttribute('data-slot') || '',
+                hasCheckbox: cell.querySelector('[data-slot="table-select-row"]') !== null,
+                text: (cell.textContent || '').trim(),
+                left: Math.round(cell.getBoundingClientRect().left),
+            };
+        });
+    })()
+JS;
+
+/**
+ * The Tasks card's per-page control count, which is the positive control for the
+ * labels table's missing bar. Keyed on the card's own TITLE rather than on a row
+ * title, because this file's fixture names its task differently from the reorder
+ * suite's and a probe that cannot find its card answers -1 rather than 0.
+ */
+const TASKS_PAGINATION_JS = <<<'JS'
+    (function () {
+        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+            .find(function (element) { return /Tasks/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
+
+        return card === undefined ? -1 : card.querySelectorAll('[data-slot="table-per-page"]').length;
+    })()
+JS;
+
+/** Whether the labels card paints a pagination bar at all. */
+const LABELS_PAGINATION_JS = <<<'JS'
+    (function () {
+        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+            .find(function (element) { return /Labels/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
+
+        if (card === undefined) {
+            return 'NO CARD';
+        }
+
+        return {
+            perPage: card.querySelectorAll('[data-slot="table-per-page"]').length,
+            nav: card.querySelectorAll('nav').length,
+        };
+    })()
+JS;
+
+it('paints no pagination bar on the labels table, and still paints one on the tasks table beside it', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    // The whole bar goes as ONE unit: the per-page selector leaves with the
+    // page links rather than being left behind on its own, which is the shape
+    // Filament's own view has because it derives the bar from the record set's
+    // runtime type.
+    expect($page->script(LABELS_PAGINATION_JS))->toBe(['perPage' => 0, 'nav' => 0]);
+
+    // The positive control, and it is on the same page: the Tasks card in the
+    // same edit view still paginates, so "no bar" is this table's decision and
+    // not a renderer that stopped drawing bars.
+    expect($page->script(TASKS_PAGINATION_JS))->toBe(1);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('paints the labels row actions AHEAD of the data cells and behind the checkbox', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    $cells = $page->script(LABELS_ROW_CELLS_JS);
+
+    expect($cells)->not->toBeNull();
+
+    // before-columns, spelled out: the checkbox leads, the actions follow it,
+    // and the data cells come last. The checkbox NOT moving is half the
+    // decision — it is why after-cells is refused rather than shipped.
+    expect($cells[0]['hasCheckbox'])->toBeTrue()
+        ->and($cells[1]['slot'])->toBe('table-row-actions')
+        ->and($cells[2]['text'])->toBe('Backend');
+
+    // And PAINTED, not merely ordered in the DOM: each cell's left edge sits to
+    // the left of the next one's, so the reading order and the visual order
+    // agree. A CSS reordering would have passed the index assertions above.
+    expect($cells[0]['left'])->toBeLessThan($cells[1]['left'])
+        ->and($cells[1]['left'])->toBeLessThan($cells[2]['left']);
+});
+
+it('refuses the checkbox past the collaborators cap, and says why on the control itself', function () {
+    // Three collaborators, a cap of two. Every state the cap has is reachable
+    // without touching the fixture.
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    $rows = COLLABORATORS.' >> [data-slot="table-select-row"]';
+
+    // The positive control FIRST: below the cap the third row is tickable and
+    // named the ordinary way. Without it, every refusal below would pass on a
+    // checkbox that was simply broken.
+    $page->assertAttribute($rows.' >> nth=2', 'aria-label', 'Select row')
+        ->assertEnabled($rows.' >> nth=2');
+
+    $page->click($rows.' >> nth=0')->click($rows.' >> nth=1');
+
+    $page->assertSeeIn(COLLABORATORS, '2 selected')
+        // At the cap the third control stops working AND EXPLAINS ITSELF, which
+        // is the deliberate divergence: Filament leaves it bare, with no lang
+        // string, no title attribute and no tooltip anywhere near it.
+        ->assertDisabled($rows.' >> nth=2')
+        ->assertAttribute($rows.' >> nth=2', 'aria-label', 'Selection limit reached, 2 maximum')
+        ->assertAttribute($rows.' >> nth=2', 'title', 'Selection limit reached, 2 maximum')
+        // Untelling is still allowed: a click that only removes cannot exceed a
+        // maximum, and refusing it would trap a reader who overshot.
+        ->assertEnabled($rows.' >> nth=0')
+        // And select-all-on-page is refused ALL OR NOTHING rather than ticking
+        // as many as fit, which is Filament's shape: three rows on this page
+        // and a cap of two, so the control never becomes usable here. This is
+        // where this table's select-page coverage now lives.
+        ->assertDisabled(COLLABORATORS.' >> [data-slot="table-select-page"]')
+        ->assertAttribute(COLLABORATORS.' >> [data-slot="table-select-page"]', 'aria-label', 'Selection limit reached, 2 maximum')
+        ->assertNoJavaScriptErrors();
+
+    // The scan runs on the SETTLED state, after the clicks, because a disabled
+    // control is a contrast target of its own.
+    $page->assertNoAccessibilityIssues();
+});
+
+/**
+ * Clicks the Collaborators card's THIRD row checkbox through the DOM. Scoped to
+ * that card by its own title, because three tables on the project edit page
+ * render a `table-select-row` and the Tasks one navigates on a row click, so a
+ * document-wide index sends the page somewhere else entirely.
+ */
+const COLLABORATORS_THIRD_BOX_CLICK_JS = <<<'JS'
+    (function () {
+        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+            .find(function (element) { return /Collaborators/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
+
+        if (card === undefined) {
+            return 'NO CARD';
+        }
+
+        var boxes = card.querySelectorAll('[data-slot="table-select-row"]');
+
+        if (boxes.length < 3) {
+            return 'TOO FEW ROWS';
+        }
+
+        boxes[2].click();
+
+        return boxes[2].disabled ? 'REFUSED' : 'ACCEPTED';
+    })()
+JS;
+
+it('posts a selection no larger than the cap, which is the property the client is responsible for', function () {
+    // RULE 9. What the cap does is refuse a CLICK, and a server that resolved a
+    // capped selection correctly would paint an identical table either way, so
+    // the property under test is the BODY the client sends. A cap enforced only
+    // by disabling a checkbox would still let a stale or scripted selection post
+    // three keys, and the DOM would look the same.
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page->script(RECORD_ATTACH_BODIES_JS);
+
+    $rows = COLLABORATORS.' >> [data-slot="table-select-row"]';
+
+    // THREE attempts, and that is what makes this a cap pin rather than an echo
+    // of the clicks: without the cap the third would land and the body below
+    // would carry three keys. The third goes through the DOM because Playwright
+    // refuses to click a disabled control at all, and it is scoped to THIS card
+    // rather than to the document, since three tables on this page render a
+    // `table-select-row` and one of them navigates on a row click.
+    $page->click($rows.' >> nth=0')->click($rows.' >> nth=1');
+
+    $page->script(COLLABORATORS_THIRD_BOX_CLICK_JS);
+
+    $page->assertSeeIn(COLLABORATORS, '2 selected');
+
+    $page->click(COLLABORATORS.' >> [data-slot="table-bulk-actions"]')
+        ->click('text="Detach selected"')
+        ->assertVisible('[data-slot="alert-dialog-content"]')
+        ->click('[data-slot="alert-dialog-action"]');
+
+    $bodies = $page->script('window.__orielBodies')[0];
+    $detach = collect($bodies)->first(fn (string $body): bool => str_contains($body, 'records'));
+
+    expect($detach)->not->toBeNull();
+
+    $payload = json_decode((string) $detach, true);
+
+    expect($payload['mode'])->toBe('explicit')
+        ->and($payload['records'])->toHaveCount(2)
+        // And the server agreed: one pivot survives, so the two keys the body
+        // carried are the two the write acted on.
+        ->and($project->fresh()->collaborators()->count())->toBe(1);
 });

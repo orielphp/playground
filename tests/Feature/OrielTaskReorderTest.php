@@ -229,9 +229,15 @@ it('offers the endpoint on the edit page and withholds it from the read-only vie
     // control beside it.
     $project = reorderSeedProject();
 
+    // The two icon keys arrive because this table dogfoods
+    // reorderRecordsTriggerAction() (ADR-0071's amendment). They are asserted
+    // here rather than tolerated: this is a whole-block comparison on purpose,
+    // so a key appearing without anyone deciding to add it fails.
     expect(reorderPropOn("/oriel-projects/{$project->id}/edit"))->toBe([
         'url' => "/oriel-projects/{$project->id}/tasks/reorder",
         'method' => 'patch',
+        'icon' => 'chevrons-up-down',
+        'activeIcon' => 'circle-check',
     ]);
 
     expect(reorderPropOn("/oriel-projects/{$project->id}"))->toBeNull();

@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
  * The ADR-0047 MorphToMany demo: a project's labels, attached and detached
@@ -66,6 +67,19 @@ class ProjectLabelsRelationManager extends RelationManager
         $resource = ProjectResource::class;
 
         return static::getTable($parent)
+            // ADR-0071 (amendment): the pivot list a table does NOT paginate. A
+            // project carries a handful of labels, so a pager, a page-size
+            // selector and a "showing 1 to 2 of 2" summary are three controls
+            // that can never do anything. The whole bar goes as one unit, which
+            // is Filament's shape too.
+            ->paginated(false)
+            // ADR-0071 (amendment): the actions lead the data cells rather than
+            // trailing them, which is the placement that reads best on a table
+            // whose rows are short — the reader is not tracking a value across
+            // an empty stretch to reach its controls. The checkbox still leads,
+            // which is what before-columns means and why after-cells is not on
+            // offer at all.
+            ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->headerActions([
                 static::attachAction($resource, $parent, [
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),

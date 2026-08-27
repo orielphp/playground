@@ -83,6 +83,12 @@ class CollaboratorsRelationManager extends RelationManager
         $resource = ProjectResource::class;
 
         return static::getTable($parent)
+            // ADR-0071 (amendment): a bound on how many collaborators one bulk
+            // detach may claim. The cap is enforced in THREE places and the
+            // client is only the first of them: the checkbox refuses the click,
+            // and both server-side resolution paths refuse a request that got
+            // past it. Unlike Filament's, the refused checkbox says why.
+            ->maxSelectableRecords(2)
             ->headerActions([
                 static::attachAction($resource, $parent, [
                     Select::make('role')->label('Role')->options(self::roleOptions()),
