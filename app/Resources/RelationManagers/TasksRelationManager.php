@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
@@ -213,6 +214,20 @@ class TasksRelationManager extends RelationManager
             ->reorderUsing(
                 sprintf('/oriel-projects/%s/tasks/reorder', $parent->getKey()),
                 'patch',
+            )
+            // ADR-0071 (amendment): the mode toggle's own chrome, per state, in
+            // this table's own vocabulary. The closure runs ONCE PER STATE and
+            // is handed that state's resolved default, so the two answers are
+            // written where they can be read together.
+            //
+            // A trigger can carry a label and an icon and nothing else, which is
+            // why it is not an Action: Oriel's toggle is a real button carrying
+            // aria-pressed, which Filament's icon button has nowhere in its
+            // rendering chain, and converting it would lose that.
+            ->reorderRecordsTriggerAction(
+                fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $isReordering
+                    ? $trigger->label('Save this order')->icon('circle-check')
+                    : $trigger->label('Rearrange tasks')->icon('chevrons-up-down'),
             )
             // ADR-0058, and this table is where grouping x reordering is
             // observable, because it is the one that can do both. Declaring the

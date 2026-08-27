@@ -114,6 +114,31 @@ function reorderCardCount(string $slot): string
     JS;
 }
 
+/**
+ * The reorder toggle's icon class inside the Tasks card. `:has-text()` is a
+ * Playwright selector rather than a CSS one, so it cannot ride
+ * `document.querySelector`; the card is found the same way reorderCardCount()
+ * finds it, and a missing card answers a sentinel rather than an empty string,
+ * because "no icon" and "no card" must not read alike.
+ */
+function reorderToggleIconClass(): string
+{
+    return <<<'JS'
+        (function () {
+            var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+                .find(function (element) { return /Task 01/.test(element.textContent || ''); });
+
+            if (card === undefined) {
+                return 'NO CARD';
+            }
+
+            var icon = card.querySelector('[data-slot="table-reorder-toggle"] svg');
+
+            return icon === null ? 'NO ICON' : (icon.getAttribute('class') || '');
+        })()
+    JS;
+}
+
 /** The live-region text inside the Tasks card, for the same reason. */
 function reorderLiveText(): string
 {
@@ -404,4 +429,38 @@ it('passes axe in every drag state, in both modes', function () {
 
         $page->assertNoJavaScriptErrors();
     }
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0071's reorderRecordsTriggerAction() (built by that record's amendment).
+// The toggle's own chrome, per state, and the aria-pressed Oriel keeps and
+// Filament's icon button has nowhere in its rendering chain.
+// ---------------------------------------------------------------------------
+
+it('draws the authors label and icon per state, and keeps the pressed state through the swap', function () {
+    $project = reorderSeedTasks();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    $toggle = REORDER_TASKS_CARD.' >> [data-slot="table-reorder-toggle"]';
+
+    // Idle: the table's own words, not the package's default, and the icon the
+    // table named rather than the renderer's fallback arrow.
+    $page->assertSeeIn($toggle, 'Rearrange tasks')
+        ->assertDontSeeIn($toggle, 'Reorder rows')
+        ->assertAttribute($toggle, 'aria-pressed', 'false');
+
+    expect($page->script(reorderToggleIconClass()))->toContain('lucide-chevrons-up-down');
+
+    $page->click($toggle);
+
+    // Active: BOTH halves swapped together, and the pressed state came with
+    // them. A label that flipped while the icon stayed would say the state
+    // twice and disagree with itself, which is the defect this member closes on
+    // the default pair as well.
+    $page->assertSeeIn($toggle, 'Save this order')
+        ->assertAttribute($toggle, 'aria-pressed', 'true')
+        ->assertNoJavaScriptErrors();
+
+    expect($page->script(reorderToggleIconClass()))->toContain('lucide-circle-check');
 });
