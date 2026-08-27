@@ -228,4 +228,29 @@ class OrielActionsPage extends Page
                 ]),
         ];
     }
+
+    /**
+     * Toaster placement (ADR-0071), driven per visit so both axes are drivable
+     * from a browser test and a visual pass. Filament v5 sets this once in a
+     * service provider; Oriel has no core surface for the toaster at all, so
+     * it is the host's prop and this page is the playground's one place that
+     * overrides the host default.
+     *
+     * Unknown values are dropped rather than passed through: the renderer's
+     * prop is a closed union, and a query string is a reader's claim.
+     *
+     * @return array<string, mixed>
+     */
+    protected function extraProps(): array
+    {
+        $alignment = $this->request()->query('alignment');
+        $verticalAlignment = $this->request()->query('verticalAlignment');
+
+        $placement = array_filter([
+            'alignment' => in_array($alignment, ['start', 'left', 'center', 'end', 'right'], true) ? $alignment : null,
+            'verticalAlignment' => in_array($verticalAlignment, ['start', 'center', 'end'], true) ? $verticalAlignment : null,
+        ], static fn (?string $value): bool => $value !== null);
+
+        return $placement === [] ? [] : ['toasterPlacement' => $placement];
+    }
 }

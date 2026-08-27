@@ -71,6 +71,11 @@ class ProjectLabelsRelationManager extends RelationManager
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
                 ]),
             ])
+            // ADR-0071: a house style for every UNGROUPED row action, applied
+            // where they are declared. link() is what Filament's own
+            // pushRecordActions() applies by default, so this is the same
+            // decision stated rather than inherited.
+            ->modifyUngroupedRecordActionsUsing(static fn (Action $action) => $action->link())
             ->recordActions([
                 Action::make('Edit note')
                     ->action(static::getUrl($resource, 'update', $parent))

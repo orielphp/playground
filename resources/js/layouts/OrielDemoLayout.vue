@@ -60,6 +60,17 @@ function isActive(href: string): boolean {
 
 const { resolvedAppearance, updateAppearance } = useAppearance();
 
+// Toaster placement (ADR-0071). Oriel has no core surface for the toaster, so
+// where the toasts sit is the host's call, which is why this reads a page prop
+// here rather than arriving on the wire. Filament v5's equivalent is a service
+// provider calling Notifications::alignment(); this layout is the playground's
+// equivalent of that one global decision, with the notification-breadth demo
+// able to override it per visit so both axes are drivable.
+const toasterPlacement = computed(
+    () =>
+        (page.props.toasterPlacement as { alignment?: string; verticalAlignment?: string } | undefined) ?? {},
+);
+
 function toggleAppearance(): void {
     updateAppearance(resolvedAppearance.value === 'dark' ? 'light' : 'dark');
 }
@@ -113,6 +124,7 @@ function toggleAppearance(): void {
                     url="/oriel/search"
                     class="w-full max-w-none sm:ml-auto sm:max-w-xs"
                     :key-bindings="['meta+k', 'ctrl+k']"
+                    key-binding-suffix
                 />
                 <button
                     type="button"
@@ -130,6 +142,10 @@ function toggleAppearance(): void {
         </main>
 
         <OrielModalHost />
-        <OrielToaster :theme="resolvedAppearance" />
+        <OrielToaster
+            :theme="resolvedAppearance"
+            :alignment="(toasterPlacement.alignment as never) ?? undefined"
+            :vertical-alignment="(toasterPlacement.verticalAlignment as never) ?? undefined"
+        />
     </div>
 </template>

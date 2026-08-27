@@ -352,3 +352,47 @@ it('renders the collaborators table in dark mode', function () {
         ->assertSee('Ada Lovelace')
         ->assertNoAccessibilityIssues();
 });
+
+// ---- ADR-0071: modifyUngroupedRecordActionsUsing() ----
+//
+// The labels relation manager gives every UNGROUPED row action the same house
+// style through the modifier. What is asserted is the rendered VARIANT, because
+// that is the visible thing the modifier changed; asserting that the closure
+// ran would pass on a closure whose effect never reached the DOM.
+it('applies a house style to every ungrouped row action, and reaches the grouped ones through neither', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $variants = json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const card = [...document.querySelectorAll('[data-slot="card"]')]
+                .find((c) => c.textContent.includes('Labels'));
+            const cells = [...card.querySelectorAll('[data-slot="table-row-actions"] [data-variant]')];
+            return JSON.stringify(cells.map((c) => c.getAttribute('data-variant')));
+        })()
+    JS), true);
+
+    // Both of this table's row actions are ungrouped, so both carry the style.
+    expect($variants)->not->toBeEmpty();
+    expect(array_unique($variants))->toBe(['link']);
+
+    // The control, on the same page: the collaborators table declares no
+    // modifier, so its own row actions keep the default variant. Without this,
+    // "every action is a link" would pass just as happily on a renderer that
+    // had started drawing every row action as a link.
+    $others = json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const card = [...document.querySelectorAll('[data-slot="card"]')]
+                .find((c) => c.textContent.includes('Collaborators'));
+            const cells = [...card.querySelectorAll('[data-slot="table-row-actions"] [data-variant]')];
+            return JSON.stringify(cells.map((c) => c.getAttribute('data-variant')));
+        })()
+    JS), true);
+
+    expect($others)->not->toBeEmpty();
+    expect($others)->not->toContain('link');
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
