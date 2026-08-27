@@ -630,3 +630,31 @@ it('posts a selection no larger than the cap, which is the property the client i
         // carried are the two the write acted on.
         ->and($project->fresh()->collaborators()->count())->toBe(1);
 });
+
+it('submits a row action from its NEW leading cell, carrying the same row key it always did', function () {
+    // SUBMIT NEUTRALITY. Moving a control is chrome, and chrome must not change
+    // what the control sends: the row action's url carries {key}, substituted per
+    // row, and a relocated cell that lost its row context would post against the
+    // wrong record or against none. Rule 9 again, because the server paints the
+    // same table either way.
+    $project = collaboratorProject();
+    $label = $project->labels()->firstOrFail();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page->script(RECORD_ATTACH_BODIES_JS);
+
+    // Reached through the LEADING cell, which is where this table now puts it.
+    $page->click(LABELS_CARD.' >> [data-slot="table-row-actions"] >> text="Edit note"')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Rewritten from the leading cell')
+        ->click('[data-slot="dialog-content"] button[type="submit"]')
+        ->assertMissing('[data-slot="dialog-content"]');
+
+    $bodies = $page->script('window.__orielBodies')[0];
+
+    expect(collect($bodies)->contains(fn (string $body): bool => str_contains($body, 'Rewritten from the leading cell')))->toBeTrue();
+
+    // And the write landed on THIS pivot rather than on another row's.
+    expect($project->fresh()->labels()->firstOrFail()->pivot->note)->toBe('Rewritten from the leading cell')
+        ->and($label->fresh()->name)->toBe($label->name);
+});
