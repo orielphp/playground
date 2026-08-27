@@ -584,3 +584,150 @@ it('is accessible with a settled aggregate rule row, in both modes', function ()
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ---- ADR-0071: striped() ----
+//
+// Rule 3(c). The stripe is a painted background, and a class assertion passes
+// on a utility Tailwind never generated (the `check:classes` guard in the
+// renderer exists because that has happened), so this reads the RESOLVED
+// background off alternating rows instead.
+function rowBackgrounds(object $page): array
+{
+    return json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const rows = [...document.querySelectorAll('tbody tr[data-oriel-row-key]')];
+            return JSON.stringify(rows.slice(0, 4).map((r) => getComputedStyle(r).backgroundColor));
+        })()
+    JS), true);
+}
+
+it('paints every second row on a tinted background, and the first bare', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode());
+
+    // Not assertVisible on the row selector: it matches every row, and
+    // Playwright's strict mode refuses a multi-match locator. Waiting on a
+    // row's own text settles the render without that problem.
+    $page->assertSee('API gateway');
+
+    $backgrounds = rowBackgrounds($page);
+
+    expect(count($backgrounds))->toBeGreaterThanOrEqual(3);
+    // The first row is bare. Whatever "bare" resolves to, the tinted row must
+    // differ from it, and the row after that must match it again.
+    expect($backgrounds[1])->not->toBe($backgrounds[0]);
+    expect($backgrounds[2])->toBe($backgrounds[0]);
+    // A tint that resolves to fully transparent is a stripe nobody can see, and
+    // it would satisfy the inequality above against an opaque row.
+    expect($backgrounds[1])->not->toContain('rgba(0, 0, 0, 0)');
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps every cell readable on the tinted rows in dark mode', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inDarkMode());
+
+    $page->assertSee('API gateway');
+
+    $backgrounds = rowBackgrounds($page);
+
+    expect($backgrounds[1])->not->toBe($backgrounds[0]);
+    // axe over the whole table is the contrast gate: a tint dark enough to be
+    // visible and light enough to keep the muted-foreground cells above 4.5:1
+    // is the actual requirement, and only a real scan can say so.
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0071: extremePaginationLinks() ----
+it('draws jump-to-first and jump-to-last beside the pager, and each asks for the page it names', function () {
+    seedQueryBuilderProjects();
+    // The seeder is sized for the query-builder assertions, which need a
+    // handful of predictable rows. Extreme links need a SECOND page, so this
+    // one test pushes the set past the page size.
+    Project::factory()->count(15)->create();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode());
+
+    $page->assertSee('API gateway')
+        ->assertVisible('[data-slot="pagination-first"]')
+        ->assertVisible('[data-slot="pagination-last"]');
+
+    // The page is the server's, so the outcome is what came back. The REQUEST
+    // half of rule 9 is pinned in the renderer's own suite, where the router is
+    // a spy and `page=1` versus `page=6` is readable; here what matters is that
+    // the jump lands on the window it names. (assertQueryStringHas cannot see
+    // this table's parameter: the ADR-0037 dialect namespaces it as `qb[page]`,
+    // and the helper does not parse the bracket form.)
+    $page->click('[data-slot="pagination-last"]')
+        ->assertSeeIn('[data-slot="table-pagination-summary"]', 'Showing 11 to');
+
+    $page->click('[data-slot="pagination-first"]')
+        ->assertSeeIn('[data-slot="table-pagination-summary"]', 'Showing 1 to 10');
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('names both controls, since neither carries visible text', function () {
+    seedQueryBuilderProjects();
+    Project::factory()->count(15)->create();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inDarkMode());
+
+    $page->assertSee('API gateway')
+        ->assertAttribute('[data-slot="pagination-first"]', 'aria-label', 'First page')
+        ->assertAttribute('[data-slot="pagination-last"]', 'aria-label', 'Last page')
+        ->assertNoAccessibilityIssues();
+});
+
+// ---- ADR-0071: recordClasses() ----
+it('applies the authors per-record classes to the rows the condition picks, and to no others', function () {
+    seedQueryBuilderProjects();
+    // Explicit staging, for the same reason QueryBuilderSeeder's own docblock
+    // gives: the shared four rows are all unfeatured and none is done, so a
+    // conditional class keyed on either would be absent from every row and the
+    // test would read "the condition picked nothing" as a pass.
+    Project::factory()->create(['name' => 'Featured demo', 'is_featured' => true, 'status' => 'active']);
+    Project::factory()->create(['name' => 'Finished demo', 'is_featured' => false, 'status' => 'done']);
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode());
+
+    $page->assertSee('API gateway');
+
+    // The demo declares the CONDITIONAL ARRAY form, so what is read back is
+    // which rows each conditional class actually landed on. A per-row class
+    // that landed on every row would satisfy "the class is present" just as
+    // happily, which is why both halves are counted.
+    $counts = json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const rows = [...document.querySelectorAll('tbody tr[data-oriel-row-key]')];
+            return JSON.stringify({
+                total: rows.length,
+                bold: rows.filter((r) => r.classList.contains('font-medium')).length,
+                dimmed: rows.filter((r) => r.classList.contains('opacity-70')).length,
+            });
+        })()
+    JS), true);
+
+    expect($counts['total'])->toBeGreaterThan(0);
+    expect($counts['bold'])->toBeGreaterThan(0);
+    expect($counts['bold'])->toBeLessThan($counts['total']);
+    expect($counts['dimmed'])->toBeGreaterThan(0);
+    expect($counts['dimmed'])->toBeLessThan($counts['total']);
+
+    // And the classes are real ones the stylesheet generated, not literals
+    // Tailwind never saw: a dimmed row must actually paint dimmer.
+    $opacity = (string) $page->script(<<<'JS'
+        getComputedStyle(document.querySelector('tbody tr.opacity-70')).opacity
+    JS);
+
+    expect((float) $opacity)->toBeLessThan(1.0);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

@@ -36,11 +36,34 @@ final class QueryBuilderProjectsTable
         return Table::make('query-builder')
             ->queryStringIdentifier('qb')
             ->query(Project::query())
+            // ADR-0071: zebra striping. This table is the demo for it because
+            // it is read-only and dense, which is the shape striping is for,
+            // and because its browser test already gates accessibility in both
+            // modes over the tinted rows.
+            ->striped()
+            // ADR-0071: jump-to-first and jump-to-last beside the numbered
+            // pager. This table pages, which is what the controls need.
+            ->extremePaginationLinks()
+            // ADR-0071: per-record classes, in the CONDITIONAL ARRAY form,
+            // because that is the shape the fifth election's falsifier turned
+            // on and a demo that only showed the string form would leave it
+            // undemonstrated. A string key applies its class when its value is
+            // truthy, exactly as Laravel's own @class does.
+            ->recordClasses(fn (Project $project): array => [
+                'font-medium' => $project->is_featured,
+                'opacity-70' => $project->status === 'done',
+            ])
             ->columns([
                 TextColumn::make('name')->sortable()->searchable(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('budget')->sortable(),
                 IconColumn::make('is_featured')->label('Featured')->boolean(),
+            ])
+            // ADR-0071: pushColumns() appends rather than replacing. Declared
+            // separately here to dogfood the seam Filament exists for, where a
+            // service provider's Table::configureUsing() adds a column to every
+            // table without a resource's own columns() call clobbering it.
+            ->pushColumns([
                 TextColumn::make('due_date')->label('Due')->date('M j, Y'),
             ])
             ->filters([

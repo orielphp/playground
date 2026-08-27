@@ -208,3 +208,58 @@ it('is axe-clean on the loading state, both modes', function () {
         ->waitForText('Searching…')
         ->assertNoAccessibilityIssues();
 });
+
+// ---- ADR-0071: the field suffix ----
+it('draws the derived shortcut hint inside the field, without letting it cover the text a reader types', function () {
+    $page = visit('/oriel-check')->inLightMode();
+
+    $page->assertVisible('[data-slot="global-search-suffix"]');
+
+    // Geometry, not presence (rule 3c). A hint painted OVER the input's text
+    // area passes an existence assertion and is unusable, and one painted
+    // outside the field passes it too.
+    $box = json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const input = document.querySelector('[data-slot="global-search-input"]');
+            const hint = document.querySelector('[data-slot="global-search-suffix"]');
+            const i = input.getBoundingClientRect();
+            const h = hint.getBoundingClientRect();
+            return JSON.stringify({
+                inputRight: Math.round(i.right),
+                inputLeft: Math.round(i.left),
+                hintLeft: Math.round(h.left),
+                hintRight: Math.round(h.right),
+                // The padding the field reserves on its trailing edge.
+                padEnd: parseFloat(getComputedStyle(input).paddingRight),
+                hintWidth: Math.round(h.width),
+                pointerEvents: getComputedStyle(hint).pointerEvents,
+            });
+        })()
+    JS), true);
+
+    // Inside the field, at its trailing edge.
+    expect($box['hintRight'])->toBeLessThanOrEqual($box['inputRight']);
+    expect($box['hintLeft'])->toBeGreaterThan($box['inputLeft']);
+    // And the field actually reserves room for it, so typed text stops short of
+    // the hint rather than sliding under it.
+    expect($box['padEnd'])->toBeGreaterThanOrEqual($box['hintWidth']);
+    // A hint that can be clicked steals the click that should focus the field.
+    expect($box['pointerEvents'])->toBe('none');
+});
+
+it('keeps the hint out of the accessibility tree and states the shortcut on the field instead', function () {
+    $page = visit('/oriel-check')->inLightMode();
+
+    $page->assertAttribute('[data-slot="global-search-suffix"]', 'aria-hidden', 'true')
+        ->assertAttribute(SEARCH_INPUT, 'aria-keyshortcuts', 'Meta+K Control+K')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('draws the hint legibly in dark mode too', function () {
+    $page = visit('/oriel-check')->inDarkMode();
+
+    $page->assertVisible('[data-slot="global-search-suffix"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

@@ -522,3 +522,146 @@ it('passes axe with the sticky notice open, in both modes', function (string $mo
         ->assertSee('Export in progress')
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+// ---- ADR-0071: toaster placement ----
+//
+// Rule 3(c) territory. Placement is a layout flag, and presence passes on a
+// toaster stuck in the wrong corner, so every assertion here reads PAINTED
+// geometry off the toaster's own rect against the viewport — never the
+// data-x-position / data-y-position attributes, which are the mapping the
+// renderer's unit suite already pins and which a broken stylesheet would leave
+// perfectly correct.
+/**
+ * Waits for the toaster to SETTLE before any centred-placement measurement.
+ *
+ * A toast is `position: absolute` inside its list, so the list has no height of
+ * its own and vue-sonner publishes the front toast's measured height as
+ * `--front-toast-height`. The centring rule in oriel.css reads that property,
+ * which means it is exact from the moment vue-sonner has measured and a
+ * no-op for the frame before. That frame is inside the toast's own entry
+ * animation, so it is not a state a reader rests on -- but it IS a state an
+ * assertion fired on `assertVisible` alone can race, which is how a first draft
+ * measured 73px off while the resting position was pixel-exact.
+ */
+function settledToaster(object $page): void
+{
+    for ($attempt = 0; $attempt < 50; $attempt++) {
+        $height = (string) $page->script(
+            "getComputedStyle(document.querySelector('[data-sonner-toaster]')).getPropertyValue('--front-toast-height')",
+        );
+
+        if ($height !== '' && $height !== '0px') {
+            return;
+        }
+
+        usleep(20_000);
+    }
+}
+
+function toasterBox(object $page): array
+{
+    return json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const el = document.querySelector('[data-sonner-toast]');
+            const r = el.getBoundingClientRect();
+            return JSON.stringify({
+                left: Math.round(r.left),
+                right: Math.round(r.right),
+                top: Math.round(r.top),
+                bottom: Math.round(r.bottom),
+                vw: window.innerWidth,
+                vh: window.innerHeight,
+            });
+        })()
+    JS), true);
+}
+
+it('paints the toast in the top-right corner by default, which is v5s own default', function () {
+    $page = visit('/oriel-actions')->inLightMode();
+
+    $page->click('Send test notification')
+        ->assertVisible('[data-sonner-toast]');
+
+    $box = toasterBox($page);
+
+    // Right half and top half of the viewport, measured rather than asserted by
+    // attribute. The gap to each edge is what the reader actually sees.
+    expect($box['left'])->toBeGreaterThan((int) ($box['vw'] / 2));
+    expect($box['top'])->toBeLessThan((int) ($box['vh'] / 2));
+});
+
+it('paints the toast at the bottom-left when the host places it there', function () {
+    $page = visit('/oriel-actions?alignment=start&verticalAlignment=end')->inLightMode();
+
+    $page->click('Send test notification')
+        ->assertVisible('[data-sonner-toast]');
+
+    $box = toasterBox($page);
+
+    expect($box['right'])->toBeLessThan((int) ($box['vw'] / 2));
+    expect($box['bottom'])->toBeGreaterThan((int) ($box['vh'] / 2));
+
+    // The toast still says what it always said and is still reachable: a
+    // placement that lands the toast off-screen would satisfy a corner
+    // assertion just as happily as one that works.
+    $page->assertSee('Notification sent')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('paints the toast vertically centred, the one v5 case vue-sonner has no position for', function () {
+    // withoutMotion, because a toast ENTERS with a 400ms transform transition
+    // and every measurement taken during it is off by roughly the toast's own
+    // height. This is the same transient discipline the axe scans use.
+    $page = withoutMotion(visit('/oriel-actions?verticalAlignment=center')->inLightMode());
+
+    $page->click('Send test notification')
+        ->assertVisible('[data-sonner-toast]');
+
+    settledToaster($page);
+
+    $box = toasterBox($page);
+    $centre = (int) (($box['top'] + $box['bottom']) / 2);
+
+    // Within 4px of the middle, not within a tenth of it. The loose tolerance
+    // this started with passed on a draft that centred the LIST's top edge
+    // rather than the toast, leaving the toast hanging half its own height low
+    // -- so the tolerance was the difference between measuring centring and
+    // measuring "roughly the middle third".
+    expect(abs($centre - (int) ($box['vh'] / 2)))->toBeLessThanOrEqual(4);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps a centred toast accessible in dark mode', function () {
+    $page = withoutMotion(visit('/oriel-actions?verticalAlignment=center&alignment=center')->inDarkMode());
+
+    $page->click('Send test notification')
+        ->assertVisible('[data-sonner-toast]');
+
+    settledToaster($page);
+
+    $box = toasterBox($page);
+    $centre = (int) (($box['top'] + $box['bottom']) / 2);
+
+    expect(abs($centre - (int) ($box['vh'] / 2)))->toBeLessThanOrEqual(4);
+    expect(abs((int) (($box['left'] + $box['right']) / 2) - (int) ($box['vw'] / 2)))->toBeLessThanOrEqual(4);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('ignores a placement a reader invents, falling back to the host default', function () {
+    $page = visit('/oriel-actions?alignment=nowhere&verticalAlignment=sideways')->inLightMode();
+
+    $page->click('Send test notification')
+        ->assertVisible('[data-sonner-toast]');
+
+    $box = toasterBox($page);
+
+    // Same corner as the default test above: an unknown claim is dropped
+    // server side rather than reaching the renderer's closed union.
+    expect($box['left'])->toBeGreaterThan((int) ($box['vw'] / 2));
+    expect($box['top'])->toBeLessThan((int) ($box['vh'] / 2));
+});
