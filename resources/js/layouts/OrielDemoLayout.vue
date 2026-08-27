@@ -68,7 +68,9 @@ const { resolvedAppearance, updateAppearance } = useAppearance();
 // able to override it per visit so both axes are drivable.
 const toasterPlacement = computed(
     () =>
-        (page.props.toasterPlacement as { alignment?: string; verticalAlignment?: string } | undefined) ?? {},
+        (page.props.toasterPlacement as
+            { alignment?: string; verticalAlignment?: string } | undefined) ??
+        {},
 );
 
 function toggleAppearance(): void {
@@ -145,7 +147,9 @@ function toggleAppearance(): void {
         <OrielToaster
             :theme="resolvedAppearance"
             :alignment="(toasterPlacement.alignment as never) ?? undefined"
-            :vertical-alignment="(toasterPlacement.verticalAlignment as never) ?? undefined"
+            :vertical-alignment="
+                (toasterPlacement.verticalAlignment as never) ?? undefined
+            "
         />
     </div>
 </template>
