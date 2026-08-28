@@ -11,6 +11,7 @@ use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
+use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -791,6 +792,46 @@ class ProjectResource extends Resource
                         'active' => 'In flight right now',
                         'done' => 'Finished and closed out',
                         default => 'Not started yet',
+                    })
+                    // ADR-0071 completion, D1: the BEFORE hook, and the veto that
+                    // is the one place this member goes past v5. The rule is real
+                    // and the options closure above cannot express it, because it
+                    // depends on a RELATION rather than on the row's own column: a
+                    // project may only be finished once its tasks are. So 'done'
+                    // is a value the per-row whitelist genuinely offers and the
+                    // rules genuinely accept, and the hook is what refuses it.
+                    // Throwing ValidationException makes it the same 422 a failed
+                    // rule produces, so the cell reverts and the toast speaks with
+                    // no cell-side handling of its own.
+                    ->beforeStateUpdated(function (mixed $state, Project $record): void {
+                        if ($state !== 'done') {
+                            return;
+                        }
+
+                        $unfinished = $record->tasks()->where('done', false)->count();
+
+                        if ($unfinished > 0) {
+                            throw ValidationException::withMessages([
+                                'status' => [trans_choice(
+                                    'Finish the last task first.|Finish the remaining :count tasks first.',
+                                    $unfinished,
+                                )],
+                            ]);
+                        }
+                    })
+                    // ADR-0071 completion, D2: the AFTER hook. Archiving is a
+                    // consequence of finishing rather than a second thing to ask a
+                    // reader for, and it writes a SIBLING column, which is why it
+                    // could not have been folded into the edit's own value. The
+                    // response re-serializes the status cell only, so the archive
+                    // cell settles on the next render, which is the ADR-0033 D5
+                    // staleness this table already documents.
+                    ->afterStateUpdated(function (mixed $state, Project $record): void {
+                        if ($state !== 'done') {
+                            return;
+                        }
+
+                        $record->forceFill(['archived_at' => now()])->save();
                     }),
                 // ADR-0033 C2: an inline text input. rules() here is the D2b
                 // divergence in use; ADR-0005 still holds for forms, where the

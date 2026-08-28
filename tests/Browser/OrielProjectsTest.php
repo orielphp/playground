@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 
 // ADR-0009 layer 4 for ADR-0029: the resource screens (List, Create, Edit)
@@ -461,6 +462,78 @@ it('shows a toast and reverts the cell when an edit is rejected', function () {
     // Rolled back, both on the server and in the cell (D3).
     expect($project->fresh()->code)->toBe('AB-123');
     $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'AB-123');
+});
+
+// ---- ADR-0071 completion: the lifecycle hooks, at the reader's end ----
+
+/**
+ * An active project with one task, so the before-hook's condition is the thing
+ * the test controls. Active is the status whose per-row option list offers Done,
+ * which is what makes the veto reachable at all: the value has to be one the
+ * whitelist accepts before a hook can be the thing that refuses it.
+ */
+function seedFinishableProject(bool $tasksDone): Project
+{
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'status' => 'active',
+        'code' => 'AB-123',
+        'is_featured' => false,
+        'archived_at' => null,
+    ]);
+
+    Task::factory()->for($project)->create(['title' => 'Ship it', 'done' => $tasksDone]);
+
+    return $project;
+}
+
+it('reverts the cell and speaks when the before-hook vetoes the edit', function () {
+    $project = seedFinishableProject(tasksDone: false);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"] >> nth=0')
+        ->click('[role="option"]:has-text("Done")')
+        // The hook throws ValidationException, so the reader gets exactly the
+        // treatment a failed rule already produces: the error toast, and the cell
+        // back where it was. Nothing in the renderer knows a hook exists.
+        ->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Finish the last task first.')
+        ->assertNoJavaScriptErrors();
+
+    // Rolled back on the server too, and the sibling the after-hook would have
+    // written is untouched, which is what makes this a refusal of the WHOLE
+    // write rather than of the hook that follows it.
+    $project->refresh();
+
+    expect($project->status)->toBe('active')
+        ->and($project->archived_at)->toBeNull();
+});
+
+it('runs the after-hook and shows its effect once the same edit is allowed', function () {
+    // The positive control for the test above, driven through the identical
+    // clicks on the identical cell. The only thing that differs is the condition
+    // the hook reads.
+    $project = seedFinishableProject(tasksDone: true);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click('[data-slot="table-edit-select"] >> nth=0')
+        ->click('[role="option"]:has-text("Done")')
+        ->assertNoJavaScriptErrors();
+
+    $project->refresh();
+
+    expect($project->status)->toBe('done')
+        ->and($project->archived_at)->not->toBeNull();
+
+    // The after-hook wrote a SIBLING column, so its effect lands on the next
+    // render rather than in the edit's own one-cell response. That is the
+    // ADR-0033 D5 staleness this feature inherits rather than a defect, and
+    // showing it is more honest than hiding it behind a refresh.
+    withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->assertSee('Archived')
+        ->assertNoJavaScriptErrors();
 });
 
 // THE GUARD PIN (ADR-0017 D5 / ADR-0033 C3). This is the test the mutation
