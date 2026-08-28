@@ -66,6 +66,13 @@ class TaskCellController extends Controller
 
         $task->forceFill([$column => $value])->save();
 
+        // ADR-0071 completion, D2: the same completion call the projects handler
+        // makes. This table declares no column hook today, and the call still
+        // belongs here, because whether a column has one is the TABLE's business
+        // rather than the handler's; adding one later must not also require
+        // remembering to edit this controller.
+        $table->completeEdit($column, $value, $task);
+
         return response()->json([
             'cell' => $table->findColumn($column)?->serializeCell($task->getAttribute($column), $task),
             // The region name is derived, never typed: getQueryStringIdentifier()

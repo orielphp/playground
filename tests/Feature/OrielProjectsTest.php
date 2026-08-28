@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Resources\ProjectResource;
 use App\Support\StackOptions;
@@ -1119,4 +1120,102 @@ it('names the current reviewer on the cell without serving the list', function (
         'value' => $grace->id,
         'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']],
     ]);
+});
+
+// ---- ADR-0071 completion: the editable-column lifecycle hooks ----
+
+// The BEFORE hook's veto, asserted at the request AND at the database (rule 9),
+// including the sibling column the after-hook would have written had it run.
+it('refuses a status edit the before-hook vetoes, and writes nothing at all', function (): void {
+    $project = Project::factory()->create(['status' => 'active', 'archived_at' => null]);
+    Task::factory()->for($project)->create(['done' => false]);
+
+    $response = $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'done',
+    ]);
+
+    // The hook throws ValidationException, so it arrives as the SAME 422 shape a
+    // failed rule produces, keyed by the column, with no cell-side special case.
+    $response->assertStatus(422)
+        ->assertJsonPath('errors.status.0', 'Finish the last task first.');
+
+    $project->refresh();
+
+    // Nothing was written: not the value the hook refused, and not the sibling
+    // the after-hook stamps, which proves the refusal stopped the whole write
+    // rather than only the hook that follows it.
+    expect($project->status)->toBe('active')
+        ->and($project->archived_at)->toBeNull();
+});
+
+// The POSITIVE CONTROL for the suppression above: the same column, the same
+// value, the same table, on a row whose condition the hook accepts. Without this
+// the test above would pass just as happily on a hook that refuses everything.
+it('accepts the same status edit once the condition the hook checks is met', function (): void {
+    $project = Project::factory()->create(['status' => 'active', 'archived_at' => null]);
+    Task::factory()->for($project)->create(['done' => true]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'done',
+    ])->assertOk();
+
+    expect($project->fresh()->status)->toBe('done');
+});
+
+// The AFTER hook's effect, at the surface that shows it. archived_at is a real
+// displayed column reading Archive/Archived, so the hook's consequence is
+// something a reader sees rather than only a row a test knows to look at.
+it('stamps the archive column from the after-hook once a project is finished', function (): void {
+    $project = Project::factory()->create(['status' => 'active', 'archived_at' => null]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'done',
+    ])->assertOk();
+
+    expect($project->fresh()->archived_at)->not->toBeNull();
+
+    // And at the surface: the archive cell now reads Archived rather than
+    // Archive, which is the formatStateUsing() that column already carried. That
+    // is the reader-visible half, and it is a SECOND render rather than the edit's
+    // own response, which is the ADR-0033 D5 staleness working as documented.
+    $row = collect(projectsTableProps()['rows'])->firstWhere('_key', (string) $project->id);
+
+    expect($row['archived_at'])->toBe('Archived');
+});
+
+it('leaves the archive stamp alone for a status the hook does not treat as final', function (): void {
+    // The guard INSIDE the after-hook, which is the half a hook that stamped
+    // unconditionally would pass anyway. The value is one the per-row whitelist
+    // genuinely offers an active project, so the edit really does commit.
+    $project = Project::factory()->create(['status' => 'active', 'archived_at' => null]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'status',
+        'value' => 'active',
+    ])->assertOk();
+
+    expect($project->fresh()->status)->toBe('active')
+        ->and($project->fresh()->archived_at)->toBeNull();
+});
+
+// The hooks are per COLUMN, not per table: editing a different editable column
+// on the same row runs neither of them.
+it('leaves the archive stamp alone when a different column is edited', function (): void {
+    $project = Project::factory()->create(['status' => 'active', 'archived_at' => null, 'is_featured' => false]);
+
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'is_featured',
+        'value' => true,
+    ])->assertOk();
+
+    expect($project->fresh()->is_featured)->toBeTrue()
+        ->and($project->fresh()->archived_at)->toBeNull();
 });

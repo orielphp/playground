@@ -62,7 +62,17 @@ class ProjectCellController extends Controller
         // validateEdit resolved it against the table's declared columns.
         $project->forceFill([$column => $value])->save();
 
+        // The completion side of the same pair (ADR-0071 completion, D2). It
+        // fires whatever afterStateUpdated() the COLUMN declared, so per-column
+        // post-write logic lives beside the column instead of becoming a
+        // match($column) here. Nothing is caught: the write above has already
+        // happened, and this package cannot roll back a save it did not perform.
+        $table->completeEdit($column, $value, $project);
+
         return response()->json([
+            // Re-read after the hook, not before it: an afterStateUpdated() may
+            // legitimately touch the record, and a cell serialized from a stale
+            // attribute would report the value the hook replaced.
             'cell' => $table->findColumn($column)?->serializeCell($project->getAttribute($column), $project),
         ]);
     }
