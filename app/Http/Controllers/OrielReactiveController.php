@@ -11,9 +11,11 @@ class OrielReactiveController extends Controller
     public function store(ReactiveAccountRequest $request): RedirectResponse
     {
         // The interesting assertion is which KEYS survive validation: a field the
-        // schema hid never submits, and ADR-0048 D2's Rule::excludeIf drops any
-        // rule that named one, so validated() is the branch the reader actually
-        // filled in and nothing else.
+        // schema hid never submits, and the rules the FormRequest composes from
+        // that same schema derive `exclude` for it (ADR-0073, superseding the
+        // hand-written Rule::excludeIf of ADR-0048 D2), so validated() is the
+        // branch the reader actually filled in and nothing else — including,
+        // per row, the hours of the lines that are charged by the hour.
         $validated = $request->validated();
 
         Notification::make()

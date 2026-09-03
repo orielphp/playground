@@ -452,21 +452,30 @@ class ProjectResource extends Resource
                         // format and no widget, which is only visible with both
                         // on one record.
                         self::bodyEditor(),
+                        // ADR-0073: the shape and the per-value rules the
+                        // FormRequest used to carry. `nestedRecursiveRules()` is
+                        // v5's name for the `{name}.*` half, and it is the only
+                        // way a field can speak about its OWN values.
                         TagsInput::make('tags')
                             ->label('Tags')
                             ->placeholder('Add a tag')
+                            ->rules(['array', 'max:8'])
+                            ->nestedRecursiveRules(['string', 'max:50'])
                             ->suggestions(['sdui', 'laravel', 'vue', 'wire', 'demo', 'internal']),
                         // ADR-0031 D4/D1: a multiple() select over the popular
                         // subset, with the generic optionsUrl endpoint serving
                         // typed searches across the full catalogue (the
                         // static-shows-when-empty semantic, E2). The in: rule in
                         // the FormRequest is what accepts a value — the endpoint
-                        // never creates trust.
+                        // never creates trust, and neither does the static list:
+                        // an open option set derives no whitelist (ADR-0073), so
+                        // `stack.*` is one of the keys the request still owns.
                         Select::make('stack')
                             ->label('Stack')
                             ->placeholder('Add a technology')
                             ->options(StackOptions::POPULAR)
                             ->multiple()
+                            ->rules(['array', 'max:10'])
                             ->searchDebounce(300)
                             ->optionsUrl(fn (): string => route('oriel-projects.stack-options', absolute: false)),
                         // ADR-0042. Both shapes on one form: a single file whose
@@ -499,9 +508,9 @@ class ProjectResource extends Resource
             // of demoing it here rather than inventing a second shape, and it is
             // what RepeatableEntry::table() will later close from the other side.
             //
-            // The FormRequest carries `checklist_items.*` rules, so submitting a
-            // blank step exercises the index-stable routing for real rather than
-            // through a contrived error.
+            // The item fields declare their own rules (ADR-0073) and the
+            // FormRequest composes them, so submitting a blank step exercises the
+            // index-stable routing for real rather than through a contrived error.
             Section::make('Checklist')
                 ->description('A repeater over the JSON column the view page reads')
                 ->schema([
@@ -534,10 +543,11 @@ class ProjectResource extends Resource
                         ->defaultItems(1)
                         ->maxItems(6)
                         ->schema([
-                            TextInput::make('label')->label('Step'),
+                            TextInput::make('label')->label('Step')->required()->rules(['string', 'max:120']),
                             Select::make('state')
                                 ->label('Status')
                                 ->placeholder('Pick a status')
+                                ->required()
                                 ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
                             // ADR-0063 (ADR-0062 D5). A compound field whose value
                             // is an OBJECT, inside an item. The Builder's quote
@@ -551,6 +561,11 @@ class ProjectResource extends Resource
                                 ->label('Notes')
                                 ->keyLabel('Attribute')
                                 ->valueLabel('Detail')
+                                // A map-valued field two levels below the
+                                // repeater's own name, declaring both levels
+                                // itself (ADR-0073).
+                                ->rules(['array', 'max:4'])
+                                ->nestedRecursiveRules(['string', 'max:60'])
                                 ->addActionLabel('Add note'),
                         ]),
                 ]),
@@ -558,8 +573,8 @@ class ProjectResource extends Resource
             // ADR-0064 D1. The simple() mode: ONE field repeated as a FLAT list
             // of values, riding another key of the same checklist JSON column.
             // The submitted body is `attendee_emails: ["a@x", "b@x"]`, so the
-            // FormRequest's rules are `attendee_emails` and `attendee_emails.*`
-            // against the values themselves — no keyed rows anywhere.
+            // composed rules address `attendee_emails` and each of its VALUES —
+            // no keyed rows anywhere.
             Section::make('Attendees')
                 ->description('A simple repeater: one field, a flat list, no item chrome')
                 ->schema([
@@ -574,7 +589,10 @@ class ProjectResource extends Resource
                         // submit that never touched this section.
                         ->defaultItems(0)
                         ->maxItems(5)
-                        ->simple(TextInput::make('email')->label('Attendee email')),
+                        // ADR-0073: a simple() repeater's rules ARE the template
+                        // field's, validated against each element of the flat
+                        // list, so `attendee_emails.1` is the failing key.
+                        ->simple(TextInput::make('email')->label('Attendee email')->required()->rules(['email', 'max:120'])),
                 ]),
 
             // ADR-0064 D2. The table() mode: the same keyed rows the Checklist
@@ -599,15 +617,19 @@ class ProjectResource extends Resource
                         ->defaultItems(0)
                         ->maxItems(8)
                         ->schema([
-                            TextInput::make('item')->label('Item')->required()->placeholder('Venue hire'),
+                            TextInput::make('item')->label('Item')->required()->rules(['string', 'max:120'])->placeholder('Venue hire'),
                             Select::make('kind')
                                 ->label('Kind')
                                 ->placeholder('Pick a kind')
                                 ->options(['material' => 'Material', 'service' => 'Service', 'note' => 'Note'])
                                 ->live(),
+                            // ADR-0073: the condition below is ALSO the rule
+                            // scoping. A note row hides its amount, so that row's
+                            // amount key is excluded and never reaches the model.
                             TextInput::make('amount')
                                 ->label('Amount')
                                 ->placeholder('1200')
+                                ->rules(['numeric'])
                                 ->visible(fn (Get $get): bool => $get('kind') !== 'note'),
                         ])
                         // verticalAlignment() (ADR-0064 amendment 2026-08-17) is
@@ -652,16 +674,17 @@ class ProjectResource extends Resource
                                 ->icon('heading')
                                 ->columns(2)
                                 ->schema([
-                                    TextInput::make('text')->label('Text'),
+                                    TextInput::make('text')->label('Text')->required()->rules(['string', 'max:120']),
                                     Select::make('level')
                                         ->label('Level')
                                         ->placeholder('Pick a level')
+                                        ->required()
                                         ->options(['2' => 'H2', '3' => 'H3', '4' => 'H4']),
                                 ]),
                             Block::make('paragraph')
                                 ->label('Paragraph')
                                 ->icon('text')
-                                ->schema([Textarea::make('body')->label('Body')]),
+                                ->schema([Textarea::make('body')->label('Body')->required()->rules(['string', 'max:2000'])]),
                             Block::make('quote')
                                 ->label('Pull quote')
                                 ->icon('quote')
@@ -670,8 +693,8 @@ class ProjectResource extends Resource
                                 // used rather than refusing on submit.
                                 ->maxItems(1)
                                 ->schema([
-                                    Textarea::make('quote')->label('Quote'),
-                                    TagsInput::make('sources')->label('Sources'),
+                                    Textarea::make('quote')->label('Quote')->required()->rules(['string', 'max:500']),
+                                    TagsInput::make('sources')->label('Sources')->rules(['array']),
                                 ]),
                         ])
                         ->reorderable()
