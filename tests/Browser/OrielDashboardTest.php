@@ -19,7 +19,11 @@ function seedDashboard(): Project
         'status' => 'active',
         'budget' => 120000,
         'is_featured' => true,
-        'created_at' => now()->subDays(3),
+        // TODAY, not a few days ago: on the first days of a month `subDays(3)`
+        // lands in LAST month, and the chart assertion below counts one project
+        // per month. Found red on 2026-09-03 with an unrelated change staged, and
+        // attributed to the session-start commit before anything was touched.
+        'created_at' => now(),
     ]);
 
     Project::factory()->create([
@@ -27,7 +31,7 @@ function seedDashboard(): Project
         'status' => 'planned',
         'budget' => 64500,
         'is_featured' => false,
-        'created_at' => now()->subMonth(),
+        'created_at' => now()->subMonthNoOverflow(),
     ]);
 
     Task::factory()->count(3)->create(['project_id' => $project->id, 'done' => true]);
