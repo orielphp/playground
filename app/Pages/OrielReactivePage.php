@@ -31,6 +31,11 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
  * AN afterStateUpdated WITH $set, which is the half no client-evaluable condition
  * object could express: choosing a country writes the currency, server side, from
  * a map the client never sees.
+ *
+ * ADR-0073 added a fourth thing this page proves, and it needs no new widget: the
+ * fields' own `required()`, `maxLength()`, `maxItems()` and `rules()` declarations
+ * ARE the rules `ReactiveAccountRequest` validates against, with the hidden ones
+ * scoped out per row from the posted state.
  */
 class OrielReactivePage extends Page
 {
@@ -49,6 +54,155 @@ class OrielReactivePage extends Page
     ];
 
     /**
+     * ADR-0073: the billing account form, extracted so ONE definition is both the
+     * thing the reader sees and the thing that decides what the server accepts.
+     *
+     * `ReactiveAccountRequest` composes the rules the fields below declare, which
+     * is why `required()`, `maxLength()`, `maxItems()` and `rules()` sit on the
+     * fields rather than being written a second time in the request. The case
+     * ADR-0073 exists for is `lines.*.hours`: it is REQUIRED and it is hidden on
+     * any line that is not charged by the hour, so its rule has to be scoped to
+     * the rows that actually show it. The form derives that scoping from the same
+     * condition the field is drawn by, evaluated per row against the posted
+     * values, and the request stays the authority (ADR-0005) over every key it
+     * names itself.
+     */
+    public static function accountForm(): Form
+    {
+        return Form::make(route('oriel-reactive.store', absolute: false))
+            ->submitLabel('Save account')
+            ->schema([
+                Select::make('type')
+                    ->label('Account type')
+                    ->placeholder('Choose a type')
+                    ->options([
+                        'individual' => 'Individual',
+                        'company' => 'Company',
+                    ])
+                    // ADR-0073: this required() is the rule, and the option list
+                    // below it is where the composed `in` rule comes from, so the
+                    // request writes neither.
+                    ->required()
+                    ->live(),
+
+                // The company branch.
+                TextInput::make('company_name')
+                    ->label('Company name')
+                    ->placeholder('Ada Computing Ltd')
+                    ->required()
+                    // The ceiling and the type rule the request used to carry: a
+                    // declaration moved rather than dropped, so nothing the server
+                    // used to refuse became acceptable.
+                    ->maxLength(255)
+                    ->rules(['string'])
+                    ->visible(fn (Get $get): bool => $get('type') === 'company'),
+                TextInput::make('vat_number')
+                    ->label('VAT number')
+                    ->placeholder('GB123456789')
+                    ->maxLength(32)
+                    ->visible(fn (Get $get): bool => $get('type') === 'company'),
+
+                // The individual branch. Present in the schema at all
+                // times and on the wire only for its own answer, which
+                // is what makes each side the other's positive control.
+                TextInput::make('full_name')
+                    ->label('Full name')
+                    ->placeholder('Ada Lovelace')
+                    ->required()
+                    ->maxLength(255)
+                    ->rules(['string'])
+                    ->visible(fn (Get $get): bool => $get('type') === 'individual'),
+
+                // disabled() re-evaluation, the row the roadmap called
+                // a silent duplicate of the reactive gap. A company
+                // account may not be billed monthly.
+                Select::make('billing_period')
+                    ->label('Billing period')
+                    ->placeholder('Choose a period')
+                    ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
+                    // The helper is reactive too, because a fixed one
+                    // read "A company account is billed annually" on the
+                    // individual branch, where it explains a restriction
+                    // that is not in force. Found in the visual pass.
+                    ->helperText(fn (Get $get): string => $get('type') === 'company'
+                        ? 'A company account is billed annually.'
+                        : 'Individual accounts may be billed either way.')
+                    // A DISABLED field is still validated (v5 does the same): only
+                    // a hidden one is excluded, so this option list still decides
+                    // what the server accepts here.
+                    ->disabled(fn (Get $get): bool => $get('type') === 'company'),
+
+                // afterStateUpdated with $set: the currency is decided
+                // server side and arrives as a value, not a rule.
+                Select::make('country')
+                    ->label('Country')
+                    ->placeholder('Choose a country')
+                    ->options(['gb' => 'United Kingdom', 'fr' => 'France', 'us' => 'United States'])
+                    ->live()
+                    ->afterStateUpdated(function (Set $set, mixed $state): void {
+                        $set('currency', self::CURRENCIES[is_string($state) ? $state : ''] ?? '');
+                    }),
+                TextInput::make('currency')
+                    ->label('Currency')
+                    ->helperText('Filled in for you when you choose a country.')
+                    ->disabled(),
+
+                // The per-row conditional (ADR-0053 D4). `$get('kind')`
+                // resolves RELATIVE to the row the closure is evaluated
+                // in (ADR-0048 D4), which is the only spelling an author
+                // can write inside an item: the row index is not knowable
+                // when the schema is authored.
+                Repeater::make('lines')
+                    ->label('Order lines')
+                    ->addActionLabel('Add a line')
+                    // ADR-0073: maxItems() is where `array|max:6` comes from.
+                    ->maxItems(6)
+                    ->schema([
+                        TextInput::make('description')
+                            ->label('Description')
+                            ->placeholder('Consulting')
+                            ->maxLength(120)
+                            ->rules(['string']),
+                        Select::make('kind')
+                            ->label('Charged by')
+                            ->placeholder('Choose')
+                            ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
+                            ->live(),
+                        // THE CASE ADR-0073 EXISTS FOR. Required, and absent from
+                        // any row that is not charged by the hour, so the rule is
+                        // compiled per row against that row's own `kind`: row 0
+                        // can fail `required` while row 1 has no such rule at all.
+                        TextInput::make('hours')
+                            ->label('Hours')
+                            ->placeholder('8')
+                            ->required()
+                            // A quantity, so a value rule as well as required(),
+                            // which is what makes the two failures a row apart
+                            // legible: row 0 can fail `required` while row 2 fails
+                            // `numeric` and row 1 carries neither rule at all.
+                            ->rules(['numeric', 'min:0'])
+                            ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+                        TextInput::make('rate')
+                            ->label('Rate')
+                            ->placeholder('150')
+                            ->rules(['numeric', 'min:0']),
+                    ]),
+            ]);
+    }
+
+    /**
+     * The body a failed submit was refused with, as Laravel flashed it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function refusedInput(): array
+    {
+        $old = session()->getOldInput();
+
+        return is_array($old) ? $old : [];
+    }
+
+    /**
      * @return array<Component>
      */
     protected function content(): array
@@ -57,96 +211,16 @@ class OrielReactivePage extends Page
             Section::make('Billing account')
                 ->description('The fields below appear and disappear as you choose. Each answer is computed on the server, so the rule that decides it never travels to the browser.')
                 ->schema([
-                    Form::make(route('oriel-reactive.store', absolute: false))
-                        ->submitLabel('Save account')
-                        ->schema([
-                            Select::make('type')
-                                ->label('Account type')
-                                ->placeholder('Choose a type')
-                                ->options([
-                                    'individual' => 'Individual',
-                                    'company' => 'Company',
-                                ])
-                                ->required()
-                                ->live(),
-
-                            // The company branch.
-                            TextInput::make('company_name')
-                                ->label('Company name')
-                                ->placeholder('Ada Computing Ltd')
-                                ->required()
-                                ->visible(fn (Get $get): bool => $get('type') === 'company'),
-                            TextInput::make('vat_number')
-                                ->label('VAT number')
-                                ->placeholder('GB123456789')
-                                ->visible(fn (Get $get): bool => $get('type') === 'company'),
-
-                            // The individual branch. Present in the schema at all
-                            // times and on the wire only for its own answer, which
-                            // is what makes each side the other's positive control.
-                            TextInput::make('full_name')
-                                ->label('Full name')
-                                ->placeholder('Ada Lovelace')
-                                ->required()
-                                ->visible(fn (Get $get): bool => $get('type') === 'individual'),
-
-                            // disabled() re-evaluation, the row the roadmap called
-                            // a silent duplicate of the reactive gap. A company
-                            // account may not be billed monthly.
-                            Select::make('billing_period')
-                                ->label('Billing period')
-                                ->placeholder('Choose a period')
-                                ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
-                                // The helper is reactive too, because a fixed one
-                                // read "A company account is billed annually" on the
-                                // individual branch, where it explains a restriction
-                                // that is not in force. Found in the visual pass.
-                                ->helperText(fn (Get $get): string => $get('type') === 'company'
-                                    ? 'A company account is billed annually.'
-                                    : 'Individual accounts may be billed either way.')
-                                ->disabled(fn (Get $get): bool => $get('type') === 'company'),
-
-                            // afterStateUpdated with $set: the currency is decided
-                            // server side and arrives as a value, not a rule.
-                            Select::make('country')
-                                ->label('Country')
-                                ->placeholder('Choose a country')
-                                ->options(['gb' => 'United Kingdom', 'fr' => 'France', 'us' => 'United States'])
-                                ->live()
-                                ->afterStateUpdated(function (Set $set, mixed $state): void {
-                                    $set('currency', self::CURRENCIES[is_string($state) ? $state : ''] ?? '');
-                                }),
-                            TextInput::make('currency')
-                                ->label('Currency')
-                                ->helperText('Filled in for you when you choose a country.')
-                                ->disabled(),
-
-                            // The per-row conditional (ADR-0053 D4). `$get('kind')`
-                            // resolves RELATIVE to the row the closure is evaluated
-                            // in (ADR-0048 D4), which is the only spelling an author
-                            // can write inside an item: the row index is not knowable
-                            // when the schema is authored.
-                            Repeater::make('lines')
-                                ->label('Order lines')
-                                ->addActionLabel('Add a line')
-                                ->schema([
-                                    TextInput::make('description')
-                                        ->label('Description')
-                                        ->placeholder('Consulting'),
-                                    Select::make('kind')
-                                        ->label('Charged by')
-                                        ->placeholder('Choose')
-                                        ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
-                                        ->live(),
-                                    TextInput::make('hours')
-                                        ->label('Hours')
-                                        ->placeholder('8')
-                                        ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
-                                    TextInput::make('rate')
-                                        ->label('Rate')
-                                        ->placeholder('150'),
-                                ]),
-                        ]),
+                    // A FAILED submit redirects here, and a conditional form has to
+                    // come back in the SHAPE the reader submitted or the messages
+                    // have no fields to land on: the branch would collapse and an
+                    // hours row would lose the very box the 422 is about, which is
+                    // exactly the "a form may never hide a validation failure"
+                    // contract that ADR-0073 makes the server keep. Laravel already
+                    // flashes the body it refused, so seeding from it re-resolves
+                    // every condition against the same values the rules were scoped
+                    // by. Empty on any ordinary visit, where fill() is a no-op.
+                    self::accountForm()->fill(self::refusedInput()),
                 ]),
 
             // ADR-0065 D4: the SAVED order, which is the shape that found the

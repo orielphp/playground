@@ -231,7 +231,7 @@ it('keeps a returned error on its own block, of its own type, after a reorder', 
         ->assertScript('document.querySelectorAll(\''.BLOCK.' [data-slot="field-error"]\').length', 1);
 
     expect(array_column($page->script(BLOCKS_JS), 'errors'))
-        ->toBe([[], ['The content.1.data.body field is required.']]);
+        ->toBe([[], ['The body field is required.']]);
 
     // Now move the failed block to the top. Its message has to travel with it,
     // which is the one behaviour the submit-time snapshot exists for, and here it
@@ -242,7 +242,7 @@ it('keeps a returned error on its own block, of its own type, after a reorder', 
     $blocks = $page->script(BLOCKS_JS);
 
     expect(array_column($blocks, 'type'))->toBe(['paragraph', 'heading'])
-        ->and($blocks[0]['errors'])->toBe(['The content.1.data.body field is required.'])
+        ->and($blocks[0]['errors'])->toBe(['The body field is required.'])
         ->and($blocks[1]['errors'])->toBe([]);
 
     $page->assertNoJavaScriptErrors();
@@ -341,7 +341,7 @@ it('keeps a genuine failure marked when the reader removes a CLEAN block', funct
     $blocks = $page->script(BLOCKS_JS);
 
     expect($blocks)->toHaveCount(2)
-        ->and($blocks[1]['errors'])->toBe(['The content.1.data.body field is required.']);
+        ->and($blocks[1]['errors'])->toBe(['The body field is required.']);
 
     // Removing a block that never failed orphans nothing, so the field says
     // nothing: the suppression control for the notice above.

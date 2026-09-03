@@ -168,7 +168,17 @@ it('persists table-mode rows exactly as an ordinary repeater would', function ()
         'budget_lines' => $rows,
     ])->assertSessionHasNoErrors()->assertRedirect();
 
-    expect($project->refresh()->checklist['budget'])->toBe($rows);
+    // ADR-0073 changed what "exactly" means for the SECOND row, and the change is
+    // the feature rather than a regression: a note row hides its amount, so the
+    // composed rules exclude `budget_lines.1.amount` and it never reaches
+    // validated(). Row 0 keeps its amount, which is the positive control that the
+    // exclusion was resolved per row from the posted `kind` and not applied to the
+    // field. Table mode is still presentation only: an ordinary repeater carrying
+    // the same condition drops the same key.
+    expect($project->refresh()->checklist['budget'])->toBe([
+        ['item' => 'Venue', 'kind' => 'material', 'amount' => '1200'],
+        ['item' => 'Retro notes', 'kind' => 'note'],
+    ]);
 });
 
 it('answers an invalid table row with an ordinary suffixed key', function (): void {

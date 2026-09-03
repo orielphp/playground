@@ -298,11 +298,20 @@ it('fills a field from a server side afterStateUpdated hook', function () {
  * `[data-slot="oriel-repeater-item"]` then counted both, which is the same
  * anchoring lesson the repeater-modes suite recorded.
  */
+/*
+ * The required marker is STRIPPED, and that is not cosmetic. ADR-0073 made the
+ * `hours` field's required() the source of its rule as well as its asterisk, so
+ * the label's own text is now "Hours *". Left in, the negative control below
+ * ("row one did not gain the field") would pass on a row that HAD gained it,
+ * because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
+ * tests/Browser/OrielValidationCompositionTest.php, where it is the property
+ * under test rather than noise in this one.
+ */
 const ROW_LABELS_JS = <<<'JS'
     JSON.stringify(
         Array.from(document.querySelectorAll('[data-oriel-repeater="lines"] [data-slot="oriel-repeater-item"]')).map(function (row) {
             return Array.from(row.querySelectorAll('label')).map(function (label) {
-                return label.textContent.trim();
+                return label.textContent.trim().replace(/\s*\*$/, '');
             });
         })
     )

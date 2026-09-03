@@ -217,10 +217,10 @@ it('keeps a returned error on its own row after the reader reorders', function (
     // Break the SECOND row only, then submit.
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.1.label field is required.');
+        ->assertSee('The step field is required.');
 
     expect(array_column($page->script(ITEMS_JS), 'errors'))
-        ->toBe([[], ['The checklist_items.1.label field is required.'], []]);
+        ->toBe([[], ['The step field is required.'], []]);
 
     // Move the erroring row to the top. The message has to travel with it,
     // which is the one behaviour the submit-time snapshot exists for.
@@ -228,7 +228,7 @@ it('keeps a returned error on its own row after the reader reorders', function (
         ->keys(ITEM.' >> nth=1 >> '.GRIP, ['ArrowUp']);
 
     expect(array_column($page->script(ITEMS_JS), 'errors'))
-        ->toBe([['The checklist_items.1.label field is required.'], [], []]);
+        ->toBe([['The step field is required.'], [], []]);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -240,14 +240,14 @@ it('names the removed row at field level when its error can no longer be placed'
 
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.1.label field is required.');
+        ->assertSee('The step field is required.');
 
     // Remove the row the message belongs to. It cannot be drawn on any row now,
     // so it surfaces at field level naming the position it came from.
     $page->click(ITEM.' >> nth=1 >> [aria-label="Remove item 2"]');
 
     expect($page->script(FIELD_ERROR_JS))->toBe([
-        'Row 2 was removed after it failed validation. The checklist_items.1.label field is required.',
+        'Row 2 was removed after it failed validation. The step field is required.',
     ]);
 
     $page->assertNoJavaScriptErrors();
@@ -260,7 +260,7 @@ it('stays silent at field level when the row removed had no error of its own', f
 
     $page->fill(ITEM.' >> nth=2 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.2.label field is required.');
+        ->assertSee('The step field is required.');
 
     // Remove a CLEAN row. Nothing was orphaned, so the field must say nothing:
     // this is the case the shipped fallback got wrong, announcing a failure
@@ -271,7 +271,7 @@ it('stays silent at field level when the row removed had no error of its own', f
 
     // Positive control: the message did not merely vanish, it followed its row.
     expect(array_column($page->script(ITEMS_JS), 'errors'))
-        ->toBe([[], ['The checklist_items.2.label field is required.']]);
+        ->toBe([[], ['The step field is required.']]);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -283,7 +283,7 @@ it('clears a row error once the reader edits that row', function () {
 
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.1.label field is required.');
+        ->assertSee('The step field is required.');
 
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', 'Bravo again');
 
@@ -486,7 +486,7 @@ it('scans an empty, a populated, and an erroring repeater in both modes', functi
         // Erroring, settled after the response has landed.
         $populated->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
             ->click('form >> text="Save changes"')
-            ->assertSee('The checklist_items.1.label field is required.')
+            ->assertSee('The step field is required.')
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
 
@@ -723,7 +723,7 @@ function assertSurvivingRowsPaintClean(string $mode): void
     // Break the SECOND row only, then submit.
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.1.label field is required.');
+        ->assertSee('The step field is required.');
 
     $before = $page->script(ROW_PAINT_JS);
 
@@ -742,7 +742,7 @@ function assertSurvivingRowsPaintClean(string $mode): void
     $after = $page->script(ROW_PAINT_JS);
 
     expect($page->script(FIELD_ERROR_JS))->toBe([
-        'Row 2 was removed after it failed validation. The checklist_items.1.label field is required.',
+        'Row 2 was removed after it failed validation. The step field is required.',
     ]);
 
     // ...and the field's own label reddens, which is the positive control for
@@ -782,7 +782,7 @@ it('keeps a genuine failure marked when the reader removes a CLEAN row', functio
     // The THIRD row fails; the first is clean.
     $page->fill(ITEM.' >> nth=2 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
-        ->assertSee('The checklist_items.2.label field is required.');
+        ->assertSee('The step field is required.');
 
     $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]');
 
@@ -795,7 +795,7 @@ it('keeps a genuine failure marked when the reader removes a CLEAN row', functio
     // ...and the failure did not merely vanish: it followed its row, and that row
     // is still marked and still painted as the invalid one.
     expect(array_column($page->script(ITEMS_JS), 'errors'))
-        ->toBe([[], ['The checklist_items.2.label field is required.']]);
+        ->toBe([[], ['The step field is required.']]);
     expect($paint['rows'][1]['aria'])->toContain('true');
     expect($paint['rows'][1]['labels'][0])->not->toBe($paint['neutral']);
 
