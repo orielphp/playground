@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\OrphanNoticeRequest;
 use App\Http\Requests\ReactiveAccountRequest;
+use App\Http\Requests\SavedOrderRequest;
 use Illuminate\Http\RedirectResponse;
 use Oriel\Oriel\Notifications\Notification;
 
@@ -43,6 +45,42 @@ class OrielReactiveController extends Controller
         // submit. back() then redirects there, and following a POST-only route
         // with a GET is exactly the reported MethodNotAllowedHttpException.
         // Naming the page's own route sidesteps Referer trust entirely.
+        return redirect()->route('oriel-reactive');
+    }
+
+    /**
+     * ADR-0074 Part 0c. Its own request, so its own schema's rules.
+     */
+    public function storeOrder(SavedOrderRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        Notification::make()
+            ->title('Order saved')
+            ->body(sprintf('Stored %d line%s.',
+                count($validated['saved_lines'] ?? []),
+                count($validated['saved_lines'] ?? []) === 1 ? '' : 's',
+            ))
+            ->success()
+            ->send();
+
+        return redirect()->route('oriel-reactive');
+    }
+
+    /**
+     * ADR-0074. Reachable only on the branch where the request and the schema
+     * agree, which is the point: on the other branch this method is never
+     * entered, because the 422 the notice draws is raised before it.
+     */
+    public function storeOrphan(OrphanNoticeRequest $request): RedirectResponse
+    {
+        $request->validated();
+
+        Notification::make()
+            ->title('Filing saved')
+            ->success()
+            ->send();
+
         return redirect()->route('oriel-reactive');
     }
 }

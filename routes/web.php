@@ -240,6 +240,20 @@ Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-reactive.store');
 
+// ADR-0074 Part 0c: the saved order form's own route. It used to post to
+// `oriel-reactive.store` above, which binds a request composed from a DIFFERENT
+// form, so it was refused with a 422 keyed to a field it does not have and the
+// reader saw nothing. Its rules now come from its own schema.
+Route::post('oriel-reactive/order', [OrielReactiveController::class, 'storeOrder'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-reactive.order');
+
+// ADR-0074: the notice's own demo, whose request deliberately requires a field
+// its schema hides, so the 422 has nothing on the page to land on.
+Route::post('oriel-reactive/orphan', [OrielReactiveController::class, 'storeOrphan'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-reactive.orphan');
+
 Route::get('oriel-form', OrielFormPage::class)->name('oriel-form');
 Route::post('oriel-form', [OrielFormController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
