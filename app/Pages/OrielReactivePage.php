@@ -203,6 +203,97 @@ class OrielReactivePage extends Page
     }
 
     /**
+     * ADR-0074 Part 0c: the saved order form, extracted for the reason the
+     * account form was, and with a defect fixed in the extraction.
+     *
+     * It used to POST to `oriel-reactive.store`, which binds
+     * `ReactiveAccountRequest`, whose composed rules come from the ACCOUNT form.
+     * Nothing on this form answers for `type`, and `type` is required there, so
+     * pressing "Save order" was refused with a 422 keyed to a field this form
+     * does not have. The reader saw nothing at all: no message, no alert, no
+     * change. That is the forms contract broken on a shipped page
+     * (`docs/05-forms/07-validation.md`, "a form may never hide a validation
+     * failure"), and it is what the ADR-0074 notice draws when it happens.
+     *
+     * The notice is the safety net, not the fix. The fix is here: its own route
+     * and its own request, so its rules come from its own schema.
+     */
+    public static function savedOrderForm(): Form
+    {
+        return Form::make(route('oriel-reactive.order', absolute: false))
+            ->submitLabel('Save order')
+            ->schema([
+                TextInput::make('reference')
+                    ->label('Reference')
+                    ->placeholder('ORD-1024'),
+
+                Repeater::make('saved_lines')
+                    ->label('Saved lines')
+                    ->addActionLabel('Add a saved line')
+                    ->schema([
+                        TextInput::make('description')
+                            ->label('Description')
+                            ->placeholder('Consulting'),
+                        Select::make('kind')
+                            ->label('Charged by')
+                            ->placeholder('Choose')
+                            ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
+                            ->live(),
+                        TextInput::make('worked_hours')
+                            ->label('Worked hours')
+                            ->placeholder('8')
+                            ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+                    ]),
+            ])
+            ->fill([
+                'reference' => 'ORD-1024',
+                'saved_lines' => [
+                    ['description' => 'Advisory retainer', 'kind' => 'hours'],
+                    ['description' => 'Fixed audit', 'kind' => 'fixed'],
+                ],
+            ]);
+    }
+
+    /**
+     * ADR-0074: the form whose FormRequest and schema DISAGREE, which is the
+     * state the orphan notice exists for.
+     *
+     * `OrphanNoticeRequest` composes these fields' rules, so the hidden branch
+     * derives `exclude` exactly as ADR-0073 designed. Then the request OVERRIDES
+     * that derived key with a bare `required`, which is the authority ADR-0005
+     * gives it and the one case ADR-0073 D8 named as unrecoverable: the 422 comes
+     * back keyed to `tax_reference`, and on the "Individual" branch there is no
+     * `tax_reference` field on the page for the message to land on.
+     *
+     * Both branches ship, and each is the other's positive control. On "Company"
+     * the field is on screen and the message is drawn beside it, the ordinary
+     * path. On "Individual" nothing on the page answers for the key and the
+     * form-level notice is the only thing between the reader and a save button
+     * that silently does nothing.
+     */
+    public static function orphanNoticeForm(): Form
+    {
+        return Form::make(route('oriel-reactive.orphan', absolute: false))
+            ->submitLabel('Save filing')
+            ->schema([
+                Select::make('filer')
+                    ->label('Filing as')
+                    ->placeholder('Choose')
+                    ->options([
+                        'company' => 'Company',
+                        'individual' => 'Individual',
+                    ])
+                    ->required()
+                    ->live(),
+
+                TextInput::make('tax_reference')
+                    ->label('Tax reference')
+                    ->placeholder('1234567890')
+                    ->visible(fn (Get $get): bool => $get('filer') === 'company'),
+            ]);
+    }
+
+    /**
      * @return array<Component>
      */
     protected function content(): array
@@ -237,38 +328,19 @@ class OrielReactivePage extends Page
             Section::make('A saved order')
                 ->description('This form opens on values it was filled with, the way an edit screen does. Each line already shows the right shape on the first paint, before anything has been sent to the server.')
                 ->schema([
-                    Form::make(route('oriel-reactive.store', absolute: false))
-                        ->submitLabel('Save order')
-                        ->schema([
-                            TextInput::make('reference')
-                                ->label('Reference')
-                                ->placeholder('ORD-1024'),
+                    self::savedOrderForm(),
+                ]),
 
-                            Repeater::make('saved_lines')
-                                ->label('Saved lines')
-                                ->addActionLabel('Add a saved line')
-                                ->schema([
-                                    TextInput::make('description')
-                                        ->label('Description')
-                                        ->placeholder('Consulting'),
-                                    Select::make('kind')
-                                        ->label('Charged by')
-                                        ->placeholder('Choose')
-                                        ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
-                                        ->live(),
-                                    TextInput::make('worked_hours')
-                                        ->label('Worked hours')
-                                        ->placeholder('8')
-                                        ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
-                                ]),
-                        ])
-                        ->fill([
-                            'reference' => 'ORD-1024',
-                            'saved_lines' => [
-                                ['description' => 'Advisory retainer', 'kind' => 'hours'],
-                                ['description' => 'Fixed audit', 'kind' => 'fixed'],
-                            ],
-                        ]),
+            // ADR-0074: the safety net, dogfooded. Choose "Individual" and save:
+            // the request requires a field the schema has hidden, so the 422 has
+            // nothing on the page to land on, and the notice is what a reader
+            // gets instead of a button that does nothing. Choose "Company" and
+            // the same rule draws its message beside the field, which is the
+            // positive control that the notice is not simply always on.
+            Section::make('When a rule outlives its field')
+                ->description('This form\'s request deliberately disagrees with its schema. Saving as an individual is refused for a field that is not on screen, which is the one case a message cannot be drawn beside its own field.')
+                ->schema([
+                    self::orphanNoticeForm()->fill(self::refusedInput()),
                 ]),
         ];
     }
