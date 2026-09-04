@@ -1076,6 +1076,12 @@ class ProjectResource extends Resource
                     ->modalDescription('This will archive the :count selected projects. This is a demo, so no change is saved.')
                     ->modalSubmitActionLabel('Archive')
                     ->modalCancelActionLabel('Keep them'),
-            ]);
+            ])
+            // ADR-0075 D2: each row's link carries this table's own logical
+            // query string, so the edit page it opens can resolve the set the
+            // reader was looking at and offer its neighbours. Nothing is stored
+            // anywhere; the URL is the state, exactly as it already is for the
+            // list itself.
+            ->recordUrlCarriesState();
     }
 }
