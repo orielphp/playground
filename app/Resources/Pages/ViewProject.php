@@ -9,6 +9,7 @@ use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
@@ -27,8 +28,29 @@ class ViewProject extends ViewRecord
      */
     protected function content(): array
     {
+        // The heading comes off parent::content() so the navigation can sit
+        // UNDER the page title rather than above it. Found in the rule 3(b)
+        // visual pass: floating above the heading, the pair read as unanchored
+        // breadcrumb chrome; under it, the title anchors them and they sit
+        // directly above the form they move between. Placement is the author's
+        // (ADR-0037 R3), so this is a demo composition choice and not a
+        // renderer rule.
+        $base = parent::content();
+        $heading = array_shift($base);
+
         return [
-            ...parent::content(),
+            $heading,
+            // ADR-0075: previous and next record, inside the SET the reader
+            // came from. The table is the same one the list page renders, so the
+            // filter, search and sort the row's link carried resolve to the same
+            // ordered set here; the neighbours are re-derived from where this
+            // record NOW sits rather than from a stored position, so an insert
+            // or a delete elsewhere shifts the count and never skips a record.
+            RecordNavigation::make()
+                ->table(ProjectResource::getTable())
+                ->record((string) $this->project()->getKey())
+                ->url(fn (string $key): string => ProjectResource::getUrl('view', ['record' => $key])),
+            ...$base,
             Section::make('Tasks')
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([
