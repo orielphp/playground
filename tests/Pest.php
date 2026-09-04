@@ -162,6 +162,40 @@ function envelopeTreeHasType(array $node, string $type): bool
 }
 
 /**
+ * The first node of `$type` whose `name` prop is `$name`.
+ *
+ * ADR-0076 is why this exists beside `findFirstNodeOfType()`. `Country::make()`
+ * emits `type: "select"` rather than a node of its own, so "the first select on
+ * the page" stopped being a unique description the moment a country field
+ * appeared above another select — which is exactly how the contact form's topic
+ * assertion started reading a list of 249 countries. A test that means one
+ * field names it.
+ *
+ * @param  array<string, mixed>  $node
+ * @return array<string, mixed>|null
+ */
+function findFirstNodeNamed(array $node, string $type, string $name): ?array
+{
+    if (($node['type'] ?? null) === $type && (($node['props']['name'] ?? null) === $name)) {
+        return $node;
+    }
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            $found = findFirstNodeNamed($child, $type, $name);
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
  * The first node of the given type in an envelope tree, or null.
  *
  * @param  array<string, mixed>  $node
