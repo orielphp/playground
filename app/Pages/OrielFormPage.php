@@ -6,8 +6,11 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+use Oriel\Oriel\Schema\Components\Fields\Country;
+use Oriel\Oriel\Schema\Components\Fields\Currency;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
+use Oriel\Oriel\Schema\Components\Fields\Phone;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -65,7 +68,11 @@ class OrielFormPage extends Page
                     ->live(onBlur: true),
                 // The affix pair a currency field is the archetype
                 // for, and the one place a suffix carries meaning
-                // rather than decoration.
+                // rather than decoration. It is LEFT HERE beside the
+                // real Currency field below rather than replaced by
+                // it, because the contrast is the demo: this one is a
+                // number input wearing a currency costume, and the
+                // one under it knows what a currency is.
                 TextInput::make('budget')
                     ->label('Budget')
                     ->prefix('$')
@@ -73,6 +80,35 @@ class OrielFormPage extends Page
                     ->inputType('number')
                     ->inputMode('decimal')
                     ->step('0.01'),
+                // ADR-0076. The amount is a DECIMAL STRING in major
+                // units on the wire; the symbol, the grouping and the
+                // two decimals NZD implies are all derived from the
+                // code by the client, so none of them is sent. What
+                // the reader sees is "$1,234.50" and what the body
+                // carries is "1234.50", which is the whole point.
+                Currency::make('retainer')
+                    ->label('Monthly retainer')
+                    ->currency('NZD')
+                    ->locale('en-NZ')
+                    ->helperText('Formatted as you type; submitted as a plain decimal.'),
+                // ADR-0076. No node of its own: this IS a Select with
+                // a curated option source, so the wire carries
+                // `type: "select"`. searchable() is the author's call
+                // rather than the factory's, and 249 options is
+                // exactly when to make it.
+                Country::make('country')
+                    ->label('Country')
+                    ->placeholder('Where are you based?')
+                    ->searchable(),
+                // ADR-0076. A native picker beside a number input,
+                // submitting one canonical E.164 string. No library:
+                // per-country validity is the FormRequest's job, and
+                // ownRules() below is where it lives.
+                Phone::make('phone')
+                    ->label('Phone')
+                    ->defaultCountry('NZ')
+                    ->countries(['NZ', 'AU', 'GB', 'US'])
+                    ->helperText('Digits only reach the server, dial code included.'),
                 Select::make('topic')
                     ->label('Topic')
                     ->placeholder('What is this about?')

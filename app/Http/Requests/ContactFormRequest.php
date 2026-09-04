@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Pages\OrielFormPage;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Support\Countries;
 
 /**
  * ADR-0073's SECOND authoring path: the trait on a request that keeps its own
@@ -86,6 +88,29 @@ class ContactFormRequest extends FormRequest
             // that the test's own payload included it. The `in` is the
             // application's: a Hidden has no option list to derive one from.
             'source' => ['nullable', 'string', 'in:playground-form'],
+            // ADR-0076, and the same shape ADR-0066 established for the pickers:
+            // each field's rule NAMES THE VALUE CONTRACT the field declares, and
+            // the FormRequest is where that naming is enforced.
+            //
+            // A currency amount is a decimal string in MAJOR units, so the rule
+            // is numeric with a bounded scale. `decimal:0,2` is what makes a
+            // formatted "1,234.50" a 422 rather than a silent 1: if the field
+            // ever submitted its DISPLAY string instead of its canonical one,
+            // this rule is the thing that would say so.
+            'retainer' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
+            // A country is an ISO 3166-1 alpha-2 code, and Oriel ships the list
+            // the picker was built from, so the whitelist is derived from the
+            // same source rather than restated. This is the `in` a Select with a
+            // static option list would derive on its own; it is written out here
+            // because the point of the row is that the CODE is the contract.
+            'country' => ['nullable', 'string', Rule::in(Countries::codes())],
+            // A phone number is canonical E.164: a plus, then digits, nothing
+            // else. Per-country VALIDITY is deliberately not asserted — that is
+            // what libphonenumber would buy and what ADR-0076 declined to add,
+            // on the grounds that an application wanting it reaches for
+            // propaganistas/laravel-phone here, in exactly this method, which is
+            // where the consumer that motivated the field puts it too.
+            'phone' => ['nullable', 'string', 'regex:/^\+[0-9]{6,15}$/'],
         ];
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Schema\Support\Countries;
 
 // envelopeTreeHasType() and findFirstNodeOfType() are shared helpers in Pest.php.
 
@@ -31,7 +32,9 @@ it('reads the topic select options from config through a closure, at serializati
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
-                $select = findFirstNodeOfType($tree, 'select');
+                // Named rather than positional: ADR-0076's country field also
+                // emits `type: "select"` and sits above this one.
+                $select = findFirstNodeNamed($tree, 'select', 'topic');
 
                 expect($select['props']['options'])->toBe([
                     ['value' => 'billing', 'label' => 'Billing'],
@@ -187,4 +190,100 @@ it('validates a single live field precognitively', function () {
     ])
         ->assertNoContent()
         ->assertHeader('Precognition-Success', 'true');
+});
+
+/*
+ * ADR-0076: the value contract each of the three new fields declares, enforced
+ * where ADR-0066 established that a value contract is enforced — in the
+ * application's FormRequest, composed through ADR-0073.
+ *
+ * Every pair below is an ACCEPT beside the near-miss it must reject, because a
+ * rule that accepts everything passes both halves and proves nothing. The
+ * near-misses are chosen to be the exact shapes a broken field would submit: the
+ * formatted display string for currency, a country NAME for country, and the
+ * reader's spaced number for phone.
+ */
+describe('the value contract each ADR-0076 field declares', function (): void {
+    it('accepts a decimal string in major units and rejects the FORMATTED display string', function (): void {
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['retainer' => '1234.50']))
+            ->assertSessionHasNoErrors();
+
+        // THE DEFECT THIS FIELD EXISTS TO REFUSE. Filament v5's documented way
+        // to capture money is a mask, and its own docs say Alpine "will send the
+        // entire masked value to the server". This is what that looks like
+        // arriving, and `decimal:0,2` is what turns it into a 422 rather than a
+        // silent 1.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['retainer' => '$1,234.50']))
+            ->assertSessionHasErrors('retainer');
+
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['retainer' => '1,234.50']))
+            ->assertSessionHasErrors('retainer');
+
+        // Major units, not minor: three decimals is not an NZD amount.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['retainer' => '1234.505']))
+            ->assertSessionHasErrors('retainer');
+    });
+
+    it('accepts an ISO 3166-1 alpha-2 code and rejects a country name', function (): void {
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['country' => 'NZ']))
+            ->assertSessionHasNoErrors();
+
+        // The value is the CODE. A field that submitted its label instead would
+        // look identical on screen and fail here.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['country' => 'New Zealand']))
+            ->assertSessionHasErrors('country');
+
+        // Lowercase is not the contract either; the picker emits uppercase.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['country' => 'nz']))
+            ->assertSessionHasErrors('country');
+
+        // A CLDR territory ICU carries and ISO does not.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['country' => 'EU']))
+            ->assertSessionHasErrors('country');
+    });
+
+    it('accepts canonical E.164 and rejects the reader-spaced form the consumer submits', function (): void {
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['phone' => '+6421234567']))
+            ->assertSessionHasNoErrors();
+
+        // Force emits '+<dial><national>' with the reader's spaces still in it on
+        // one of its two submission paths, so the same number reaches its server
+        // in two shapes. Oriel goes past the consumer here deliberately, and this
+        // is the assertion that says so.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['phone' => '+64 21 234 567']))
+            ->assertSessionHasErrors('phone');
+
+        // No plus is not E.164.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['phone' => '6421234567']))
+            ->assertSessionHasErrors('phone');
+
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['phone' => '+64-21-234-567']))
+            ->assertSessionHasErrors('phone');
+    });
+
+    it('derives the country whitelist from the same list the picker was built from', function (): void {
+        // Not a restatement of 249 codes: the rule and the options come from one
+        // source, so a code that can be PICKED can always be POSTED.
+        $picked = Countries::codes();
+
+        foreach (['AF', 'NZ', 'GB', 'ZW'] as $code) {
+            expect($picked)->toContain($code);
+
+            $this->from(route('oriel-form'))
+                ->post(route('oriel-form.store'), validContact(['country' => $code]))
+                ->assertSessionHasNoErrors();
+        }
+    });
 });
