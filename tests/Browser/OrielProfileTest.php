@@ -440,3 +440,72 @@ it('scopes color-scheme onto the native date input so its picker follows the the
         ->assertScript($inputScheme, 'light')
         ->assertNoJavaScriptErrors();
 });
+
+// ---- The key-value drag binding (the refactoring conditions, 2026-09-04) ----
+
+/**
+ * Named for this file rather than shared with OrielRepeaterTest's
+ * sortableBoundTo(): Pest loads every test file into one process, so a second
+ * top-level function of the same name is a fatal redeclare, not an override.
+ *
+ * Addresses a key-value field by its ACCESSIBLE LABEL rather than by a data
+ * attribute. `[data-oriel-field="..."]` does not exist in the renderer at all,
+ * so the selector reads as though it scopes and matches nothing; the sibling
+ * test in OrielFieldTunersTest survives it only through an `|| ...pop()`
+ * fallback, which is filed separately.
+ */
+function keyValueRowsSortableBoundTo(string $label, bool $rowsContainer = true): string
+{
+    $slot = $rowsContainer ? 'key-value-rows' : 'key-value';
+
+    return <<<JS
+        (function () {
+            var groups = Array.from(document.querySelectorAll('[data-slot="key-value"]'));
+
+            var group = groups.filter(function (candidate) {
+                var labelled = document.getElementById(candidate.getAttribute('aria-labelledby'));
+
+                return labelled !== null && labelled.textContent.trim() === '{$label}';
+            })[0];
+
+            if (group === undefined) {
+                return 'no-field-labelled-{$label}';
+            }
+
+            var element = group.matches('[data-slot={$slot}]')
+                ? group
+                : group.querySelector('[data-slot={$slot}]');
+
+            return element === null
+                ? 'no-{$slot}'
+                : Object.keys(element).some(function (key) { return key.indexOf('Sortable') === 0; });
+        })()
+    JS;
+}
+
+it('binds the key-value drag to the rows container, and to nothing else', function () {
+    // OrielKeyValue moved from a Sortable.create() in onMounted to useSortable,
+    // matching its three siblings. A real pointer drag cannot be driven from
+    // here (OrielRepeaterTest records why: SortableJS's non-fallback path rides
+    // native HTML5 drag-and-drop, which only real input generates), so the
+    // deterministic pin is that the binding exists on the right element. The
+    // keyboard reorder path is covered in the renderer's own unit suite.
+    $page = withoutMotion(visit('/oriel-profile?tab=expertise')->inLightMode());
+
+    // Metadata is the reorderable() one, and it needs a row to drag.
+    $page->assertVisible('[data-slot="key-value-add"]')
+        ->click('Add row')
+        ->assertScript(keyValueRowsSortableBoundTo('Metadata'), true);
+
+    // The positive control the doctrine requires, twice over. The same probe
+    // reads false on the group wrapper one level up, which never had a
+    // Sortable, so the assertion above is not passing on a probe that answers
+    // true to anything...
+    $page->assertScript(keyValueRowsSortableBoundTo('Metadata', rowsContainer: false), false)
+        // ...and false on Limits, the same component on the same tab rendered
+        // without reorderable(), which is the discriminating case for the
+        // conditional element getter the swap introduced.
+        ->assertScript(keyValueRowsSortableBoundTo('Limits'), false);
+
+    $page->assertNoJavaScriptErrors();
+});
