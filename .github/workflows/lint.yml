@@ -12,10 +12,46 @@ on:
 permissions:
   contents: read
 
+# UNTESTED PATH, NAMED RATHER THAN ASSUMED (added 2026-09-07 with the gate below).
+# The session that added this gate could not trigger a Dependabot-context run
+# (that needs an outbound `@dependabot rebase`, which a session does not post) and
+# `act` was not available, so GitHub never evaluated these `if:` expressions.
+# Verified instead: actionlint clean, with negative controls confirming the context
+# rules the gate is built on; and the composer path-repo failure that rules out a
+# reduced lane here, reproduced directly. Expected behaviour: job SKIPS whole on a
+# fork PR; runs the full lane on push and on a Dependabot PR (secret from the
+# Dependabot store); fails loudly at the guard if the PAT ever lapses. The
+# renderer's ci.yml carries the full truth table.
+# TRIGGER for closing this debt: the next Dependabot PR or scan on this repo.
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+
+    # Skipped whole on a fork pull request, and the loud-guard step below covers
+    # every other absence. See tests.yml in this directory for the full reasoning:
+    # this repo has no reduced lane, because both siblings are install-time
+    # requirements, so a gated-step version of this job would report green having
+    # run nothing. A Dependabot PR is deliberately NOT skipped here — its branch
+    # is in this repo, so `head.repo.fork` is false, and it takes the full lane
+    # from the Dependabot secrets store.
+    if: github.event.pull_request.head.repo.fork != true
+
+    env:
+      SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
+
     steps:
+      - name: Sibling token missing (this lane cannot degrade)
+        if: env.SIBLING_TOKEN == ''
+        run: |
+          echo "::error::ORIEL_CHECKOUT_TOKEN is absent, and this workflow has no reduced lane:"
+          echo "the composer path repo (../oriel) and the npm file: link (../oriel-vue3) are"
+          echo "install-time requirements, so nothing can run without both siblings."
+          echo "Fix: re-issue a fine-grained PAT (resource owner orielphp, Contents: Read on"
+          echo "orielphp/oriel and orielphp/vue3) and set it as ORIEL_CHECKOUT_TOKEN in BOTH"
+          echo "the Actions and the Dependabot secrets stores."
+          exit 1
+
       # Siblings recreated so the composer path repo and the npm file: link
       # resolve (see tests.yml for the cross-repo token note).
       - name: Checkout playground
