@@ -145,8 +145,26 @@ it('locks the key column without taking it out of the tab order', function () {
 
     $locked = $page->script(<<<'JS'
         (function () {
-            var field = document.querySelector('[data-oriel-field="limits"]')
-                || Array.from(document.querySelectorAll('[data-slot="key-value"]')).pop();
+            // Addressed by ACCESSIBLE LABEL, not by position. This used to read
+            // `[data-oriel-field="limits"]` with a `.pop()` fallback, and
+            // `data-oriel-field` exists nowhere in the renderer, so the selector
+            // never matched and the test was really asserting against "the last
+            // key-value on the page", which follows any re-order of the form.
+            // The Expertise tab carries TWO key-value fields (Metadata and
+            // Limits), so the fallback was one field away from silently passing
+            // on the wrong one. Pattern lifted from keyValueRowsSortableBoundTo()
+            // in OrielProfileTest.php. Filed by the eighth election's bundle 3,
+            // fixed by the ninth (2026-09-07).
+            var field = Array.from(document.querySelectorAll('[data-slot="key-value"]')).filter(function (candidate) {
+                var labelled = document.getElementById(candidate.getAttribute('aria-labelledby'));
+
+                return labelled !== null && labelled.textContent.trim() === 'Limits';
+            })[0];
+
+            if (field === undefined) {
+                return 'no-field-labelled-Limits';
+            }
+
             var key = field.querySelector('input');
 
             return {
