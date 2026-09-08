@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
  * The ADR-0047 BelongsToMany demo: a project's collaborators, attached and
@@ -94,6 +95,15 @@ class CollaboratorsRelationManager extends RelationManager
                     Select::make('role')->label('Role')->options(self::roleOptions()),
                 ]),
             ])
+            // ADR-0071 (amendment 2): v5 exposes the actions' ALIGNMENT
+            // separately from their position rather than deriving one from the
+            // other, and this is the case that setter exists for. A trailing
+            // actions cell declares no width, so it takes its share of the
+            // table's leftover track and the buttons end at the table's edge —
+            // which is invisible until you look for it, and is the geometry the
+            // paired trailing-cell shrink is about. Centring them is a
+            // deliberate choice this table can now state rather than inherit.
+            ->recordActionsAlignment(Alignment::Center)
             ->recordActions([
                 Action::make('Edit role')
                     ->action(static::getUrl($resource, 'update', $parent))
