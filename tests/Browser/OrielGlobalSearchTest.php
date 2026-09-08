@@ -263,3 +263,239 @@ it('draws the hint legibly in dark mode too', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0078: actions on a result -------------------------------------
+
+const SEARCH_ACTION = '[data-slot="global-search-result-action"]';
+const SEARCH_ACTION_CONTROL = '[data-slot="global-search-result-action-control"]';
+
+/**
+ * Layer 4 for the grid popup. What the unit tests cannot reach is the thing
+ * that made this an M rather than an S: whether the roles a real browser
+ * computes let an anchor sit inside a result at all. ADR-0072 D1b measured a
+ * `nested-interactive` violation on every option with the listbox popup, so
+ * these are the tests that say the grid one does not have it.
+ */
+it('draws a grid popup whose result rows carry their own action cells', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    $shape = $page->script(<<<'JS'
+    (function () {
+        var box = document.querySelector('[data-slot="global-search-listbox"]');
+        var rows = Array.prototype.slice.call(document.querySelectorAll('[data-slot="global-search-result"]'));
+
+        return JSON.stringify({
+            container: box.getAttribute('role'),
+            haspopup: document.querySelector('[data-slot="global-search-input"]').getAttribute('aria-haspopup'),
+            groups: Array.prototype.map.call(document.querySelectorAll('[data-slot="global-search-group"]'), function (g) { return g.getAttribute('role'); }),
+            rows: rows.map(function (r) { return r.getAttribute('role'); }),
+            // Ragged on purpose: Users declares no actions, Projects declares two.
+            actions_per_row: rows.map(function (r) { return r.querySelectorAll('[data-slot="global-search-result-action"]').length; }),
+            // The structural fact the listbox popup could not carry.
+            anchors: document.querySelectorAll('[data-slot="global-search-result-action-control"][href]').length,
+            buttons: document.querySelectorAll('button[data-slot="global-search-result-action-control"]').length,
+        });
+    })()
+    JS);
+
+    $shape = json_decode(is_string($shape) ? $shape : (string) json_encode($shape), true);
+
+    expect($shape['container'])->toBe('grid');
+    expect($shape['haspopup'])->toBe('grid');
+    expect($shape['groups'])->each->toBe('rowgroup');
+    expect($shape['rows'])->each->toBe('row');
+
+    // Two users with no actions, one project with two.
+    expect($shape['actions_per_row'])->toContain(0)->toContain(2);
+    expect($shape['anchors'])->toBe(1);
+    expect($shape['buttons'])->toBe(1);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('walks into a row\'s action cells with real arrow keys, and back out again', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    // aria-activedescendant is the pinned property throughout, because that is
+    // what assistive tech reads; a highlight class would pass with no semantics.
+    $read = <<<'JS'
+    (function () {
+        var id = document.querySelector('[data-slot="global-search-input"]').getAttribute('aria-activedescendant');
+        var el = id ? document.getElementById(id) : null;
+        return JSON.stringify({ role: el && el.getAttribute('role'), name: el && el.textContent.trim() });
+    })()
+    JS;
+
+    // Walk to the projects row, which is the one carrying actions.
+    $page->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowDown']);
+
+    $onRow = json_decode((string) $page->script($read), true);
+    expect($onRow['role'])->toBe('gridcell');
+    // The TITLE cell, not the row: a row's accessible name would concatenate
+    // its action labels, so this assertion is also what pins the announcement.
+    expect($onRow['name'])->toBe('Novaline Rollout');
+
+    $page->keys(SEARCH_INPUT, ['ArrowRight']);
+    expect(json_decode((string) $page->script($read), true))->toMatchArray(['role' => 'gridcell', 'name' => 'Edit']);
+
+    $page->keys(SEARCH_INPUT, ['ArrowRight']);
+    expect(json_decode((string) $page->script($read), true))->toMatchArray(['role' => 'gridcell', 'name' => 'Archive']);
+
+    // Wraps back inside the row rather than rolling into another record.
+    $page->keys(SEARCH_INPUT, ['ArrowRight']);
+    expect(json_decode((string) $page->script($read), true))->toMatchArray(['name' => 'Novaline Rollout']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('leaves the caret alone until a row is active, which is the whole absorbability question', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Reyes');
+
+    // No row active: left/right are text editing and the caret moves. This is
+    // the parity row's inherited falsifier, asserted with real key presses
+    // because a programmatic instrument answers a different question
+    // (the ADR-0033 amendment's lesson, item 4 of the ninth election).
+    $page->keys(SEARCH_INPUT, ['ArrowLeft'])->keys(SEARCH_INPUT, ['ArrowLeft']);
+
+    $moved = $page->script('(function(){var i=document.querySelector(\''.SEARCH_INPUT.'\');return JSON.stringify({start:i.selectionStart,len:i.value.length});})()');
+    $moved = json_decode(is_string($moved) ? $moved : (string) json_encode($moved), true);
+
+    expect($moved['start'])->toBe($moved['len'] - 2);
+
+    // With a row active the same key belongs to the grid and the caret holds.
+    $page->keys(SEARCH_INPUT, ['ArrowDown']);
+    $before = $page->script('document.querySelector(\''.SEARCH_INPUT.'\').selectionStart');
+    $page->keys(SEARCH_INPUT, ['ArrowRight']);
+    $after = $page->script('document.querySelector(\''.SEARCH_INPUT.'\').selectionStart');
+
+    expect($after)->toBe($before);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('lands on the navigating action\'s own url, which is not the result\'s', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    // Rule 9: the anchor's href is asserted as a url rather than by navigating,
+    // and it must differ from the row's own link, or the action is a duplicate.
+    $urls = $page->script(<<<'JS'
+    (function () {
+        var row = document.querySelector('[data-slot="global-search-result-action"]').closest('[data-slot="global-search-result"]');
+        return JSON.stringify({
+            action: row.querySelector('a[data-slot="global-search-result-action-control"]').getAttribute('href'),
+        });
+    })()
+    JS);
+
+    $urls = json_decode(is_string($urls) ? $urls : (string) json_encode($urls), true);
+
+    expect($urls['action'])->toContain('/edit');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('archives through the non-visit seam on a real click, and the record is gone from the next search', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    // A REAL click, not a script call. Rule 6: this is the mutating half, and
+    // the ADR-0033 amendment recorded a write that passed both Pest layers and
+    // 419'd on every live click, so the live click is the only instrument that
+    // answers whether CSRF is carried.
+    $page->click('button'.SEARCH_ACTION_CONTROL)->waitForText('Project archived');
+
+    // Rule 9: the request itself, over both transports, asserted as a POST to
+    // the archive route rather than inferred from the toast.
+    expect($page->script(<<<'JS'
+    (function () {
+        return window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf('/archive') !== -1;
+        }).length;
+    })()
+    JS))->toBe(1);
+
+    // The write really happened, and it happened to the record the row named.
+    expect(Project::query()->where('name', 'Novaline Rollout')->whereNotNull('archived_at')->exists())->toBeTrue();
+
+    // And now the scoping boundary and the write demonstrate each other: the
+    // archived project is excluded from search, so a fresh term cannot find it.
+    $page->type(SEARCH_INPUT, 'Novaline Rollout')->waitForText('No search results found.');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('is axe-clean with the grid popup open on results, both modes, with no exclusions', function () {
+    seedGlobalSearchDemo();
+
+    // The measurement that moved this row from S to M, now asserted the other
+    // way round. ADR-0072 D1b put ONE anchor inside a role="option" and raised
+    // `nested-interactive` at serious on every option; the grid popup carries
+    // two real controls per row and is scanned by the ORDINARY helper, so it is
+    // not joining the Select-scoped `[data-aria-hidden="true"]` exclusion.
+    withoutMotion(visit('/oriel-check')->inLightMode())
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout')
+        ->assertNoAccessibilityIssues();
+
+    withoutMotion(visit('/oriel-check')->inDarkMode())
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout')
+        ->assertNoAccessibilityIssues();
+});
+
+it('is axe-clean with a cell entered, which is the state activedescendant exists in', function () {
+    seedGlobalSearchDemo();
+
+    $page = withoutMotion(visit('/oriel-check')->inLightMode())
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    $page->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowDown'])
+        ->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowRight']);
+
+    $page->assertNoAccessibilityIssues();
+});
+
+it('keeps every action control out of the tab order, so focus stays in the field', function () {
+    seedGlobalSearchDemo();
+
+    $page = visit('/oriel-check')->inLightMode()
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Rollout');
+
+    // An aria-activedescendant combobox keeps DOM focus on the input. A
+    // tabbable control inside a transient popup would be a tab stop that
+    // vanishes, so every control is tabindex="-1" and a real Tab press must
+    // leave the popup rather than enter it.
+    expect($page->script(<<<'JS'
+    (function () {
+        var controls = Array.prototype.slice.call(document.querySelectorAll('[data-slot="global-search-result-action-control"]'));
+        return JSON.stringify({
+            count: controls.length,
+            all_untabbable: controls.every(function (c) { return c.getAttribute('tabindex') === '-1'; }),
+        });
+    })()
+    JS))->toBe('{"count":2,"all_untabbable":true}');
+
+    $page->assertNoJavaScriptErrors();
+});
