@@ -137,6 +137,96 @@ function withoutMotion($page)
 }
 
 /**
+ * Axe over a page whose OPEN overlay has suppressed the rest of the document,
+ * which `assertNoAccessibilityIssues()` cannot scan.
+ *
+ * THE MECHANISM (measured 2026-09-08, reka-ui 2.10.1, axe-core 4.10.3).
+ * `SelectContentImpl` calls the shared `useHideOthers(content)`, which delegates
+ * to the `aria-hidden` package's `hideOthers()` — the variant that writes
+ * `aria-hidden="true"` and nothing else, where its sibling `suppressOthers()`
+ * would prefer `inert`. So every element outside the open listbox is hidden from
+ * assistive tech while staying in the tab order, and axe's `aria-hidden-focus`
+ * (serious) fails on whatever focusable chrome sits underneath: on `/oriel-form`
+ * that is 17 nodes, the host nav anchors, the global-search input, the
+ * appearance toggle and `<main>`. The failing check is `focusable-not-tabbable`,
+ * and it fails rather than passing because axe's `isModalOpen()` heuristic looks
+ * for `dialog, [role=dialog], [aria-modal=true]` and a listbox is none of them.
+ *
+ * WHY EXCLUDING IT IS HONEST RATHER THAN A CONCESSION. The finding is a false
+ * positive here: `SelectContentImpl` calls `preventDefault()` on Tab
+ * unconditionally, so no user reaches the suppressed region by keyboard, and the
+ * region is `aria-hidden`, so no screen-reader rotor reaches it either. That is
+ * measured, not assumed — the two assertions below re-measure it on every call,
+ * so this helper fails loudly if the premise ever stops holding. axe's own
+ * maintainers describe this as a recurring rule-heuristic gap across widget
+ * libraries rather than an authoring bug (axe-core #1482, #3430, #4832), and the
+ * upstream fix is pending as reka-ui #2922 / PR #2923.
+ *
+ * THE EXCLUSION IS KEYED ON REKA'S OWN MARKER, not on the rule id, so its scope
+ * is the defect's own footprint and cannot outlive it. `hideOthers()` stamps
+ * `data-aria-hidden="true"` on exactly what it suppressed; `suppressOthers()`
+ * stamps `data-inert-ed` instead. So when upstream lands, this exclusion matches
+ * nothing, the whole page is scanned again, and no test here needs editing.
+ * Every other rule stays enabled everywhere, and the suppressed region itself is
+ * scanned by each surface's own closed-state test.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @param  string  $overlay  the open overlay that must keep focus
+ * @return T
+ */
+function assertOpenOverlayAccessible($page, string $overlay = '[role="listbox"]')
+{
+    // POSITIVE CONTROL 1: the suppression must be live. Without this the
+    // exclusion below would pass just as happily on a page where reka never
+    // suppressed anything, which is the vacuous green this helper must not be.
+    $suppressed = $page->script('document.querySelectorAll(\'[data-aria-hidden="true"]\').length');
+
+    expect($suppressed)->toBeGreaterThan(
+        0,
+        'assertOpenOverlayAccessible() found no [data-aria-hidden="true"] elements, so reka suppressed nothing and there is no '
+        .'false positive to exclude. Scan this surface with the ordinary assertNoAccessibilityIssues() instead.',
+    );
+
+    // POSITIVE CONTROL 2: a REAL Tab press must not carry focus out of the open
+    // overlay. This is the whole reason the violation is a false positive, so it
+    // is asserted rather than cited. If reka ever stops blocking Tab, this fails
+    // and the exclusion below stops being defensible.
+    $page->keys($overlay, ['Tab']);
+
+    $escaped = $page->script(
+        '(() => { const a = document.activeElement;'
+        ." return !!(a && a.closest && a.closest('[aria-hidden=\"true\"]')); })()"
+    );
+
+    expect($escaped)->toBeFalse(
+        'A real Tab press carried focus INTO the aria-hidden region while the overlay was open. The aria-hidden-focus finding is '
+        .'then a true positive on this surface and must not be excluded.',
+    );
+
+    // The scan itself: every rule, everywhere except the subtree reka
+    // suppressed. Mirrors assertNoAccessibilityIssues()'s own severity floor of
+    // critical plus serious (its default $level of 1).
+    $violations = $page->script(<<<'JS'
+async () => {
+  const result = await window.axe.run({ exclude: [['[data-aria-hidden="true"]']] });
+
+  return result.violations
+    .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+    .map((violation) => violation.impact + ' ' + violation.id + ': ' + violation.help
+      + ' [' + violation.nodes.map((node) => node.target.join(' ')).join(', ') + ']');
+}
+JS);
+
+    expect($violations)->toBeEmpty(
+        "Accessibility issues outside the suppressed region:\n".implode("\n", (array) $violations),
+    );
+
+    return $page;
+}
+
+/**
  * Whether an envelope node tree contains a node of the given type, walking
  * children and every slot region. Shared by the form envelope tests.
  *

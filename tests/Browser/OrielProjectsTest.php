@@ -644,12 +644,28 @@ it('renders the editable row axe-clean in both modes with a cell focused', funct
 it('renders an OPEN select cell axe-clean in both modes', function () {
     seedEditableProject();
 
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->click('[data-slot="table-edit-select"] >> nth=0')
-        ->assertVisible('[role="listbox"]')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-})->skip('reka-ui SelectContentImpl calls useHideOthers(content) unconditionally, with no prop gating it, so an open Select sets aria-hidden on the rest of the page and axe reports aria-hidden-focus against the host layout header, which holds focusable links. DropdownMenu exposes modal={false}, which is how ADR-0015 fixed the identical finding for the action-group menu; Select exposes no equivalent, and the vendored tree stays byte-identical (rule 2). This is upstream and pre-existing: it applies to the ADR-0006 form Select in exactly the same way, and only surfaced now because no earlier test had axe-scanned an OPEN reka listbox. The closed and focused states ARE scanned above, in both modes. Recorded rather than worked around.');
+    // UN-SKIPPED 2026-09-08 (ninth election item 4). This is the surface that
+    // genuinely reproduces the open-listbox axe wall, and it is the only one
+    // left: reka's Select suppresses the rest of the page with `aria-hidden`
+    // alone while blocking Tab, so axe's `aria-hidden-focus` fires on chrome no
+    // user can reach. `assertOpenOverlayAccessible()` carries the mechanism, the
+    // two positive controls that keep the exclusion honest, and the reason it
+    // expires by itself when reka-ui #2923 lands.
+    //
+    // The name said "in both modes" while the body visited only light, for the
+    // whole time the skip hid it. Dark is added rather than the name narrowed.
+    assertOpenOverlayAccessible(
+        withoutMotion(visit('/oriel-projects')->inLightMode())
+            ->click('[data-slot="table-edit-select"] >> nth=0')
+            ->assertVisible('[role="listbox"]')
+    )->assertNoJavaScriptErrors();
+
+    assertOpenOverlayAccessible(
+        withoutMotion(visit('/oriel-projects')->inDarkMode())
+            ->click('[data-slot="table-edit-select"] >> nth=0')
+            ->assertVisible('[role="listbox"]')
+    )->assertNoJavaScriptErrors();
+});
 
 // ---- ADR-0034: the summary footer, and the swatch ----
 
