@@ -20,6 +20,11 @@ use Oriel\Oriel\Schema\Support\Countries;
  * the fields, and composed from there — so this class no longer restates them and
  * the two cannot drift.
  *
+ * WHAT MOVED SINCE, on 2026-09-08: the whole `email` key, once the field could
+ * say `email()`. That is the shape to expect as the schema learns to declare
+ * more — a key leaves this method when the field can hold it, rather than
+ * being restated in both places.
+ *
  * WHAT DID NOT MOVE, and why. Everything in ownRules() below is knowledge the
  * schema does not hold: what a stored datetime STRING must look like, what a
  * colour must look like, that a budget cannot be negative, and which single value
@@ -46,10 +51,14 @@ class ContactFormRequest extends FormRequest
     protected function ownRules(): array
     {
         return [
-            // An address FORMAT is Laravel's rule, not a declaration a text input
-            // can carry, so this key replaces the derived `required|max:120` and
-            // restates both halves rather than losing them.
-            'email' => ['required', 'email', 'max:120'],
+            // THE `email` KEY IS GONE FROM HERE (2026-09-08), and its own
+            // comment is why. It read: "An address FORMAT is Laravel's rule,
+            // not a declaration a text input can carry, so this key replaces
+            // the derived required|max:120 and restates both halves rather
+            // than losing them." A text input CAN carry it now — `email()` on
+            // the field is v5's pairing of the type attribute with the `email`
+            // rule — so the field declares all three and this class no longer
+            // restates two of them to reach the third.
             // ADR-0066: each picker's rule names the format that field STORES, and
             // `date_format` is the authority for it. These three are deliberately
             // all different, because the three fields declare three different
