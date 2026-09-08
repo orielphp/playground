@@ -2,6 +2,7 @@
 
 namespace App\Pages;
 
+use App\Schema\UnregisteredNode;
 use Composer\InstalledVersions;
 use Illuminate\Support\Facades\File;
 use Oriel\Oriel\Page;
@@ -39,6 +40,24 @@ class OrielCheckPage extends Page
                     Badge::make('Success')->color('success'),
                     Badge::make('Warning')->color('warning'),
                     Badge::make('Info')->color('info'),
+                ]),
+            // ADR-0077 D4, and this is a diagnostics page, so the tolerant
+            // runtime's least pleasant branch belongs on it. The node below
+            // has a type no renderer registers, deliberately. Until
+            // 2026-09-08 a production build drew NOTHING for it and logged to
+            // a console no reader opens, so a missing or misspelled
+            // registration made a node silently disappear. It now says so.
+            //
+            // The message names no type here, which is the elected half of
+            // D4: a wire type is a developer's identifier and the console
+            // still carries it in both modes. Run the dev server instead of a
+            // build and the same node names itself, which is the difference
+            // this section exists to show.
+            Section::make('Tolerant runtime')
+                ->description('What a reader sees when a node\'s component is missing')
+                ->schema([
+                    Text::make('The node below declares a type no renderer registers.')->color('gray'),
+                    UnregisteredNode::make()->key('unrenderable-demo'),
                 ]),
         ];
     }
