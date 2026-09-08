@@ -533,22 +533,20 @@ it('is accessible with the relationship picker open over its own options, in bot
     // composition): no earlier constraint on this page reaches it, since every
     // other select-backed setting here is a plain, non-multiple listbox.
     //
-    // KNOWN FAILURE, not a regression this session introduced. Opening the
-    // picker triggers axe's `aria-hidden-focus` (serious): reka-ui's Select and
-    // Combobox content both call its shared `useHideOthers()`, which marks
-    // every element outside the open popover `aria-hidden="true"` (via the
-    // `aria-hidden` npm package `data-aria-hidden="true"` marks the elements
-    // it touched) without also removing them from the tab order, so the nav
-    // links, the global search input and the dark-mode toggle stay focusable
-    // while hidden from assistive tech. A throwaway diagnostic test that opens
-    // the PRE-EXISTING, untouched `status` SelectConstraint's plain listbox
-    // (no relationship or aggregate code involved at all) reproduces the exact
-    // same violation on the exact same elements, which is what pins this to
-    // `oriel-vue3`'s shared Select/Combobox composition rather than to
-    // anything RelationshipConstraint or NumberConstraint's aggregate setting
-    // added. Fixing it means touching `../oriel-vue3`, which this session's
-    // instructions forbid; skipped here with the finding recorded rather than
-    // silently dropped or worked around.
+    // UN-SKIPPED 2026-09-08 (ninth election item 4). This test carried the
+    // open-listbox axe wall's second skip from 2026-08-09, and the skip was
+    // STALE: the wall does not reproduce on this surface. Measured on this
+    // exact click path, `[data-aria-hidden="true"]` matches ZERO elements here,
+    // because `ComboboxContentImpl` calls `useHideOthers(parentElement)` rather
+    // than `useHideOthers(content)` as `SelectContentImpl` does, so nothing
+    // outside the popover is suppressed and `aria-hidden-focus` has nothing to
+    // fire on. The plain scan is clean at critical and serious, which is why
+    // `assertNoAccessibilityIssues()` below is restored UNCHANGED rather than
+    // routed through the exclusion helper the Select surface needs.
+    //
+    // The wall itself is real and lives on `SelectContentImpl`; see
+    // `OrielProjectsTest.php` for the surface that still reproduces it and the
+    // helper that scans it honestly.
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'light'
             ? visit('/oriel-query-builder')->inLightMode()
@@ -562,7 +560,7 @@ it('is accessible with the relationship picker open over its own options, in bot
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
-})->skip('The open reka listbox, a documented skip since ADR-0033 D-notes: SelectContentImpl calls useHideOthers() unconditionally with no prop gating it, so the page is aria-hidden while the listbox is open and axe fires aria-hidden-focus on the focusable elements underneath. Upstream and pre-existing, reproduced here on the untouched status SelectConstraint as well as on this picker, and the vendored tree stays byte-identical per rule 2. The closed and settled states ARE scanned, in both modes.');
+});
 
 it('is accessible with a settled aggregate rule row, in both modes', function () {
     seedQueryBuilderProjects();
