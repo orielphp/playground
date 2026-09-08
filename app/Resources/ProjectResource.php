@@ -53,6 +53,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Search\GlobalSearchResultAction;
 use Oriel\Oriel\Uploads\Upload;
 use Phiki\Grammar\Grammar;
 
@@ -96,6 +97,43 @@ class ProjectResource extends Resource
     public static function getGlobalSearchEloquentQuery(): EloquentBuilder
     {
         return parent::getGlobalSearchEloquentQuery()->whereNull('archived_at');
+    }
+
+    /**
+     * The ADR-0078 half: actions beside a result, one of each kind.
+     *
+     * "Edit" NAVIGATES, so it is an anchor with a real href a reader can
+     * middle-click. It goes to the EDIT page, which is a different destination
+     * from the result's own link: getGlobalSearchResultUrl() walks view before
+     * edit, so the row itself opens the view page and the action is the second
+     * way in rather than a duplicate of the first.
+     *
+     * "Archive" MUTATES, so it is a button posting through the one non-visit
+     * seam, and it reuses the very route the table's own cell action posts to
+     * rather than adding a second way to archive a project.
+     *
+     * The pairing is the honest demo rather than a convenient one: archiving is
+     * exactly what getGlobalSearchEloquentQuery() above excludes, so the row a
+     * reader archives from the popup is gone from the next search. The write
+     * and the scoping boundary demonstrate each other.
+     *
+     * UserResource deliberately declares NONE, which is what makes the popup's
+     * rows ragged with real resources rather than only in a unit test.
+     *
+     * @return list<GlobalSearchResultAction>
+     */
+    public static function getGlobalSearchResultActions(EloquentModel $record): array
+    {
+        return [
+            GlobalSearchResultAction::make('Edit')
+                ->url(static::getUrl('edit', ['record' => $record->getKey()]))
+                ->icon('type'),
+            GlobalSearchResultAction::make('Archive')
+                ->action(route('oriel-projects.archive', ['project' => $record->getKey()], absolute: false))
+                ->icon('octagon-x')
+                ->color('danger')
+                ->tooltip('Archiving removes the project from search results'),
+        ];
     }
 
     /**
