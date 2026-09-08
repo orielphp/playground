@@ -287,3 +287,38 @@ describe('the value contract each ADR-0076 field declares', function (): void {
         }
     });
 });
+
+/*
+ * The input-sugar four (ninth election verdict 3). The demo is a SUBTRACTION:
+ * `email()` on the field replaced `inputType('email')`, and the `email` key
+ * left ContactFormRequest::ownRules() with it, so the address format is now
+ * declared once on the field and composed from there. These assert the rule
+ * still lands at the boundary that enforces it, because the composition is the
+ * only thing keeping it alive.
+ */
+describe('the email sugar composed into the request', function (): void {
+    it('rejects a malformed address on the composed rule alone', function (): void {
+        // The named mutation seam: drop the paired rule from TextInput::email()
+        // and this is the assertion that goes red. It is a 422 through the
+        // session-error path this page's other tests use.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['email' => 'not-an-address']))
+            ->assertSessionHasErrors('email');
+    });
+
+    it('still accepts a real address, and still enforces the length the field declares', function (): void {
+        // Positive control for the rejection above: without it, "malformed is
+        // refused" would pass just as happily on a field that refused
+        // everything.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['email' => 'ada@example.com']))
+            ->assertSessionHasNoErrors();
+
+        // And the two derived halves compose rather than replace each other:
+        // maxLength(120) is still enforced beside the new email rule, which is
+        // what the removed ownRules() key used to restate by hand.
+        $this->from(route('oriel-form'))
+            ->post(route('oriel-form.store'), validContact(['email' => str_repeat('a', 115).'@example.com']))
+            ->assertSessionHasErrors('email');
+    });
+});

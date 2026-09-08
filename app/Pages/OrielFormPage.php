@@ -61,7 +61,14 @@ class OrielFormPage extends Page
                     // so the same six setters work on the select and
                     // the pickers below without a second emitter.
                     ->prefixIcon('mail')
-                    ->inputType('email')
+                    // ADR-0073 amendment: email() is inputType('email') plus
+                    // the `email` rule, in v5's own pairing. Before it, this
+                    // read inputType('email') and ContactFormRequest carried an
+                    // 'email' key whose comment explained that an address
+                    // FORMAT was Laravel's rule and not something a text input
+                    // could declare. It is now, so both the call and that key
+                    // are gone from where they were duplicated.
+                    ->email()
                     ->inputMode('email')
                     ->maxLength(120)
                     ->required()
