@@ -658,3 +658,86 @@ it('submits a row action from its NEW leading cell, carrying the same row key it
     expect($project->fresh()->labels()->firstOrFail()->pivot->note)->toBe('Rewritten from the leading cell')
         ->and($label->fresh()->name)->toBe($label->name);
 });
+
+/**
+ * ADR-0071 amendment 2's `recordActionsAlignment()`, and rule 3(c) makes this a
+ * GEOMETRY assertion rather than a class one. A class assertion passes on a
+ * table whose buttons did not move, which is exactly the failure ADR-0071
+ * measured when `text-align` on the cell turned out to be inert against the flex
+ * row inside it.
+ *
+ * The measurement is the buttons' own centre against their CELL's centre, not
+ * against the viewport: the cell's width is the thing that varies between
+ * tables, and centring is a claim about the cell.
+ */
+const ACTIONS_GEOMETRY_JS = <<<'JS'
+    (function () {
+        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+            .find(function (element) { return /Collaborators/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
+
+        if (card === undefined) {
+            return JSON.stringify(null);
+        }
+
+        var cell = card.querySelector('tbody tr [data-slot="table-row-actions"]');
+
+        if (cell === null) {
+            return JSON.stringify(null);
+        }
+
+        var row = cell.querySelector('div.flex');
+        var buttons = Array.from(row.children);
+
+        if (buttons.length === 0) {
+            return JSON.stringify(null);
+        }
+
+        // The FLEX ROW is not the thing that moves. It is a block-level flex
+        // container, so it fills the cell's content box whatever the
+        // justification is, and measuring it answers the same numbers for
+        // every alignment. The BUTTONS are what move, so the slack is measured
+        // between the row's edges and its first and last child.
+        var rowBox = row.getBoundingClientRect();
+        var first = buttons[0].getBoundingClientRect();
+        var last = buttons[buttons.length - 1].getBoundingClientRect();
+
+        return JSON.stringify({
+            trackWidth: Math.round(rowBox.width),
+            contentWidth: Math.round(last.right - first.left),
+            leftGap: Math.round(first.left - rowBox.left),
+            rightGap: Math.round(rowBox.right - last.right),
+        });
+    })()
+JS;
+
+it('centres the row actions inside their cell, measured rather than asserted by class', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    // Settle first: the region renders after the page shell, and a probe that
+    // runs before it answers null, which reads as a geometry failure.
+    $page->assertVisible(COLLABORATORS.' >> tbody tr >> nth=0 >> [data-slot="table-row-actions"]');
+
+    $geometry = json_decode((string) $page->script(ACTIONS_GEOMETRY_JS), true);
+
+    expect($geometry)->not->toBeNull();
+
+    // POSITIVE CONTROL FIRST, and it is what makes the rest meaningful: the
+    // track must actually be WIDER than the buttons, or every alignment paints
+    // identically and the assertions below are vacuous. This is also the very
+    // slack the paired trailing-cell shrink is about, recorded here as a
+    // measurement rather than as prose.
+    expect($geometry['trackWidth'])->toBeGreaterThan($geometry['contentWidth'] + 20);
+
+    // Centred: the slack is split evenly. Tolerance of 2px absorbs sub-pixel
+    // rounding and nothing else — an end-aligned row would put the whole slack
+    // on the left, and a start-aligned one the whole of it on the right.
+    expect(abs($geometry['leftGap'] - $geometry['rightGap']))->toBeLessThanOrEqual(2);
+
+    // And each gap is a real share of the slack rather than zero, which is the
+    // assertion that fails if the class landed on the inert <td> instead of on
+    // the flex row.
+    expect($geometry['leftGap'])->toBeGreaterThan(10)
+        ->and($geometry['rightGap'])->toBeGreaterThan(10);
+});
