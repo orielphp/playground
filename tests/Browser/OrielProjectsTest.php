@@ -186,6 +186,49 @@ it('passes axe on the create screen in both modes, including the open calendar (
         ->assertNoJavaScriptErrors();
 });
 
+// The falsifier for the needs-review gate's `noRoleSingular` exception on tag
+// chips (Tests\Support\AxeIncompleteGate). reka's TagsInputItem renders a roleless
+// div carrying `aria-labelledby`, which axe reports as a serious needs-review
+// because the attribute is not well supported on a generic element. The
+// exception argues it is not a barrier for one specific reason: the id points at
+// the chip's OWN visible text, so honoured or ignored, a reader hears the same
+// words. That argument is the whole exception, so it is measured here. If the
+// attribute ever points somewhere else, the announcement changes and the
+// exception falls with this test.
+it('names a tag chip with its own visible text, which is what makes the roleless label harmless', function () {
+    seedTwoProjects();
+
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+
+    $page = visit("/oriel-projects/{$project->id}/edit")->assertVisible('[aria-label="Remove sdui"]');
+
+    $chips = $page->script(<<<'JS'
+        // Only the ROLELESS chips: axe's aria-prohibited-attr fires on elements
+        // with no valid role, which is the div, not the delete button beside it.
+        Array.from(document.querySelectorAll('[aria-labelledby]:not([role])'))
+            .filter(function (el) { return /^reka-tags-input-item-text/.test(el.getAttribute('aria-labelledby')) && el.tagName === 'DIV'; })
+            .map(function (el) {
+                const target = document.getElementById(el.getAttribute('aria-labelledby'));
+
+                return {
+                    labelText: target === null ? null : target.textContent.trim(),
+                    ownText: el.textContent.trim(),
+                    describes: target !== null && el.contains(target),
+                };
+            })
+    JS);
+
+    // Vacuity guard: no chips means this proves nothing about the exception.
+    expect($chips)->not->toBeEmpty('The edit screen rendered no tag chips, so this test cannot support the exception.');
+
+    foreach ($chips as $chip) {
+        expect($chip['describes'])->toBeTrue(
+            'A tag chip is labelled by an element outside itself, so the label is no longer its own visible text.',
+        );
+        expect($chip['ownText'])->toContain((string) $chip['labelText']);
+    }
+});
+
 it('passes axe on the edit screen in both modes', function () {
     seedTwoProjects();
 
