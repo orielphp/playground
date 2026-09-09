@@ -1,10 +1,14 @@
 <?php
 
+use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Pest\Browser\Cleanables\Inertia;
+use Pest\Browser\Enums\ColorScheme;
 use Pest\Browser\GlobalState;
+use Pest\Browser\Playwright\Playwright;
+use Tests\Support\AxeIncompleteGate;
 use Tests\TestCase;
 
 /*
@@ -17,6 +21,19 @@ use Tests\TestCase;
 | need to change it using the "pest()" function to bind different classes or traits.
 |
 */
+
+// The browser suite's second mode. A page-level `->inDarkMode()` sets a per-page
+// `colorScheme` option that overrides this default, so tests that already choose
+// a theme keep it and every other test flips. That makes `ORIEL_AXE_MODE=dark`
+// a whole-suite dark pass rather than a partial one, which is what the axe gate
+// needs: a needs-review contrast finding exists in one theme and not the other.
+// One ledger per run: the collector appends, so without this a run would read
+// the last one's findings too.
+AxeGateRecorder::reset();
+
+if (env('ORIEL_AXE_MODE') === 'dark') {
+    Playwright::setColorScheme(ColorScheme::DARK);
+}
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
@@ -84,6 +101,44 @@ pest()->extend(TestCase::class)
         $dropInertiaCleaner();
     })
     ->use(RefreshDatabase::class)
+    // THE NEEDS-REVIEW GATE. The page-side recorder in `app.blade.php` posts
+    // every axe run to the collector; this is where the suite reads it back and
+    // decides. Keeping the verdict here rather than in the page is the point:
+    // the page reports, the suite judges. It also means no call site changes —
+    // all 228 `assertNoAccessibilityIssues()` calls, the hand-rolled scan inside
+    // `assertOpenOverlayAccessible()`, and every assertion written after today
+    // are gated by this without being edited.
+    //
+    // Findings are attributed to the test that reached the state, because a
+    // needs-review finding on an open modal is only reproducible by whatever
+    // opened it. The marker closes each test's window.
+    ->afterEach(function (): void {
+        $path = AxeGateRecorder::path();
+
+        if (! is_file($path)) {
+            return;
+        }
+
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $unexcused = AxeIncompleteGate::unexcused(
+            AxeIncompleteGate::read($path, AxeGateRecorder::cursor()),
+        );
+
+        file_put_contents($path, json_encode([
+            'marker' => 'test',
+            'name' => $this->name(),
+            'pid' => getmypid(),
+        ], JSON_UNESCAPED_SLASHES)."\n", FILE_APPEND | LOCK_EX);
+
+        AxeGateRecorder::advance(count($lines) + 1);
+
+        expect($unexcused)->toBeEmpty(
+            "axe raised needs-review findings no documented exception covers.\n\n"
+            .implode("\n\n", $unexcused)
+            ."\n\nEither this is a real defect, or it needs an entry in "
+            .'Tests\\Support\\AxeIncompleteGate::exceptions() naming the mechanism and a falsifier.',
+        );
+    })
     ->in('Browser');
 
 /*
@@ -208,6 +263,12 @@ function assertOpenOverlayAccessible($page, string $overlay = '[role="listbox"]'
     // The scan itself: every rule, everywhere except the subtree reka
     // suppressed. Mirrors assertNoAccessibilityIssues()'s own severity floor of
     // critical plus serious (its default $level of 1).
+    //
+    // This reads `violations` only, and that is no longer the whole gate. The
+    // page-side recorder wraps `window.axe.run`, so THIS call is recorded like
+    // any other and its needs-review findings are judged by the afterEach hook
+    // above against Tests\Support\AxeIncompleteGate. Until 2026-09-09 they were
+    // discarded here exactly as they were everywhere else.
     $violations = $page->script(<<<'JS'
 async () => {
   const result = await window.axe.run({ exclude: [['[data-aria-hidden="true"]']] });
