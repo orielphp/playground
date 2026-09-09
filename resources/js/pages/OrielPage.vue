@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
-import { OrielPage } from '@oriel/vue3';
+import { createDefaultRegistry, OrielPage } from '@oriel/vue3';
+import PlaygroundCallout from '@/components/PlaygroundCallout.vue';
+import PlaygroundStatCard from '@/components/PlaygroundStatCard.vue';
 
 // `regions` is optional (ADR-0039): a page declaring none sends no such prop, so
 // forwarding it costs nothing and every existing page keeps working untouched. A
@@ -12,8 +14,25 @@ defineProps<{
     title?: string;
     regions?: Record<string, OrielNode[]>;
 }>();
+
+// The application's own node types (ADR-0077). This is the OTHER wiring step,
+// and it is the one the component hatch asks for: the map is spread over the
+// core types, so `playground:stat-card` and `playground:callout` resolve here
+// and nowhere else, while every core type keeps resolving as before.
+//
+// Built once at module scope rather than per render, because the registry is
+// immutable for this application's lifetime and a new object every render
+// would re-provide a new value and re-render the whole tree.
+//
+// `playground:deliberately-unregistered` is ABSENT on purpose, and the absence
+// is the point: it is the sibling that proves the tolerant runtime's notice
+// still fires while its neighbours render (ADR-0077 D4).
+const registry = createDefaultRegistry({
+    'playground:stat-card': PlaygroundStatCard,
+    'playground:callout': PlaygroundCallout,
+});
 </script>
 
 <template>
-    <OrielPage :envelope="envelope" :title="title" :regions="regions" />
+    <OrielPage :envelope="envelope" :title="title" :regions="regions" :registry="registry" />
 </template>
