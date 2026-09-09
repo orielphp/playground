@@ -357,6 +357,44 @@ it('passes accessibility with the picker OPEN and the drift notice showing, in b
     }
 });
 
+// The falsifier for the needs-review gate's `controlsWithinPopup` exception
+// (Tests\Support\AxeIncompleteGate). That entry excuses axe declining to resolve
+// `aria-controls` under `aria-haspopup`, and it is only defensible while the
+// SIBLING reason on the same rule still bites. This asserts the sibling: every
+// idref the open picker renders must resolve to an element that exists.
+//
+// It is a regression test as much as a falsifier. The picker shipped with
+// reka's MenuGroup pointing `aria-labelledby` at an id no element carried,
+// because the label sat outside the group, and that is a CRITICAL
+// `aria-valid-attr-value` which no run ever reported: a dangling idref is
+// needs-review, not a violation, and the gate could not read needs-review.
+it('resolves every idref the open picker renders (the dangling-idref regression)', function (): void {
+    ['views' => $views] = seedSavedViews();
+
+    $page = withoutMotion(visit('/oriel-users?as=owner@example.com&view='.$views['legacy']->id))
+        ->click(SV_TRIGGER)
+        ->assertPresent('[data-slot="table-saved-views"]');
+
+    $dangling = $page->script(<<<'JS'
+        Array.from(document.querySelectorAll('[data-slot="table-saved-views"] [aria-labelledby], [data-slot="table-saved-views"][aria-labelledby]'))
+            .flatMap(function (el) {
+                return el.getAttribute('aria-labelledby').split(/\s+/).filter(Boolean).map(function (id) {
+                    return document.getElementById(id) === null ? el.getAttribute('data-slot') + ' -> ' + id : null;
+                });
+            })
+            .filter(Boolean)
+    JS);
+
+    // Assert the probe saw something first, so this cannot pass vacuously on a
+    // picker that rendered no idref at all.
+    $labelled = $page->script(
+        'document.querySelectorAll(\'[data-slot="table-saved-views"] [aria-labelledby], [data-slot="table-saved-views"][aria-labelledby]\').length'
+    );
+
+    expect($labelled)->toBeGreaterThan(0, 'The open picker rendered no aria-labelledby at all, so this test proves nothing.');
+    expect($dangling)->toBeEmpty();
+});
+
 it('passes accessibility with the save dialog open, in both modes', function (): void {
     seedSavedViews();
 

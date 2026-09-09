@@ -365,6 +365,59 @@ it('renders the native input by default and the vendored calendar for native(fal
         ->assertNoJavaScriptErrors();
 });
 
+// The falsifier for the needs-review gate's `equalRatio` exception
+// (Tests\Support\AxeIncompleteGate). axe measures the month and year selects at a
+// 1:1 contrast ratio and it is RIGHT: the selects are `text-transparent` and a
+// sibling paints the text for them, which is how a native select is styled
+// consistently across platforms. The exception says so. It is only honest while
+// the sibling actually paints, so that is asserted here rather than asserted
+// about: if the overlay ever stops carrying the select's own text, the control
+// is blank to a sighted reader and the 1:1 ratio is a real defect.
+it('paints the calendar month and year in a sibling, which is what makes their 1:1 ratio honest', function () {
+    $page = withoutMotion(visit('/oriel-profile'))
+        ->click('[data-slot="popover-trigger"]')
+        ->assertVisible('[data-slot="calendar"]');
+
+    $painted = $page->script(<<<'JS'
+        Array.from(document.querySelectorAll('[data-slot="calendar"] select[data-slot="native-select"]')).map(function (select) {
+            // Walk to whichever ancestor actually paints, rather than naming one:
+            // both the NativeSelect wrapper and the caption cell carry `relative`,
+            // so a fixed selector pins the wrong one and silently reads null.
+            let scope = select.parentElement;
+
+            while (scope && scope.querySelector(':scope > div.absolute') === null) {
+                scope = scope.parentElement;
+            }
+
+            const overlay = scope === null ? null : scope.querySelector(':scope > div.absolute');
+
+            return {
+                label: select.getAttribute('aria-label'),
+                transparent: getComputedStyle(select).color === 'rgba(0, 0, 0, 0)',
+                shown: (select.options[select.selectedIndex] || {}).textContent?.trim() ?? null,
+                overlay: overlay === null ? null : overlay.textContent.trim(),
+            };
+        })
+    JS);
+
+    expect($painted)->toHaveCount(2, 'Expected the month and the year select; the calendar layout changed.');
+
+    foreach ($painted as $select) {
+        expect($select['transparent'])->toBeTrue(
+            "The {$select['label']} select is no longer text-transparent, so the equalRatio exception no longer describes it.",
+        );
+        // The overlay is not merely a duplicate of the select's own text, it is
+        // the ONLY rendered value: the caption select carries no DOM selection
+        // (selectedIndex is -1, so `shown` is null), which is why losing the
+        // overlay would leave the control visually empty rather than merely
+        // low-contrast, and why axe's 1:1 reading is honest rather than a defect.
+        expect($select['shown'])->toBeNull();
+        expect($select['overlay'])->not->toBeNull(
+            "Nothing paints the {$select['label']} select's text, so a transparent select leaves it blank on screen.",
+        )->and($select['overlay'])->not->toBe('');
+    }
+});
+
 it('keeps the selected calendar day legible on hover and passes axe with the calendar open in dark mode (ADR-0027 stabilization)', function () {
     // Compares the selected day's computed background against a resolved
     // var(--primary) probe, robust to whatever colour space the token computes to.
