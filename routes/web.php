@@ -44,7 +44,10 @@ use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\UserResource;
+use App\Support\AxeGateRecorder;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Search\OrielSearch;
@@ -329,3 +332,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+
+// The axe gate's collector (browser suite only). The Pest plugin injects
+// axe-core into every page and its assertion reads only `result.violations`, so
+// needs-review findings never reach the suite. The page-side recorder in
+// `app.blade.php` posts every axe run here and `tests/Pest.php` reads the file
+// back, which keeps the gate's VERDICT in the test suite rather than in the app.
+if (app()->environment('testing')) {
+    Route::post('__oriel-axe', function (Request $request) {
+        AxeGateRecorder::record($request->json()->all());
+
+        return response()->noContent();
+    })->withoutMiddleware([ValidateCsrfToken::class]);
+}

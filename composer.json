@@ -87,7 +87,11 @@
         ],
         "test:browser": [
             "npm run build",
-            "@php artisan test --testsuite=Browser"
+            "@php artisan test --testsuite=Browser",
+            "@php bin/verify-axe-exceptions.php"
+        ],
+        "axe:ledger": [
+            "@php bin/build-axe-ledger.php"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
