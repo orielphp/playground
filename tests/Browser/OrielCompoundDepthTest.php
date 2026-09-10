@@ -59,6 +59,14 @@ it('submits an untouched KeyValue at depth as {}, and a stored map rides intact'
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
+    // This file rendered two real pages and scanned neither, which is how it
+    // came to be one of the two zero-scan files the tenth election's bundle 1
+    // found while counting the gate's reach. The scan sits BEFORE the XHR probe
+    // so the recording below stays the submit's own, and it targets the state
+    // this test alone builds: an expanded KeyValue with no default prop beside
+    // one carrying a stored map.
+    $page->assertNoAccessibilityIssues();
+
     $page->script(DEPTH_RECORD_BODIES_JS);
 
     $page->click('form >> text="Save changes"')
@@ -95,6 +103,10 @@ it('submits an untouched TagsInput inside a builder block as [], and stored tags
     ]);
 
     $page = withoutMotion(visit("/oriel-projects/{$bare->id}/edit")->inLightMode());
+
+    // The second surface this file renders: a Builder block whose TagsInput
+    // arrived with no default prop at all.
+    $page->assertNoAccessibilityIssues();
 
     $page->script(DEPTH_RECORD_BODIES_JS);
 
