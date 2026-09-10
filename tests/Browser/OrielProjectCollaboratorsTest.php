@@ -741,3 +741,108 @@ it('centres the row actions inside their cell, measured rather than asserted by 
     expect($geometry['leftGap'])->toBeGreaterThan(10)
         ->and($geometry['rightGap'])->toBeGreaterThan(10);
 });
+
+/**
+ * The trailing actions cell's SHRINK (the tenth election's bundle 3), and its
+ * gate. ADR-0071 shrank the leading cell alone and left the trailing one
+ * deliberately, and the shrink's own filing assumed `recordActionsAlignment()`
+ * would be the escape hatch for a consumer the repaint reached. Measuring that
+ * assumption killed it: a shrunk cell has NO free track, so every `justify-*`
+ * value inside it paints identically, and shrinking the trailing branch
+ * unconditionally would make the setter inert on the one position that is the
+ * default. So the width is gated on whether the author declared an alignment
+ * at all, and this test asserts BOTH halves of that gate.
+ *
+ * The two halves are each other's positive control, which is why they are one
+ * test rather than two. They sit on the SAME page, in the same mode, through
+ * the same rendering path, and differ in exactly one input: Collaborators
+ * declares `recordActionsAlignment(Alignment::Center)` and Tasks declares
+ * nothing. A mutant that shrinks unconditionally fails the tracked half; a
+ * mutant that shrinks nothing fails the shrunk half. Neither can pass both.
+ *
+ * Measured against the BUTTONS, never the flex row, for the reason the test
+ * above records: the row fills the cell's content box for every alignment
+ * alike, so a row measurement cannot fail.
+ */
+const ACTIONS_WIDTH_GATE_JS = <<<'JS'
+    (function () {
+        function measure(title) {
+            var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
+                .find(function (element) {
+                    return new RegExp(title).test(element.querySelector('[data-slot="card-title"]')?.textContent || '');
+                });
+
+            if (card === undefined) {
+                return null;
+            }
+
+            var cell = card.querySelector('tbody tr [data-slot="table-row-actions"]');
+            var table = card.querySelector('table');
+
+            if (cell === null || table === null) {
+                return null;
+            }
+
+            var buttons = Array.from(cell.querySelector('div.flex').children);
+
+            if (buttons.length === 0) {
+                return null;
+            }
+
+            var cellBox = cell.getBoundingClientRect();
+            var first = buttons[0].getBoundingClientRect();
+            var last = buttons[buttons.length - 1].getBoundingClientRect();
+            var padding = parseFloat(getComputedStyle(cell).paddingLeft) + parseFloat(getComputedStyle(cell).paddingRight);
+
+            return {
+                cellWidth: Math.round(cellBox.width),
+                contentWidth: Math.round(last.right - first.left),
+                // What the cell spends on nothing: its own width less the
+                // buttons it exists to hold, less its declared padding.
+                slack: Math.round(cellBox.width - (last.right - first.left) - padding),
+                tableWidth: Math.round(table.getBoundingClientRect().width),
+                buttons: buttons.length,
+            };
+        }
+
+        return JSON.stringify({ shrunk: measure('Tasks'), tracked: measure('Collaborators') });
+    })()
+JS;
+
+it('shrinks a trailing actions cell that declared no alignment, and keeps the track for one that did', function () {
+    $project = collaboratorProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    // Settle both regions before probing: a region that has not rendered
+    // answers null, which reads as a geometry failure rather than as a race.
+    $page->assertVisible(COLLABORATORS.' >> tbody tr >> nth=0 >> [data-slot="table-row-actions"]')
+        ->assertVisible('[data-slot="card"]:has-text("Tasks") >> tbody tr >> nth=0 >> [data-slot="table-row-actions"]');
+
+    $geometry = json_decode((string) $page->script(ACTIONS_WIDTH_GATE_JS), true);
+
+    expect($geometry['shrunk'])->not->toBeNull()
+        ->and($geometry['tracked'])->not->toBeNull();
+
+    // Both tables are the same width, so every difference below belongs to the
+    // CELL rather than to the table it sits in.
+    expect($geometry['shrunk']['tableWidth'])->toBe($geometry['tracked']['tableWidth']);
+
+    // THE SHRINK. Tasks declares no alignment, so its actions cell is worth
+    // only the buttons it holds: once its own padding is taken out there is
+    // essentially nothing left over. Before this shipped the same cell measured
+    // 195px for 103px of buttons, spending 84px on nothing.
+    expect($geometry['shrunk']['slack'])->toBeLessThanOrEqual(4);
+
+    // THE GATE, and it is the half a naive shrink breaks. Collaborators asked
+    // for centring, which is a claim about a track, so the track survives. This
+    // is a real share of the cell rather than a rounding artefact.
+    expect($geometry['tracked']['slack'])->toBeGreaterThan(100);
+
+    // And the two together: the gated cell is materially wider than the shrunk
+    // one for the same reason, stated as one number so a single-sided mutant
+    // cannot slip through on tolerances.
+    expect($geometry['tracked']['cellWidth'] - $geometry['shrunk']['cellWidth'])->toBeGreaterThan(100);
+
+    $page->assertNoJavaScriptErrors();
+});
