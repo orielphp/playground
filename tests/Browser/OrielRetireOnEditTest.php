@@ -86,6 +86,16 @@ it('does not re-mark a corrected field while the submit that clears it is in fli
     $page->click('form >> text="Create"')
         ->assertSee('The name field is required.');
 
+    // This file rendered two real pages and scanned neither, which is how it
+    // came to be one of the two zero-scan files the tenth election's bundle 1
+    // found while counting the gate's reach. The scan target is chosen rather
+    // than incidental: this is the 422 error state with a plain field, a
+    // repeater item's field and a builder block's field all marked at once, and
+    // no other test in this suite reaches that state. It is settled (the
+    // response has landed) and motion is already off, so there is no transient
+    // to race.
+    $page->assertNoAccessibilityIssues();
+
     // Correct everything except the block's Level, which is the positive
     // control: an assertion that a corrected field is unmarked passes just as
     // happily when the marking is broken everywhere, so one field has to stay
@@ -130,6 +140,10 @@ it('keeps a corrected field clear through the window of a submit that SUCCEEDS',
 
     $page->click('form >> text="Create"')
         ->assertSee('The name field is required.');
+
+    // The same error state reached without a builder block, which is the other
+    // surface this file renders.
+    $page->assertNoAccessibilityIssues();
 
     $page->fill('[placeholder="Project name"]', 'Retire on edit, valid')
         ->fill('[data-slot="oriel-repeater-item"] [data-slot="input"]', 'Draft the brief')
