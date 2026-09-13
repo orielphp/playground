@@ -34,5 +34,10 @@ const registry = createDefaultRegistry({
 </script>
 
 <template>
-    <OrielPage :envelope="envelope" :title="title" :regions="regions" :registry="registry" />
+    <OrielPage
+        :envelope="envelope"
+        :title="title"
+        :regions="regions"
+        :registry="registry"
+    />
 </template>
