@@ -133,7 +133,25 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
     $page->script(<<<'JS'
         window.__orielSkeletonSamples = [];
         window.__orielSkeletonTimer = setInterval(function () {
-            var el = document.querySelector('[data-slot="region-skeleton"]');
+            // SCOPED to the region under test, not to whichever skeleton is
+            // first in the document. Both regions paint a skeleton at initial
+            // render (whenVisible() gates the FETCH, not the placeholder), so
+            // the moment the live region resolves, the below-the-fold
+            // breakdown's four-bar skeleton becomes the first match and
+            // `bars === 2` reads the wrong element.
+            //
+            // The vacuity guard below did NOT catch that, which is the sharper
+            // half of the finding: the breakdown skeleton is always present, so
+            // the sample list was never empty and the guard passed while the
+            // window under test had already closed.
+            //
+            // `[style]` is the discriminator because it is the region's own
+            // declaration. The live half is `skeleton(height: '7rem', lines: 2)`
+            // and a declared height is the only thing that renders a style
+            // attribute (OrielRegionSkeleton.vue:46 computes `undefined`
+            // without one); the breakdown is `skeleton(lines: 4)` and carries
+            // none.
+            var el = document.querySelector('[data-slot="region-skeleton"][style]');
             window.__orielSkeletonSamples.push(el === null ? null : {
                 role: el.getAttribute('role'),
                 busy: el.getAttribute('aria-busy'),
@@ -153,7 +171,11 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
 
     // Assert FIRST that the window was actually observed, because otherwise
     // every assertion below passes vacuously on a window that closed before the
-    // first sample.
+    // first sample. Now that the sampler is scoped to the live region, an empty
+    // list means exactly that, where before it could not: the unscoped selector
+    // also matched the below-the-fold breakdown skeleton, which is present for
+    // the whole run, so this guard was satisfied by an element the assertions
+    // below were never about.
     expect($painted)->not->toBeEmpty();
 
     // The accessible layer is the assertable surface: the bars say nothing, so
