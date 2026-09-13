@@ -32,9 +32,19 @@ const rising = computed(() => props.trend?.direction === 'up');
     >
         <p class="text-sm text-muted-foreground">{{ heading }}</p>
         <p class="text-2xl font-semibold tabular-nums">{{ value }}</p>
-        <p v-if="trend" class="flex items-center gap-1 text-sm text-muted-foreground">
-            <component :is="rising ? TrendingUp : TrendingDown" class="size-4 shrink-0" aria-hidden="true" />
-            <span>{{ rising ? 'Up' : 'Down' }} {{ trend.percentage }}% on last month</span>
+        <p
+            v-if="trend"
+            class="flex items-center gap-1 text-sm text-muted-foreground"
+        >
+            <component
+                :is="rising ? TrendingUp : TrendingDown"
+                class="size-4 shrink-0"
+                aria-hidden="true"
+            />
+            <span
+                >{{ rising ? 'Up' : 'Down' }} {{ trend.percentage }}% on last
+                month</span
+            >
         </p>
         <slot />
     </article>
