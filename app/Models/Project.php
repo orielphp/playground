@@ -11,11 +11,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
     use HasFactory;
+
+    // ADR-0080's demo. Projects is the richest table here, so the trashed
+    // filter, the three row presets and the bulk twins all land on the surface
+    // that already has the most to show them against.
+    use SoftDeletes;
 
     protected $guarded = [];
 
