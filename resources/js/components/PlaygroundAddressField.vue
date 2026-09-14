@@ -39,6 +39,13 @@ const describedBy = computed(() =>
     errors.value.length > 0 ? `${props.name}-errors` : undefined,
 );
 
+// Mirrors what every core field does (`OrielTextInput.vue:55`). A message alone
+// is the ADR-0043 message-versus-invalid split: a reader using a screen reader
+// hears the text only if it reaches the field, and hears nothing about the
+// control's own state unless it says so. `undefined` rather than `false` so the
+// attribute is absent when valid, which is the core fields' shape too.
+const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
+
 function update(part: string, value: string): void {
     model.value = { ...model.value, [part]: value };
 }
@@ -59,6 +66,7 @@ function update(part: string, value: string): void {
                     class="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
                     :value="model.street ?? ''"
                     :aria-describedby="describedBy"
+                    :aria-invalid="invalid"
                     @input="
                         update(
                             'street',
@@ -76,6 +84,7 @@ function update(part: string, value: string): void {
                     class="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
                     :value="model.city ?? ''"
                     :aria-describedby="describedBy"
+                    :aria-invalid="invalid"
                     @input="
                         update(
                             'city',
@@ -93,6 +102,7 @@ function update(part: string, value: string): void {
                     class="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
                     :value="model.postcode ?? ''"
                     :aria-describedby="describedBy"
+                    :aria-invalid="invalid"
                     @input="
                         update(
                             'postcode',
@@ -110,6 +120,7 @@ function update(part: string, value: string): void {
                     class="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
                     :value="model.country ?? ''"
                     :aria-describedby="describedBy"
+                    :aria-invalid="invalid"
                     @change="
                         update(
                             'country',

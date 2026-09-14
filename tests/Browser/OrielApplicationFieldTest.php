@@ -151,7 +151,21 @@ it('surfaces the whole-value failure under the field own key', function () {
         ->fill(ORIEL_ADDR_CITY, 'Colombo')
         ->click('button[type="submit"]')
         ->waitForText('An address needs more than one part filled in to be deliverable.')
-        ->assertVisible(ORIEL_ADDR_ERRORS);
+        ->assertVisible(ORIEL_ADDR_ERRORS)
+        // The message is only half of it (the ADR-0043 split): the CONTROLS have
+        // to say they are invalid too, or a reader using a screen reader hears
+        // the text and nothing about the state of the thing it describes. Every
+        // core field does this, and an application field that skipped it looked
+        // identical on screen.
+        ->assertScript(
+            "document.querySelectorAll('[data-slot^=\"playground-address-\"][aria-invalid=\"true\"]').length",
+            4,
+        )
+        // THE ERROR STATE IS ITS OWN AXE TARGET, in the mode where a destructive
+        // token is most likely to fail contrast. Nothing scanned it until now:
+        // the render test scans the clean field, and a clean field has no
+        // destructive text on it at all.
+        ->assertNoAccessibilityIssues();
 
     // Rule 9's other half: the KEY the server answered under, read off the
     // request rather than inferred from where the message landed.
