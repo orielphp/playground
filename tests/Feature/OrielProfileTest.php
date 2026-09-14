@@ -224,3 +224,84 @@ it('validates the live skills compound field precognitively', function () {
         ->assertNoContent()
         ->assertHeader('Precognition-Success', 'true');
 });
+
+/**
+ * ADR-0079: the application-owned field, end to end on the server.
+ *
+ * These assert the FIELD's side of the contract, which is what makes it a
+ * field rather than a display node: it serialises under a namespaced type it
+ * owns, it enters the form's declared and savable sets beside the core fields,
+ * and the whole-value and per-part failures arrive under the two key shapes
+ * the renderer aggregates.
+ */
+it('serialises the application-owned field as its own namespaced type beside core fields', function () {
+    $this->get(route('oriel-profile'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('envelope.schema', function ($schema) {
+                $tree = json_decode(json_encode($schema), associative: true);
+
+                expect(envelopeTreeHasType($tree, 'playground:address'))->toBeTrue();
+
+                $address = findFirstNodeOfType($tree, 'playground:address');
+
+                // The name is what every walk keys on, and the structured
+                // default is the object-valued leaf's whole point: ONE key
+                // holding the whole value, never four sibling keys.
+                expect($address['props']['name'])->toBe('address')
+                    ->and($address['props']['label'])->toBe('Postal address')
+                    ->and($address['props']['default'])->toBe([
+                        'street' => '221 Galle Road',
+                        'city' => 'Colombo',
+                        'postcode' => '00300',
+                        'country' => 'LK',
+                    ])
+                    ->and($address['props']['countries'])->toHaveKey('NZ');
+
+                return true;
+            }),
+        );
+});
+
+it('refuses a whole-value failure under the field own key', function () {
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'email',
+            // One part filled is not deliverable, and only a rule over the
+            // WHOLE value can say so.
+            'address' => ['city' => 'Colombo'],
+        ])
+        ->assertSessionHasErrors(['address']);
+});
+
+it('refuses a per-part failure under a dotted CHILD key, which is the other half', function () {
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'email',
+            'address' => ['city' => 'Colombo', 'postcode' => str_repeat('9', 11)],
+        ])
+        ->assertSessionHasErrors(['address.postcode']);
+});
+
+it('accepts a complete address, which is the positive control for both refusals', function () {
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'email',
+            'address' => ['street' => '1 Main Street', 'city' => 'Colombo', 'postcode' => '00100', 'country' => 'LK'],
+        ])
+        ->assertRedirect(route('oriel-profile'))
+        ->assertSessionHasNoErrors();
+});
+
+it('refuses a part the field never declared, so the value cannot be widened by the client', function () {
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [
+            'birthday' => '1990-05-01',
+            'contact_preference' => 'email',
+            'address' => ['city' => 'Colombo', 'street' => '1 Main St', 'smuggled' => 'x'],
+        ])
+        ->assertSessionHasErrors(['address']);
+});

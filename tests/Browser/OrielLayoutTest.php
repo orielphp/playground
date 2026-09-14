@@ -245,7 +245,7 @@ it('reflows the flex row from stacked to side by side across two widths', functi
     $page->click('[data-oriel-tab-trigger="preferences"]');
 
     $narrow = $page->script(
-        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] .flex')).flexDirection"
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] [data-slot=\"flex\"]')).flexDirection"
     );
 
     expect($narrow)->toBe('column');
@@ -253,7 +253,7 @@ it('reflows the flex row from stacked to side by side across two widths', functi
     $page->resize(1280, 900);
 
     $wide = $page->script(
-        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] .flex')).flexDirection"
+        "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] [data-slot=\"flex\"]')).flexDirection"
     );
 
     expect($wide)->toBe('row');

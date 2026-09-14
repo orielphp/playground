@@ -2,6 +2,7 @@
 
 namespace App\Pages;
 
+use App\Schema\AddressField;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -92,6 +93,47 @@ class OrielProfilePage extends Page
                                     Tab::make('Preferences')
                                         ->columns(1)
                                         ->schema([
+                                            // ADR-0079: the APPLICATION'S OWN
+                                            // field, sitting in a core form
+                                            // beside core fields and treated by
+                                            // every walk as one of them. It is
+                                            // the object-valued leaf -- one
+                                            // name, a structured value -- and
+                                            // the FormRequest keys rules on
+                                            // both that name and its parts, so
+                                            // the page proves the whole
+                                            // ADR-0027 D2 error contract
+                                            // reaches a field Oriel does not
+                                            // ship.
+                                            AddressField::make('address')
+                                                ->label('Postal address')
+                                                ->helperText('An application-owned field type. Oriel ships no address field.')
+                                                ->countries([
+                                                    'LK' => 'Sri Lanka',
+                                                    'NZ' => 'New Zealand',
+                                                    'AU' => 'Australia',
+                                                    'GB' => 'United Kingdom',
+                                                ])
+                                                // A COMPLETE address, and the
+                                                // completeness is the point
+                                                // rather than the content: a
+                                                // one-part seed is invalid
+                                                // under this page's own
+                                                // PostalAddress rule, so the
+                                                // page would have opened in a
+                                                // state that fails the moment
+                                                // a reader saves anything at
+                                                // all, blaming a field they
+                                                // never touched. Seeding four
+                                                // parts also proves more of
+                                                // the resolver than one does.
+                                                ->default([
+                                                    'street' => '221 Galle Road',
+                                                    'city' => 'Colombo',
+                                                    'postcode' => '00300',
+                                                    'country' => 'LK',
+                                                ])
+                                                ->columnSpanFull(),
                                             // The Flex row (ADR-0032 F1): two
                                             // panels side by side from md up,
                                             // stacked below it, with the

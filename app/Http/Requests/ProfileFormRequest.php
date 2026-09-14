@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\PostalAddress;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -54,6 +55,22 @@ class ProfileFormRequest extends FormRequest
             'skills.*' => ['string', 'distinct', 'max:30'],
             'metadata' => ['array'],
             'metadata.*' => ['string', 'max:50'],
+            // ADR-0079: the application-owned field's rules, and they are
+            // ordinary FormRequest rules because that is the whole claim. The
+            // field composes its own `required()`/`rules()` into the schema
+            // walk, and this request still WINS over that composition, exactly
+            // as it does for a core field (ADR-0073).
+            //
+            // Both halves are keyed deliberately. `address` carries the
+            // whole-value rule, so its failure arrives under the field's own
+            // key; `address.postcode` carries a per-part one, so its failure
+            // arrives under a dotted CHILD key. The field displays both,
+            // through the same aggregation a core compound field uses.
+            'address' => ['array', new PostalAddress],
+            'address.street' => ['nullable', 'string', 'max:120'],
+            'address.city' => ['nullable', 'string', 'max:60'],
+            'address.postcode' => ['nullable', 'string', 'max:10'],
+            'address.country' => ['nullable', 'string', 'in:LK,NZ,AU,GB'],
         ];
     }
 }
