@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
 import { createDefaultRegistry, OrielPage } from '@oriel/vue3';
+import PlaygroundAddressField from '@/components/PlaygroundAddressField.vue';
 import PlaygroundCallout from '@/components/PlaygroundCallout.vue';
 import PlaygroundStatCard from '@/components/PlaygroundStatCard.vue';
 
@@ -30,6 +31,17 @@ defineProps<{
 const registry = createDefaultRegistry({
     'playground:stat-card': PlaygroundStatCard,
     'playground:callout': PlaygroundCallout,
+    // The application's own FIELD (ADR-0079). It registers as an ENTRY rather
+    // than a bare component, because a field owes the form one more thing than
+    // a display node does: the value to seed when the page first renders. The
+    // resolver reads the NODE, exactly as every core field's does, so the
+    // server's `default()` is what seeds it; a resolver ignoring its argument
+    // would quietly overwrite that with an empty object.
+    'playground:address': {
+        component: PlaygroundAddressField,
+        fieldDefault: (node) =>
+            (node.props?.default as Record<string, string> | undefined) ?? {},
+    },
 });
 </script>
 
