@@ -177,21 +177,42 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     // pin; the second entry is the selection-carrying plain action.
     $toolbar = $table['props']['toolbarActions'];
 
-    expect($toolbar)->toHaveCount(2)
+    // FIVE since ADR-0080: the two above plus the three soft-delete bulk twins.
+    expect($toolbar)->toHaveCount(5)
         ->and($toolbar[0]['props']['label'])->toBe('New project')
         ->and($toolbar[0]['props']['url'])->toBe('/oriel-projects/create')
         ->and($toolbar[1]['props']['label'])->toBe('Archive selected')
         ->and($toolbar[1]['props']['accessesSelectedRecords'])->toBeTrue()
-        ->and($table['props']['selectable'])->toBeTrue();
+        // `selectable` is now ABSENT rather than true, and that is ADR-0040
+        // S1 working rather than breaking: the key only rides the wire when no
+        // bulk action exists, and this table gained three. The S1 illustration
+        // (a selectable table with no bulk action) moved to
+        // app/Tables/QueryBuilderProjectsTable.php, and the rule itself is
+        // pinned both ways in ../oriel/tests/TableSelectionTest.php:84,95.
+        ->and($table['props'])->not->toHaveKey('selectable')
+        ->and(array_column(array_column(array_slice($toolbar, 2), 'props'), 'label'))
+        ->toBe(['Restore selected', 'Force delete selected', 'Delete selected']);
 
-    // The opt-in Delete row action rides the destroy route.
-    $delete = $table['props']['recordActions'][0]['props'];
+    // ADR-0080's three row presets, in declaration order. Their labels,
+    // colours, verbs and confirmations come from the presets rather than from
+    // this resource, so what is pinned here is that the resource wired the
+    // endpoints and that each preset carries the KEY a row names it by.
+    $rowActions = $table['props']['recordActions'];
 
-    expect($delete['label'])->toBe('Delete')
-        ->and($delete['action'])->toBe('/oriel-projects/{key}')
-        ->and($delete['method'])->toBe('delete')
-        ->and($delete['color'])->toBe('danger')
-        ->and($delete['confirm'])->toBeTrue();
+    expect(array_column($rowActions, 'key'))->toBe(['restore', 'forceDelete', 'delete'])
+        ->and($rowActions[0]['props']['action'])->toBe('/oriel-projects/{key}/restore')
+        ->and($rowActions[1]['props']['action'])->toBe('/oriel-projects/{key}/force')
+        ->and($rowActions[2]['props']['action'])->toBe('/oriel-projects/{key}')
+        ->and($rowActions[2]['props']['label'])->toBe('Delete')
+        ->and($rowActions[2]['props']['method'])->toBe('delete')
+        ->and($rowActions[2]['props']['color'])->toBe('danger')
+        ->and($rowActions[2]['props']['confirm'])->toBeTrue();
+
+    // The per-record half, which is the capability rather than the wiring: the
+    // seeded project is LIVE, so it hides the two trash-only actions and keeps
+    // Delete. The trashed direction is the positive control in the
+    // soft-delete feature test below.
+    expect($table['props']['rows'][0]['_hiddenActions'])->toBe(['restore', 'forceDelete']);
 });
 
 // The jsonPath() demo (core commit 275fbf7, ADR-0038 Q3). metadata is cast
@@ -349,7 +370,17 @@ it('destroys a project, flashes Deleted, and redirects to the index', function (
     $response->assertRedirect('/oriel-projects');
     $response->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Deleted');
 
-    expect(Project::query()->count())->toBe(0);
+    // SOFT since ADR-0080, and this assertion is the one that changed meaning
+    // rather than breaking. `Project::query()->count()` was 0 before and is
+    // still 0 after, because the trait's global scope hides the row — so the
+    // old pin would have passed either way and stopped saying anything. The row
+    // still exists and carries a deleted_at, which is the property that is
+    // actually true now.
+    expect(Project::query()->count())->toBe(0)
+        ->and(Project::query()->withTrashed()->count())->toBe(1)
+        ->and(Project::query()->withTrashed()->find($project->id)?->trashed())->toBeTrue();
+
+    $this->assertSoftDeleted('projects', ['id' => $project->id]);
 });
 
 /**

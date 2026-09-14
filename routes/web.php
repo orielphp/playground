@@ -18,6 +18,7 @@ use App\Http\Controllers\ProjectMarkdownController;
 use App\Http\Controllers\ProjectReviewerCreateController;
 use App\Http\Controllers\ProjectReviewerOptionsController;
 use App\Http\Controllers\ProjectRichController;
+use App\Http\Controllers\ProjectSoftDeleteBulkController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
@@ -154,6 +155,13 @@ Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)
 // ADR-0040 S1: the selection envelope reaches a PLAIN toolbar action, so this
 // route reads the same {records, mode, deselected} body a bulk route reads.
 Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
+
+// ADR-0080's bulk twins. Three routes rather than one switch, because each is a
+// different operation on the same envelope and a mode parameter would be a
+// fourth thing to validate for no gain.
+Route::post('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore');
+Route::post('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete');
+Route::post('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete');
 
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().

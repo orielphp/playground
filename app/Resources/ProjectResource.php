@@ -11,6 +11,8 @@ use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
+use Illuminate\Database\Eloquent\Scope;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
@@ -23,6 +25,8 @@ use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -34,10 +38,14 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
@@ -53,6 +61,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 use Oriel\Oriel\Uploads\Upload;
 use Phiki\Grammar\Grammar;
@@ -97,6 +106,57 @@ class ProjectResource extends Resource
     public static function getGlobalSearchEloquentQuery(): EloquentBuilder
     {
         return parent::getGlobalSearchEloquentQuery()->whereNull('archived_at');
+    }
+
+    /**
+     * ADR-0080 D2, and it is the WHOLE of what a resource opts into. Without
+     * it Laravel's own SoftDeletingScope is on the record-binding query, so a
+     * trashed project 404s on view, edit, restore and force delete alike — the
+     * restore button would be offered on a row whose endpoint could not resolve
+     * it.
+     *
+     * Deliberately NOT automatic on a soft-deleting model: making it so would
+     * silently widen what every resource exposes by URL the day its model
+     * gained the trait. v5 takes the same position, generating this same
+     * override for `make:resource --soft-deletes` and leaving it off otherwise.
+     *
+     * Note what this does NOT change: the table's own query. The trashed filter
+     * scopes that, and its blank branch keeps the default list live-only.
+     *
+     * @return list<class-string<Scope<covariant \Illuminate\Database\Eloquent\Model>>>
+     */
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+
+    /**
+     * A bulk endpoint carrying THIS request's table state, and it is required
+     * rather than decorative (found by ADR-0080's own tests going red).
+     *
+     * `selectedKeys()` gates an explicit selection by existence, the search,
+     * the FILTERS and the selectability predicate, which is the ADR-0022 / D2
+     * posture working as designed: you cannot act on a row you could not see.
+     * The consequence for a soft-delete bulk action is sharp, because the rows
+     * it acts on are exactly the ones the DEFAULT filter state hides. A reader
+     * on `?filter[trashed][value]=0` selects two trashed projects and posts to a
+     * bare `/oriel-projects/bulk-restore`; the server re-resolves that selection
+     * against the default live-only query, nothing survives, and the operation
+     * silently does nothing while reporting success on nought of nought.
+     *
+     * Carrying the state on the URL is the same answer ADR-0075 D2 gives row
+     * links, applied one level over. It is done HERE rather than in core
+     * because core's equivalent (`Table::withTableStateOnUrl()`) is private and
+     * serves record urls only; whether toolbar actions should carry table state
+     * the way record urls do is a real question this demo surfaced and is filed
+     * rather than answered, since it would change every existing bulk action.
+     */
+    private static function bulkUrl(string $route): string
+    {
+        $url = route($route, absolute: false);
+        $query = request()->getQueryString();
+
+        return $query === null || $query === '' ? $url : $url.'?'.$query;
     }
 
     /**
@@ -1058,17 +1118,29 @@ class ProjectResource extends Resource
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
+                // ADR-0080. Declaring it is what scopes the table: its BLANK
+                // branch is a real query, so the default list shows live
+                // projects only, and a reader opts into seeing the trash.
+                TrashedFilter::make(),
             ])
             ->recordActions([
-                // The R5 opt-in Delete one-liner: the destroy route with the
-                // existing danger + confirmation machinery.
-                Action::make('Delete')
-                    ->action('/oriel-projects/{key}')
-                    ->method('delete')
-                    ->color('danger')
-                    ->requiresConfirmation(),
+                // ADR-0080. Exactly ONE of these three is offered on any given
+                // row, and the table never says which: each preset carries its
+                // own per-record predicate and the server resolves them per row
+                // into the reserved `_hiddenActions` key. Delete takes itself
+                // away on an already-trashed project; the other two appear only
+                // there. The labels, colours, verbs and confirmations are the
+                // presets' own, so what is written here is the endpoint.
+                RestoreAction::make()->action('/oriel-projects/{key}/restore'),
+                ForceDeleteAction::make()->action('/oriel-projects/{key}/force'),
+                DeleteAction::make()->action('/oriel-projects/{key}'),
             ])
-            // ADR-0040 S1, demonstrated where it is the whole point: this table
+            // ADR-0040 S1's illustration MOVED 2026-09-14 (ADR-0080): this
+            // table now declares three bulk actions, so `selectable` no longer
+            // rides its wire. The no-bulk-action case is illustrated by
+            // app/Tables/QueryBuilderProjectsTable.php instead, and the rule is
+            // pinned both ways in ../oriel/tests/TableSelectionTest.php. The
+            // original note follows. This table
             // declares NO bulk action, so the checkbox column exists only
             // because the table asked for one, and the dispatch path is a plain
             // toolbar action that opted into the selection. It stays visible at
@@ -1114,6 +1186,15 @@ class ProjectResource extends Resource
                     ->modalDescription('This will archive the :count selected projects. This is a demo, so no change is saved.')
                     ->modalSubmitActionLabel('Archive')
                     ->modalCancelActionLabel('Keep them'),
+                // ADR-0080's selection twins. No per-record predicate on these
+                // and none is possible: a toolbar action is drawn once for the
+                // whole table, so there is no row for one to vary against. v5
+                // gates them on the trashed filter's state instead, which an
+                // Oriel author expresses with an ordinary visible() reading the
+                // request, since the schema is built per request.
+                RestoreBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-restore')),
+                ForceDeleteBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-force-delete')),
+                DeleteBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-delete')),
             ])
             // ADR-0075 D2: each row's link carries this table's own logical
             // query string, so the edit page it opens can resolve the set the
