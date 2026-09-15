@@ -1192,9 +1192,15 @@ class ProjectResource extends Resource
                 // gates them on the trashed filter's state instead, which an
                 // Oriel author expresses with an ordinary visible() reading the
                 // request, since the schema is built per request.
-                RestoreBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-restore')),
-                ForceDeleteBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-force-delete')),
-                DeleteBulkAction::make()->action(static::bulkUrl('oriel-projects.bulk-delete')),
+                // `self::` rather than `static::`: bulkUrl() is private, so late
+                // static binding would resolve it against a subclass that cannot
+                // see it. Level 9 reports it as an unsafe call, and it went
+                // unreported when this shipped because Larastan's container cache
+                // at %tmpDir% survives clear-result-cache -- the exact trap this
+                // repo's own notes describe, found by removing that directory.
+                RestoreBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-restore')),
+                ForceDeleteBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-force-delete')),
+                DeleteBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-delete')),
             ])
             // ADR-0075 D2: each row's link carries this table's own logical
             // query string, so the edit page it opens can resolve the set the

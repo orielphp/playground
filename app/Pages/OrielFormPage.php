@@ -4,6 +4,7 @@ namespace App\Pages;
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
 
 class OrielFormPage extends Page
 {
@@ -86,7 +88,22 @@ class OrielFormPage extends Page
                     ->suffix('USD')
                     ->inputType('number')
                     ->inputMode('decimal')
-                    ->step('0.01'),
+                    ->step('0.01')
+                    // ADR-0081. The hint family, in the shape the live consumer
+                    // actually uses: a help icon beside the label whose tooltip
+                    // is also its accessible name. All 21 of the consumer's labelled
+                    // field templates draw exactly this, through one shared
+                    // macro, and it is the only extra-content position that has
+                    // measured demand behind it.
+                    ->hint('Optional')
+                    ->hintIcon('circle-question-mark', 'A rough range is enough. We use it to size the proposal.')
+                    // ADR-0081. Two of the ten positions, carrying whole nodes
+                    // rather than strings, which is what makes them different
+                    // from helperText(). The badge sits inline after the label;
+                    // the note sits below the control, where helperText() also
+                    // renders, so the two are visibly the same region.
+                    ->afterLabel([Badge::make('Ballpark')->color('info')])
+                    ->belowContent([Text::make('We never share this with anyone outside the proposal team.')->color('gray')]),
                 // ADR-0076. The amount is a DECIMAL STRING in major
                 // units on the wire; the symbol, the grouping and the
                 // two decimals NZD implies are all derived from the
