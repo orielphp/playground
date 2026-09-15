@@ -297,6 +297,39 @@ final class AxeIncompleteGate
     }
 
     /**
+     * The scan count a committed ledger records, or null when the file holds
+     * none. The ledger's own intro line is the only place that number lives,
+     * so it is also the only place a regeneration can be checked against.
+     */
+    public static function recordedScans(string $ledger): ?int
+    {
+        if (! is_file($ledger)) {
+            return null;
+        }
+
+        return preg_match('/^Measured over (\d+) axe scans/m', (string) file_get_contents($ledger), $m) === 1
+            ? (int) $m[1]
+            : null;
+    }
+
+    /**
+     * Whether regenerating a ledger over `$scans` scans would REPLACE A WIDER
+     * RECORD WITH A NARROWER ONE. `storage/.../axe-gate.jsonl` holds the last
+     * run only, so regenerating after a single-mode pass rewrites a two-mode
+     * measurement as a one-mode one, halving every node-hit count while the
+     * finding SET stays identical — which is why the loss is invisible in the
+     * diff's shape and has to be caught on the count.
+     *
+     * Equal is not narrower: a re-run of the same modes is the ordinary case.
+     */
+    public static function narrowsLedger(string $ledger, int $scans): bool
+    {
+        $recorded = self::recordedScans($ledger);
+
+        return $recorded !== null && $scans < $recorded;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public static function read(string $path, int $from = 0): array
