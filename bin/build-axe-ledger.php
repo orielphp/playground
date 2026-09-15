@@ -94,6 +94,28 @@ Measured over {$scans} axe scans, {$withFindings} of which carried at least one 
 MD;
 
 $file = __DIR__.'/../docs/axe-incomplete-ledger.md';
+
+if (AxeIncompleteGate::narrowsLedger($file, $scans)) {
+    $recorded = AxeIncompleteGate::recordedScans($file);
+
+    fwrite(STDERR, <<<TXT
+    Refusing to narrow the ledger: the committed record covers {$recorded} scans and this run covers {$scans}.
+
+    `axe-gate.jsonl` holds the LAST run only, so regenerating after a single-mode
+    pass silently rewrites a two-mode measurement as a one-mode one. Every node-hit
+    count halves while the finding SET stays identical, which is why the loss does
+    not show up in the diff's shape.
+
+    Run the full set of modes before regenerating, for example both of:
+
+        composer test:browser
+        ORIEL_AXE_MODE=dark composer test:browser
+
+    TXT);
+
+    exit(1);
+}
+
 $existing = is_file($file) ? file_get_contents($file) : '';
 $marker = '## The findings';
 
