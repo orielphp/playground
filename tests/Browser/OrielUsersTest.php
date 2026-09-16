@@ -14,7 +14,7 @@ use App\Models\User;
 // Row navigation and the name assertions target it.
 const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(3)';
 
-function seedThreeUsers(): void
+function seedThreeBrowserUsers(): void
 {
     User::factory()->create(['name' => 'Alice Adams', 'email' => 'alice@example.com', 'created_at' => now()->subDays(3)]);
     User::factory()->create(['name' => 'Bob Brown', 'email' => 'bob@example.com', 'created_at' => now()->subDays(2)]);
@@ -22,7 +22,7 @@ function seedThreeUsers(): void
 }
 
 it('renders the users table with headers and the default descending order', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')->inLightMode()
         ->assertSee('Users')
@@ -94,7 +94,7 @@ it('renders the display columns in dark mode without accessibility issues', func
 });
 
 it('cycles a sortable header between ascending and descending and updates the URL', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')
         ->click('Name')
@@ -113,7 +113,7 @@ it('cycles a sortable header between ascending and descending and updates the UR
 // the other sortable column (Registered/created_at) through the same
 // envelope-scoped partial path so a regression there fails loudly here too.
 it('sorts by the Registered column through the envelope-scoped partial reload after the OrielPage migration', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')
         ->click('Registered')
@@ -132,7 +132,7 @@ it('paginates to the next page and reflects it in the URL', function () {
 });
 
 it('renders the shared state from URL params on a direct visit', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users?sort=name')
         ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
@@ -148,7 +148,7 @@ it('shows the empty state when there are no users', function () {
 });
 
 it('renders the users table in dark mode', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')->inDarkMode()
         ->assertSee('Users')
@@ -159,7 +159,7 @@ it('renders the users table in dark mode', function () {
 });
 
 it('narrows the table as the search is typed and resets the page in the URL', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     // The DOM assertion auto-waits for the debounced reload, so the URL checks
     // that follow run after the navigation has settled.
@@ -173,7 +173,7 @@ it('narrows the table as the search is typed and resets the page in the URL', fu
 });
 
 it('shows a distinct no-results state whose reset restores the table', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')->inLightMode()
         ->type('[data-slot="table-search"] input', 'zzznomatch')
@@ -186,7 +186,7 @@ it('shows a distinct no-results state whose reset restores the table', function 
 });
 
 it('reproduces a shared search and sort from the URL on a direct visit', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     // every seeded email shares the example.com domain, so this term matches all
     // three; the name-ascending sort then puts Alice Adams first.
@@ -383,7 +383,7 @@ it('fetches the lazy filters first page when the filters open, while the preload
 // option rows were painted, focusable and unreachable. Presence and axe both
 // passed on it.
 it('bounds the filters panel to the space it has and scrolls inside it (ADR-0061 V5)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
     Team::create(['name' => 'Platform']);
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode())
@@ -411,7 +411,7 @@ it('bounds the filters panel to the space it has and scrolls inside it (ADR-0061
 });
 
 it('keeps the open filters popover accessible in both modes (ADR-0030 D6)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-filters-trigger"]')
@@ -499,7 +499,7 @@ it('renders relative registration dates, worded by the client rather than by Car
     // says "1 day ago". The old assertion was therefore pinning the SERVER's
     // wording through a rendered-DOM read, which is precisely the thing D1
     // changed; the wire-level pin lives in Feature/OrielUsersTest.
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')
         ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'yesterday')
@@ -507,7 +507,7 @@ it('renders relative registration dates, worded by the client rather than by Car
 });
 
 it('anchors the row link on the Name cell, not the pinned avatar, and passes axe in dark mode', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')->inDarkMode()
         // The row's real <a> link rides the first visible TEXT column (Name, the
@@ -654,7 +654,7 @@ it('clears every filter from the chip row clear-all affordance', function () {
 });
 
 it('lays out the toolbar with search on the left and the filters group on the right', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     visit('/oriel-users')
         ->assertVisible('[data-slot="table-search"]')
@@ -1327,7 +1327,7 @@ const SUBSCRIBED_HEADER = '[data-oriel-col-key="subscribed"]';
 const REORDER_LIVE = '[data-slot="table-reorder-live"]';
 
 it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
 
@@ -1351,7 +1351,7 @@ it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)',
 });
 
 it('cancels a keyboard reorder with Escape, restoring the original order (ADR-0025 D5)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
 
@@ -1366,7 +1366,7 @@ it('cancels a keyboard reorder with Escape, restoring the original order (ADR-00
 });
 
 it('moves a column into a position the old per-column model forbade, keeping focus on the grip (ADR-0025 table-level amendment)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $nameHandle = '[data-oriel-col-key="name"] [data-oriel-reorder-handle]';
 
@@ -1412,7 +1412,7 @@ it('moves a column into a position the old per-column model forbade, keeping foc
 });
 
 it('hides a column from the manager, persists it across a reload, and resets (ADR-0025 D1/D4)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->assertVisible(ROLE_HEADER)
@@ -1430,7 +1430,7 @@ it('hides a column from the manager, persists it across a reload, and resets (AD
 });
 
 it('reveals a hidden-by-default column through the manager (ADR-0025 D1)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         // subscribed is toggledHiddenByDefault, so it starts absent.
@@ -1442,7 +1442,7 @@ it('reveals a hidden-by-default column through the manager (ADR-0025 D1)', funct
 });
 
 it('passes accessibility with the column manager open, in light and dark modes (ADR-0009/0025)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click(COLUMN_MANAGER_TRIGGER)
@@ -1458,7 +1458,7 @@ it('passes accessibility with the column manager open, in light and dark modes (
 });
 
 it('reorders a column by real pointer drag', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         // Drag name to created_at's slot in the contiguous run; avatar stays

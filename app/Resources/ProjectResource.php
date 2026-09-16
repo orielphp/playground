@@ -131,35 +131,6 @@ class ProjectResource extends Resource
     }
 
     /**
-     * A bulk endpoint carrying THIS request's table state, and it is required
-     * rather than decorative (found by ADR-0080's own tests going red).
-     *
-     * `selectedKeys()` gates an explicit selection by existence, the search,
-     * the FILTERS and the selectability predicate, which is the ADR-0022 / D2
-     * posture working as designed: you cannot act on a row you could not see.
-     * The consequence for a soft-delete bulk action is sharp, because the rows
-     * it acts on are exactly the ones the DEFAULT filter state hides. A reader
-     * on `?filter[trashed][value]=0` selects two trashed projects and posts to a
-     * bare `/oriel-projects/bulk-restore`; the server re-resolves that selection
-     * against the default live-only query, nothing survives, and the operation
-     * silently does nothing while reporting success on nought of nought.
-     *
-     * Carrying the state on the URL is the same answer ADR-0075 D2 gives row
-     * links, applied one level over. It is done HERE rather than in core
-     * because core's equivalent (`Table::withTableStateOnUrl()`) is private and
-     * serves record urls only; whether toolbar actions should carry table state
-     * the way record urls do is a real question this demo surfaced and is filed
-     * rather than answered, since it would change every existing bulk action.
-     */
-    private static function bulkUrl(string $route): string
-    {
-        $url = route($route, absolute: false);
-        $query = request()->getQueryString();
-
-        return $query === null || $query === '' ? $url : $url.'?'.$query;
-    }
-
-    /**
      * The ADR-0078 half: actions beside a result, one of each kind.
      *
      * "Edit" NAVIGATES, so it is an anchor with a real href a reader can
@@ -265,7 +236,7 @@ class ProjectResource extends Resource
                             ->copyable()
                             ->copyMessage('Owner name copied')
                             ->placeholder('Unassigned'),
-                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size('sm')->placeholder('No avatar'),
+                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size(24)->placeholder('No avatar'),
                         // An array attribute rendered as a bulleted list, with
                         // the v5 truncation and its expander.
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
@@ -1032,7 +1003,7 @@ class ProjectResource extends Resource
                 ImageColumn::make('collaborator_avatars')
                     ->label('Collaborators')
                     ->circular()
-                    ->size('sm')
+                    ->size(24)
                     ->stacked()
                     ->limit(3)
                     ->limitedRemainingText()
@@ -1178,8 +1149,13 @@ class ProjectResource extends Resource
             ->toolbarActions([
                 Action::make((string) trans('oriel::resources.create', ['label' => static::getModelLabel()]))
                     ->url(static::getUrl('create')),
+                // The endpoint states a parameter of its OWN, which is the
+                // shape the toolbar-state merge has to keep intact beside the
+                // reader's filter. Spliced, the two collided into one corrupted
+                // value; merged, each survives and this one wins over an
+                // inherited parameter of the same name.
                 Action::make('Archive selected')
-                    ->action(route('oriel-projects.bulk-archive', absolute: false))
+                    ->action(route('oriel-projects.bulk-archive', absolute: false).'?source=toolbar')
                     ->accessSelectedRecords()
                     ->requiresConfirmation()
                     ->modalHeading('Archive the selected projects?')
@@ -1192,15 +1168,16 @@ class ProjectResource extends Resource
                 // gates them on the trashed filter's state instead, which an
                 // Oriel author expresses with an ordinary visible() reading the
                 // request, since the schema is built per request.
-                // `self::` rather than `static::`: bulkUrl() is private, so late
-                // static binding would resolve it against a subclass that cannot
-                // see it. Level 9 reports it as an unsafe call, and it went
-                // unreported when this shipped because Larastan's container cache
-                // at %tmpDir% survives clear-result-cache -- the exact trap this
-                // repo's own notes describe, found by removing that directory.
-                RestoreBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-restore')),
-                ForceDeleteBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-force-delete')),
-                DeleteBulkAction::make()->action(self::bulkUrl('oriel-projects.bulk-delete')),
+                // BARE endpoints, and that is the point rather than an
+                // oversight. These three carried a hand-built bulkUrl() that
+                // appended this request's query string, written when ADR-0080's
+                // own tests went red; the client appends the page's query string
+                // too, so the two stacked and wrote a second "?" into the middle
+                // of the trashed filter's value. Retired 2026-09-16 with the
+                // merge that replaced the client's string splice.
+                RestoreBulkAction::make()->action(route('oriel-projects.bulk-restore', absolute: false)),
+                ForceDeleteBulkAction::make()->action(route('oriel-projects.bulk-force-delete', absolute: false)),
+                DeleteBulkAction::make()->action(route('oriel-projects.bulk-delete', absolute: false)),
             ])
             // ADR-0075 D2: each row's link carries this table's own logical
             // query string, so the edit page it opens can resolve the set the

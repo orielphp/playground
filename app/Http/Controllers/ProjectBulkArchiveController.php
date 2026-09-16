@@ -17,6 +17,16 @@ use Oriel\Oriel\Notifications\Notification;
  * and re-resolves both modes through the same table definition the page rendered
  * (ADR-0022 D2, through the ADR-0050 `selectedKeys()` accessor), which is what
  * keeps the two from drifting.
+ *
+ * IT ALSO DEMONSTRATES AN ENDPOINT PARAMETER OF ITS OWN (`?source=`), added
+ * 2026-09-16, and that is the case the toolbar-state repair turns on rather than
+ * decoration. Until that repair the client SPLICED the page's query string onto
+ * the action url, so an endpoint that already carried a parameter gained a
+ * second "?" in the middle of a value and both the author's parameter and the
+ * reader's filter arrived as one corrupted string. The merge that replaced the
+ * splice keeps each intact and lets the endpoint's own parameter win over an
+ * inherited one of the same name. This handler READS it, so the demo cannot
+ * quietly become a parameter nothing consults.
  */
 class ProjectBulkArchiveController extends Controller
 {
@@ -31,10 +41,16 @@ class ProjectBulkArchiveController extends Controller
         ]);
 
         $keys = ProjectResource::getTable()->selectedKeys($request);
+        $source = $request->query('source');
 
         Notification::make()
             ->title('Projects archived')
-            ->body(sprintf('%d %s archived. This is a demo, so no change is saved.', count($keys), count($keys) === 1 ? 'project' : 'projects'))
+            ->body(sprintf(
+                '%d %s archived from %s. This is a demo, so no change is saved.',
+                count($keys),
+                count($keys) === 1 ? 'project' : 'projects',
+                is_string($source) && $source !== '' ? $source : 'an unnamed surface',
+            ))
             ->success()
             ->send();
 

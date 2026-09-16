@@ -103,6 +103,29 @@ Route::post('oriel-teams', [OrielTeamController::class, 'store'])->name('oriel-t
 Route::get('oriel-teams/{team}', [OrielTeamController::class, 'edit'])->name('oriel-teams.edit');
 Route::post('oriel-teams/{team}', [OrielTeamController::class, 'update'])->name('oriel-teams.update');
 
+// ADR-0080's bulk twins. Three routes rather than one switch, because each is a
+// different operation on the same envelope and a mode parameter would be a
+// fourth thing to validate for no gain.
+//
+// TWO THINGS HERE ARE LOAD BEARING AND BOTH WERE WRONG UNTIL 2026-09-16, which
+// is why they are spelled out rather than left to read as style.
+//
+// The VERBS match the actions'. RestoreBulkAction declares `put` and both
+// delete twins declare `delete` (their instantiate() bodies), and these were
+// registered as POST, so every one of the three was dead from the day it
+// shipped. It did not 405: the PUT fell through to the resource's own
+// `PUT /oriel-projects/{record}` with {record} bound to the literal string
+// "bulk-restore", and the reader got a ModelNotFoundException rather than a
+// restore. Pinned by tests/Feature/OrielToolbarActionRoutesTest.php, which
+// resolves every toolbar action's declared method and url through the router.
+//
+// The ORDER is why they sit above ProjectResource::routes() rather than below
+// it. Laravel matches in registration order, so the resource's parameterised
+// `{record}` routes would swallow these literal paths if they came after.
+Route::put('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore');
+Route::delete('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete');
+Route::delete('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete');
+
 // ADR-0029: the six projects.* routes (index/create/store/edit/update/destroy)
 // from one call, pathed under /oriel-projects to match the demo prefix style.
 ProjectResource::routes('oriel-projects');
@@ -155,13 +178,6 @@ Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)
 // ADR-0040 S1: the selection envelope reaches a PLAIN toolbar action, so this
 // route reads the same {records, mode, deselected} body a bulk route reads.
 Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
-
-// ADR-0080's bulk twins. Three routes rather than one switch, because each is a
-// different operation on the same envelope and a mode parameter would be a
-// fourth thing to validate for no gain.
-Route::post('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore');
-Route::post('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete');
-Route::post('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete');
 
 // ADR-0031: the generic async options endpoint demo — an ordinary app route
 // the stack multiple() select queries through its explicit optionsUrl().
