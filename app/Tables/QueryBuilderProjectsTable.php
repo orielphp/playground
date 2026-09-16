@@ -8,6 +8,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
+use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Filters\QueryBuilder;
 use Oriel\Oriel\Schema\QueryBuilder\BooleanConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -57,7 +58,12 @@ final class QueryBuilderProjectsTable
                 TextColumn::make('name')->sortable()->searchable(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('budget')->sortable(),
-                IconColumn::make('is_featured')->label('Featured')->boolean(),
+                // ->size() on an icon column is painted rather than inert as of
+                // 2026-09-16: the renderer drew every icon cell at a hard-coded
+                // size-4 and read this prop nowhere, so the whole six-case
+                // vocabulary was accepted and drawn identically. Large here so
+                // the painted box is measurable rather than merely present.
+                IconColumn::make('is_featured')->label('Featured')->boolean()->size(IconSize::Large),
             ])
             // ADR-0071: pushColumns() appends rather than replacing. Declared
             // separately here to dogfood the seam Filament exists for, where a

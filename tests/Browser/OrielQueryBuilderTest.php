@@ -729,3 +729,71 @@ it('applies the authors per-record classes to the rows the condition picks, and 
     $page->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+/**
+ * THE GEOMETRY ASSERTION for the icon-size repair (2026-09-16), and rule 3(c) is
+ * why it is a measurement rather than a class check.
+ *
+ * An icon's size IS its layout, and the defect was precisely that a declared
+ * size reached a class binding and changed no pixel — the same
+ * declared-carried-applied-to-nothing shape the visual pass found on the global
+ * search surface twice before, found here by reading the type instead. A test
+ * asserting the CLASS would have been the honest unit test and is in the
+ * renderer suite; this one asserts what a reader can see.
+ *
+ * `size(IconSize::Large)` is `size-5`, which is `1.25rem` at the host's 16px
+ * root, so 20px square. Before the repair every icon cell drew `size-4`, 16px.
+ * The four-pixel difference is the whole feature, and the positive control is
+ * the row-action icons on the same page, which nobody sized and which must
+ * still be 16px — so a pass cannot come from every icon on the page growing.
+ */
+it('paints a declared icon size at the size it declares, and leaves an unsized icon alone', function () {
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
+        ->assertPresent('[data-slot="table-body"]');
+
+    $boxes = $page->script(<<<'JS'
+    (function () {
+        var sized = null;
+        var unsized = null;
+
+        // The icon CELL's svg is the one with an sr-only state label beside it,
+        // which is how an icon cell is built (ADR-0024 D5). Every other svg on
+        // the page is chrome nobody sized, and one of those is the control.
+        document.querySelectorAll('svg').forEach(function (svg) {
+            var box = Math.round(svg.getBoundingClientRect().width);
+            var inCell = svg.closest('[data-slot="table-body"]')
+                && svg.parentElement
+                && svg.parentElement.querySelector('span.sr-only');
+
+            if (inCell) {
+                sized = sized === null ? box : sized;
+            } else if (svg.classList.contains('size-4')) {
+                unsized = unsized === null ? box : unsized;
+            }
+        });
+
+        return { sized: sized, unsized: unsized };
+    })()
+    JS);
+
+    $measured = $boxes[0] ?? $boxes;
+
+    // The positive control first: both measurements happened, so neither
+    // assertion below can pass on a null. This one matters more than usual —
+    // the first draft of this test looked for its control among the row's own
+    // icons, and these rows carry exactly one icon, so the control was never
+    // measured at all and the assertion would have been vacuous.
+    expect($measured['sized'])->not->toBeNull()
+        ->and($measured['unsized'])->not->toBeNull();
+
+    // size-5 at a 16px root. It was 16 before the repair, along with every other
+    // icon cell at every other declared size.
+    expect($measured['sized'])->toBe(20);
+
+    // And nothing else on the page moved with it.
+    expect($measured['unsized'])->toBe(16);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

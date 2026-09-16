@@ -47,7 +47,7 @@ it('spans a full-width field across the whole grid', function () {
 });
 
 it('toggles the users about-section and keeps its state across a table sort', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
 
@@ -71,7 +71,7 @@ it('toggles the users about-section and keeps its state across a table sort', fu
 });
 
 it('passes accessibility with the section collapsed and expanded in light mode', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->assertNoAccessibilityIssues() // collapsed settled state
@@ -82,7 +82,7 @@ it('passes accessibility with the section collapsed and expanded in light mode',
 });
 
 it('passes accessibility with the section collapsed and expanded in dark mode', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inDarkMode())
         ->assertNoAccessibilityIssues()
@@ -216,7 +216,7 @@ it('navigates the tab list with the arrow keys per the APG pattern', function ()
 });
 
 it('remembers a collapsed section across a full reload (ADR-0032 P1)', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     // refresh(), not a second visit(): the plugin gives every visit() a clean
     // storage context, which would wipe the very key this test exists to prove
@@ -392,7 +392,7 @@ it('reaches every tab with the arrow keys while the list is overflowing', functi
 });
 
 it('pads the collapsed section symmetrically even though it carries a footer', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
 
@@ -422,7 +422,7 @@ it('pads the collapsed section symmetrically even though it carries a footer', f
 });
 
 it('pads the collapsed section symmetrically with a footer in dark mode', function () {
-    seedThreeUsers();
+    seedThreeBrowserUsers();
 
     $page = withoutMotion(visit('/oriel-users')->inDarkMode());
 

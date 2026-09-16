@@ -98,6 +98,17 @@ it('names the trash-only actions on a live row and delete on a trashed one', fun
 });
 
 // --- D3: the bulk twins and the processing report ------------------------
+//
+// EACH REQUEST BELOW USES THE VERB ITS ACTION DECLARES, not the verb its route
+// happens to accept, and that distinction is not pedantry: it is the whole
+// reason these twins shipped dead on 2026-09-14 and nobody noticed for two
+// days. `RestoreBulkAction` declares `put` and both delete twins declare
+// `delete`; the routes were registered as POST; these tests posted; so the one
+// layer that could have caught the mismatch was written in a way that could
+// not. Corrected 2026-09-16 along with the routes, and pinned structurally by
+// tests/Feature/OrielToolbarActionRoutesTest.php, which resolves each action's
+// OWN declared method and url through the router rather than trusting a test
+// to have picked the right one.
 
 it('restores a selection and reports how many it processed', function () {
     $first = trashedProject('One');
@@ -107,7 +118,7 @@ it('restores a selection and reports how many it processed', function () {
     // reader clicks: without it selectedKeys() re-resolves against the default
     // live-only query and nothing survives. That is the interplay this feature
     // surfaced, so it is asserted rather than worked around.
-    $response = $this->post('/oriel-projects/bulk-restore?filter[trashed][value]=0', [
+    $response = $this->put('/oriel-projects/bulk-restore?filter[trashed][value]=0', [
         'mode' => 'explicit',
         'records' => [(string) $first->id, (string) $second->id],
     ]);
@@ -130,7 +141,7 @@ it('announces a partial bulk outcome as partial rather than as success', functio
     // A key with no row behind it cannot be used to manufacture this: it is
     // dropped by selectedKeys() before the handler sees it (the test below),
     // so a real per-record failure has to be one the OPERATION refuses.
-    $response = $this->post('/oriel-projects/bulk-restore?filter[trashed][value]=1', [
+    $response = $this->put('/oriel-projects/bulk-restore?filter[trashed][value]=1', [
         'mode' => 'explicit',
         'records' => [(string) $trashed->id, (string) $live->id],
     ]);
@@ -145,7 +156,7 @@ it('drops a key with no row behind it before the handler counts it', function ()
     // way it is: existence is one of the gates selectedKeys() applies, so a
     // forged key never reaches the operation and the report describes the
     // surviving selection rather than the claimed one.
-    $this->post('/oriel-projects/bulk-restore?filter[trashed][value]=0', [
+    $this->put('/oriel-projects/bulk-restore?filter[trashed][value]=0', [
         'mode' => 'explicit',
         'records' => [(string) $trashed->id, '999999'],
     ])->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Processed 1 records' && $n[0]['status'] === 'success');
@@ -155,7 +166,7 @@ it('force deletes a selection, leaving no rows', function () {
     $first = trashedProject('One');
     $second = trashedProject('Two');
 
-    $this->post('/oriel-projects/bulk-force-delete?filter[trashed][value]=0', [
+    $this->delete('/oriel-projects/bulk-force-delete?filter[trashed][value]=0', [
         'mode' => 'explicit',
         'records' => [(string) $first->id, (string) $second->id],
     ])->assertRedirect();
@@ -167,7 +178,7 @@ it('soft deletes a selection through the bulk delete twin', function () {
     $first = Project::factory()->create(['name' => 'One']);
     $second = Project::factory()->create(['name' => 'Two']);
 
-    $this->post('/oriel-projects/bulk-delete', [
+    $this->delete('/oriel-projects/bulk-delete', [
         'mode' => 'explicit',
         'records' => [(string) $first->id, (string) $second->id],
     ])->assertRedirect();
@@ -183,7 +194,7 @@ it('resolves NOTHING when the bulk post carries no filter state, which is why th
     // selection was made under re-resolves against the default live-only query,
     // so the trashed key does not survive and the operation reports nought of
     // nought rather than restoring anything.
-    $this->post('/oriel-projects/bulk-restore', [
+    $this->put('/oriel-projects/bulk-restore', [
         'mode' => 'explicit',
         'records' => [(string) $trashed->id],
     ])->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Processed 0 records');

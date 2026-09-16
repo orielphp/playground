@@ -16,7 +16,7 @@ use App\Models\Project;
 // data-oriel-repeater attribute (Playwright strict locators refuse a selector
 // resolving to three elements). Every const and function
 // here is prefixed: Pest browser files share one global namespace, and
-// OrielRepeaterTest already owns the bare names (the seedThreeUsers precedent).
+// OrielRepeaterTest already owns the bare names (the seedThreeBrowserUsers precedent).
 
 const MODES_SIMPLE = '[data-oriel-repeater="attendee_emails"]';
 

@@ -93,3 +93,124 @@ it('scans clean in dark mode with both row shapes on screen', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+/**
+ * A script that answers how many requests carried `$fragment` in their URL.
+ *
+ * Named apart from `requestsCarrying()` in OrielFilterSearchTest.php on purpose:
+ * Pest loads every Browser file into one process, so two functions of one name
+ * is a fatal redeclaration rather than an override (the reason bare
+ * `artisan test` was broken until 2026-09-16).
+ */
+function softDeleteRequestsCarrying(string $fragment): string
+{
+    $needle = json_encode($fragment);
+
+    return <<<JS
+    (function () {
+        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+        });
+
+        return hits.length > 0 ? 'yes' : 'no';
+    })()
+    JS;
+}
+
+/**
+ * THE TRUTH ASSERTION for the toolbar-state repair, at the only layer that can
+ * see it. Both Pest layers below the browser post the request themselves, so
+ * neither runs the client code that builds the bulk url, and the defect this
+ * pins was invisible to the whole suite until this test existed.
+ *
+ * The staging is chosen to be the CORRUPTING one rather than a convenient one:
+ * `?filter[trashed][value]=0` is a SINGLE query parameter, so there is no later
+ * pair whose last-wins parse would repair the damage. Under the string splice
+ * this replaced, the reader's filter reached the route as the string
+ * "0?filter[trashed][value]=0", failed the dialect's whitelist, fell back to
+ * the default live-only reading, resolved NOUGHT of the reader's two selected
+ * rows, and `BulkProcessingReport` reported "Processed 0 records" as a SUCCESS,
+ * because nought failed of nought attempted.
+ *
+ * So the outcome assertions are the ones that matter and the request assertion
+ * is the rule 9 corroboration, not the other way round.
+ */
+it('restores the selection through a bulk action with the reader filter state intact', function () {
+    seedLiveAndTrashed();
+
+    $second = Project::factory()->create(['name' => 'Shelved project', 'status' => 'planned']);
+    $second->delete();
+
+    withoutMotion(visit('/oriel-projects?filter[trashed][value]=0')->inLightMode())
+        ->assertSee('Mothballed project')
+        ->assertSee('Shelved project')
+        // The positive control for the suppression below: before the bulk fire,
+        // nothing has posted the filter at all, so a "no" afterwards would be
+        // ambiguous between "not corrupted" and "never sent".
+        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0?'), 'no')
+        ->click('[data-slot="table-select-page"]')
+        ->assertSeeIn('[data-slot="table-selection-count"]', '2 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Restore selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        // The outcome. Two selected, two restored. The defect made this read
+        // "Processed 0 records" on a success-coloured toast.
+        ->assertSee('Processed 2 records')
+        // Rule 9: the filter reached the route, and reached it UNCORRUPTED. The
+        // second assertion is the suppression, controlled by the first.
+        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0'), 'yes')
+        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0?'), 'no')
+        ->assertNoJavaScriptErrors();
+
+    // The database is the last word: a toast counting two proves the arithmetic,
+    // and this proves the writes.
+    expect(Project::query()->whereIn('name', ['Mothballed project', 'Shelved project'])->count())->toBe(2);
+});
+
+/**
+ * THE TRUTH ASSERTION for the toolbar-state repair, in the browser, on the
+ * shape that actually produced the untruth.
+ *
+ * The staging is the corrupting one and every part of it is load bearing. The
+ * endpoint states a parameter of its own (`?source=toolbar`) and the reader has
+ * ONE filter parameter in force, so the splice this repair replaced produced
+ * `...?source=toolbar?filter[trashed][value]=0` — a single `&`-free pair whose
+ * value swallowed the rest of the string, with no later pair whose last-wins
+ * parse would repair it. Both halves then arrived wrong at once: the handler
+ * read `source` as "toolbar?filter[trashed][value]=0", and the filter fell out
+ * of the dialect's whitelist and back to the default live-only reading, so the
+ * reader's two trashed selections resolved to NOUGHT and the toast said so
+ * under a success colour.
+ *
+ * So the assertions are the two values a reader can see, not the url: the
+ * handler echoes `source` into the notification body, and the count is the
+ * selection resolved through the filter. The url assertions ride behind them as
+ * the rule 9 corroboration.
+ */
+it('keeps an endpoint parameter and the reader filter both intact on one bulk fire', function () {
+    seedLiveAndTrashed();
+
+    $second = Project::factory()->create(['name' => 'Shelved project', 'status' => 'planned']);
+    $second->delete();
+
+    withoutMotion(visit('/oriel-projects?filter[trashed][value]=0')->inLightMode())
+        ->assertSee('Mothballed project')
+        ->assertSee('Shelved project')
+        ->click('[data-slot="table-select-page"]')
+        ->assertSeeIn('[data-slot="table-selection-count"]', '2 selected')
+        ->click('Archive selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        // The endpoint's own parameter survived as itself. Spliced, this read
+        // "from toolbar?filter[trashed][value]=0".
+        ->assertSee('archived from toolbar')
+        // And the reader's filter survived too, so the selection resolved
+        // against the trash the reader was looking at rather than the default
+        // live-only set. Spliced, this read "0 projects".
+        ->assertSee('2 projects archived from toolbar')
+        ->assertScript(softDeleteRequestsCarrying('source=toolbar&filter[trashed][value]=0'), 'yes')
+        ->assertScript(softDeleteRequestsCarrying('source=toolbar?'), 'no')
+        ->assertNoJavaScriptErrors();
+});
