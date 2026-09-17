@@ -66,6 +66,20 @@ final class NotificationsTable
     public static function make(): Table
     {
         return Table::make('notifications')
+            // ADR-0082: the search chrome, demoed here because this is the one
+            // searchable table in the playground whose search no browser test
+            // types into, so the timing levers can be exercised without
+            // changing what an existing assertion measures.
+            //
+            // searchOnBlur() replaces the wait rather than shortening it: with
+            // it on, typing navigates nothing and the term commits when the box
+            // loses focus or takes an Enter. searchDebounce() is still declared
+            // beside it so the wire carries both and the renderer's precedence
+            // is the thing under test rather than an unexercised branch.
+            ->searchPlaceholder('Find a notification')
+            ->searchDebounce(900)
+            ->searchOnBlur()
+            ->emptyStateIcon('inbox')
             ->query(self::query())
             // UNREAD FIRST, NEWEST THROUGHOUT. What an inbox wants most, and
             // what the table could not say until ADR-0045. nullness() ranks the
