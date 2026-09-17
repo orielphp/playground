@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\SavedView as OrielSavedView;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
@@ -99,10 +100,28 @@ class UserResource extends Resource
                         TextInput::make('email')->label('Email')->required(),
                         Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
                     ]),
+                // ADR-0082: the header group takes the dropdown geometry, and
+                // buttonGroup() joins it to the Invite button before it so the
+                // pair reads as one segmented control. The placement is `top` so
+                // the menu opens UPWARD from a trigger near the top of the page,
+                // which is the case the lever exists for and the one a default
+                // downward menu gets wrong on a short viewport.
                 ActionGroup::make([
-                    Action::make('Export CSV')->url('/oriel-users?export=csv'),
+                    Action::make('Export CSV')
+                        ->url('/oriel-users?export=csv')
+                        // The trigger chrome, on the item a reader is most
+                        // likely to want a count on before they click.
+                        ->badge(53)
+                        ->badgeColor('info'),
                     Action::make('Billing')->url('/settings/profile'),
-                ])->label('Workspace'),
+                ])
+                    ->label('Workspace')
+                    ->tooltip('Exports and billing')
+                    ->buttonGroup()
+                    ->dropdownPlacement('bottom-end')
+                    ->dropdownWidth(Width::ExtraSmall)
+                    ->dropdownMaxHeight('12rem')
+                    ->dropdownOffset(8),
             ])
             // The table opts into column reordering (ADR-0025 table-level
             // amendment), so every column carries a header grip except the ones

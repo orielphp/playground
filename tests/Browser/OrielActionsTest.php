@@ -675,3 +675,68 @@ it('ignores a placement a reader invents, falling back to the host default', fun
     expect($box['left'])->toBeGreaterThan((int) ($box['vw'] / 2));
     expect($box['top'])->toBeLessThan((int) ($box['vh'] / 2));
 });
+
+// ADR-0082, the trigger chrome. Rule 9 governs the shortcut: what keyBindings()
+// changes is that a KEY PRESS makes the same request a click makes, so the
+// assertion is the resulting notification (which only the request produces)
+// rather than the presence of a prop.
+it('fires an action from its keyboard shortcut, draws its badge, and outlines it in its own colour', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $trigger = $page->script(
+        '(() => {'
+        .' const find = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.includes(text));'
+        .' const outlined = find("Send info notification");'
+        .' const solid = find("Send test notification");'
+        .' const badge = outlined.querySelector(\'[data-slot="action-badge"]\');'
+        .' const os = getComputedStyle(outlined);'
+        .' const ss = getComputedStyle(solid);'
+        .' return {'
+        .'  badgeText: badge ? badge.textContent.trim() : null,'
+        .'  outlinedBackground: os.backgroundColor,'
+        .'  solidBackground: ss.backgroundColor,'
+        .'  outlinedBorder: os.borderTopColor,'
+        .'  solidBorder: ss.borderTopColor,'
+        .'  outlinedColor: os.color,'
+        // The token is read back THROUGH the browser rather than compared as a
+        // string: a custom property keeps its authored spelling
+        // (`oklch(52% .14 150)`) while a computed colour is normalised
+        // (`oklch(0.52 0.14 150)`), so the two never compare equal as text
+        // however equal the colours are.
+        .'  successToken: (() => { const probe = document.createElement("span");'
+        .'   probe.style.color = "var(--success)"; document.body.appendChild(probe);'
+        .'   const resolved = getComputedStyle(probe).color; probe.remove(); return resolved; })(),'
+        .'  solidColor: ss.color,'
+        .' };'
+        .' })()',
+    );
+
+    // The badge rides inside the trigger rather than beside it.
+    expect($trigger['badgeText'])->toBe('new');
+
+    // outlined() swaps the solid fill for a bordered surface, which is asserted
+    // against the SOLID sibling on the same page rather than against a literal:
+    // a colour literal would pin the theme, and what the member changes is the
+    // relationship between the two treatments.
+    expect($trigger['outlinedBackground'])->not->toBe($trigger['solidBackground']);
+    expect($trigger['outlinedBorder'])->not->toBe($trigger['solidBorder']);
+
+    // And the COLOUR survives the swap, which is the half a straight variant
+    // exchange would have lost: this design system's outline variant is colour
+    // NEUTRAL, so the action's own colour has to be reapplied as the
+    // foreground. Asserted against the theme's own `--success` token rather
+    // than a literal, so the pin says "this action is painted its declared
+    // colour" and does not break the day the palette is retuned.
+    expect($trigger['outlinedColor'])->toBe($trigger['successToken'])
+        // POSITIVE CONTROL: the solid sibling is NOT painted that colour, so
+        // the assertion cannot pass on a page where everything is green.
+        ->and($trigger['solidColor'])->not->toBe($trigger['successToken']);
+
+    // The shortcut, pressed on a DIFFERENT action's button. That is the half
+    // worth pinning: the point of a binding is that it fires while focus is
+    // anywhere on the page, so a press delivered to the bound button itself
+    // would pass just as happily on an ordinary click handler.
+    $page->keys('Send test notification', 'Meta+i');
+
+    $page->assertSee('Heads up')->assertNoJavaScriptErrors();
+});
