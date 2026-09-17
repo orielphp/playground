@@ -1250,3 +1250,32 @@ it('subtracts the deselected keys from the already-filtered selectable set', fun
 
     expect(session('oriel::notifications')[0]['title'])->toBe('2 users deactivated');
 });
+
+// ADR-0082: the author's own visibility condition, resolved PER REQUEST. The
+// two requests below differ only in the query string, which is what makes this
+// a test of the condition rather than of a column that was never declared.
+it('drops an author-hidden column from the wire, and brings it back when the condition flips', function () {
+    seedThreeUsers();
+
+    $without = array_column(usersTableProps()['columns'], 'key');
+    $with = array_column(usersTableProps('?internal=1')['columns'], 'key');
+
+    expect($without)->not->toContain('id')
+        ->and($with)->toContain('id')
+        // POSITIVE CONTROL: every other column is in both, so the condition
+        // narrowed the set rather than the second request building a different
+        // table.
+        ->and(array_values(array_diff($with, $without)))->toBe(['id']);
+});
+
+it('keeps an author-hidden column out of the rows as well as out of the columns', function () {
+    seedThreeUsers();
+
+    $props = usersTableProps();
+
+    // A row is serialized per declared column, so a column the condition
+    // removed must take its CELLS with it: leaving the value on the row would
+    // ship the thing the author hid, with nothing drawing it.
+    expect(array_keys($props['rows'][0]))->not->toContain('id')
+        ->and(array_keys(usersTableProps('?internal=1')['rows'][0]))->toContain('id');
+});

@@ -189,6 +189,19 @@ class UserResource extends Resource
                 // a boolean IconColumn (ADR-0024 D5). toggledHiddenByDefault starts
                 // it hidden; the column manager reveals it (ADR-0025 D1).
                 IconColumn::make('subscribed')->toggleable(isToggledHiddenByDefault: true),
+                // ADR-0082: the AUTHOR's own condition, and it is deliberately
+                // demoed beside `subscribed` above so the two read against each
+                // other. That one is TOGGLEABLE: it starts hidden and the reader
+                // can bring it back from the column manager. This one is HIDDEN:
+                // when the condition says so it is not on the wire at all, has
+                // no header, no search, no sort, and no entry in the manager.
+                //
+                // The condition is a query parameter here because a playground
+                // has no roles to key it on; a real application would ask the
+                // request's user. `?internal=1` reveals it.
+                TextColumn::make('id')
+                    ->label('Internal ID')
+                    ->visible(fn (): bool => request()->boolean('internal')),
                 // an ImageColumn (ADR-0024 D5): a circular avatar with the user's
                 // name as required alt text. fixed() (ADR-0025 table-level
                 // amendment) pins it to the logical start edge, so it renders

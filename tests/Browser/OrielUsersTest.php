@@ -1670,3 +1670,49 @@ it('draws the per-column chrome and moves the row anchor off the unclickable col
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+// ADR-0082: an author-hidden column is not a column the reader can reach. The
+// assertions are the two surfaces that would otherwise still offer it.
+it('offers an author-hidden column nowhere the reader can reach it', function () {
+    seedThreeBrowserUsers();
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    $hidden = $page->script(
+        '(() => {'
+        .' const heads = [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')].map((h) => h.getAttribute("data-oriel-col-key"));'
+        .' return { heads, cells: document.querySelectorAll(\'[data-slot="table-body"] tr:first-child td\').length }; })()',
+    );
+
+    expect($hidden['heads'])->not->toContain('id');
+
+    // The column manager is the surface that would still offer it: a toggleable
+    // column the reader hid is IN that list with its switch off, so a hidden
+    // column appearing there would be the reader's way back to what the author
+    // took away.
+    $page->click(COLUMN_MANAGER_TRIGGER);
+
+    $manager = $page->script(
+        '(() => new Promise((r) => setTimeout(() => r({'
+        .'  entries: [...document.querySelectorAll(\'[data-slot="table-column-toggle"]\')].map((l) => l.getAttribute("data-column-key")),'
+        .' }), 120)))()',
+    );
+
+    expect($manager['entries'])->not->toContain('id')
+        // POSITIVE CONTROL for the read itself, and it EARNED its place: the
+        // first spelling of this probe matched nothing, so the assertion above
+        // was passing on an empty list rather than on a manager that omits the
+        // column.
+        ->and($manager['entries'])->toContain('role');
+
+    // POSITIVE CONTROL, same page, condition flipped: the column IS a column,
+    // so its absence above is the condition rather than a column that does not
+    // exist or a manager that lists nothing.
+    $revealed = withoutMotion(visit('/oriel-users?internal=1')->inLightMode())->script(
+        '(() => [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')].map((h) => h.getAttribute("data-oriel-col-key")))()',
+    );
+
+    expect($revealed)->toContain('id');
+
+    $page->assertNoJavaScriptErrors();
+});
