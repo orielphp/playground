@@ -506,15 +506,21 @@ it('renders relative registration dates, worded by the client rather than by Car
         ->assertNoJavaScriptErrors();
 });
 
-it('anchors the row link on the Name cell, not the pinned avatar, and passes axe in dark mode', function () {
+it('anchors the row link on a text cell, not the pinned avatar, and passes axe in dark mode', function () {
     seedThreeBrowserUsers();
 
     visit('/oriel-users')->inDarkMode()
-        // The row's real <a> link rides the first visible TEXT column (Name, the
-        // third cell), not the pinned avatar image at cell two: a text link is
-        // announced and reached far better by assistive tech (ADR-0017 D5
-        // amendment 2026-07-19). A click anywhere in the row still navigates.
-        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(3) a')
+        // The row's real <a> link rides the first ELIGIBLE TEXT column, not the
+        // pinned avatar image at cell two: a text link is announced and reached
+        // far better by assistive tech (ADR-0017 D5 amendment 2026-07-19). A
+        // click anywhere in the row still navigates.
+        //
+        // The cell it lands on moved from Name (cell three) to Role (cell five)
+        // when ADR-0082 gave Name a disabledClick(), and this pin's SUBJECT is
+        // unchanged by that: what it protects is that an image column never takes
+        // the anchor, and Role is text exactly as Name was. The neighbouring
+        // per-column-chrome test asserts the move itself.
+        ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) a')
         ->assertNotPresent('[data-slot="table-body"] tr:first-child td:nth-child(2) a')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -1594,4 +1600,73 @@ it('changes the team through the modal, saves, and shows the new team on reopen 
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertSeeIn('[data-slot="dialog-content"]', 'Design')
         ->assertNoJavaScriptErrors();
+});
+
+// ADR-0082, the per-column chrome, asserted as GEOMETRY and resolved attributes
+// rather than as prop presence (rule 3(c)): a width that reaches no style and a
+// wrapHeader that reaches no class both pass a presence check on an unchanged
+// header. Each assertion ships beside the positive control that would fail if
+// the flag were merely inert.
+it('draws the per-column chrome and moves the row anchor off the unclickable column', function () {
+    seedThreeBrowserUsers();
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode());
+
+    // The row's recordUrl anchor is a real <a>. disabledClick() on `name` takes
+    // it off that column; `email` is copyable and `avatar` is not text, so it
+    // lands on `role`. POSITIVE CONTROL in the same read: the anchor EXISTS
+    // somewhere, so this cannot pass on a table that lost its row link entirely.
+    $anchor = $page->script(
+        '(() => {'
+        .' const links = Array.from(document.querySelectorAll(\'[data-slot="table-body"] tr:first-child [data-slot="table-row-link"]\'));'
+        .' const cells = Array.from(document.querySelectorAll(\'[data-slot="table-body"] tr:first-child td\'));'
+        .' return {'
+        .'  count: links.length,'
+        .'  href: links[0] ? links[0].getAttribute("href") : null,'
+        .'  inNameCell: cells[2] ? cells[2].contains(links[0] ?? null) : false,'
+        .'  inRoleCell: cells[4] ? cells[4].contains(links[0] ?? null) : false,'
+        .' };'
+        .' })()',
+    );
+
+    expect($anchor['count'])->toBe(1)
+        ->and($anchor['href'])->toStartWith('/oriel-users/')
+        ->and($anchor['inNameCell'])->toBeFalse()
+        ->and($anchor['inRoleCell'])->toBeTrue();
+
+    // width() is a verbatim CSS length on the header cell, and the painted width
+    // is what is asserted rather than the attribute alone.
+    $geometry = $page->script(
+        '(() => {'
+        .' const heads = Array.from(document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\'));'
+        .' const byKey = (k) => heads.find((h) => h.getAttribute("data-oriel-col-key") === k);'
+        .' const name = byKey("name");'
+        .' const registered = byKey("created_at");'
+        .' const cells = Array.from(document.querySelectorAll(\'[data-slot="table-body"] tr:first-child td\'));'
+        .' return {'
+        .'  nameStyleWidth: name.style.width,'
+        .'  namePaintedWidth: Math.round(name.getBoundingClientRect().width),'
+        .'  registeredTitle: registered.getAttribute("title"),'
+        .'  nameTitle: name.getAttribute("title"),'
+        .'  registeredHeadVerticalAlign: getComputedStyle(registered).verticalAlign,'
+        .'  registeredCellVerticalAlign: getComputedStyle(cells[5]).verticalAlign,'
+        .' };'
+        .' })()',
+    );
+
+    expect($geometry['nameStyleWidth'])->toBe('14rem')
+        // 14rem at the app's 16px root, and the painted width is what proves the
+        // declaration reached the layout rather than only the attribute.
+        ->and($geometry['namePaintedWidth'])->toBe(224)
+        // headerTooltip() explains the column; the column that set none has none.
+        ->and($geometry['registeredTitle'])->toBe('When the account was first created')
+        ->and($geometry['nameTitle'])->toBeNull()
+        // POSITIVE CONTROL for the cross axis: this table sets none, so every
+        // cell and heading keeps the vendored middle. The projects table is
+        // where verticalAlignment() is asserted, on rows tall enough for it to
+        // mean something.
+        ->and($geometry['registeredCellVerticalAlign'])->toBe('middle')
+        ->and($geometry['registeredHeadVerticalAlign'])->toBe('middle');
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

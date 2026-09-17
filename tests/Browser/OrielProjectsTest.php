@@ -1424,3 +1424,96 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
     expect($borealis->fresh()->reviewer_id)->toBe($grace->id)
         ->and($apollo->fresh()->reviewer_id)->toBeNull();
 });
+
+// ADR-0082: the cross axis on a table column. Asserted as the RESOLVED style
+// rather than the class, because a class that tailwind-merge fails to win with
+// is still present on the element while the cell keeps the vendored middle.
+it('puts a cross-axis column at the top of its cell and leaves its neighbours alone', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    Project::factory()->count(2)->create(['owner_id' => $owner->id]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $axis = $page->script(
+        '(() => {'
+        .' const heads = [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')];'
+        .' const row = document.querySelector(\'[data-slot="table-body"] tr\');'
+        .' const cells = [...row.querySelectorAll("td")];'
+        // A cell is paired with its heading by PAINTED POSITION rather than by
+        // index: the row carries leading and trailing control cells that the
+        // header row does not, so an index offset is wrong at one end or the
+        // other and silently measures a neighbour.
+        .' const at = (k) => {'
+        .'  const head = heads.find((h) => h.getAttribute("data-oriel-col-key") === k);'
+        .'  const left = Math.round(head.getBoundingClientRect().left);'
+        .'  return cells.find((c) => Math.round(c.getBoundingClientRect().left) === left);'
+        .' };'
+        .' return {'
+        .'  region: getComputedStyle(at("metadata.region")).verticalAlign,'
+        .'  code: getComputedStyle(at("code")).verticalAlign,'
+        .'  regionHead: getComputedStyle(heads.find((h) => h.getAttribute("data-oriel-col-key") === "metadata.region")).verticalAlign,'
+        .'  topCells: document.querySelectorAll("td.align-top").length,'
+        .'  rows: document.querySelectorAll(\'[data-slot="table-body"] tr\').length,'
+        .' };'
+        .' })()',
+    );
+
+    expect($axis['region'])->toBe('top')
+        // POSITIVE CONTROL: a sibling column that set nothing keeps the
+        // vendored middle, so this cannot pass on a table aligned top wholesale.
+        ->and($axis['code'])->toBe('middle')
+        // The heading never takes it: v5 applies the axis to the cell alone.
+        ->and($axis['regionHead'])->toBe('middle')
+        // One per row, so the flag reached every row rather than only the first.
+        ->and($axis['topCells'])->toBe($axis['rows']);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// ADR-0082: wrapHeader() is the HEADING's own opt-out. The assertion is the
+// heading's painted HEIGHT in line boxes, not the class: a heading that carries
+// whitespace-normal and still fits on one line proves nothing.
+it('wraps a long heading onto a second line without wrapping the cells below it', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    Project::factory()->count(2)->create(['owner_id' => $owner->id]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $wrap = $page->script(
+        '(() => {'
+        .' const heads = [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')];'
+        .' const byKey = (k) => heads.find((h) => h.getAttribute("data-oriel-col-key") === k);'
+        // The HEADING CELL is as tall as the tallest heading in the row, so its
+        // own height says nothing about whether THIS heading wrapped. The inner
+        // content box is what grows with the text, and that is what is counted.
+        .' const lines = (el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));'
+        .' const content = (el) => el.querySelector("div") || el;'
+        .' const retainer = byKey("metadata.retainer_cents");'
+        .' const budget = byKey("budget");'
+        .' const row = document.querySelector(\'[data-slot="table-body"] tr\');'
+        .' const cells = [...row.querySelectorAll("td")];'
+        .' const at = (k) => {'
+        .'  const head = byKey(k);'
+        .'  const left = Math.round(head.getBoundingClientRect().left);'
+        .'  return cells.find((c) => Math.round(c.getBoundingClientRect().left) === left);'
+        .' };'
+        .' return {'
+        .'  retainerLines: lines(content(retainer)),'
+        .'  budgetLines: lines(content(budget)),'
+        .'  retainerHeadWhiteSpace: getComputedStyle(retainer).whiteSpace,'
+        .'  retainerCellWhiteSpace: getComputedStyle(at("metadata.retainer_cents")).whiteSpace,'
+        .' };'
+        .' })()',
+    );
+
+    expect($wrap['retainerLines'])->toBe(2)
+        // POSITIVE CONTROL: the sibling money column beside it, which set no
+        // wrapHeader, stays on one line at the same viewport.
+        ->and($wrap['budgetLines'])->toBe(1)
+        ->and($wrap['retainerHeadWhiteSpace'])->toBe('normal')
+        // The CELLS below it keep their single line, which is the split v5 draws
+        // and this renderer did not before ADR-0082.
+        ->and($wrap['retainerCellWhiteSpace'])->toBe('nowrap');
+
+    $page->assertNoJavaScriptErrors();
+});

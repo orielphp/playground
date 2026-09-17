@@ -1008,9 +1008,18 @@ class ProjectResource extends Resource
                     ->limit(3)
                     ->limitedRemainingText()
                     ->alt(fn (Project $record, int $index): string => $record->collaborator_names[$index] ?? 'Collaborator'),
+                // ADR-0082: wrapHeader() lets this two-word heading take a second
+                // line instead of forcing the column wider than its figures need,
+                // and it is the HEADING's flag alone. The cells below it keep
+                // their single line, which is the split v5 draws and Oriel's
+                // renderer did not before this record. width() then holds the
+                // column at the width the wrapped heading and the figures agree
+                // on, rather than letting the heading decide it.
                 TextColumn::make('metadata.retainer_cents')
                     ->label('Retainer (EUR)')
                     ->money('EUR', divideBy: 100)
+                    ->width('7rem')
+                    ->wrapHeader()
                     ->alignEnd(),
                 // ADR-0034 C1: the colour swatch, copyable. The seeded palette
                 // includes #ffffff and #0a0a0a so the ring this column adds over
@@ -1062,9 +1071,19 @@ class ProjectResource extends Resource
                 // this path. jsonPath() is the author's declaration that
                 // metadata's head really is JSON, which lets the path still
                 // compile to the `->` arrow form for sort and search.
+                // ADR-0082: verticallyAlignStart(), and the rule-3(b) pass wrote
+                // down what it MEASURED rather than what the member promises.
+                // The axis only shows where a row is taller than its content,
+                // and no table in this playground has a wrapping column, so at
+                // the 49px rows here the difference is about four pixels. The
+                // class lands and tailwind-merge drops the vendored align-middle
+                // (asserted in the browser suite), so the mechanism is proven;
+                // what is not demonstrated is a case where it matters, and that
+                // is recorded rather than manufactured.
                 TextColumn::make('metadata.region')
                     ->label('Region')
                     ->jsonPath()
+                    ->verticallyAlignStart()
                     ->sortable()
                     ->searchable(),
                 // ADR-0033 L2: a per-cell action. A full Action node, so the

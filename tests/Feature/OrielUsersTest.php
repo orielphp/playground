@@ -85,7 +85,10 @@ it('renders the users page from a live envelope with a table node', function () 
             // individuallySearchable rides name and email now (ADR-0051 D1):
             // both carry their own column_search input alongside the shared
             // global term.
-            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'individuallySearchable' => true, 'weight' => 'semibold'],
+            // ADR-0082: width() and disabledClick() ride name. The click opt-out
+            // is what moves the row anchor off this column and onto `role`, which
+            // the browser suite asserts against its own positive control.
+            ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'individuallySearchable' => true, 'width' => '14rem', 'disabledClick' => true, 'weight' => 'semibold'],
             ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'individuallySearchable' => true, 'limit' => 30, 'icon' => 'mail', 'iconColor' => 'gray', 'copyable' => true, 'copyMessage' => 'Email address copied'],
             // role is individually searchable but NOT globally so (ADR-0051 D1):
             // no `searchable` key, since isGlobal: false, but individuallySearchable
@@ -93,7 +96,8 @@ it('renders the users page from a live envelope with a table node', function () 
             ['key' => 'role', 'label' => 'Role', 'individuallySearchable' => true, 'toggleable' => true, 'badge' => true],
             ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
             ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'fixed' => true, 'circular' => true],
-            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true],
+            // ADR-0082: the heading's own tooltip beside the value's dateTooltip.
+            ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true, 'headerTooltip' => 'When the account was first created'],
         ]);
 });
 
