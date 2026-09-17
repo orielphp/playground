@@ -97,7 +97,26 @@ class OrielDashboardPage extends Page
                 ->labels($this->dayLabels())
                 ->dataset('Completed', $this->tasksCompletedPerDay())
                 ->maxHeight('14rem')
-                ->dataTable(),
+                ->dataTable()
+                // ADR-0082: the collapse pair over the shared vocabulary. The
+                // heading names the control, which a chart satisfies by
+                // construction because its heading is also the canvas's only
+                // accessible name.
+                ->collapsible(),
+
+            // ADR-0082's empty state, demoed on a chart declared with no points
+            // rather than on one that happens to have none today: the state is
+            // what a query returning nothing produces, and a demo that only
+            // shows it on an empty database shows it to nobody.
+            Chart::make('Invoices raised')
+                ->chartType('bar')
+                ->description('Nothing to plot yet, which is the state this demonstrates.')
+                ->labels($this->monthLabels())
+                ->dataset('Raised', [])
+                ->maxHeight('14rem')
+                ->emptyStateHeading('No invoices yet')
+                ->emptyStateDescription('Invoices you raise will chart here, by the month they were raised.')
+                ->emptyStateIcon('inbox'),
 
             // ADR-0070, and the PLACEMENT here is the authoring lesson rather
             // than incidental: the label stays in content() and only the DATA is
