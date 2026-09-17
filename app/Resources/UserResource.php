@@ -121,7 +121,20 @@ class UserResource extends Resource
                 // individual input below, a reader can narrow on name AND email at
                 // once (each key rides `column_search[<key>]`, AND-ed together),
                 // which is the composition the sibling core's SearchTailTest pins.
-                TextColumn::make('name')->sortable()->searchable(isIndividual: true)->weight('semibold'),
+                // ADR-0082: width() is a verbatim CSS length on the header cell,
+                // and disabledClick() takes this cell's click away. The second is
+                // the one worth watching: the row's recordUrl() anchor lands on
+                // the first column it is safe to wrap in a link, which is this
+                // one, so refusing the click MOVES the anchor rather than leaving
+                // the row unlinkable. It lands on `role`, because `email` is
+                // copyable and `avatar` is not text. A name a reader selects to
+                // copy rather than to follow is the case the flag exists for.
+                TextColumn::make('name')
+                    ->sortable()
+                    ->searchable(isIndividual: true)
+                    ->weight('semibold')
+                    ->width('14rem')
+                    ->disabledClick(),
                 // email carries a limit() so a long address truncates in the cell
                 // (ADR-0024 D4); the full value stays on the wire, which is what
                 // lets copyable() (ADR-0049 D3) put the WHOLE address on the
@@ -171,9 +184,20 @@ class UserResource extends Resource
                 // exact wording for the first paint AND the instant, so the
                 // renderer keeps the phrase true as the tab ages. dateTooltip()
                 // is the absolute date underneath, on hover AND on focus.
+                // ADR-0082: headerTooltip() explains the COLUMN, where the
+                // dateTooltip() above explains the VALUE, and the two coexist on
+                // one column because v5 keeps them as separate properties.
+                //
+                // verticallyAlignStart() is deliberately NOT here, and the
+                // measurement is why: every row of this table is one line tall,
+                // so moving a cell to the top shifts it about five pixels off
+                // its neighbours and reads as a misalignment rather than as a
+                // choice. It demos on the projects table instead, whose stacked
+                // avatars make rows tall enough for the axis to mean something.
                 TextColumn::make('created_at')->label('Registered')
                     ->since()
                     ->dateTooltip('M j, Y H:i')
+                    ->headerTooltip('When the account was first created')
                     ->sortable(),
             ])
             // ADR-0051 D3: a table-level extra search target with no column of
