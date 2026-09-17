@@ -167,6 +167,38 @@ class OrielActionsPage extends Page
                         ->schema([
                             TextInput::make('title')->label('Title'),
                         ]),
+                    // ADR-0082's chrome tail, on one modal so the members can be
+                    // read against each other. The heading and the footer are
+                    // pinned, which needs a body long enough to scroll, so this
+                    // one declares eight fields rather than the usual one.
+                    Action::make('Open a modal with pinned chrome')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->modalHeading('Edit every field')
+                        ->modalDescription('The heading above and the submit below stay in place while this scrolls.')
+                        ->stickyModalHeader()
+                        ->stickyModalFooter()
+                        ->schema([
+                            TextInput::make('one')->label('Field one'),
+                            TextInput::make('two')->label('Field two'),
+                            TextInput::make('three')->label('Field three'),
+                            TextInput::make('four')->label('Field four'),
+                            TextInput::make('five')->label('Field five'),
+                            TextInput::make('six')->label('Field six'),
+                            TextInput::make('seven')->label('Field seven'),
+                            TextInput::make('eight')->label('Field eight'),
+                        ]),
+                    // The two suppressions, on a modal whose body is a report:
+                    // there is nothing to submit, and the close button goes so
+                    // the only way out is the footer action. Escape still works,
+                    // which is what keeps this from being a trap.
+                    Action::make('Open a modal with no submit and no close button')
+                        ->color('gray')
+                        ->modalHeading('Audit trail')
+                        ->modalSubmitAction(false)
+                        ->modalCloseButton(false)
+                        ->modalContent([
+                            Text::make('Every change to this project, most recent first. Press Escape to leave.'),
+                        ]),
                 ]),
             // ADR-0065: the two members that took the effects channel past the
             // modal vocabulary it started with.

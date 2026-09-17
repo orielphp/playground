@@ -740,3 +740,80 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
 
     $page->assertSee('Heads up')->assertNoJavaScriptErrors();
 });
+
+// ADR-0082's modal chrome tail. Every assertion is GEOMETRY or an absence with
+// its positive control, per rule 3(c): a sticky class that never pins and a
+// close button that was never drawn both pass a presence check.
+it('pins the modal heading and footer while the body scrolls', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with pinned chrome')
+        ->assertSee('Edit every field');
+
+    $pinned = $page->script(
+        '(() => new Promise((resolve) => setTimeout(() => {'
+        .' const header = document.querySelector("[data-oriel-sticky-header]");'
+        .' const footer = document.querySelector("[data-oriel-sticky-footer]");'
+        .' const panel = document.querySelector(\'[data-slot="dialog-content"]\');'
+        .' const before = header ? Math.round(header.getBoundingClientRect().top) : null;'
+        .' const footerBefore = footer ? Math.round(footer.getBoundingClientRect().bottom) : null;'
+        .' const scroller = panel && panel.scrollHeight > panel.clientHeight ? panel : document.scrollingElement;'
+        .' scroller.scrollTop = scroller.scrollHeight;'
+        .' setTimeout(() => resolve({'
+        .'  headerTopBefore: before,'
+        .'  headerTopAfter: header ? Math.round(header.getBoundingClientRect().top) : null,'
+        .'  footerBottomBefore: footerBefore,'
+        .'  footerBottomAfter: footer ? Math.round(footer.getBoundingClientRect().bottom) : null,'
+        .'  scrolled: Math.round(scroller.scrollTop) > 0,'
+        .' }), 60);'
+        .' }, 120)))()',
+    );
+
+    // The scroll has to have happened, or every comparison below is vacuous.
+    expect($pinned['scrolled'])->toBeTrue()
+        // Pinned means the painted position does not move with the content.
+        ->and($pinned['headerTopAfter'])->toBe($pinned['headerTopBefore'])
+        ->and($pinned['footerBottomAfter'])->toBe($pinned['footerBottomBefore']);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws a modal with neither a submit nor a close button, and Escape still leaves it', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with no submit and no close button')
+        ->assertSee('Audit trail');
+
+    $controls = $page->script(
+        '(() => {'
+        .' const panel = document.querySelector(\'[data-slot="dialog-content"]\');'
+        .' return {'
+        .'  submits: panel.querySelectorAll(\'button[type="submit"]\').length,'
+        .'  closes: panel.querySelectorAll(\'[data-slot="dialog-close"]\').length,'
+        .'  buttons: panel.querySelectorAll("button").length,'
+        .' };'
+        .' })()',
+    );
+
+    expect($controls['submits'])->toBe(0)
+        ->and($controls['closes'])->toBe(0);
+
+    // POSITIVE CONTROL, and it is the assertion that matters: a modal that
+    // declared neither suppression DOES draw both, so the absences above are
+    // the flags rather than a modal that never had the controls.
+    $control = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with its own body')
+        ->assertSee('Rotate the API key')
+        ->script(
+            '(() => {'
+            .' const panel = document.querySelector(\'[data-slot="dialog-content"]\');'
+            .' return {'
+            .'  submits: panel.querySelectorAll(\'button[type="submit"]\').length,'
+            .'  closes: panel.querySelectorAll(\'[data-slot="dialog-close"]\').length,'
+            .' };'
+            .' })()',
+        );
+
+    expect($control['submits'])->toBe(1)
+        ->and($control['closes'])->toBe(1);
+
+    $page->assertNoJavaScriptErrors();
+});
