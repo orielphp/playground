@@ -574,3 +574,77 @@ it('keeps the chart canvas inside its declared box', function () {
 
     expect($box)->toBe(224);
 });
+
+// ADR-0082: the chart's collapse and its empty state. Both assert GEOMETRY or a
+// resolved state rather than presence, per rule 3(c).
+it('folds a collapsible chart away and names the control from its heading', function () {
+    $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
+
+    $before = $page->script(
+        '(() => {'
+        .' const trigger = document.querySelector(\'[data-slot="chart-collapse-trigger"]\');'
+        .' const body = document.getElementById(trigger.getAttribute("aria-controls"));'
+        .' return {'
+        .'  name: trigger.textContent.trim(),'
+        .'  expanded: trigger.getAttribute("aria-expanded"),'
+        .'  height: Math.round(body.getBoundingClientRect().height),'
+        .' };'
+        .' })()',
+    );
+
+    // The heading IS the control's accessible name (ADR-0028 L5), which a chart
+    // satisfies by construction: its heading is the canvas's only name too.
+    expect($before['name'])->toContain('Tasks completed')
+        ->and($before['expanded'])->toBe('true')
+        ->and($before['height'])->toBeGreaterThan(0);
+
+    $page->click('[data-slot="chart-collapse-trigger"]');
+
+    $after = $page->script(
+        '(() => new Promise((r) => setTimeout(() => {'
+        .' const trigger = document.querySelector(\'[data-slot="chart-collapse-trigger"]\');'
+        .' const body = document.getElementById(trigger.getAttribute("aria-controls"));'
+        .' r({ expanded: trigger.getAttribute("aria-expanded"), height: Math.round(body.getBoundingClientRect().height) });'
+        .' }, 80)))()',
+    );
+
+    // Folded means the body takes NO space, not that a class changed.
+    expect($after['expanded'])->toBe('false')
+        ->and($after['height'])->toBe(0);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws a chart with nothing to plot as an empty state rather than a blank canvas', function () {
+    $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
+
+    $empty = $page->script(
+        '(() => {'
+        .' const cards = [...document.querySelectorAll(\'[data-slot="chart"]\')];'
+        .' const card = cards.find((c) => c.textContent.includes("Invoices raised"));'
+        .' const other = cards.find((c) => c.textContent.includes("Projects created"));'
+        .' return {'
+        .'  state: !!card.querySelector(\'[data-slot="chart-empty-state"]\'),'
+        .'  icon: !!card.querySelector(\'[data-slot="chart-empty-icon"]\'),'
+        .'  canvas: !!card.querySelector("canvas"),'
+        .'  heading: card.querySelector(\'[data-slot="chart-empty-state"] p\').textContent.trim(),'
+        .'  otherCanvas: !!other.querySelector("canvas"),'
+        .'  otherState: !!other.querySelector(\'[data-slot="chart-empty-state"]\'),'
+        .' };'
+        .' })()',
+    );
+
+    expect($empty['state'])->toBeTrue()
+        ->and($empty['icon'])->toBeTrue()
+        ->and($empty['heading'])->toBe('No invoices yet')
+        // The canvas is skipped ENTIRELY rather than drawn blank: a blank canvas
+        // with an accessible name announces a chart that is not there.
+        ->and($empty['canvas'])->toBeFalse()
+        // POSITIVE CONTROL: a sibling chart with points draws its canvas and no
+        // empty state, so this is the data rather than a dashboard that renders
+        // no charts at all.
+        ->and($empty['otherCanvas'])->toBeTrue()
+        ->and($empty['otherState'])->toBeFalse();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
