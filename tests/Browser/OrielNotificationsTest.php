@@ -593,3 +593,122 @@ it('passes accessibility with the expression order applied, in dark mode too', f
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ADR-0082, the table-level chrome. Rule 9 governs the timing half: what
+// searchOnBlur() changes is the REQUEST the client makes, not the DOM the
+// server returns, so typing and reading the rows back would pass on a table
+// that navigated on every keystroke. The URL is what is asserted.
+it('searches on blur rather than as the reader types, and names the box in its own words', function () {
+    seedNotificationDemo();
+
+    $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    // searchPlaceholder() replaces the localized string in place, so one value
+    // serves the placeholder AND the accessible name.
+    $box = $page->script(
+        '(() => { const i = document.querySelector(\'[data-slot="table-search"] input\');'
+        .' return { placeholder: i.getAttribute("placeholder"), label: i.getAttribute("aria-label") }; })()',
+    );
+
+    expect($box['placeholder'])->toBe('Find a notification')
+        ->and($box['label'])->toBe('Find a notification');
+
+    // Typing writes nothing to the URL. The wait is 900ms on this table, so the
+    // read below is deliberately taken after longer than that: a debounce that
+    // had merely not elapsed would fire during it and fail this assertion,
+    // which is what stops the pin passing on a slow table rather than a
+    // blur-committing one.
+    $page->fill('[data-slot="table-search"] input', 'backup');
+
+    $duringTyping = $page->script(
+        '(() => new Promise((r) => setTimeout(() => r({ search: new URL(location.href).searchParams.get("search") }), 1400)))()',
+    );
+
+    expect($duringTyping['search'])->toBeNull();
+
+    // Blur commits it once.
+    // Enter commits too, which is the path a reader who has finished typing
+    // actually takes; `keys()` sends a real key press rather than a synthetic
+    // event, so the renderer's own handler is what runs.
+    $page->keys('[data-slot="table-search"] input', 'Enter');
+
+    $afterBlur = $page->script(
+        '(() => new Promise((r) => setTimeout(() => r({ search: new URL(location.href).searchParams.get("search") }), 600)))()',
+    );
+
+    expect($afterBlur['search'])->toBe('backup');
+
+    // And the blur path itself, which is the member's own name. A second term
+    // typed and then blurred commits without an Enter, so both routes out of
+    // the box are pinned rather than only the one the first half took.
+    $page->fill('[data-slot="table-search"] input', 'digest');
+
+    $afterRealBlur = $page->script(
+        '(() => { document.querySelector(\'[data-slot="table-search"] input\').blur();'
+        .' return new Promise((r) => setTimeout(() => r({ search: new URL(location.href).searchParams.get("search") }), 600)); })()',
+    );
+
+    expect($afterRealBlur['search'])->toBe('digest');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws the author empty state with its icon when the table has no rows at all', function () {
+    // No seed: the demo account exists with nothing in its inbox, which is the
+    // branch the author's heading and icon are for.
+    User::factory()->create(['email' => DemoNotifiable::EMAIL, 'name' => 'Ada Lovelace']);
+
+    $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    $empty = $page->script(
+        '(() => {'
+        .' const state = document.querySelector(\'[data-slot="table-empty-state"]\');'
+        .' const icon = document.querySelector(\'[data-slot="table-empty-icon"]\');'
+        .' return {'
+        .'  authored: !!state,'
+        .'  filtered: !!document.querySelector(\'[data-slot="table-empty-filtered"]\'),'
+        .'  iconHidden: icon ? icon.getAttribute("aria-hidden") : null,'
+        .'  iconAbove: (icon && state) ? icon.getBoundingClientRect().top < state.querySelector("p").getBoundingClientRect().top : null,'
+        .' };'
+        .' })()',
+    );
+
+    expect($empty['authored'])->toBeTrue()
+        // POSITIVE CONTROL: nothing filtered this table, so the other branch is
+        // absent and this cannot be reading the wrong empty state.
+        ->and($empty['filtered'])->toBeFalse()
+        // The icon is decorative: the heading beneath carries the meaning.
+        ->and($empty['iconHidden'])->toBe('true')
+        // Painted position rather than DOM order, because a glyph that renders
+        // below its heading is drawn wrong however the markup is nested.
+        ->and($empty['iconAbove'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws the empty state icon over the author heading, and the filtered state instead when a search emptied the table', function () {
+    seedNotificationDemo();
+
+    $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
+
+    // A search that matches nothing reaches the FILTERED empty state, which is
+    // the table's own words and a reset control rather than the author's.
+    $page->fill('[data-slot="table-search"] input', 'zzzzz')->keys('[data-slot="table-search"] input', 'Enter');
+
+    $filtered = $page->script(
+        '(() => new Promise((r) => setTimeout(() => r({'
+        .'  filtered: !!document.querySelector(\'[data-slot="table-empty-filtered"]\'),'
+        .'  authored: !!document.querySelector(\'[data-slot="table-empty-state"]\'),'
+        .'  icon: !!document.querySelector(\'[data-slot="table-empty-icon"]\'),'
+        .' }), 900)))()',
+    );
+
+    expect($filtered['filtered'])->toBeTrue()
+        // POSITIVE CONTROL for the split: the author's state and its icon are
+        // NOT what a filtered-empty table draws, which is the whole reason the
+        // two branches exist.
+        ->and($filtered['authored'])->toBeFalse()
+        ->and($filtered['icon'])->toBeFalse();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
