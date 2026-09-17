@@ -29,9 +29,20 @@ class OrielActionsPage extends Page
                     Text::make('Trigger a server action. Each button posts to a route that flashes a notification and redirects back.'),
                     Action::make('Send test notification')
                         ->action(route('oriel-actions.notify', absolute: false)),
+                    // ADR-0082's trigger chrome, all three on one control so a
+                    // reader can see them compose. outlined() keeps the colour
+                    // (v5's outlined button does too, and this design system's
+                    // own outline variant is colour-neutral, so the colour is
+                    // reapplied as a foreground rather than lost). The shortcut
+                    // fires the SAME click handler the button does, so there is
+                    // one dispatch path rather than two that could drift.
                     Action::make('Send info notification')
                         ->action(route('oriel-actions.info', absolute: false))
-                        ->color('success'),
+                        ->color('success')
+                        ->outlined()
+                        ->badge('new')
+                        ->badgeColor('info')
+                        ->keyBindings('mod+i'),
                     Action::make('Reset demo data')
                         ->action(route('oriel-actions.reset', absolute: false))
                         ->color('danger')
