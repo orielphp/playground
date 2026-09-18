@@ -9,6 +9,7 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
@@ -24,6 +25,21 @@ class OrielActionsPage extends Page
     protected function content(): array
     {
         return [
+            // ADR-0082: sticky(), on the composition that replaced v5's
+            // Actions node rather than on a node of its own. This page is long
+            // enough that the row is out of view for most of it, which is the
+            // case the member exists for and the only one it can be seen in.
+            //
+            // The mechanism is `position: sticky` rather than v5's fixed bar
+            // plus two observers: the browser already does what those are
+            // written to reproduce.
+            Flex::make([
+                Action::make('Send test notification')
+                    ->action(route('oriel-actions.notify', absolute: false)),
+            ])
+                ->align('end')
+                ->sticky(),
+
             Section::make('Actions')
                 ->schema([
                     Text::make('Trigger a server action. Each button posts to a route that flashes a notification and redirects back.'),
