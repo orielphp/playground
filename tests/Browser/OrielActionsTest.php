@@ -817,3 +817,38 @@ it('draws a modal with neither a submit nor a close button, and Escape still lea
 
     $page->assertNoJavaScriptErrors();
 });
+
+// ADR-0082: sticky() on the Flex composition that replaced v5's Actions node.
+// The assertion is the PAINTED position across a scroll, not the class: a
+// sticky class on an element whose container has no room to scroll pins
+// nothing, and reads as present either way.
+it('keeps a sticky action row in view while the page scrolls past it', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $pinned = $page->script(
+        '(() => new Promise((resolve) => {'
+        .' const row = document.querySelector(\'[data-slot="flex-sentinel"] > [data-slot="flex"]\');'
+        .' const before = Math.round(row.getBoundingClientRect().top);'
+        .' const scroller = document.scrollingElement;'
+        .' scroller.scrollTop = 800;'
+        .' setTimeout(() => resolve({'
+        .'  before,'
+        .'  after: Math.round(row.getBoundingClientRect().top),'
+        .'  viewport: window.innerHeight,'
+        .'  scrolled: Math.round(scroller.scrollTop),'
+        .' }), 80);'
+        .' }))()',
+    );
+
+    // The scroll has to have happened, or the comparison is two reads of one
+    // frame.
+    expect($pinned['scrolled'])->toBeGreaterThan(0);
+
+    // Unpinned, a row 800px up the page would be 800px ABOVE the viewport after
+    // that scroll. Pinned, it is still inside it.
+    expect($pinned['after'])->toBeGreaterThan(0)
+        ->and($pinned['after'])->toBeLessThan($pinned['viewport'])
+        ->and($pinned['after'])->toBeGreaterThan($pinned['before']);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

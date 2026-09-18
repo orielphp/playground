@@ -71,11 +71,12 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // removed four ROUTES and three controller methods, not a node.
                 // ADR-0065 added four: the sticky notice and its server-side
                 // dismissal, the window event, and the literally prefilled modal.
-                // ADR-0082 added two: the modal with pinned chrome and the one
-                // with neither a submit nor a close button.
-                expect($actions)->toHaveCount(22);
+                // ADR-0082 added three: the modal with pinned chrome, the one
+                // with neither a submit nor a close button, and the sticky row
+                // that leads the page.
+                expect($actions)->toHaveCount(23);
 
-                expect($actions[0]['props'])
+                expect($actions[1]['props'])
                     ->toMatchArray([
                         'label' => 'Send test notification',
                         'action' => '/oriel-actions/notify',
@@ -83,7 +84,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
                     ->not->toHaveKey('confirm')
                     ->not->toHaveKey('color');
 
-                expect($actions[1]['props'])
+                expect($actions[2]['props'])
                     ->toMatchArray([
                         'label' => 'Send info notification',
                         'action' => '/oriel-actions/info',
@@ -91,18 +92,18 @@ it('renders the actions envelope with its standalone action nodes', function () 
                     ])
                     ->not->toHaveKey('confirm');
 
-                expect($actions[2]['props'])
+                expect($actions[3]['props'])
                     ->toMatchArray([
                         'label' => 'Reset demo data',
                         'action' => '/oriel-actions/reset',
                         'color' => 'danger',
                     ]);
-                expect($actions[2]['props']['modal'])->toMatchArray([
+                expect($actions[3]['props']['modal'])->toMatchArray([
                     'heading' => 'Reset demo data?',
                     'submitLabel' => 'Reset',
                     'cancelLabel' => 'Keep data',
                 ]);
-                expect($actions[2]['props']['confirm'])->toBeTrue();
+                expect($actions[3]['props']['confirm'])->toBeTrue();
 
                 // The chain demo's plain trigger (ADR-0018 D6). It opens the
                 // first modal through a server effect, so it carries no modal
@@ -110,7 +111,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // ADR-0035 notification, Part B, ADR-0040 modal-breadth and
                 // ADR-0065 effects sections now, and ADR-0082's two chrome-tail
                 // modals sit ahead of it as well.
-                expect($actions[20]['props'])
+                expect($actions[21]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
@@ -136,9 +137,12 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(21)
+                expect($actions)->toHaveCount(22)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
+                        // The sticky row leads the page (ADR-0082), so its own
+                        // action is the first standalone one on it.
+                        'Send test notification',
                         'Send test notification',
                         'Send info notification',
                         'Notify with actions',
@@ -176,9 +180,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(22)
-                    ->and($actions[2]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[19]['props']['label'])->toBe('Start the setup');
+                expect($actions)->toHaveCount(23)
+                    ->and($actions[3]['props']['label'])->toBe('Reset demo data')
+                    ->and($actions[20]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),
