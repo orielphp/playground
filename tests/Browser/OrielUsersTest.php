@@ -45,14 +45,21 @@ it('renders the display columns: a role badge, a boolean icon per row, and an av
     User::factory()->admin()->create(['name' => 'Ada Admin', 'email' => 'ada@example.com', 'subscribed' => true, 'created_at' => now()]);
     User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'subscribed' => false, 'created_at' => now()->subDay()]);
 
-    visit('/oriel-users')->inLightMode()
+    // withoutMotion since ADR-0082, and the reason is the record's own lesson
+    // rather than a preference. Applying CLOSES the manager, so the axe scan
+    // below would sample the dismissal's fade-out, whose partial opacity reads
+    // as a washed-out #f3f3f3 on white and fails contrast. Before that record
+    // the manager stayed open through the scan and there was no transient to
+    // race; zeroing the durations is what keeps that true now it closes.
+    withoutMotion(visit('/oriel-users')->inLightMode())
         // subscribed is toggledHiddenByDefault (ADR-0025); reveal it through the
         // column manager so the boolean IconColumn renders for this ADR-0024
-        // display-column check, restoring the full declared column order. The
-        // manager stays open through the axe scan (its open state is axe-clean,
-        // covered by its own test), avoiding the closing overlay's transient.
+        // display-column check, restoring the full declared column order.
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-column-key="subscribed"]')
+        // ADR-0082: the manager STAGES since that record, so a toggle is an
+        // intention until Apply replays it. This was a one-click reveal before.
+        ->click(COLUMN_MANAGER_APPLY)
         ->assertSee('Subscribed')
         ->assertSee('Avatar')
         // role renders as a badge pill carrying the role text
@@ -1328,6 +1335,9 @@ it('renders the selection affordances in dark mode without accessibility issues'
 // ADR-0025 column manager.
 
 const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
+// ADR-0082: the manager stages its toggles behind this control by default,
+// which is v5's shape and a deliberate break with what Oriel shipped before.
+const COLUMN_MANAGER_APPLY = '[data-slot="table-column-manager-apply"]';
 const ROLE_HEADER = '[data-oriel-col-key="role"]';
 const SUBSCRIBED_HEADER = '[data-oriel-col-key="subscribed"]';
 const REORDER_LIVE = '[data-slot="table-reorder-live"]';
@@ -1424,6 +1434,10 @@ it('hides a column from the manager, persists it across a reload, and resets (AD
         ->assertVisible(ROLE_HEADER)
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-column-key="role"]')
+        // ADR-0082: staged, so the column is still there until Apply. This
+        // assertion is the BREAKING change made visible rather than a wait.
+        ->assertVisible(ROLE_HEADER)
+        ->click(COLUMN_MANAGER_APPLY)
         ->assertMissing(ROLE_HEADER)
         // reload: the localStorage preference rehydrates, so role stays hidden.
         ->refresh()
@@ -1443,6 +1457,7 @@ it('reveals a hidden-by-default column through the manager (ADR-0025 D1)', funct
         ->assertMissing(SUBSCRIBED_HEADER)
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-column-key="subscribed"]')
+        ->click(COLUMN_MANAGER_APPLY)
         ->assertVisible(SUBSCRIBED_HEADER)
         ->assertNoJavaScriptErrors();
 });
