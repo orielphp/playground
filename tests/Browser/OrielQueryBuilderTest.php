@@ -797,3 +797,87 @@ it('paints a declared icon size at the size it declares, and leaves an unsized i
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+// --------------------------------------------------------------------------
+// The constraint picker's layout levers (the 2026-09-18 decision sitting).
+// --------------------------------------------------------------------------
+
+/**
+ * The painted geometry of the open constraint picker. Rule 3(c) in its strictest
+ * reading, and on the Builder's own precedent rather than a fresh guess: that
+ * picker is where a geometry assertion has already been the WRONG geometry once,
+ * passing a resolved track-count and max-width check while the painted menu was
+ * ~128px wide and its label wrapped to three lines inside the first track. So
+ * what is asserted here is the width a TRACK actually paints, the width the
+ * PANEL actually paints, and the label sitting full width above the grid.
+ */
+const QB_PICKER = '[data-slot="oriel-rule-picker"]';
+
+const QB_PICKER_GEOMETRY_JS = <<<'JS'
+    (function () {
+        var panel = document.querySelector('[data-slot="oriel-rule-picker"]');
+        var items_wrapper = panel.querySelector('[data-slot="oriel-rule-picker-items"]');
+        var label = panel.querySelector('[data-slot="dropdown-menu-label"]');
+        var items = Array.from(items_wrapper.querySelectorAll('[role="menuitem"]'));
+        var style = getComputedStyle(items_wrapper);
+
+        return {
+            panelWidth: panel.getBoundingClientRect().width,
+            display: style.display,
+            columnGap: parseFloat(style.columnGap) || 0,
+            itemsWidth: items_wrapper.getBoundingClientRect().width,
+            trackWidths: items.map(function (item) { return item.getBoundingClientRect().width; }),
+            labelWidth: label.getBoundingClientRect().width,
+            labelTop: label.getBoundingClientRect().top,
+            firstItemTop: items.length ? items[0].getBoundingClientRect().top : null,
+        };
+    })()
+JS;
+
+function assertConstraintPickerPaintsUsableTracks(string $mode): void
+{
+    seedQueryBuilderProjects();
+
+    $page = withoutMotion(visit('/oriel-query-builder')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
+
+    $page->click(QB_ADD_RULE)->assertVisible(QB_PICKER);
+
+    $geometry = $page->script(QB_PICKER_GEOMETRY_JS);
+    $measured = $geometry[0] ?? $geometry;
+
+    // The panel paints the DERIVED width. The demo declares
+    // constraintPickerColumns(2) and NO width, so the server derives `md`
+    // (28rem = 448px) from the count — v5's own coupling, and the half a
+    // declared width would have hidden.
+    expect($measured['panelWidth'])->toBeGreaterThan(440.0, "[{$mode}] panel width")
+        ->and($measured['panelWidth'])->toBeLessThan(456.0, "[{$mode}] panel width");
+
+    expect($measured['display'])->toBe('grid', "[{$mode}] items display");
+
+    $expectedTrack = ($measured['itemsWidth'] - $measured['columnGap']) / 2;
+
+    // Seven constraints, so the demo is a real two-column menu rather than a
+    // grid with one row. The count is asserted so a demo that lost a constraint
+    // does not quietly turn this into a weaker test.
+    expect($measured['trackWidths'])->toHaveCount(7);
+
+    foreach ($measured['trackWidths'] as $position => $width) {
+        expect(abs($width - $expectedTrack))->toBeLessThan(2.0, "[{$mode}] track {$position} painted {$width}, expected ~{$expectedTrack}");
+        expect($width)->toBeGreaterThan(150.0, "[{$mode}] track {$position} usable width");
+    }
+
+    // The label spans the menu ABOVE the grid — never a wrapping cell in it.
+    expect($measured['labelWidth'])->toBeGreaterThan($expectedTrack * 1.5, "[{$mode}] label spans the menu");
+    expect($measured['labelTop'])->toBeLessThan($measured['firstItemTop'], "[{$mode}] label above the items");
+
+    // The open, settled picker is its own axe target (a non-default state).
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+}
+
+it('paints the derived-width constraint menu and two usable tracks with the label above them, in light mode', function () {
+    assertConstraintPickerPaintsUsableTracks('light');
+});
+
+it('paints the derived-width constraint menu and two usable tracks with the label above them, in dark mode', function () {
+    assertConstraintPickerPaintsUsableTracks('dark');
+});

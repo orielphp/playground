@@ -227,6 +227,19 @@ class OrielActionsPage extends Page
                         ->modalContent([
                             Text::make('Every change to this project, most recent first. Press Escape to leave.'),
                         ]),
+                    // The 2026-09-18 decision sitting: a modal that leaves the
+                    // page behind it usable. The point of the demo is what it
+                    // does NOT draw — no backdrop, no scroll lock, no focus
+                    // trap — so the reader can scroll and click this page while
+                    // it is open, which is also what the browser test asserts.
+                    Action::make('Open a modal you can click through')
+                        ->color('gray')
+                        ->modalHeading('Reference')
+                        ->modalClickThrough()
+                        ->modalSubmitAction(false)
+                        ->modalContent([
+                            Text::make('This one leaves the page alone. Scroll it, click it, and come back. Escape still closes.'),
+                        ]),
                 ]),
             // ADR-0065: the two members that took the effects channel past the
             // modal vocabulary it started with.
