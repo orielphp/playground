@@ -1517,3 +1517,52 @@ it('wraps a long heading onto a second line without wrapping the cells below it'
 
     $page->assertNoJavaScriptErrors();
 });
+
+// ADR-0082: the column manager's chrome. The modal layout, the two-column
+// list, the header reset and a relabelled trigger, all on one table.
+it('opens the column manager as a modal, stages its toggles, and applies them together', function () {
+    tunersProject();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    // The relabelled trigger. The label replaces the localized string in place,
+    // so it is the accessible name rather than a second attribute.
+    $trigger = $page->script(
+        '(() => { const t = document.querySelector(\'[data-slot="table-column-manager-trigger"]\');'
+        .' return { label: t.getAttribute("aria-label"), title: t.getAttribute("title") }; })()',
+    );
+
+    expect($trigger['label'])->toBe('Choose columns')
+        ->and($trigger['title'])->toBe('Choose columns');
+
+    $page->click('[data-slot="table-column-manager-trigger"]');
+
+    $panel = $page->script(
+        '(() => new Promise((r) => setTimeout(() => {'
+        .' const surface = document.querySelector(\'[data-slot="table-column-manager"]\');'
+        .' const list = surface.querySelector(".grid");'
+        .' const toggles = [...surface.querySelectorAll(\'[data-slot="table-column-toggle"]\')];'
+        .' const lefts = new Set(toggles.map((t) => Math.round(t.getBoundingClientRect().left)));'
+        .' r({'
+        .'  isDialog: surface.getAttribute("role") === "dialog",'
+        .'  tracks: lefts.size,'
+        .'  resetBeforeToggles: surface.querySelector(\'[data-slot="table-column-manager-reset"]\')'
+        .'   ? surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect().top < toggles[0].getBoundingClientRect().top'
+        .'   : null,'
+        .'  hasApply: !!surface.querySelector(\'[data-slot="table-column-manager-apply"]\'),'
+        .'  listGrid: list ? getComputedStyle(list).gridTemplateColumns.split(" ").length : null,'
+        .' }); }, 120)))()',
+    );
+
+    // A dialog rather than a popover, which is the layout member.
+    expect($panel['isDialog'])->toBeTrue()
+        // TWO PAINTED TRACKS, not a class: a grid class that loses to the
+        // vendored one still reads as present while the list stays single file.
+        ->and($panel['listGrid'])->toBe(2)
+        ->and($panel['tracks'])->toBe(2)
+        // resetActionPosition(Header) puts the reset above the toggles.
+        ->and($panel['resetBeforeToggles'])->toBeTrue()
+        ->and($panel['hasApply'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

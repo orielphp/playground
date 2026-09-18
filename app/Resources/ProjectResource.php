@@ -50,6 +50,7 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -59,6 +60,8 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
+use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
@@ -1203,6 +1206,15 @@ class ProjectResource extends Resource
             // reader was looking at and offer its neighbours. Nothing is stored
             // anywhere; the URL is the state, exactly as it already is for the
             // list itself.
+            // ADR-0082: the manager's own chrome. The MODAL layout is demoed
+            // here rather than on the users table because this is the table
+            // with enough toggleable columns for the two-column list to be
+            // worth having; the users table keeps the dropdown, so both
+            // layouts are reachable in one playground.
+            ->columnManagerLayout(ColumnManagerLayout::Modal)
+            ->columnManagerColumns(2)
+            ->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)
+            ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger->label('Choose columns'))
             ->recordUrlCarriesState();
     }
 }
