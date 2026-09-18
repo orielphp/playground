@@ -810,6 +810,97 @@ it('draws a modal with neither a submit nor a close button, and Escape still lea
     $page->assertNoJavaScriptErrors();
 });
 
+// The 2026-09-18 decision sitting: modalClickThrough(). Every assertion is a
+// BEHAVIOUR with its positive control on an ordinary modal, because each thing
+// this flag takes away is invisible to a presence check: an overlay that never
+// painted, a scroll lock that never engaged and an aria-hidden that was never
+// written all look identical to a selector that finds nothing.
+const CLICK_THROUGH_PROBE_JS = <<<'JS'
+    (function () {
+        var panel = document.querySelector('[data-slot="dialog-content"]');
+        var heading = document.querySelector('h1, h2');
+        var scroller = document.scrollingElement;
+        var box = heading.getBoundingClientRect();
+
+        scroller.scrollTop = 0;
+        scroller.scrollTop = 240;
+        // NOTE, measured rather than assumed: this scroll SUCCEEDS under a
+        // locked modal too. reka locks by writing `overflow: hidden` on BODY
+        // (useBodyScrollLock, reached from DialogOverlayImpl), and the element
+        // that actually scrolls is <html>, so a programmatic scrollTop is the
+        // wrong probe for the lock. `bodyOverflow` below is the right one; the
+        // scroll is kept only to prove the probe ran.
+
+        // What the reader's pointer actually reaches over the PAGE, which is
+        // the whole capability. An overlay sits over the page at z-50, so this
+        // answers with the overlay when one is painted and with the page when
+        // none is.
+        var overPage = document.elementFromPoint(Math.round(box.left + 4), 8);
+
+        return {
+            overlays: document.querySelectorAll('[data-slot="dialog-overlay"], [data-slot="sheet-overlay"]').length,
+            scrolled: Math.round(scroller.scrollTop),
+            bodyOverflow: getComputedStyle(document.body).overflow,
+            ariaHiddenSiblings: document.querySelectorAll('body > [aria-hidden="true"]').length,
+            reachesOverlayOverPage: overPage !== null && overPage.closest('[data-slot="dialog-overlay"]') !== null,
+            panelPresent: panel !== null,
+            clickThroughMarked: panel !== null && panel.hasAttribute('data-oriel-click-through'),
+        };
+    })()
+JS;
+
+it('leaves the page behind a click-through modal scrollable, unhidden and reachable', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal you can click through')
+        ->assertSee('Reference');
+
+    $through = $page->script(CLICK_THROUGH_PROBE_JS);
+    $through = $through[0] ?? $through;
+
+    // The modal really is open, or every absence below is vacuous.
+    expect($through['panelPresent'])->toBeTrue()
+        ->and($through['clickThroughMarked'])->toBeTrue();
+
+    expect($through['scrolled'])->toBe(240, 'the probe scrolled');
+
+    expect($through['overlays'])->toBe(0);
+    expect($through['bodyOverflow'])->toBe('visible');
+    expect($through['reachesOverlayOverPage'])->toBeFalse();
+    expect($through['ariaHiddenSiblings'])->toBe(0);
+
+    // POSITIVE CONTROL, and it is what makes the four assertions above mean
+    // anything: an ordinary modal on the SAME page paints an overlay, locks the
+    // scroll, hides its siblings from assistive tech, and answers the pointer
+    // over the page with its own backdrop.
+    $control = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with its own body')
+        ->assertSee('Rotate the API key')
+        ->script(CLICK_THROUGH_PROBE_JS);
+    $control = $control[0] ?? $control;
+
+    expect($control['panelPresent'])->toBeTrue()
+        ->and($control['clickThroughMarked'])->toBeFalse();
+
+    expect($control['overlays'])->toBe(1);
+    expect($control['bodyOverflow'])->toBe('hidden');
+    expect($control['reachesOverlayOverPage'])->toBeTrue();
+    expect($control['ariaHiddenSiblings'])->toBeGreaterThan(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('is accessible with a click-through modal open, in both modes', function () {
+    foreach (['light', 'dark'] as $mode) {
+        withoutMotion($mode === 'light'
+            ? visit('/oriel-actions')->inLightMode()
+            : visit('/oriel-actions')->inDarkMode())
+            ->click('Open a modal you can click through')
+            ->assertSee('Reference')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
 // ADR-0082: sticky() on the Flex composition that replaced v5's Actions node.
 // The assertion is the PAINTED position across a scroll, not the class: a
 // sticky class on an element whose container has no room to scroll pins

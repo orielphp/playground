@@ -107,7 +107,13 @@ final class QueryBuilderProjectsTable
                             ->selectable('title')
                             ->label('Tasks'),
                         NumberConstraint::make('task_estimate')->attribute('tasks.estimate')->integer()->label('Task estimate')->icon('hash'),
-                    ]),
+                    ])
+                    // The 2026-09-18 decision sitting, on v5's own door for a
+                    // table. Seven constraints in one column is a menu taller
+                    // than most viewports; the width is left to the server's
+                    // derivation from the count rather than declared, because
+                    // that derivation is the half a hard-coded width would hide.
+                    ->constraintPickerColumns(2),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
             ->selectable()
