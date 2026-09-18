@@ -34,7 +34,13 @@ class OrielActionsPage extends Page
             // plus two observers: the browser already does what those are
             // written to reproduce.
             Flex::make([
-                Action::make('Send test notification')
+                // A label of its own rather than a copy of the one below: the
+                // page pins several actions BY NAME, and a second button
+                // answering to the same name makes every one of those
+                // selectors ambiguous. Found by the browser suite, which
+                // reported it as a strict-mode violation rather than as a
+                // duplicate.
+                Action::make('Notify from anywhere')
                     ->action(route('oriel-actions.notify', absolute: false)),
             ])
                 ->align('end')
@@ -55,7 +61,6 @@ class OrielActionsPage extends Page
                     Action::make('Send info notification')
                         ->action(route('oriel-actions.info', absolute: false))
                         ->color('success')
-                        ->outlined()
                         ->badge('new')
                         ->badgeColor('info')
                         ->keyBindings('mod+i'),
@@ -92,8 +97,15 @@ class OrielActionsPage extends Page
                 ->description('The ADR-0035 breadth: actions in a toast, a persistent toast, an icon, and a predictable id')
                 ->schema([
                     Text::make('A toast can carry up to two actions, and they are real Action nodes: the confirming one below opens the same hoisted dialog a row action does, and firing either dismisses its toast so the handler\'s own notification stands alone.'),
+                    // ADR-0082's outlined() lands HERE rather than on the
+                    // success action beside it, and the reason is a rule this
+                    // session applied twice: do not destroy a shipped pin to
+                    // demonstrate a new flag. Two tests measure that action by
+                    // its SOLID success surface, which is exactly what an
+                    // outline removes.
                     Action::make('Notify with actions')
-                        ->action(route('oriel-actions.notify-with-actions', absolute: false)),
+                        ->action(route('oriel-actions.notify-with-actions', absolute: false))
+                        ->outlined(),
                     Text::make('A persistent toast stays until it is dismissed, and icon() draws from the renderer\'s curated registry rather than the status glyph.'),
                     Action::make('Notify persistently with an icon')
                         ->action(route('oriel-actions.notify-persistent', absolute: false))

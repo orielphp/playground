@@ -141,8 +141,11 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         // The sticky row leads the page (ADR-0082), so its own
-                        // action is the first standalone one on it.
-                        'Send test notification',
+                        // action is the first standalone one on it. Its label is
+                        // its own rather than a copy, because this page pins
+                        // several actions BY NAME and a duplicate makes those
+                        // selectors ambiguous.
+                        'Notify from anywhere',
                         'Send test notification',
                         'Send info notification',
                         'Notify with actions',
