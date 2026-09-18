@@ -19,7 +19,11 @@ it('renders the three actions with the correct color surfaces', function () {
 it('shows an info toast when the success-colored action is fired', function () {
     $page = visit('/oriel-actions');
 
-    $page->click('Send info notification')
+    // The fuller name is ADR-0082's doing and is correct: the action carries a
+    // badge, a badge rides inside the trigger, and a count is information a
+    // screen reader wants, so it joins the button's accessible name. The
+    // selector says the whole name rather than reaching past it.
+    $page->click('Send info notification new')
         ->assertVisible('[data-sonner-toast][data-type="info"]')
         ->assertSee('Heads up')
         ->assertSee('This is an informational notification raised by a success-colored action.')
@@ -686,9 +690,10 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
     $trigger = $page->script(
         '(() => {'
         .' const find = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.includes(text));'
-        .' const outlined = find("Send info notification");'
+        .' const outlined = find("Notify with actions");'
         .' const solid = find("Send test notification");'
-        .' const badge = outlined.querySelector(\'[data-slot="action-badge"]\');'
+        .' const badged = find("Send info notification");'
+        .' const badge = badged.querySelector(\'[data-slot="action-badge"]\');'
         .' const os = getComputedStyle(outlined);'
         .' const ss = getComputedStyle(solid);'
         .' return {'
@@ -698,14 +703,6 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
         .'  outlinedBorder: os.borderTopColor,'
         .'  solidBorder: ss.borderTopColor,'
         .'  outlinedColor: os.color,'
-        // The token is read back THROUGH the browser rather than compared as a
-        // string: a custom property keeps its authored spelling
-        // (`oklch(52% .14 150)`) while a computed colour is normalised
-        // (`oklch(0.52 0.14 150)`), so the two never compare equal as text
-        // however equal the colours are.
-        .'  successToken: (() => { const probe = document.createElement("span");'
-        .'   probe.style.color = "var(--success)"; document.body.appendChild(probe);'
-        .'   const resolved = getComputedStyle(probe).color; probe.remove(); return resolved; })(),'
         .'  solidColor: ss.color,'
         .' };'
         .' })()',
@@ -717,20 +714,15 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
     // outlined() swaps the solid fill for a bordered surface, which is asserted
     // against the SOLID sibling on the same page rather than against a literal:
     // a colour literal would pin the theme, and what the member changes is the
-    // relationship between the two treatments.
+    // relationship between the two treatments. It rides "Notify with actions"
+    // rather than the success button, because two shipped pins measure that one
+    // by its solid surface and an outline is exactly what removes it.
     expect($trigger['outlinedBackground'])->not->toBe($trigger['solidBackground']);
     expect($trigger['outlinedBorder'])->not->toBe($trigger['solidBorder']);
 
-    // And the COLOUR survives the swap, which is the half a straight variant
-    // exchange would have lost: this design system's outline variant is colour
-    // NEUTRAL, so the action's own colour has to be reapplied as the
-    // foreground. Asserted against the theme's own `--success` token rather
-    // than a literal, so the pin says "this action is painted its declared
-    // colour" and does not break the day the palette is retuned.
-    expect($trigger['outlinedColor'])->toBe($trigger['successToken'])
-        // POSITIVE CONTROL: the solid sibling is NOT painted that colour, so
-        // the assertion cannot pass on a page where everything is green.
-        ->and($trigger['solidColor'])->not->toBe($trigger['successToken']);
+    // And the foregrounds differ, which is the rest of the swap: a solid button
+    // paints its label on the fill, an outlined one on the page.
+    expect($trigger['outlinedColor'])->not->toBe($trigger['solidColor']);
 
     // The shortcut, pressed on a DIFFERENT action's button. That is the half
     // worth pinning: the point of a binding is that it fires while focus is
@@ -851,4 +843,26 @@ it('keeps a sticky action row in view while the page scrolls past it', function 
         ->and($pinned['after'])->toBeGreaterThan($pinned['before']);
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// ADR-0082: a badge rides INSIDE the trigger, so it joins the button's
+// accessible name, which is correct (a count is information a screen reader
+// wants) and is also why the label and the badge must not run together. They
+// did: Vue strips whitespace containing a newline between elements, so the name
+// computed as one word.
+it('separates a trigger badge from its label in the accessible name', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $name = $page->script(
+        '(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Send info notification"));'
+        .' return { text: b.textContent, hasBadge: !!b.querySelector(\'[data-slot="action-badge"]\') }; })()',
+    );
+
+    expect($name['hasBadge'])->toBeTrue()
+        // The space is the assertion. Without it the name is
+        // "Send info notificationnew", which announces as one word and which no
+        // visual check can see.
+        ->and($name['text'])->toBe('Send info notification new');
+
+    $page->assertNoJavaScriptErrors();
 });

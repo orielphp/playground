@@ -604,13 +604,14 @@ it('navigates through a cell link while the row link still works elsewhere', fun
     // is revealed through the column manager first. That the reveal restores a
     // working per-cell anchor is itself worth pinning: a hidden column's cell
     // decorations have to survive being re-added.
+    // ADR-0082 changed BOTH halves of this reveal. The manager is a MODAL on
+    // this table now, so there is no second trigger click to close a dropdown
+    // with, and its toggles STAGE, so the reveal needs Apply. Applying closes
+    // the modal, which is also what clears the way to the table.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->click('[data-slot="table-column-manager-trigger"]')
         ->click('[data-column-key="owner.name"]')
-        // Close the manager before clicking into the table: the dropdown is
-        // non-modal, so it does not block pointer events, but it does overlay the
-        // first rows.
-        ->click('[data-slot="table-column-manager-trigger"]')
+        ->click('[data-slot="table-column-manager-apply"]')
         ->assertVisible('[data-slot="table-cell-link"] >> nth=0')
         // The cell link goes to its own destination, not the row's.
         ->click('[data-slot="table-cell-link"] >> nth=0')
