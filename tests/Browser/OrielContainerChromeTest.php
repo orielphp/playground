@@ -43,25 +43,29 @@ function calloutByHeading(string $heading): string
 }
 
 /**
- * The accessible name a browser computes, as axe itself computes it. axe's
- * virtual tree only exists between `setup()` and `teardown()`, so the caller
- * brackets its reads with these two.
+ * Wraps a JS body so it can call `name(el)` for the accessible name a browser
+ * computes, as axe itself computes it.
+ *
+ * axe's virtual tree only exists between `setup()` and `teardown()`, and the
+ * teardown is in a `finally` deliberately: a body that throws part-way (which
+ * is what a failing mutation looks like) would otherwise leave axe set up, and
+ * every later read in the same page session fails with "Axe is already setup"
+ * instead of the assertion that actually broke.
  */
-const ACCESSIBLE_NAME_SETUP = 'window.axe.setup(document.documentElement);'
-    .' const name = (el) => window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el)).trim();';
-
-const ACCESSIBLE_NAME_TEARDOWN = 'window.axe.teardown();';
+function withAccessibleNames(string $body): string
+{
+    return '(() => { window.axe.setup(document.documentElement);'
+        .' const name = (el) => window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el)).trim();'
+        ." try { {$body} } finally { window.axe.teardown(); } })()";
+}
 
 it('leaves the collapse trigger named by its heading alone when the header carries an icon', function () {
     $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
 
     $section = sectionByHeading('Delivery');
 
-    $read = $page->script(
-        '(() => {'
-        .ACCESSIBLE_NAME_SETUP
-        .' const read = (() => {'
-        ." const card = {$section};"
+    $read = $page->script(withAccessibleNames(
+        "const card = {$section};"
         .' const header = card.querySelector(\'[data-slot="card-header"]\');'
         .' const trigger = header.querySelector(\'[data-slot="card-title"] button\');'
         .' const action = header.querySelector(\'[data-oriel-section-after-header] a, [data-oriel-section-after-header] button\');'
@@ -69,8 +73,7 @@ it('leaves the collapse trigger named by its heading alone when the header carri
         .'   iconsInTrigger: trigger.querySelectorAll("svg").length,'
         .'   triggerName: name(trigger),'
         .'   actionName: name(action) };'
-        .' })(); '.ACCESSIBLE_NAME_TEARDOWN.' return read; })()'
-    );
+    ));
 
     // The control FIRST: the icon really is in that header, so the assertion
     // below is about an icon that exists rather than one that never rendered.
@@ -148,19 +151,18 @@ it('announces a callout status to a screen reader and to nobody else', function 
     // alone is satisfied by a callout that simply prints "Warning" on the page
     // — and `innerText` is no use for the second half, since it reports
     // clipped text as text.
-    $warning = $page->script(
-        '(() => {'
-        .ACCESSIBLE_NAME_SETUP
-        .' const el = '.calloutByHeading('Check the delivery window').'.querySelector(\'[data-slot="alert-title"]\');'
+    $warning = $page->script(withAccessibleNames(
+        'const el = '.calloutByHeading('Check the delivery window').'.querySelector(\'[data-slot="alert-title"]\');'
         .' const hidden = el.querySelector(".sr-only");'
-        .' const box = hidden.getBoundingClientRect();'
-        .' const read = { name: name(el),'
-        .'   hiddenWidth: Math.round(box.width), hiddenHeight: Math.round(box.height),'
+        .' const box = hidden ? hidden.getBoundingClientRect() : null;'
+        .' return { name: name(el),'
+        .'   announced: hidden !== null,'
+        .'   hiddenWidth: box ? Math.round(box.width) : null, hiddenHeight: box ? Math.round(box.height) : null,'
         .'   headingWidth: Math.round(el.getBoundingClientRect().width) };'
-        .' '.ACCESSIBLE_NAME_TEARDOWN.' return read; })()'
-    );
+    ));
 
-    expect($warning['name'])->toBe('Warning Check the delivery window')
+    expect($warning['announced'])->toBeTrue()
+        ->and($warning['name'])->toBe('Warning Check the delivery window')
         // The announcement occupies a 1px box: it is read and never painted.
         ->and($warning['hiddenWidth'])->toBeLessThanOrEqual(1)
         ->and($warning['hiddenHeight'])->toBeLessThanOrEqual(1)
