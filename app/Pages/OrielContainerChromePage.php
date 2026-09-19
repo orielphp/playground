@@ -45,6 +45,15 @@ class OrielContainerChromePage extends Page
                 ->key('chrome-collapsible')
                 ->schema([
                     Text::make('Ships on Tuesday, arrives on Thursday.'),
+                ])
+                // Filament's `footerActions()` plus its alignment, expressed
+                // as the composition that replaces them. It is on the demo
+                // because the alignment needs room to work, and a footer
+                // region that shrink-wraps its child silently takes it away.
+                ->footer([
+                    Flex::make([
+                        Action::make('Cancel delivery')->url('/oriel-container-chrome')->grow(false),
+                    ])->align('end'),
                 ]),
 
             Section::make('Recent activity')
@@ -99,7 +108,7 @@ class OrielContainerChromePage extends Page
                         ->warning()
                         ->actions([
                             Flex::make([
-                                Action::make('Assign seats')->url('/oriel-container-chrome'),
+                                Action::make('Assign seats')->url('/oriel-container-chrome')->grow(false),
                             ])->align('end'),
                         ])
                         ->controls([
