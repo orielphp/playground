@@ -272,9 +272,14 @@ it('renders the reordered date fields in an order that differs from the markup',
         .' left: Math.round(item.getBoundingClientRect().left) })); })()'
     );
 
+    // Three fields as of ADR-0088, which added `deadline` at order 3. The
+    // inversion this test exists for is reminder (DOM 0, order 2) against
+    // birthday (DOM 2, order 1), and it is unchanged: birthday still paints
+    // to the LEFT of the field declared before it.
     expect($positions[0]['order'])->toBe('2')
-        ->and($positions[1]['order'])->toBe('1')
-        ->and($positions[1]['left'])->toBeLessThan($positions[0]['left']);
+        ->and($positions[1]['order'])->toBe('3')
+        ->and($positions[2]['order'])->toBe('1')
+        ->and($positions[2]['left'])->toBeLessThan($positions[0]['left']);
 });
 
 it('passes accessibility over the tabbed profile in dark mode', function () {
