@@ -247,3 +247,57 @@ it('reveals the step holding a repeater when the final submit names one of its r
         ->assertSee('The tasks.0.name field must be at least 3 characters.')
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0087: the wizard's own label setters ----
+
+it('lets the wizard\'s own word beat the modal\'s on the last step', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    // Both words are on the wire: the modal says "Save the setup" and the
+    // wizard says "Create the team". A test that set only one would pass on a
+    // renderer with no precedence at all.
+    $page->click('Set up a team')
+        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
+        ->assertSeeIn('[data-slot="dialog-content"] [data-slot="wizard-submit"]', 'Create the team')
+        // Scoped to the dialog on purpose: the section's own prose names both
+        // words, so a page-wide assertion here would fail on the description
+        // rather than on the button.
+        ->assertDontSeeIn('[data-slot="dialog-content"]', 'Save the setup')
+        ->assertNoJavaScriptErrors();
+});
+
+it('draws the cancel on the first step only, and dismisses without submitting', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    $page->click('Set up a team')
+        ->assertSeeIn('[data-slot="dialog-content"] [data-slot="wizard-cancel"]', 'Not now')
+        // Past the first step Back is the way out, which is v5's placement.
+        ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
+        ->assertMissing('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        ->click('[data-slot="dialog-content"] [data-slot="wizard-previous"]')
+        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        ->click('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        ->assertMissing('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        // It dismissed rather than posting: no success notification, and the
+        // reader is still on the page they started on.
+        ->assertDontSee('Apollo created')
+        ->assertPathIs('/oriel-wizard')
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans the labelled wizard modal in both modes, on both of its steps', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
+
+        // First step: the cancel is painted here and nowhere else, so this is
+        // the only state that scans it.
+        $page->click('Set up a team')
+            ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+            ->assertNoAccessibilityIssues()
+            ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
+            ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-submit"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
