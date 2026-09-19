@@ -38,6 +38,7 @@ const NAV = [
     // above appended theirs: a registered GET route nothing hrefs to is a page
     // nobody can reach.
     { href: '/oriel-deferred', label: 'Deferred' },
+    { href: '/oriel-container-chrome', label: 'Chrome' },
 ];
 
 const page = usePage();
