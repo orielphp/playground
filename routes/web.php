@@ -28,6 +28,7 @@ use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
+use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
@@ -56,6 +57,9 @@ use Oriel\Oriel\Search\OrielSearch;
 Route::inertia('/', 'Welcome')->name('home');
 
 Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
+
+// ADR-0086: the container chrome, and the callout that consumes it.
+Route::get('oriel-container-chrome', OrielContainerChromePage::class)->name('oriel-container-chrome');
 
 // ADR-0029 amendment: an index-only resource (modal editing). This registers
 // just users.index at /oriel-users; every mutation below stays a plain app
