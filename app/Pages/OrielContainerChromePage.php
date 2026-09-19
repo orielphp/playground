@@ -6,9 +6,13 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Icon;
+use Oriel\Oriel\Schema\Components\Image;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
 
 /**
  * ADR-0086: the container chrome, and the two things that consume it.
@@ -115,6 +119,46 @@ class OrielContainerChromePage extends Page
                             Action::make('Dismiss')->url('/oriel-container-chrome'),
                         ])
                         ->key('callout-regions'),
+                ]),
+
+            // The chrome's second consumer. `compact()` here turns the block on
+            // its side rather than tightening it, which is a different layout
+            // from the section's compact and is why both are on the page.
+            Section::make('Empty states')
+                ->key('chrome-empty-states')
+                ->schema([
+                    EmptyState::make('No invoices yet')
+                        ->description('Invoices appear here once an order ships.')
+                        ->icon('inbox')
+                        ->iconColor('info')
+                        ->contained(false)
+                        ->footer([
+                            Action::make('Create an invoice')->url('/oriel-container-chrome')->grow(false),
+                        ])
+                        ->key('empty-state-full'),
+                    EmptyState::make('No reminders')
+                        ->description('Nothing is scheduled.')
+                        ->icon('calendar')
+                        ->compact()
+                        ->contained(false)
+                        ->key('empty-state-compact'),
+                ]),
+
+            // THE PRIMES, and the naming inversion is the thing to look at: a
+            // bare icon is NAMED where an icon beside words is hidden.
+            Section::make('The stateless primes')
+                ->description('An icon, an image and a list, none of them bound to a record')
+                ->key('chrome-primes')
+                ->schema([
+                    Icon::make('circle-check')->color('success')->size('lg')->label('Paid')->key('prime-icon'),
+                    Icon::make('circle-alert')->color('warning')->size('lg')->key('prime-icon-decorative'),
+                    Image::make('/favicon.svg', 'The Oriel mark')->imageSize(48)->key('prime-image'),
+                    UnorderedList::make([
+                        Text::make('Ships on Tuesday'),
+                        Text::make('Arrives on Thursday')->icon('info')->iconSize('sm'),
+                        Text::make('ORD-4821')->fontFamily('mono')->copyMessage('Reference copied'),
+                        Text::make('Handle with care')->color('danger')->weight('bold')->tooltip('Marked fragile'),
+                    ])->key('prime-list'),
                 ]),
         ];
     }
