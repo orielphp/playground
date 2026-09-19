@@ -345,22 +345,25 @@ it('renders the native input by default and the vendored calendar for native(fal
     // input (the default). reminder is native(false), so it renders the calendar
     // popover trigger, not a native date input: the two modes are distinct.
     $page->assertVisible('input[type="date"]')
-        ->assertVisible('[data-slot="popover-trigger"]')
-        // Exactly one native date input on the page (birthday); the calendar field
-        // carries no native date input of its own.
+        ->assertVisible('[aria-label="Reminder date"]')
+        // Exactly one native date input on the page (birthday); neither calendar
+        // field carries a native date input of its own. The trigger count is 2
+        // as of ADR-0088, which added a second native(false) field (`deadline`)
+        // for the calendar tuners — the polarity this test exists for is the
+        // ONE native input against the calendar triggers, and that is unchanged.
         ->assertScript("document.querySelectorAll('input[type=\"date\"]').length", 1)
-        ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 1)
+        ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 2)
         // The trigger's accessible name is the FIELD LABEL even though this
         // field declares no placeholder (the empty trigger otherwise names
         // neither itself nor the calendar dialog, an axe serious failure).
-        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"]').getAttribute('aria-label')", 'Reminder date')
+        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').getAttribute('aria-label')", 'Reminder date')
         // The calendar-mode trigger always carries a decorative calendar icon
         // (ADR-0027 date amendment), so this placeholder-less empty trigger is
         // never a blank outline button; the accessible name stays the label.
-        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"] svg').getAttribute('aria-hidden')", 'true')
+        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"] svg').getAttribute('aria-hidden')", 'true')
         // Opening the trigger reveals the vendored calendar, confirming native(false)
         // elected it rather than the input.
-        ->click('[data-slot="popover-trigger"]')
+        ->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
         ->assertNoJavaScriptErrors();
 });
@@ -375,7 +378,7 @@ it('renders the native input by default and the vendored calendar for native(fal
 // is blank to a sighted reader and the 1:1 ratio is a real defect.
 it('paints the calendar month and year in a sibling, which is what makes their 1:1 ratio honest', function () {
     $page = withoutMotion(visit('/oriel-profile'))
-        ->click('[data-slot="popover-trigger"]')
+        ->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]');
 
     $painted = $page->script(<<<'JS'
@@ -443,7 +446,7 @@ it('keeps the selected calendar day legible on hover and passes axe with the cal
     // (ADR-0009 open-state rule, the same reason the column manager test uses it).
     $page = withoutMotion(visit('/oriel-profile')->inDarkMode());
 
-    $page->click('[data-slot="popover-trigger"]')
+    $page->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
         // Axe on the open, settled calendar in dark mode (ADR-0009 open-state rule).
         ->assertNoAccessibilityIssues()
@@ -462,7 +465,7 @@ it('reaches a far-past date through the month and year dropdowns in three intera
     // prev-month presses. The year <select> is the one holding a 1990 option.
     withoutMotion(visit('/oriel-profile')->inLightMode())
         // 1: open the calendar.
-        ->click('[data-slot="popover-trigger"]')
+        ->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
         // 2: jump to 1990 through the year dropdown (the second caption select;
         // the month select is first).
@@ -470,7 +473,7 @@ it('reaches a far-past date through the month and year dropdowns in three intera
         // 3: pick a day (15 is always in-month, never an adjacent-month spill).
         ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("15")')
         // the form received a 1990 Y-m-d, shown formatted on the trigger.
-        ->assertScript("document.querySelector('[data-slot=\"popover-trigger\"]').textContent.includes('1990')", true)
+        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').textContent.includes('1990')", true)
         ->assertNoJavaScriptErrors();
 });
 
@@ -561,4 +564,56 @@ it('binds the key-value drag to the rows container, and to nothing else', functi
         ->assertScript(keyValueRowsSortableBoundTo('Limits'), false);
 
     $page->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0088: the calendar tuners ----
+
+// Scoped by the trigger's accessible name, which is how this file already
+// identifies a picker (see the reminder assertion above). The calendar itself
+// needs no scope: the popover teleports and only one is ever open.
+it('opens on the focused month, in the field\'s locale, with the blocked days blocked', function () {
+    // Four of the five tuners are readable in one open panel, which is why the
+    // demo puts them all on one field. The month is the tell that matters most:
+    // without defaultFocusedDate the calendar opens on today, so "März 2026"
+    // proves the focus AND the locale in one string.
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->click('[aria-label="Deadline"]')
+        ->assertVisible('[data-slot="calendar"]')
+        ->assertSee('März')
+        // weekStartsOnSunday(): the first weekday head is Sunday's, which in
+        // German is "S" — asserted as the whole row so a Monday-first calendar
+        // cannot pass on its trailing Sunday.
+        ->assertScript(
+            "[...document.querySelectorAll('[data-slot=\"calendar\"] th')].map(e => e.textContent.trim()).slice(0, 7).join('')",
+            'SMDMDFS',
+        )
+        // disabledDates(): the two named days, and ONLY those two.
+        ->assertScript(
+            "[...new Set([...document.querySelectorAll('[data-slot=\"calendar\"] [data-disabled]')].map(e => e.textContent.trim()).filter(t => /^\\d+$/.test(t)))].sort().join(',')",
+            '5,6',
+        )
+        ->assertNoJavaScriptErrors();
+});
+
+it('closes the panel on a day click, which is the one tuner a click is needed to see', function () {
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->click('[aria-label="Deadline"]')
+        ->assertVisible('[data-slot="calendar"]')
+        ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("10")')
+        ->assertMissing('[data-slot="calendar"]')
+        // The value still wrote through: closing is all the flag decides.
+        ->assertScript("document.querySelector('[aria-label=\"Deadline\"]').textContent.includes('10')", true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans the tuned calendar in both modes, because a disabled cell is new paint', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-profile')->inDarkMode() : visit('/oriel-profile')->inLightMode());
+
+        $page->click('[aria-label="Deadline"]')
+            ->assertVisible('[data-slot="calendar"]')
+            ->assertPresent('[data-slot="calendar"] [data-disabled]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
 });

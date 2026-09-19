@@ -76,11 +76,14 @@ it('emits the flex row and the reordered date fields (ADR-0032 F1/F2)', function
                     ->and($flex['children'][1]['props']['grow'])->toBeFalse();
 
                 // The reminder is declared first but ordered second, so the
-                // visible order differs from the declaration order.
+                // visible order differs from the declaration order. `deadline`
+                // joined the tab at ADR-0088 and is declared second, ordered
+                // third, which leaves the inversion this asserts intact.
                 $dates = findFirstNodeOfType($tree, 'tabs')['children'][0]['children'];
-                expect(array_column(array_column($dates, 'props'), 'name'))->toBe(['reminder', 'birthday'])
+                expect(array_column(array_column($dates, 'props'), 'name'))->toBe(['reminder', 'deadline', 'birthday'])
                     ->and($dates[0]['props']['columnOrder'])->toBe(['default' => 2])
-                    ->and($dates[1]['props']['columnOrder'])->toBe(['default' => 1]);
+                    ->and($dates[1]['props']['columnOrder'])->toBe(['default' => 3])
+                    ->and($dates[2]['props']['columnOrder'])->toBe(['default' => 1]);
 
                 return true;
             }),
