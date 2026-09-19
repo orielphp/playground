@@ -213,7 +213,17 @@ class ProjectResource extends Resource
                         // A null due date shows the placeholder; leaving
                         // placeholder() off would render nothing at all, which
                         // is v5's behaviour and the default.
-                        TextEntry::make('due_date')->label('Due')->date()->placeholder('No due date'),
+                        // ADR-0085's entry wrapper bag, the read-only twin of the
+                        // field wrapper's. One binding on `OrielEntryFrame` reaches
+                        // every entry type, so this demo is the whole capability.
+                        TextEntry::make('due_date')
+                            ->label('Due')
+                            ->date()
+                            ->placeholder('No due date')
+                            ->extraEntryWrapperAttributes([
+                                'data-testid' => 'project-due-entry',
+                                'data-demo-entry' => 'due_date',
+                            ]),
                         TextEntry::make('description')
                             ->placeholder('No description yet')
                             ->wrap(),

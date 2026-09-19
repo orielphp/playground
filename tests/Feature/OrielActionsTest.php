@@ -75,7 +75,8 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // with neither a submit nor a close button, and the sticky row
                 // that leads the page.
                 // ADR-0083 added one: the click-through modal.
-                expect($actions)->toHaveCount(24);
+                // ADR-0085 added one: the modal wearing author attributes.
+                expect($actions)->toHaveCount(25);
 
                 expect($actions[1]['props'])
                     ->toMatchArray([
@@ -110,9 +111,10 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 // first modal through a server effect, so it carries no modal
                 // chrome of its own on the page node. It sits behind the
                 // ADR-0035 notification, Part B, ADR-0040 modal-breadth and
-                // ADR-0065 effects sections now, and ADR-0082's two chrome-tail
-                // modals sit ahead of it as well.
-                expect($actions[22]['props'])
+                // ADR-0065 effects sections now, ADR-0082's two chrome-tail
+                // modals sit ahead of it as well, and ADR-0085's bagged modal
+                // joined that row too.
+                expect($actions[23]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
@@ -138,7 +140,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(23)
+                expect($actions)->toHaveCount(24)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         // The sticky row leads the page (ADR-0082), so its own
@@ -162,6 +164,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                         'Open a modal with pinned chrome',
                         'Open a modal with no submit and no close button',
                         'Open a modal you can click through',
+                        'Open a modal wearing author attributes',
                         'Send the sticky notice',
                         'Dismiss it from the server',
                         'Announce to the page',
@@ -185,9 +188,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(24)
+                expect($actions)->toHaveCount(25)
                     ->and($actions[3]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[21]['props']['label'])->toBe('Start the setup');
+                    ->and($actions[22]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),

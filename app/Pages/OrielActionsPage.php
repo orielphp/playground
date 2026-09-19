@@ -240,6 +240,37 @@ class OrielActionsPage extends Page
                         ->modalContent([
                             Text::make('This one leaves the page alone. Scroll it, click it, and come back. Escape still closes.'),
                         ]),
+                    // ADR-0085. Three of the bag's five landing points on one
+                    // action: the trigger, the modal's card and the backdrop
+                    // behind it. They are three separate bags because they are
+                    // three separate elements, and the demo asserts they do not
+                    // cross — a window key must not appear on the overlay.
+                    //
+                    // The keys here are `data-` hooks, which is what an author
+                    // reaches for this channel to write. The channel is RAW
+                    // (ADR-0083 D1) and would carry an `onclick` just as
+                    // happily; that is the trust it asks for, and
+                    // docs/22-extra-attributes.md states the one pattern that
+                    // abuses it (a key computed from reader-controlled state).
+                    Action::make('Open a modal wearing author attributes')
+                        ->color('gray')
+                        ->modalHeading('Attributes all the way down')
+                        ->modalSubmitAction(false)
+                        ->extraAttributes([
+                            'data-testid' => 'bagged-trigger',
+                            'data-demo-bag' => 'trigger',
+                        ])
+                        ->extraModalWindowAttributes([
+                            'data-testid' => 'bagged-window',
+                            'data-demo-bag' => 'window',
+                        ])
+                        ->extraModalOverlayAttributes([
+                            'data-testid' => 'bagged-overlay',
+                            'data-demo-bag' => 'overlay',
+                        ])
+                        ->modalContent([
+                            Text::make('The trigger, this card and the dimmed backdrop each carry their own author-supplied attributes. Inspect any of them and look for data-demo-bag.'),
+                        ]),
                 ]),
             // ADR-0065: the two members that took the effects channel past the
             // modal vocabulary it started with.

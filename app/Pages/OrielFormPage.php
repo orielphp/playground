@@ -54,7 +54,15 @@ class OrielFormPage extends Page
                     // v5's lever for a label that does not read as a noun in a
                     // sentence: the composed attribute defaults to the lowercased
                     // label, and "The your name field is required." is not English.
-                    ->validationAttribute('name'),
+                    ->validationAttribute('name')
+                    // ADR-0085's field wrapper bag, RAW as elected. This is a
+                    // `data-` hook for the page's own scripts and for the browser
+                    // suite, which is the ordinary use; the channel would carry an
+                    // `onclick` just as happily, and that is the trust it asks for.
+                    ->extraFieldWrapperAttributes([
+                        'data-testid' => 'contact-name-wrapper',
+                        'data-demo-field' => 'name',
+                    ]),
                 TextInput::make('email')
                     ->label('Email address')
                     ->placeholder('ada@example.com')
