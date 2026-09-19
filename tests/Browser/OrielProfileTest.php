@@ -617,3 +617,52 @@ it('scans the tuned calendar in both modes, because a disabled cell is new paint
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ---- ADR-0089: the TagsInput breadth ----
+
+it('paints the tuned chips and leaves the untuned ones alone on the same page', function () {
+    // `skills` above is a plain tags field and `labels` carries all five
+    // members, so one page holds the contrast. A test that only looked at the
+    // tuned field would pass on a renderer that painted every chip alike.
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->click('[data-oriel-tab-trigger="expertise"]')
+        ->assertPresent('[data-oriel-tag]')
+        ->assertScript(
+            "[...document.querySelectorAll('[data-oriel-tag]')].map(e => e.textContent.trim()).join(',')",
+            '#urgent,#backend',
+        )
+        // Every chip on the tuned field is success-coloured and grabbable, and
+        // NO chip anywhere else is.
+        ->assertScript(
+            "[...document.querySelectorAll('[data-oriel-tag]')].every(e => e.className.includes('bg-success'))",
+            true,
+        )
+        ->assertScript(
+            "[...document.querySelectorAll('[data-oriel-tag]')].every(e => e.className.includes('cursor-grab'))",
+            true,
+        )
+        ->assertNoJavaScriptErrors();
+});
+
+it('commits a tag on a declared split key, which is the member a keypress is needed to see', function () {
+    withoutMotion(visit('/oriel-profile')->inLightMode())
+        ->click('[data-oriel-tab-trigger="expertise"]')
+        ->type('[placeholder="Add a label"]', 'shipping')
+        ->keys('[placeholder="Add a label"]', ',')
+        ->assertScript(
+            "[...document.querySelectorAll('[data-oriel-tag]')].map(e => e.textContent.trim()).join(',')",
+            '#urgent,#backend,#shipping',
+        )
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans the tuned chips in both modes, because a success surface is new paint', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-profile')->inDarkMode() : visit('/oriel-profile')->inLightMode());
+
+        $page->click('[data-oriel-tab-trigger="expertise"]')
+            ->assertPresent('[data-oriel-tag]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});

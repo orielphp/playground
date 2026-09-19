@@ -206,6 +206,20 @@ class OrielProfilePage extends Page
                                                 // validates the whole skills array on each change.
                                                 ->live(onBlur: true)
                                                 ->columnSpanFull(),
+                                            // ADR-0089: the five tags members on a
+                                            // field of their own, beside the plain
+                                            // `skills` above so a browser run can
+                                            // compare a tuned chip against an
+                                            // untuned one on the same page.
+                                            TagsInput::make('labels')
+                                                ->label('Labels')
+                                                ->placeholder('Add a label')
+                                                ->default(['urgent', 'backend'])
+                                                ->splitKeys([',', ' '])
+                                                ->tagPrefix('#')
+                                                ->color('success')
+                                                ->reorderable()
+                                                ->columnSpanFull(),
                                             KeyValue::make('metadata')
                                                 ->label('Metadata')
                                                 ->keyLabel('Property')
