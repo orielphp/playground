@@ -83,6 +83,24 @@ class OrielProfilePage extends Page
                                                 ->captionLayout('month-and-year')
                                                 ->displayFormat('d/m/Y')
                                                 ->columnOrder(['default' => 2]),
+                                            // ADR-0088's five calendar tuners, on a field of their
+                                            // own rather than loaded onto `reminder`. Two of them
+                                            // are incompatible with the guard that field carries:
+                                            // the ADR-0027 hover test clicks [data-today] and then
+                                            // hovers the selected cell, which a focused month puts
+                                            // out of view and a close-on-select dismisses. Putting
+                                            // them here keeps both demos honest and both tests
+                                            // independent. All five sit together so one open panel
+                                            // shows four of them at once.
+                                            DatePicker::make('deadline')
+                                                ->label('Deadline')
+                                                ->native(false)
+                                                ->closeOnDateSelection()
+                                                ->defaultFocusedDate('2026-03-04')
+                                                ->disabledDates(['2026-03-05', '2026-03-06'])
+                                                ->weekStartsOnSunday()
+                                                ->locale('de-DE')
+                                                ->columnOrder(['default' => 3]),
                                             DatePicker::make('birthday')
                                                 ->label('Birthday')
                                                 ->minDate('1900-01-01')
