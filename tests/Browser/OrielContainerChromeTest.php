@@ -203,6 +203,43 @@ it('renders a status outside the four with no colour, icon or announcement', fun
     $page->assertSee('An unrecognised status still renders');
 });
 
+/**
+ * Filament's `footerActions()` plus `footerActionsAlignment()` is a `Flex`
+ * around the actions here, and this is the assertion that composition owes.
+ * It shipped WRONG in this record's first draft — the `grow(false)` was
+ * missing, so the lone action filled the row and `align('end')` had no free
+ * space to move it through. Every unit suite, fixture and browser assertion
+ * stayed green, because the WIRE was right and the LAYOUT was not. Nothing
+ * short of resolved geometry catches that.
+ */
+it('aligns an action in a footer region, in both the section and the callout', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    $edges = $page->script(
+        '(() => {'
+        .' const read = (sel) => { const region = document.querySelector(sel);'
+        .'   const button = region.querySelector("a, button");'
+        .'   const style = getComputedStyle(region);'
+        .'   return { regionRight: Math.round(region.getBoundingClientRect().right),'
+        .'     regionPadding: Math.round(parseFloat(style.paddingRight)),'
+        .'     buttonRight: Math.round(button.getBoundingClientRect().right),'
+        .'     buttonLeft: Math.round(button.getBoundingClientRect().left),'
+        .'     regionLeft: Math.round(region.getBoundingClientRect().left) }; };'
+        .' return { section: read("[data-oriel-section-footer]"),'
+        .'   callout: read("[data-oriel-callout-footer]") }; })()'
+    );
+
+    foreach (['section', 'callout'] as $region) {
+        $read = $edges[$region];
+
+        // The action sits at the region's inner right edge, and is NOT at its
+        // left edge — the second half is the control, because a stretched
+        // button touches both and would satisfy the first on its own.
+        expect($read['buttonRight'])->toBe($read['regionRight'] - $read['regionPadding'], "{$region} footer action is not flush right")
+            ->and($read['buttonLeft'])->toBeGreaterThan($read['regionLeft'] + 100, "{$region} footer action is stretched rather than aligned");
+    }
+});
+
 it('passes accessibility in dark mode', function () {
     withoutMotion(visit('/oriel-container-chrome')->inDarkMode())
         ->assertSee('Callout statuses')
