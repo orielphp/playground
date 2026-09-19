@@ -150,8 +150,10 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         // ADR-0049 added three: money() on budget stays keyed `budget`, the
         // second money column is keyed off a JSON path because a duplicate
         // column key is refused outright, and the stacked avatar row is an
-        // ImageColumn over a list-valued accessor.
-        ->toBe(['name', 'is_featured', 'status', 'reviewer_id', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'owner.name', 'metadata.region', 'archived_at'])
+        // ImageColumn over a list-valued accessor. ADR-0084 added a fourth,
+        // `tasks_count`, whose key is not the author's choice at all: it is the
+        // name Laravel writes a relationship count to.
+        ->toBe(['name', 'is_featured', 'status', 'reviewer_id', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'tasks_count', 'owner.name', 'metadata.region', 'archived_at'])
         // The auto record URL (author never called recordUrl) points at VIEW
         // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
