@@ -1041,6 +1041,22 @@ class ProjectResource extends Resource
                 // page, where it was previously absent. Both stay one click away.
                 TextColumn::make('due_date')->label('Due')->date()->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+                // ADR-0084: a relationship aggregate. The key is the name
+                // Laravel writes the count to, which is the whole contract, and
+                // the column sorts and summarizes like any other because by the
+                // time anything reads it the value is an ordinary attribute on
+                // the record. It starts hidden for the same width reason as the
+                // pair above, and it is still a live demo there: the reader's
+                // toggle is a client decision the server cannot see, so the
+                // sub-select runs either way and the column is one click from
+                // being on screen with its footer total.
+                TextColumn::make('tasks_count')
+                    ->label('Tasks')
+                    ->counts('tasks')
+                    ->alignEnd()
+                    ->sortable()
+                    ->summarize(Sum::make()->label('Total'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 // ADR-0033 L1: a per-cell link, resolved per record. The row
                 // anchor stays on name because this column claimed its own, so
                 // the two links coexist with no nesting. A project with no

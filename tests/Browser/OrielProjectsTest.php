@@ -1567,3 +1567,48 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+// ADR-0084: a relationship aggregate column. The column is toggled hidden by
+// default for the demo's width, so the reveal is part of the assertion and not
+// setup noise: what it pins is that the sub-select ran for a column the READER
+// had put away, which is this port's one deliberate divergence from v5's
+// visible-columns gate (ADR-0025 D4 keeps that choice in the browser, where the
+// server cannot see it).
+it('shows a relationship count in its cell and its footer, for a column the reader reveals', function () {
+    $busy = Project::factory()->create(['name' => 'Wire protocol v2', 'archived_at' => null]);
+    $quiet = Project::factory()->create(['name' => 'Renderer audit', 'archived_at' => null]);
+
+    Task::factory()->count(3)->for($busy)->create();
+    Task::factory()->for($quiet)->create();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode())
+        ->click('[data-slot="table-column-manager-trigger"]')
+        ->click('[data-column-key="tasks_count"]')
+        ->click('[data-slot="table-column-manager-apply"]');
+
+    // The cell carries the count Laravel wrote, and the footer carries their
+    // total, which is the interaction the whole row was sized on: the summary
+    // reads the SAME builder through a sub-select and sees the alias for free.
+    $cells = $page->script(
+        '(() => new Promise((r) => setTimeout(() => {'
+        .' const index = [...document.querySelectorAll("thead th")]'
+        .'  .findIndex((th) => th.innerText.trim() === "Tasks");'
+        .' const cellText = (row) => row.children[index] ? row.children[index].innerText.trim() : null;'
+        .' r({'
+        .'  index,'
+        .'  rows: [...document.querySelectorAll("tbody tr")].map(cellText),'
+        .'  footer: document.querySelector(\'[data-slot="table-summary"]\').innerText,'
+        .' }); }, 120)))()',
+    );
+
+    expect($cells['index'])->toBeGreaterThan(-1)
+        ->and($cells['rows'])->toContain('3')
+        ->and($cells['rows'])->toContain('1')
+        // The footer's own total over the two seeded projects. The summary row
+        // is indexed differently from the header row, so this reads the
+        // footer's text rather than a positional cell — and it asserts the
+        // NUMBER, because a presence assertion passes on an empty footer cell.
+        ->and($cells['footer'])->toContain('Total4');
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
