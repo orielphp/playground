@@ -117,6 +117,38 @@ class OrielWizardPage extends Page
                                 ]),
                         ]),
                 ]),
+            // ADR-0087: the wizard's OWN two words. The modal already carries a
+            // submitLabel, so the last step's button is a contest the wizard
+            // wins; and the cancel is a control this modal did not have at all
+            // until the word arrived with it.
+            Section::make('A wizard that labels its own controls')
+                ->description('The modal says "Save the setup" and the wizard says "Create the team", so the last step reads the wizard\'s word. Cancel appears on the first step only.')
+                ->schema([
+                    Action::make('Set up a team')
+                        ->action(route('oriel-wizard.store', absolute: false))
+                        ->modalHeading('Set up a team')
+                        ->modalSubmitActionLabel('Save the setup')
+                        ->schema([
+                            Wizard::make()
+                                ->label('Set up a team')
+                                ->submitLabel('Create the team')
+                                ->cancelLabel('Not now')
+                                ->steps([
+                                    Step::make('Team')
+                                        ->schema([
+                                            TextInput::make('project')
+                                                ->label('Team name')
+                                                ->default('Platform'),
+                                        ]),
+                                    Step::make('Confirm')
+                                        ->schema([
+                                            TextInput::make('reply_to')
+                                                ->label('Reply-to address')
+                                                ->default('team@example.com'),
+                                        ]),
+                                ]),
+                        ]),
+                ]),
             // ADR-0041 W3: legal outside a form, and gate-free by construction
             // rather than by flag, since there is no form to validate against.
             Section::make('A read-only stepper')
