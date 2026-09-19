@@ -240,6 +240,101 @@ it('aligns an action in a footer region, in both the section and the callout', f
     }
 });
 
+/**
+ * The primes invert the icon rule every other surface here follows, and the
+ * inversion is the assertion: an icon beside words is decorative and hidden,
+ * a BARE icon is the only content there is and has to be named. Both are on
+ * the page, so neither half passes on the other's behalf.
+ */
+it('names a labelled icon prime and hides an unlabelled one', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    $icons = $page->script(withAccessibleNames(
+        'const section = '.sectionByHeading('The stateless primes').';'
+        .' const svgs = [...section.querySelectorAll("[data-slot=card-content] svg")];'
+        .' return svgs.slice(0, 2).map((el) => ({ role: el.getAttribute("role"),'
+        .'   hidden: el.getAttribute("aria-hidden"), name: name(el) }));'
+    ));
+
+    expect($icons[0]['role'])->toBe('img')
+        ->and($icons[0]['name'])->toBe('Paid')
+        ->and($icons[0]['hidden'])->toBeNull()
+        // The control beside it: the same node without a label is decorative,
+        // so a reader hears nothing rather than hearing an icon name.
+        ->and($icons[1]['role'])->toBeNull()
+        ->and($icons[1]['hidden'])->toBe('true')
+        ->and($icons[1]['name'])->toBe('');
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('renders a real list, so its length and position are announced', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    $list = $page->script(
+        '(() => { const ul = document.querySelector("[data-oriel-unordered-list]");'
+        .' const first = ul.querySelector("li");'
+        .' return { tag: ul.tagName, items: ul.querySelectorAll(":scope > li").length,'
+        .'   listStyle: getComputedStyle(first).listStyleType,'
+        .'   copyIsButton: ul.querySelector("button") !== null }; })()'
+    );
+
+    expect($list['tag'])->toBe('UL')
+        ->and($list['items'])->toBe(4)
+        ->and($list['listStyle'])->toBe('disc')
+        // A copyable text inside is a real button, so it is keyboard reachable.
+        ->and($list['copyIsButton'])->toBeTrue();
+});
+
+it('flows list items down each column rather than across the rows', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    // v5 lays this list out with CSS multi-column, which is column-MAJOR:
+    // items one and two sit above each other in the first column. A grid
+    // would put them side by side, and every class assertion would still pass
+    // (the geometry lesson), so this is measured from the painted boxes.
+    $items = $page->script(
+        '(() => [...document.querySelector("[data-oriel-unordered-list]").children]'
+        .'.map((li) => { const b = li.getBoundingClientRect();'
+        .'   return { left: Math.round(b.left), top: Math.round(b.top) }; }))()'
+    );
+
+    expect($items)->toHaveCount(4);
+
+    // First two share a column and differ in row.
+    expect($items[1]['left'])->toBe($items[0]['left'])
+        ->and($items[1]['top'])->toBeGreaterThan($items[0]['top']);
+
+    // The third starts the next column, level with the first.
+    expect($items[2]['left'])->toBeGreaterThan($items[0]['left'])
+        ->and($items[2]['top'])->toBe($items[0]['top']);
+});
+
+it('lays a compact empty state on its side rather than tightening it', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    // Resolved geometry (rule 3c): compact is a different LAYOUT here, so the
+    // icon moves BESIDE the heading instead of above it. Comparing the two
+    // empty states on one page is what makes that measurable.
+    $boxes = $page->script(
+        '(() => { const read = (el) => {'
+        .'   const icon = el.querySelector("[data-oriel-empty-state-icon]");'
+        .'   const heading = el.querySelector("h2");'
+        .'   const i = icon.getBoundingClientRect(); const h = heading.getBoundingClientRect();'
+        .'   return { iconBottom: Math.round(i.bottom), headingTop: Math.round(h.top),'
+        .'     iconRight: Math.round(i.right), headingLeft: Math.round(h.left) }; };'
+        .' const states = [...document.querySelectorAll("[data-oriel-empty-state]")];'
+        .' return { full: read(states[0]), compact: read(states[1]) }; })()'
+    );
+
+    // Stacked: the icon finishes above the heading starts.
+    expect($boxes['full']['iconBottom'])->toBeLessThanOrEqual($boxes['full']['headingTop']);
+    // Beside: the icon ends to the LEFT of the heading, and they overlap
+    // vertically rather than stacking.
+    expect($boxes['compact']['iconRight'])->toBeLessThanOrEqual($boxes['compact']['headingLeft'])
+        ->and($boxes['compact']['iconBottom'])->toBeGreaterThan($boxes['compact']['headingTop']);
+});
+
 it('passes accessibility in dark mode', function () {
     withoutMotion(visit('/oriel-container-chrome')->inDarkMode())
         ->assertSee('Callout statuses')
