@@ -187,6 +187,29 @@ class OrielWizardPage extends Page
                                 ->schema([Text::make('Then say which column is which.')]),
                         ]),
                 ]),
+            // ADR-0094. hiddenLabel() on a STEP hides the word and keeps the
+            // name: the marker still carries its label to a screen reader, so
+            // an icon-only strip is still readable. The unflagged last step is
+            // the control.
+            Section::make('A stepper with icon-only markers')
+                ->description('hiddenLabel() takes each step\'s word out of the picture and leaves it in the accessible name.')
+                ->schema([
+                    Wizard::make()
+                        ->label('Release checklist')
+                        ->skippable()
+                        ->steps([
+                            Step::make('Build')
+                                ->icon('circle-check')
+                                ->hiddenLabel()
+                                ->schema([Text::make('The artifact is built.')]),
+                            Step::make('Verify')
+                                ->icon('check')
+                                ->hiddenLabel()
+                                ->schema([Text::make('Then the suite runs against it.')]),
+                            Step::make('Publish')
+                                ->schema([Text::make('This one keeps its word, as the control.')]),
+                        ]),
+                ]),
         ];
     }
 }

@@ -144,6 +144,51 @@ it('renders every filter placement, axe-clean in dark', function () {
         ->assertNoAccessibilityIssues();
 });
 
+// ---- ADR-0094: the filters chrome family ----
+
+it('replaces the trigger word and glyph, and the two words around the form', function () {
+    seedCrossMatchingUsers();
+
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark'
+            ? visit('/oriel-filter-placement')->inDarkMode()
+            : visit('/oriel-filter-placement')->inLightMode());
+
+        // The replaced label rides the translations block in place, so it is the
+        // trigger's ACCESSIBLE NAME rather than a second string beside it. The
+        // dropdown table is the only one of the nine that customised anything;
+        // the other eight are the positive control that the default still paints.
+        $names = $page->script(<<<'JS'
+            Array.prototype.slice
+                .call(document.querySelectorAll('[data-slot="table-filters-trigger"]'))
+                .map(function (t) { return t.getAttribute('aria-label'); })
+        JS);
+
+        expect($names)->toContain('Narrow this down')
+            ->and($names)->toContain('Filters');
+
+        // The glyph moved with it. lucide names its own paths, so the assertion
+        // is that the customised trigger draws a DIFFERENT icon from a default
+        // one rather than a guess at the markup.
+        $icons = $page->script(<<<'JS'
+            Array.prototype.slice
+                .call(document.querySelectorAll('[data-slot="table-filters-trigger"]'))
+                .map(function (t) {
+                    var svg = t.querySelector('svg');
+
+                    return svg === null ? null : svg.innerHTML.length;
+                })
+        JS);
+
+        expect(array_unique(array_filter($icons)))->toHaveCount(2);
+
+        $page->click('[data-slot="table-filters-trigger"] >> nth=0')
+            ->assertSee('Save filters to table')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
 it('paints an above-content filter form between the header region and the toolbar', function () {
     seedCrossMatchingUsers();
 

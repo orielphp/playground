@@ -9,9 +9,9 @@ use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -110,8 +110,17 @@ class TasksRelationManager extends RelationManager
                     ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
                     ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
                     ->summarize($completed)
-                : ToggleColumn::make('done')
+                // ADR-0094. A CHECKBOX rather than a switch, which is what
+                // "done" is: a screen reader hears `role="checkbox"` and a
+                // keyboard gets the checkbox contract, where `role="switch"`
+                // announced a setting and toggled on Enter. Everything else —
+                // the endpoint, the instant commit, the summary — is unchanged,
+                // which is the whole point of the column being the toggle's twin.
+                // name() gives it a hidden native input, which neither boolean
+                // primitive emits without one.
+                : CheckboxColumn::make('done')
                     ->label('Done')
+                    ->name('done')
                     ->alignCenter()
                     ->updateStateUsing(
                         sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->getKey()),

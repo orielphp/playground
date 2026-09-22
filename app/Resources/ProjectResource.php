@@ -862,6 +862,11 @@ class ProjectResource extends Resource
                 // and the server checks that name against its own list.
                 ToggleColumn::make('is_featured')
                     ->label('Featured')
+                    // ADR-0094. The name is what makes reka's SwitchRoot emit a
+                    // hidden native input at all, so this control now takes part
+                    // in an enclosing form submission the way v5's native one
+                    // always did. The commit path is unchanged.
+                    ->name('is_featured')
                     // alignCenter is the centred half of the ADR-0024 note dated
                     // 2026-07-25: a header follows its column's alignment, which
                     // this demonstrates in the other direction from budget's

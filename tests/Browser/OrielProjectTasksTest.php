@@ -380,8 +380,8 @@ it('recomputes the region summary after an inline toggle, without navigating', f
 
     $before = $page->script('window.location.href');
 
-    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
-        ->assertAttribute('[data-slot="table-edit-toggle"] >> nth=0', 'aria-checked', 'true')
+    $page->click('[data-slot="table-edit-checkbox"] >> nth=0')
+        ->assertAttribute('[data-slot="table-edit-checkbox"] >> nth=0', 'aria-checked', 'true')
         // The summary recomputes: the effect reloaded this region alone. The
         // footer cell is targeted rather than the page text, so a stray "1"
         // anywhere else cannot make this pass.

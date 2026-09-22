@@ -326,6 +326,58 @@ it('draws no step strip under hiddenHeader while every panel keeps a name', func
     }
 });
 
+// ---- ADR-0094: the step's own hidden label ----
+
+it('takes a step label out of the picture and leaves it in the name', function () {
+    // THE GEOMETRY IS THE CLAIM, NOT THE CLASS (rule 3c). `sr-only` clips an
+    // element to a 1px box and leaves it in the accessible tree, so what
+    // separates a hidden label from a dropped one is that the painted box is
+    // tiny while the text is still there. The unflagged third step of the same
+    // wizard is the positive control: same strip, same markup, a painted label.
+    $measure = <<<'JS'
+        (function () {
+            var read = function (id, word) {
+                var step = document.querySelector('[data-oriel-wizard-step="' + id + '"]');
+                // The LEAF span only: the button's flex wrapper has the same
+                // textContent, and it is the one that comes first in document
+                // order, so matching on text alone measures the wrong box.
+                var span = Array.prototype.slice.call(step.querySelectorAll('span')).filter(function (s) {
+                    return s.children.length === 0 && s.textContent.trim() === word;
+                })[0];
+
+                return {
+                    width: span === undefined ? null : Math.round(span.getBoundingClientRect().width),
+                    stepId: step.id,
+                    panelLabelledBy: document
+                        .querySelector('[data-oriel-wizard-panel="' + id + '"]')
+                        .getAttribute('aria-labelledby'),
+                };
+            };
+
+            return { hidden: read('build', 'Build'), shown: read('publish', 'Publish') };
+        })()
+    JS;
+
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
+
+        $page->assertSee('A stepper with icon-only markers');
+
+        $read = $page->script($measure);
+
+        expect($read['hidden']['width'])->not->toBeNull()
+            ->and($read['hidden']['width'])->toBeLessThan(4)
+            ->and($read['shown']['width'])->toBeGreaterThan(20)
+            // The NAME survives, which is the whole of why the refusal this
+            // replaces was wrong: the panel still resolves through the button,
+            // and the button still contains the word.
+            ->and($read['hidden']['panelLabelledBy'])->toBe($read['hidden']['stepId']);
+
+        $page->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
 it('draws a first-step cancel in a modal wizard that never named the word', function () {
     // ADR-0090, BREAKING. "Start the setup" sets no cancelLabel anywhere, so
     // under the opt-in default it drew nothing. The word is the node's own
