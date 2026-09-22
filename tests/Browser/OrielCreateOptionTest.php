@@ -592,3 +592,57 @@ it('leaves the control room for two affordances without overflowing at 390', fun
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// ---- ADR-0093: "Create & create another" ----
+
+const LABEL_SELECT = '[data-oriel-select="label_ids"]';
+const LABEL_DIALOG = '[data-slot="dialog-content"]';
+
+it('creates twice inside one modal, with a DIFFERENT token on each POST', function () {
+    // The assertion that carries this member, and the only one a green DOM
+    // cannot fake. A token is consumed on arrival, so before ADR-0093 the second
+    // create re-sent the first token, was short-circuited before even the dev
+    // warning about an unclaimed one, and was dropped in silence — the first
+    // create painted identically either way.
+    $project = App\Models\Project::factory()->create(['name' => 'Apollo']);
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->getKey()}/edit"));
+    $page->script(RECORD_BODIES_JS);
+
+    $page->click('[data-oriel-select-create-for="label_ids"]')
+        ->assertVisible(LABEL_DIALOG)
+        ->fill(LABEL_DIALOG.' >> input >> nth=0', 'Urgent')
+        ->click('[data-slot="create-another"]')
+        // The modal is STILL OPEN and the boxes are empty, which is the whole
+        // difference between this button and the ordinary submit beside it.
+        ->assertVisible(LABEL_DIALOG)
+        ->assertValue(LABEL_DIALOG.' >> input >> nth=0', '')
+        ->fill(LABEL_DIALOG.' >> input >> nth=0', 'Blocked')
+        ->click(LABEL_DIALOG.' >> button[type="submit"] >> nth=0')
+        ->assertMissing(LABEL_DIALOG)
+        // TWO posts, carrying TWO DIFFERENT tokens. Same token twice is exactly
+        // what the shipped defect looked like.
+        ->assertScript(
+            "(function () { var t = window.__orielBodies.map(function (b) { var m = /_oriel_option_token[=:\\\"]+([A-Za-z0-9_-]+)/.exec(decodeURIComponent(b)); return m && m[1]; }).filter(Boolean); return t.length >= 2 && t[0] !== t[1]; })()",
+            true,
+        )
+        // And BOTH created labels are selected, which is what one arriving and
+        // one being dropped would look like exactly half of.
+        ->assertSee('Urgent')
+        ->assertSee('Blocked')
+        ->assertNoJavaScriptErrors();
+});
+
+it('draws no second submit on a single-value select, which is v5s own gate', function () {
+    // The positive control for the gate: the same page's Team select replaces
+    // rather than appends, so a second create there would discard the first.
+    seedCarolWithTeams();
+
+    withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->click('[data-oriel-select-create-for="team_id"]')
+        ->assertVisible(CREATE_DIALOG)
+        ->assertScript("!!document.querySelector('[data-slot=create-another]')", false)
+        ->assertNoJavaScriptErrors();
+});
