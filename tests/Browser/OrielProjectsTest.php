@@ -1112,12 +1112,16 @@ function reviewerCreateIn(string $project): string
 }
 
 /**
- * The reviewer cell's own trigger. Unscoped, `[data-slot="table-edit-select"]`
- * matches the status cell too, and nth-based selection would silently follow a
- * column reorder; the accessible name is the stable identity, and it is the one
- * ADR-0033 C1 composes.
+ * The reviewer cell's own control. Unscoped the slot matches the status cell too,
+ * and nth-based selection would silently follow a column reorder; the accessible
+ * name is the stable identity, and it is the one ADR-0033 C1 composes.
+ *
+ * IT IS A COMBOBOX INPUT rather than a listbox trigger, because the column
+ * declares `searchableOptions()`. The name moved with the control: a combobox
+ * input is what takes focus where the trigger did before, so the same composed
+ * name is still the identity and still what a reader hears.
  */
-const REVIEWER_CELL = '[data-slot="table-edit-select"][aria-label="Reviewer for Apollo"]';
+const REVIEWER_CELL = '[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]';
 
 /**
  * Rule 9 at the browser layer: the per-row fetch is something the CLIENT does,
@@ -1224,8 +1228,15 @@ it('commits a lazily-fetched reviewer through the cell edit endpoint', function 
 
     expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
 
-    // The trigger now names the value, and the page never navigated.
-    $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
+    // The control now names the value, and the page never navigated. Read off the
+    // input's VALUE rather than the page's text, because a combobox holds its
+    // label in an input where the listbox trigger held it as text; assertSee
+    // cannot see it, and asserting on text here would pass for the wrong reason
+    // once the owner column's avatar alt also carries the name.
+    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
+        ->toBe('Grace Hopper');
+
+    $page->assertPathIs('/oriel-projects');
 });
 
 it('says a row offers nothing rather than opening an empty box', function () {
@@ -1241,9 +1252,12 @@ it('says a row offers nothing rather than opening an empty box', function () {
         ->assertSee('No options')
         ->assertNoJavaScriptErrors();
 
-    // The only option is the one that clears the value, which this column allows;
-    // no candidate is announced, because this row has none.
-    expect($page->script(openListboxOptions()))->toBe('Unassigned');
+    // Two children, and BOTH belong there. The word says this row has no
+    // candidate; the choice beside it still empties the value, which this column
+    // allows and which is not a search result. The status line is itself a
+    // role="option" because a listbox may own options alone, so it is counted
+    // here rather than filtered out.
+    expect($page->script(openListboxOptions()))->toBe('No options | Unassigned');
 
     // The positive control for that suppression, in the same table: the status
     // cell beside it opens with real options, so "no options" is this row's
@@ -1298,6 +1312,122 @@ it('surfaces the refusal in the cell when the row moved under a stale list', fun
 
     // Nothing was written: a done project does not go back to active.
     expect($project->fresh()->status)->toBe('done');
+});
+
+// ---- the searchable cell (v5's searchableOptions) ----
+
+it('names the value it holds before anyone touches it', function () {
+    // RULE 11, and the property is the one a reader actually sees. reka re-runs a
+    // combobox input's displayValue only from resetSearchTerm, which fires on a
+    // selection or a close and never at mount, so a cell that simply mirrored
+    // reka would paint an EMPTY input on every row of a table whose job is to be
+    // read. The cell seeds its own text instead, and this is what pins that.
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+    $apollo->forceFill(['reviewer_id' => $grace->id])->save();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
+        ->toBe('Grace Hopper');
+
+    // And it costs nothing to say so: the label comes off the cell's own seeded
+    // pair, with no request at all.
+    expect($page->script(reviewerOptionRequests()))->toBe('0|');
+});
+
+it('sends what a reader types to the row own options route', function () {
+    // Rule 9 at the browser layer. A combobox that filtered only in the client
+    // would look identical on this page, so the REQUEST is the assertion: the
+    // term must reach the endpoint, carrying this row's key.
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+    $katherine = User::factory()->create(['name' => 'Katherine Johnson']);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->assertVisible('[role="listbox"]')
+        ->assertNoJavaScriptErrors();
+
+    // Opening browses everything the row offers: Ada owns Apollo and so is not
+    // among them, which is the row's own declaration answering.
+    expect($page->script(openListboxOptions()))
+        ->toBe('Unassigned | Grace Hopper | Katherine Johnson');
+
+    // Waiting on the NARROWING rather than on Katherine, who was already listed
+    // before a single character was typed: an assertion that she is visible would
+    // pass without the term ever leaving the browser. Grace disappearing is a
+    // thing only the server's answer can do.
+    $page->fill(REVIEWER_CELL, 'kath')
+        ->assertDontSee('Grace Hopper')
+        ->assertVisible('[role="option"]:has-text("Katherine Johnson")');
+
+    // TWO requests now: the unsearched page on open, then the term. The second
+    // carries both the row key and the term, which is the whole of the member.
+    expect($page->script(reviewerOptionRequests()))
+        ->toBe("2|/oriel-projects/{$apollo->id}/reviewer-options?search=,/oriel-projects/{$apollo->id}/reviewer-options?search=kath");
+
+    // The list narrowed to what the server returned, and the clear affordance
+    // stayed: emptying a value is not a search result.
+    expect($page->script(openListboxOptions()))->toBe('Unassigned | Katherine Johnson');
+});
+
+it('says nothing matched, which is not the same as offering nothing', function () {
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->assertVisible('[role="listbox"]')
+        ->fill(REVIEWER_CELL, 'zzzzz')
+        ->assertVisible('[data-slot="table-edit-select-no-results"]')
+        ->assertSee('No results found')
+        ->assertNoJavaScriptErrors();
+
+    // The positive control the doctrine requires beside that suppression: the
+    // SAME open cell, with the term cleared, lists a real candidate again. So the
+    // message above is the term rather than a cell that had nothing all along.
+    $page->fill(REVIEWER_CELL, '')
+        ->assertVisible('[role="option"]:has-text("Grace Hopper")')
+        ->assertDontSee('No results found');
+});
+
+it('commits a searched reviewer and puts the value back on display', function () {
+    [$apollo, $ada, $grace] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(REVIEWER_CELL)
+        ->fill(REVIEWER_CELL, 'hopper')
+        ->click('[role="option"]:has-text("Grace Hopper")')
+        ->assertNoJavaScriptErrors();
+
+    expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
+
+    // The cell returns to NAMING the value rather than holding the search that
+    // found it, and the page never navigated.
+    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
+        ->toBe('Grace Hopper');
+
+    $page->assertPathIs('/oriel-projects');
+});
+
+it('scans clean while the searchable cell is open, in both modes', function () {
+    // The ORDINARY assertion on purpose. reka's ComboboxContentImpl calls
+    // useHideOthers(parentElement) rather than useHideOthers(content), so unlike
+    // the Select beside it a combobox suppresses nothing and there is nothing for
+    // assertOpenOverlayAccessible() to exclude; that helper refuses to run here.
+    seedApolloWithOwner();
+
+    foreach ([true, false] as $light) {
+        $page = withoutMotion($light
+            ? visit('/oriel-projects')->inLightMode()
+            : visit('/oriel-projects')->inDarkMode());
+
+        $page->click(REVIEWER_CELL)
+            ->assertVisible('[role="listbox"]')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
 });
 
 // ---- ADR-0061 D5: a cell that mints its own option (past v5) ----
@@ -1379,7 +1509,7 @@ it('keeps the create affordance in the cell without growing the row', function (
 
     $geometry = $page->script(<<<'JS'
     (function () {
-        var trigger = document.querySelector('[data-slot="table-edit-select"][aria-label^="Reviewer"]');
+        var trigger = document.querySelector('[data-slot="table-edit-select-search"][aria-label^="Reviewer"]');
         var cell = trigger.closest('td');
         var create = cell.querySelector('[data-slot="table-edit-select-create"]');
         var box = cell.getBoundingClientRect();
