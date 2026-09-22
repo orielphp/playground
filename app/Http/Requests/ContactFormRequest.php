@@ -120,6 +120,11 @@ class ContactFormRequest extends FormRequest
             // propaganistas/laravel-phone here, in exactly this method, which is
             // where the consumer that motivated the field puts it too.
             'phone' => ['nullable', 'string', 'regex:/^\+[0-9]{6,15}$/'],
+            // ADR-0093. The derived `in` rule comes off the field's own option
+            // list, and that list is the labels table, so it grows every time
+            // the create-option modal is used. This rule is the SHAPE, which no
+            // option list declares.
+            'label_ids' => ['nullable', 'array', 'max:10'],
         ];
     }
 }
