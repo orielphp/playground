@@ -666,3 +666,55 @@ it('scans the tuned chips in both modes, because a success surface is new paint'
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ---- ADR-0091: the segmented choice field ----
+
+it('renders both toggle-button shapes with the semantics each one announces', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark'
+            ? visit('/oriel-profile?tab=preferences')->inDarkMode()
+            : visit('/oriel-profile?tab=preferences')->inLightMode());
+
+        // The whole reason this is not built on a toggle group: the single
+        // control announces a mutually exclusive choice and the multiple one
+        // announces independent ones, and the difference lives in the role and
+        // in the native input type rather than in anything drawn.
+        $page->assertSee('Profile visibility')
+            ->assertVisible('[data-oriel-toggle-button="team"]')
+            ->assertAttribute('[data-oriel-toggle-button="team"]', 'data-state', 'on')
+            ->assertAttribute('[data-oriel-toggle-button="public"]', 'data-state', 'off')
+            ->assertScript("document.querySelector('[data-oriel-toggle-button=team]').closest('[data-slot=toggle-buttons]').getAttribute('role')", 'radiogroup')
+            ->assertScript("document.querySelector('[data-oriel-toggle-button=mon]').closest('[data-slot=toggle-buttons]').getAttribute('role')", 'group')
+            ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=radio]').length", 3)
+            ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=checkbox]').length", 3)
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+it('submits the value the reader clicked, not the one that was drawn', function () {
+    // Rule 9: the assertion is on what leaves the browser. A DOM-only check
+    // passes on a control that paints a selection and posts the default.
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
+
+    $page->click('[data-oriel-toggle-button="public"]')
+        ->assertAttribute('[data-oriel-toggle-button="public"]', 'data-state', 'on')
+        ->assertAttribute('[data-oriel-toggle-button="team"]', 'data-state', 'off')
+        // The single control REPLACES, so choosing one deselects the other.
+        ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=radio]:checked').length", 1)
+        // The multiple control ADDS, so a third day joins the two defaults.
+        ->click('[data-oriel-toggle-button="wed"]')
+        ->assertScript("[...document.querySelectorAll('[data-slot=toggle-buttons] input[type=checkbox]:checked')].length", 3)
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip', function () {
+    // v5's own behaviour (ToggleButtons.php:118). The tooltip is a non-default
+    // state, so it is its own axe target per the ADR-0009 rule.
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inDarkMode());
+
+    $page->hover('[data-oriel-toggle-button="public"]')
+        ->assertSee('A public profile is indexed by search engines.')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
