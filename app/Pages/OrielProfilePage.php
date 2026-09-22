@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -185,6 +186,42 @@ class OrielProfilePage extends Page
                                                     ->bulkToggleable()
                                                     ->grow(false),
                                             ])->from('md'),
+                                            // ADR-0091. Both shapes on one
+                                            // surface, because the difference
+                                            // is announced rather than drawn:
+                                            // the single control is a
+                                            // radiogroup over real radios and
+                                            // the multiple one is a plain group
+                                            // over real checkboxes, which is
+                                            // v5's own split and the reason
+                                            // this is not built on a toggle
+                                            // group. The colour is what
+                                            // SELECTION looks like, so only the
+                                            // chosen button carries one.
+                                            ToggleButtons::make('visibility')
+                                                ->label('Profile visibility')
+                                                ->helperText('One joined bar, and the tooltip explains the option it disables.')
+                                                ->options([
+                                                    'private' => 'Private',
+                                                    'team' => 'Team only',
+                                                    'public' => 'Public',
+                                                ])
+                                                ->colors(['team' => 'warning', 'public' => 'success'])
+                                                ->icons(['public' => 'circle-check'])
+                                                ->tooltips(['public' => 'A public profile is indexed by search engines.'])
+                                                ->grouped()
+                                                ->default('team'),
+                                            ToggleButtons::make('digest_days')
+                                                ->label('Send the digest on')
+                                                ->helperText('multiple() over the same vocabulary: a group of checkboxes rather than a radio group.')
+                                                ->options([
+                                                    'mon' => 'Mon',
+                                                    'wed' => 'Wed',
+                                                    'fri' => 'Fri',
+                                                ])
+                                                ->multiple()
+                                                ->inline()
+                                                ->default(['mon', 'fri']),
                                         ]),
                                     // The T2 target: skills is validated and
                                     // lives here, in a tab that is not the
