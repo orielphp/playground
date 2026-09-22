@@ -4,6 +4,7 @@ namespace App\Resources;
 
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\User;
 use App\Resources\Pages\EditProject;
@@ -560,6 +561,28 @@ class ProjectResource extends Resource
                             ->rules(['array', 'max:10'])
                             ->searchDebounce(300)
                             ->optionsUrl(fn (): string => route('oriel-projects.stack-options', absolute: false)),
+                        // ADR-0093: the SECOND submit, and this is the only
+                        // surface that can show it. v5 gates
+                        // "create & create another" to multiple(), because a
+                        // single select REPLACES its value rather than appending
+                        // to it, so the second create there would silently
+                        // discard the first. The labels select is the
+                        // playground's only multiple() field with real records
+                        // behind it, and the create route's `unique` rule is
+                        // what makes the loop worth clicking twice: a repeated
+                        // name is refused on the second submit and the modal has
+                        // to stay where the reader left it.
+                        Select::make('label_ids')
+                            ->label('Labels')
+                            ->placeholder('Apply a label')
+                            ->options(fn (): array => Label::query()->orderBy('name')->pluck('name', 'id')->all())
+                            ->multiple()
+                            ->rules(['array', 'max:10'])
+                            ->createOptionForm([
+                                TextInput::make('name')->label('Label name')->required(),
+                            ])
+                            ->createOptionUrl(route('oriel-labels.store', absolute: false))
+                            ->createOptionModalHeading('New label'),
                         // ADR-0042. Both shapes on one form: a single file whose
                         // value is one token, and a multiple() field whose value
                         // is an array of them. disk() is a DISPLAY concern — it

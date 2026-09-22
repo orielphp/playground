@@ -4,6 +4,7 @@ use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielLabelController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
@@ -106,6 +107,12 @@ Route::post('oriel-teams', [OrielTeamController::class, 'store'])->name('oriel-t
 // editOptionUrl('/oriel-teams/{key}') addresses.
 Route::get('oriel-teams/{team}', [OrielTeamController::class, 'edit'])->name('oriel-teams.edit');
 Route::post('oriel-teams/{team}', [OrielTeamController::class, 'update'])->name('oriel-teams.update');
+
+// ADR-0093: the create-option endpoint for a MULTIPLE select, which is what the
+// second submit is gated to. The handler is the same ordinary validate, create,
+// flash, back() its team sibling above is, because create-and-create-another
+// adds no write path at all — it re-fires this same POST.
+Route::post('oriel-labels', [OrielLabelController::class, 'store'])->name('oriel-labels.store');
 
 // ADR-0080's bulk twins. Three routes rather than one switch, because each is a
 // different operation on the same envelope and a mode parameter would be a
