@@ -604,9 +604,9 @@ it('creates twice inside one modal, with a DIFFERENT token on each POST', functi
     // create re-sent the first token, was short-circuited before even the dev
     // warning about an unclaimed one, and was dropped in silence — the first
     // create painted identically either way.
-    $project = App\Models\Project::factory()->create(['name' => 'Apollo']);
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->getKey()}/edit"));
+    // The contact form, whose own submit persists nothing: the create-option
+    // POST is the only write on the page, which is what this member is about.
+    $page = withoutMotion(visit('/oriel-form'));
     $page->script(RECORD_BODIES_JS);
 
     $page->click('[data-oriel-select-create-for="label_ids"]')
@@ -623,7 +623,7 @@ it('creates twice inside one modal, with a DIFFERENT token on each POST', functi
         // TWO posts, carrying TWO DIFFERENT tokens. Same token twice is exactly
         // what the shipped defect looked like.
         ->assertScript(
-            "(function () { var t = window.__orielBodies.map(function (b) { var m = /_oriel_option_token[=:\\\"]+([A-Za-z0-9_-]+)/.exec(decodeURIComponent(b)); return m && m[1]; }).filter(Boolean); return t.length >= 2 && t[0] !== t[1]; })()",
+            '(function () { var t = window.__orielBodies.map(function (b) { var m = /_oriel_option_token[=:\\"]+([A-Za-z0-9_-]+)/.exec(decodeURIComponent(b)); return m && m[1]; }).filter(Boolean); return t.length >= 2 && t[0] !== t[1]; })()',
             true,
         )
         // And BOTH created labels are selected, which is what one arriving and

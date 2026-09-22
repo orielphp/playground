@@ -2,6 +2,7 @@
 
 namespace App\Pages;
 
+use App\Models\Label;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Badge;
@@ -149,6 +150,27 @@ class OrielFormPage extends Page
                     ->options(fn () => config('playground.contact_topics'))
                     ->required()
                     ->live(onBlur: true),
+                // ADR-0093: the SECOND submit, and a multiple() select is the
+                // only shape that draws it. v5 gates it there because a
+                // multi-select APPENDS a created option while a single one
+                // REPLACES, so a second create on a single select would
+                // silently discard the first.
+                //
+                // IT SITS ON THIS FORM RATHER THAN ON A RESOURCE, and that is
+                // the honest place for it: the enclosing form persists nothing,
+                // so the create-option POST is the only write on the page and
+                // the affordance is what the demo is about. Putting it on the
+                // project form made `label_ids` a column that does not exist.
+                Select::make('label_ids')
+                    ->label('Labels')
+                    ->placeholder('Apply a label')
+                    ->options(fn (): array => Label::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->multiple()
+                    ->createOptionForm([
+                        TextInput::make('name')->label('Label name')->required(),
+                    ])
+                    ->createOptionUrl(route('oriel-labels.store', absolute: false))
+                    ->createOptionModalHeading('New label'),
                 Textarea::make('message')
                     ->label('Message')
                     ->placeholder('How can we help?')
