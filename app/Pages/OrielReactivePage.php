@@ -2,8 +2,13 @@
 
 namespace App\Pages;
 
+use App\Models\Task;
+use App\Models\Team;
+use App\Models\User;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type as MorphToSelectType;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -294,6 +299,45 @@ class OrielReactivePage extends Page
     }
 
     /**
+     * ADR-0092. The two candidate types carry their own records, embedded on
+     * the wire, which is the anchor slice's whole scope: no options route is
+     * involved and no request is made to fill the second selector.
+     */
+    private static function assignableForm(): Form
+    {
+        return Form::make(route('oriel-reactive.assign', absolute: false))
+            ->submitLabel('Save the assignment')
+            ->schema([
+                MorphToSelect::make('assignable')
+                    ->label('Assigned to')
+                    ->types([
+                        MorphToSelectType::make(User::class)
+                            ->label('Person')
+                            ->options(User::query()->orderBy('name')->pluck('name', 'id')->all()),
+                        MorphToSelectType::make(Team::class)
+                            ->label('Team')
+                            ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all()),
+                    ]),
+            ])
+            ->fill(self::assignedTask()?->only(['assignable_type', 'assignable_id']) ?? []);
+    }
+
+    /**
+     * The demo's record, resolved by key so the page and its controller cannot
+     * disagree about which task they are assigning.
+     *
+     * NULLABLE on purpose. A `firstOrFail()` here 404s the whole page on an
+     * unseeded database, which is what the Feature suite runs against, and a
+     * demo that cannot render without seed data is a worse demo than one that
+     * opens empty. The picker is fully usable with nothing filled in; only the
+     * WRITE needs a target, so that is where the failure belongs.
+     */
+    public static function assignedTask(): ?Task
+    {
+        return Task::query()->orderBy('id')->first();
+    }
+
+    /**
      * @return array<Component>
      */
     protected function content(): array
@@ -337,6 +381,18 @@ class OrielReactivePage extends Page
             // gets instead of a button that does nothing. Choose "Company" and
             // the same rule draws its message beside the field, which is the
             // positive control that the notice is not simply always on.
+            // ADR-0092: the polymorphic picker, which is this page's mechanism
+            // wearing a field's name. Nothing client-side knows that the second
+            // selector depends on the first: the key selector's options are a
+            // closure over the type selector's value, so every change is one
+            // ordinary reactive round trip and the server decides what the
+            // second list holds.
+            Section::make('Who a task is assigned to')
+                ->description('Two selectors over one polymorphic relation. Choosing a kind re-scopes the records below it, and the record selector stays disabled until there is a kind for it to belong to.')
+                ->schema([
+                    self::assignableForm(),
+                ]),
+
             Section::make('When a rule outlives its field')
                 ->description('This form\'s request deliberately disagrees with its schema. Saving as an individual is refused for a field that is not on screen, which is the one case a message cannot be drawn beside its own field.')
                 ->schema([

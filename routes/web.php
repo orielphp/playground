@@ -271,6 +271,11 @@ Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-reactive.store');
 
+// ADR-0092: the polymorphic picker's own write. The pair it stores is two
+// ordinary columns, so there is nothing morph-shaped in the route at all.
+Route::post('oriel-reactive/assign', [OrielReactiveController::class, 'assign'])
+    ->name('oriel-reactive.assign');
+
 // ADR-0074 Part 0c: the saved order form's own route. It used to post to
 // `oriel-reactive.store` above, which binds a request composed from a DIFFERENT
 // form, so it was refused with a 422 keyed to a field it does not have and the

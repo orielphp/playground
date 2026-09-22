@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\Team;
+use App\Models\User;
 use Oriel\Oriel\Page;
 
 /**
@@ -466,4 +470,62 @@ it('still re-evaluates a prefilled row when the reader changes it', function () 
         ->and($after[0])->toContain('Worked hours');
 
     $page->assertNoJavaScriptErrors();
+});
+
+// ---- ADR-0092: the polymorphic picker ----
+
+it('re-scopes the record selector from the kind selector, over one round trip', function () {
+    // This page runs under RefreshDatabase, so the picker's candidates are made
+    // here. A task has to exist too, because the demo fills from one.
+    User::factory()->create(['name' => 'Ada Lovelace']);
+    Team::factory()->create(['name' => 'Platform']);
+    Task::factory()->create(['project_id' => Project::factory()->create()->id]);
+
+    $page = withoutMotion(visit('/oriel-reactive'));
+
+    // THE EMPTY STATE IS A DISABLED CONTROL RATHER THAN AN ABSENT ONE, and that
+    // is the divergence from v5 this assertion exists for. v5 hides the record
+    // selector until a kind is chosen; a hidden Oriel field leaves the tree and
+    // therefore leaves the submitted body, so hiding it would let a reader clear
+    // the kind while the stale key survived in the database.
+    $page->assertSee('Who a task is assigned to')
+        ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", true)
+        // The positive control: the KIND selector beside it is enabled, so
+        // "disabled" is the empty state rather than the whole fieldset failing
+        // to render.
+        ->assertScript("document.querySelector('[data-oriel-select=assignable_type]').disabled", false);
+
+    // Rule 9: the behaviour is a CLIENT round trip, so the request is what is
+    // asserted. Choosing a kind posts the form's state and the server sends back
+    // a record selector that is enabled and carries that kind's records.
+    $page->click('[data-oriel-select="assignable_type"]')
+        ->click('[role="option"]:has-text("Person")')
+        // The round trip landed: the server re-resolved the key selector's
+        // options closure against the new type and sent back an ENABLED control
+        // carrying that type's records. Nothing client-side knows the two
+        // selectors are related.
+        ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
+        ->click('[data-oriel-select="assignable_id"]')
+        ->assertSee('Ada Lovelace')
+        ->assertDontSee('Platform')
+        ->assertNoJavaScriptErrors();
+});
+
+it('scans the picker in both modes, in its disabled state and its filled one', function () {
+    User::factory()->create(['name' => 'Ada Lovelace']);
+    Team::factory()->create(['name' => 'Platform']);
+    Task::factory()->create(['project_id' => Project::factory()->create()->id]);
+
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-reactive')->inDarkMode() : visit('/oriel-reactive')->inLightMode());
+
+        // The disabled empty state is the DEFAULT render here, so scanning only
+        // it would miss the state a reader actually works in; both are scanned.
+        $page->assertNoAccessibilityIssues()
+            ->click('[data-oriel-select="assignable_type"]')
+            ->click('[role="option"]:has-text("Team")')
+            ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
 });

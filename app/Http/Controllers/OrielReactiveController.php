@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\OrphanNoticeRequest;
 use App\Http\Requests\ReactiveAccountRequest;
 use App\Http\Requests\SavedOrderRequest;
+use App\Models\Team;
+use App\Models\User;
+use App\Pages\OrielReactivePage;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 
 class OrielReactiveController extends Controller
@@ -51,6 +56,52 @@ class OrielReactiveController extends Controller
     /**
      * ADR-0074 Part 0c. Its own request, so its own schema's rules.
      */
+    /**
+     * ADR-0092's half of the demo, and the whole of it: the field stores two
+     * ordinary columns, so the application validates two ordinary keys. The
+     * `in` rule on the type is the point — the picker offered two classes and
+     * nothing else may be stored, which is the same reasoning the option
+     * whitelist applies to any other choice field, written by hand here
+     * because a morph type is a class name rather than an option value.
+     */
+    public function assign(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'assignable_type' => ['nullable', Rule::in([User::class, Team::class])],
+            'assignable_id' => ['nullable', 'integer', 'required_with:assignable_type'],
+        ]);
+
+        $task = OrielReactivePage::assignedTask();
+
+        if ($task === null) {
+            Notification::make()->title('There is no task to assign')->warning()->send();
+
+            return back();
+        }
+
+        $task->forceFill([
+            'assignable_type' => $validated['assignable_type'] ?? null,
+            'assignable_id' => $validated['assignable_type'] === null ? null : ($validated['assignable_id'] ?? null),
+        ])->save();
+
+        // The assigned record is a User or a Team, and both carry a `name`, but
+        // Eloquent types a MorphTo's result as a bare Model, so the name is
+        // read through the two classes the picker actually offers rather than
+        // off a property no shared parent declares.
+        $assignee = $task->assignable;
+        $name = $assignee instanceof User || $assignee instanceof Team ? $assignee->name : null;
+
+        Notification::make()
+            ->title('Assignment saved')
+            ->body($name === null
+                ? 'The task is assigned to nobody.'
+                : sprintf('The task is assigned to %s.', $name))
+            ->success()
+            ->send();
+
+        return back();
+    }
+
     public function storeOrder(SavedOrderRequest $request): RedirectResponse
     {
         $validated = $request->validated();

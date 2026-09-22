@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * A project's child record, the ADR-0037 relation-manager demo.
@@ -63,5 +64,17 @@ class Task extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * ADR-0092's demo relation: a task can be assigned to a user or to a team,
+     * and the reader picks which KIND before picking which one. This is the
+     * side of a morph where nothing else can fill the type in.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function assignable(): MorphTo
+    {
+        return $this->morphTo();
     }
 }
