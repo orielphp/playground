@@ -168,6 +168,25 @@ class OrielWizardPage extends Page
                                 ->schema([Text::make('Then this step completes itself.')]),
                         ]),
                 ]),
+            // ADR-0090. The strip suppressed, which is what an author reaches for
+            // when the surrounding page already says where the reader is. The
+            // panels keep their names: with the strip gone the button that named
+            // each one is gone too, so each panel names itself from its own step
+            // label instead.
+            Section::make('A wizard with no step strip')
+                ->description('hiddenHeader() removes the progress markers. Next and Back still move, and each panel is still named for assistive technology.')
+                ->schema([
+                    Wizard::make()
+                        ->label('Import the records')
+                        ->hiddenHeader()
+                        ->skippable()
+                        ->steps([
+                            Step::make('Upload')
+                                ->schema([Text::make('Choose the file to read.')]),
+                            Step::make('Map the columns')
+                                ->schema([Text::make('Then say which column is which.')]),
+                        ]),
+                ]),
         ];
     }
 }

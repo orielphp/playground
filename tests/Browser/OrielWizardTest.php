@@ -301,3 +301,43 @@ it('scans the labelled wizard modal in both modes, on both of its steps', functi
             ->assertNoJavaScriptErrors();
     }
 });
+
+// ---- ADR-0090: the two closers ----
+
+it('draws no step strip under hiddenHeader while every panel keeps a name', function () {
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
+
+        // The positive control the suppression needs: the gated wizard above it
+        // on the same page still paints its strip, so "no strip" here is the
+        // flag working rather than the whole surface failing to render.
+        $page->assertVisible('form [data-slot="wizard-steps"]')
+            ->assertSee('A wizard with no step strip')
+            ->assertPresent('[data-oriel-wizard-panel="upload"]')
+            ->assertMissing('[data-oriel-wizard-step="upload"]')
+            // The half a presence check would miss. With the strip gone the
+            // button that named the panel is gone too, so the panel names
+            // itself or it has no name at all.
+            ->assertAttributeMissing('[data-oriel-wizard-panel="upload"]', 'aria-labelledby')
+            ->assertAttribute('[data-oriel-wizard-panel="upload"]', 'aria-label', 'Upload')
+            ->assertSee('Choose the file to read.')
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
+
+it('draws a first-step cancel in a modal wizard that never named the word', function () {
+    // ADR-0090, BREAKING. "Start the setup" sets no cancelLabel anywhere, so
+    // under the opt-in default it drew nothing. The word is the node's own
+    // chrome.
+    $page = withoutMotion(visit('/oriel-actions'));
+
+    $page->click('Start the setup')
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertVisible('[data-slot="wizard-cancel"]')
+        ->assertSeeIn('[data-slot="wizard-cancel"]', 'Cancel')
+        ->assertAttribute('[data-slot="wizard-cancel"]', 'type', 'button')
+        ->click('[data-slot="wizard-cancel"]')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+});
