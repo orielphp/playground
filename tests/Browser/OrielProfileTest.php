@@ -692,6 +692,31 @@ it('renders both toggle-button shapes with the semantics each one announces', fu
     }
 });
 
+// Rule 3(c): grouped() is a LAYOUT flag, so the assertion is computed geometry
+// rather than presence. It exists because the visual pass caught the bar
+// clipping every label it was wide enough to show ("Team only" painted as
+// "Team on..."), which a presence check and a track count both passed.
+it('paints every label in the joined bar in full', function () {
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
+
+    // The SPAN is measured, not the button, and with NO tolerance. The first
+    // version of this assertion did both the other way and passed on the live
+    // defect: the button is not the element that overflows, and a `+ 1` meant
+    // for sub-pixel noise swallowed the exact one pixel the span was over by.
+    $page->assertScript(
+        "[...document.querySelectorAll('[data-oriel-toggle-button] span')].filter(s => s.scrollWidth > s.clientWidth).length",
+        0,
+    )
+        // The positive control: the widest word really is wider than the
+        // narrowest, so the zero above is labels fitting rather than a bar that
+        // drew nothing.
+        ->assertScript(
+            "document.querySelector('[data-oriel-toggle-button=team]').getBoundingClientRect().width > document.querySelector('[data-oriel-toggle-button=private]').getBoundingClientRect().width",
+            true,
+        )
+        ->assertNoJavaScriptErrors();
+});
+
 it('submits the value the reader clicked, not the one that was drawn', function () {
     // Rule 9: the assertion is on what leaves the browser. A DOM-only check
     // passes on a control that paints a selection and posts the default.
