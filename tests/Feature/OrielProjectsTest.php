@@ -577,8 +577,10 @@ it('emits the editable block only for columns the author declared editable', fun
 
     // The three editable types, each carrying its endpoint and method.
     expect($columns['is_featured']['type'])->toBe('toggle')
+        // ADR-0094 added the `name`, which is what makes reka's switch emit a
+        // hidden native input at all; the endpoint and method are unchanged.
         ->and($columns['is_featured']['editable'])
-        ->toBe(['url' => '/oriel-projects/{key}/cell', 'method' => 'patch'])
+        ->toBe(['url' => '/oriel-projects/{key}/cell', 'method' => 'patch', 'name' => 'is_featured'])
         ->and($columns['status']['type'])->toBe('select')
         // ADR-0061 V1: the options moved to the CELLS, so the column carries the
         // marker and no list at all.

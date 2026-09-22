@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -132,7 +133,18 @@ class OrielFilterPlacementPage extends Page
             // The default, set explicitly so the demo reads as a deliberate
             // choice. It carries no width, which is what every table shipped
             // before this record looked like.
-            return $table->filtersLayout($layout);
+            //
+            // ADR-0094 rides the DEFAULT placement, deliberately: the chrome
+            // family is about the trigger and the two words around the form, so
+            // it belongs on the one layout every author meets first. The other
+            // eight tables carry none of it, which makes them the control.
+            return $table
+                ->filtersLayout($layout)
+                ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger
+                    ->label('Narrow this down')
+                    ->icon('funnel'))
+                ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
+                ->filtersRemoveAllAction(fn (string $default): string => 'Start over');
         }
 
         return $table->filtersLayout($layout)->filtersFormWidth(Width::TwoExtraLarge);

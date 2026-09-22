@@ -310,6 +310,11 @@ class OrielReactivePage extends Page
             ->schema([
                 MorphToSelect::make('assignable')
                     ->label('Assigned to')
+                    // ADR-0094. Two candidate types read better as a row of
+                    // choices than as a dropdown, which is exactly the case v5
+                    // ships this flag for. Only the TYPE half changes drawing;
+                    // the record selector below it is the same select.
+                    ->typeSelectToggleButtons()
                     ->types([
                         MorphToSelectType::make(User::class)
                             ->label('Person')

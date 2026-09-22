@@ -492,14 +492,15 @@ it('re-scopes the record selector from the kind selector, over one round trip', 
         ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", true)
         // The positive control: the KIND selector beside it is enabled, so
         // "disabled" is the empty state rather than the whole fieldset failing
-        // to render.
-        ->assertScript("document.querySelector('[data-oriel-select=assignable_type]').disabled", false);
+        // to render. ADR-0094 drew that half as a segmented control, so the
+        // control to read is the radio group's own first input rather than a
+        // combobox.
+        ->assertScript("document.querySelector('[data-slot=toggle-buttons] input').disabled", false);
 
     // Rule 9: the behaviour is a CLIENT round trip, so the request is what is
     // asserted. Choosing a kind posts the form's state and the server sends back
     // a record selector that is enabled and carries that kind's records.
-    $page->click('[data-oriel-select="assignable_type"]')
-        ->click('[role="option"]:has-text("Person")')
+    $page->click('[data-slot="toggle-buttons"] label:has-text("Person")')
         // The round trip landed: the server re-resolved the key selector's
         // options closure against the new type and sent back an ENABLED control
         // carrying that type's records. Nothing client-side knows the two
@@ -522,8 +523,9 @@ it('scans the picker in both modes, in its disabled state and its filled one', f
         // The disabled empty state is the DEFAULT render here, so scanning only
         // it would miss the state a reader actually works in; both are scanned.
         $page->assertNoAccessibilityIssues()
-            ->click('[data-oriel-select="assignable_type"]')
-            ->click('[role="option"]:has-text("Team")')
+            // ADR-0094: the kind half is a radiogroup of native inputs behind
+            // button-styled labels, so the click target is the label.
+            ->click('[data-slot="toggle-buttons"] label:has-text("Team")')
             ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
