@@ -966,6 +966,15 @@ class ProjectResource extends Resource
                         ->pluck('name', 'id')
                         ->all())
                     ->optionsUrl('/oriel-projects/{key}/reviewer-options')
+                    // The searchable cell: the seeder mints 47 users, so this is
+                    // the one option source here long enough to be worth typing
+                    // into, and the route above already narrows it server-side
+                    // through Table::editOptions(), so the flag is the whole of
+                    // what was missing. The debounce departs from v5's own 1000ms
+                    // because a cell is a smaller commitment than a form field:
+                    // a reader is mid-table and expects the list to keep up.
+                    ->searchableOptions()
+                    ->optionsSearchDebounce(250)
                     ->getOptionLabelUsing(fn (Project $record): ?string => $record->reviewer?->name)
                     ->placeholder('Unassigned')
                     // ADR-0061 D5, past v5: v5's SelectColumn has no create-option
