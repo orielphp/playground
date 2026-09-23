@@ -21,11 +21,12 @@ function groupingSeedProjects(): void
 
     // Interleaved on purpose: contiguity in the rendered table can only come
     // from the group clause reaching the database, never from insertion order.
-    Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'owner_id' => $ada->id]);
-    Project::factory()->create(['name' => 'Renderer audit', 'status' => 'planned', 'owner_id' => $grace->id]);
-    Project::factory()->create(['name' => 'Fixture sweep', 'status' => 'active', 'owner_id' => $grace->id]);
-    Project::factory()->create(['name' => 'Docs pass', 'status' => 'planned', 'owner_id' => null]);
-    Project::factory()->create(['name' => 'Protocol notes', 'status' => 'active', 'owner_id' => $ada->id]);
+    // Budgets fixed, so a per-group total (ADR-0097 D3) is a known number.
+    Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'owner_id' => $ada->id, 'budget' => 1000]);
+    Project::factory()->create(['name' => 'Renderer audit', 'status' => 'planned', 'owner_id' => $grace->id, 'budget' => 500]);
+    Project::factory()->create(['name' => 'Fixture sweep', 'status' => 'active', 'owner_id' => $grace->id, 'budget' => 2000]);
+    Project::factory()->create(['name' => 'Docs pass', 'status' => 'planned', 'owner_id' => null, 'budget' => 1500]);
+    Project::factory()->create(['name' => 'Protocol notes', 'status' => 'active', 'owner_id' => $ada->id, 'budget' => 3000]);
 }
 
 function groupingSeedTasks(): Project
@@ -262,7 +263,9 @@ it('sorts WITHIN a group rather than across the table', function () {
     $names = $page->script(<<<'JS'
     (function () {
         return Array.from(document.querySelectorAll('[data-slot="table-body"] tr'))
-            .filter(function (tr) { return tr.getAttribute('data-slot') !== 'table-group-header'; })
+            // Record rows only: the group headers and, since ADR-0097 D3, the
+            // per-group summary rows share the body.
+            .filter(function (tr) { return tr.getAttribute('data-slot') === 'table-row'; })
             .map(function (tr) { return tr.querySelector('td:nth-child(2)').textContent.trim(); });
     })()
     JS);
@@ -291,25 +294,90 @@ it('ticks only its own run from the group checkbox, which is page scoped', funct
     $page->assertNoJavaScriptErrors();
 });
 
-it('keeps the footer summaries table level while grouping is on', function () {
-    // The FILED cell, pinned as what it actually is rather than left implied.
-    // v5 renders a per-group summary row; Oriel's summaries stay a table footer,
-    // so the totals under a grouped table are still the table's totals.
+// ADR-0097 D3: v5's per-group summary row, drawn in the BODY after each run's
+// last record, beside the table's own footer. Where it paints is the claim, so
+// the row order, its cell's column and its total are measured, in both modes.
+it('draws each group its own summary row, after its run and under its column', function () {
+    groupingSeedProjects();
+
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit('/oriel-projects?group=status')->{$mode}()->resize(1400, 900));
+
+        $layout = $page->script(<<<'JS'
+        (() => {
+            const body = document.querySelector('[data-slot="table-body"]');
+            const slots = [...body.querySelectorAll(':scope > tr')].map((row) => row.getAttribute('data-slot'));
+            const summaries = [...body.querySelectorAll('[data-slot="table-group-summary"]')];
+            const header = document.querySelector('thead [data-oriel-col-key="budget"]').getBoundingClientRect();
+            const cell = summaries[0].querySelector('[data-oriel-summary-key="budget"]').getBoundingClientRect();
+
+            return {
+                slots,
+                keys: summaries.map((row) => row.getAttribute('data-oriel-group-summary')),
+                headings: summaries.map((row) => row.querySelector('[data-oriel-summary-heading]').textContent.trim()),
+                totals: summaries.map((row) => row.querySelector('[data-oriel-summary-key="budget"]').textContent.replace(/\s+/g, ' ').trim()),
+                leftOffset: Math.round(cell.left - header.left),
+                widthOffset: Math.round(cell.width - header.width),
+                footerRows: document.querySelectorAll('tfoot tr').length,
+            };
+        })()
+        JS);
+
+        expect($layout['slots'])->toBe([
+            'table-group-header', 'table-row', 'table-row', 'table-row', 'table-group-summary',
+            'table-group-header', 'table-row', 'table-row', 'table-group-summary',
+        ])
+            ->and($layout['keys'])->toBe(['active', 'planned'])
+            ->and($layout['headings'])->toBe(['Status: active summary', 'Status: planned summary'])
+            ->and($layout['totals'][0])->toContain('$6,000.00')->toContain('$2,000.00')
+            ->and($layout['totals'][1])->toContain('$2,000.00')->toContain('$1,000.00')
+            // Under its own column, to the pixel.
+            ->and(abs($layout['leftOffset']))->toBeLessThanOrEqual(1)
+            ->and(abs($layout['widthOffset']))->toBeLessThanOrEqual(1)
+            // The table's own footer is still there beside them.
+            ->and($layout['footerRows'])->toBeGreaterThan(0);
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
+});
+
+it('holds a split group\'s total for the page where the group ends', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+
+    // Eleven active rows at 100 each and two planned at 50, ten to a page: the
+    // active group runs off page 1 and ends on page 2.
+    foreach (range(1, 11) as $n) {
+        Project::factory()->create(['name' => sprintf('Active %02d', $n), 'status' => 'active', 'owner_id' => $owner->id, 'budget' => 100]);
+    }
+
+    Project::factory()->count(2)->create(['status' => 'planned', 'owner_id' => $owner->id, 'budget' => 50]);
+
+    $count = '(() => document.querySelectorAll(\'[data-slot="table-group-summary"]\').length)()';
+    $first = withoutMotion(visit('/oriel-projects?group=status&page=1')->inLightMode());
+
+    // Page 1: the active group continues, so it shows no total yet.
+    expect($first->script($count))->toBe(0);
+
+    $second = withoutMotion(visit('/oriel-projects?group=status&page=2')->inLightMode());
+
+    // Page 2: the active total is ALL ELEVEN rows ($1,100.00), not the one row
+    // this page holds ($100.00), which is what makes it the server's number.
+    expect($second->script('(() => document.querySelector(\'[data-oriel-group-summary="active"] [data-oriel-summary-key="budget"]\').textContent)()'))
+        ->toContain('$1,100.00')
+        ->and($second->script($count))->toBe(2);
+
+    $second->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('keeps a folded group\'s summary row in view', function () {
     groupingSeedProjects();
 
     $page = withoutMotion(visit('/oriel-projects?group=status')->inLightMode());
 
-    // One footer for the whole table, not one per group, and it sits OUTSIDE the
-    // body rather than between the runs.
-    expect($page->script('document.querySelectorAll(\'tfoot\').length'))->toBe(1)
-        ->and($page->script('document.querySelectorAll(\'[data-slot="table-body"] tfoot\').length'))->toBe(0)
-        // The positive control: the footer really does carry summary rows, so
-        // "one footer" is not passing on a footer that renders nothing.
-        ->and($page->script('document.querySelectorAll(\'tfoot tr\').length'))->toBeGreaterThan(0);
+    $page->click('[data-slot="table-group-toggle"] >> nth=0');
 
-    // Two groups rendered above it, so this is a GROUPED table's footer rather
-    // than an ungrouped one that never had a per-group question to answer.
-    expect($page->script(GROUPING_TITLES))->toHaveCount(2);
+    expect($page->script('(() => [...document.querySelectorAll(\'[data-slot="table-body"] > tr\')].map((row) => row.getAttribute("data-slot")).join(","))()'))
+        ->toBe('table-group-header,table-group-summary,table-group-header,table-row,table-row,table-group-summary');
 });
 
 it('stands grouping down while reordering, and gives it back afterwards', function () {
