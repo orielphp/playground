@@ -206,6 +206,35 @@ it('paints the reset beside the heading inline, and after Apply in the modal', f
     }
 });
 
+// ADR-0097 D2: a schema filter's chips come from its author's indicateUsing(),
+// keyed by field, so each chip removes one end of the range and leaves the
+// other applied. The removal is something the CLIENT does, so the URL it writes
+// is the assertion, not only the chips that come back.
+it('removes only the field a keyed chip names, and counts the badge per chip', function () {
+    seedCrossMatchingUsers();
+
+    $page = withoutMotion(visit('/oriel-filter-placement?dropdown[filter][registered][from]=2020-01-01&dropdown[filter][registered][to]=2030-12-31')->inLightMode());
+
+    $chips = fn () => $page->script('[...document.querySelectorAll(\'[data-filter-chip^="registered:"]\')].map((c) => c.getAttribute("data-filter-chip") + "=" + c.textContent.trim()).join("|")');
+
+    expect($chips())->toBe('registered:from=Registered from Jan 1, 2020|registered:to=Registered until Dec 31, 2030')
+        // v5's badge: one per chip on a filter with no count of its own.
+        ->and($page->script('document.querySelector(\'[data-slot="table-filters-count"]\').textContent.trim()'))->toBe('2');
+
+    $page->click('[aria-label="Remove Registered from Jan 1, 2020 filter"]')
+        ->assertMissing('[data-filter-chip="registered:from"]');
+
+    // The nested keys are read off the decoded URL: the browser plugin's own
+    // query-string assertion does not parse bracketed names.
+    $search = $page->script('decodeURIComponent(window.location.search)');
+
+    expect($search)->toContain('dropdown[filter][registered][to]=2030-12-31')
+        ->and($search)->not->toContain('[registered][from]')
+        ->and($chips())->toBe('registered:to=Registered until Dec 31, 2030');
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
 // ---- ADR-0094: the filters chrome family ----
 
 it('replaces the trigger word and glyph, and the two words around the form', function () {

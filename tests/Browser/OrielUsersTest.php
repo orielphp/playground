@@ -221,23 +221,26 @@ it('buffers the role filter until Apply, then narrows in one navigation (ADR-003
         ->assertNoJavaScriptErrors();
 });
 
-it('applies two role members as per-value chips and narrows on one chip removal (ADR-0030 D4)', function () {
+it('applies two role members as ONE v5 chip, and clears the filter on its removal (ADR-0097 D2)', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
     User::factory()->create(['name' => 'Edna Editor', 'role' => 'editor']);
 
-    visit('/oriel-users')
+    $page = visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
         ->click('Admin')
         ->click('Member')
         ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Member')
-        ->assertDontSee('Edna Editor')
-        // Removing just the Admin chip narrows to the remaining member value.
-        ->click('[aria-label="Remove Role: Admin filter"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Mel Member')
-        ->assertDontSee('Ada Admin')
+        // BREAKING since ADR-0097 D2: the server writes v5's combined chip,
+        // replacing ADR-0030 D4's chip per value.
+        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin & Member')
+        ->assertDontSee('Edna Editor');
+
+    expect($page->script('document.querySelectorAll(\'[data-slot="table-filter-chip"]\').length'))->toBe(1);
+
+    $page->click('[aria-label="Remove Role: Admin & Member filter"]')
+        ->assertSee('Edna Editor')
+        ->assertQueryStringMissing('filter')
         ->assertQueryStringHas('page', '1')
         ->assertNoJavaScriptErrors();
 });

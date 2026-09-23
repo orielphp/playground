@@ -187,10 +187,12 @@ it('summarises the applied tree in a chip and removes one top-level rule from it
     ]);
 
     $page = withoutMotion(visit('/oriel-query-builder?'.$tree)->inLightMode())
-        // ADR-0054 D3: the chip carries the RULE, built client-side, with the
-        // select's own option label rather than its raw value.
-        ->assertSee('Query builder: Name contains api')
-        ->assertSee('Query builder: Status is Planned')
+        // The chip carries the RULE with the select's own option label rather
+        // than its raw value, and since ADR-0097 D2 the SERVER writes it, with
+        // v5's shape: no filter-label prefix.
+        ->assertSeeIn('[data-filter-chip="queryBuilder:0"]', 'Name contains api')
+        ->assertSeeIn('[data-filter-chip="queryBuilder:1"]', 'Status is Planned')
+        ->assertDontSeeIn('[data-slot="table-active-filters"]', 'Query builder:')
         // Both rules applied: only the two planned API rows survive.
         ->assertSee('API console')
         ->assertSee('API core')
@@ -200,10 +202,11 @@ it('summarises the applied tree in a chip and removes one top-level rule from it
         // The row the NAME rule was excluding comes back, which is what makes
         // this per-rule removal rather than a filter clear...
         ->waitForText('Renderer audit trail')
-        ->assertDontSee('Query builder: Name contains api')
+        ->assertDontSeeIn('[data-slot="table-active-filters"]', 'Name contains api')
         // ...and the STATUS rule is demonstrably still applied, because the one
         // active row stays excluded. A clear-the-filter would have shown it.
-        ->assertSee('Query builder: Status is Planned')
+        // The surviving rule is re-indexed to 0 by the server's next chip set.
+        ->assertSeeIn('[data-filter-chip="queryBuilder:0"]', 'Status is Planned')
         ->assertDontSee('API gateway')
         ->assertNoJavaScriptErrors();
 });
