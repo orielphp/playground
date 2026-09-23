@@ -15,6 +15,7 @@ use App\Http\Controllers\OrielWizardController;
 use App\Http\Controllers\ProjectArchiveController;
 use App\Http\Controllers\ProjectBulkArchiveController;
 use App\Http\Controllers\ProjectCellController;
+use App\Http\Controllers\ProjectGroupArchiveController;
 use App\Http\Controllers\ProjectMarkdownController;
 use App\Http\Controllers\ProjectReviewerCreateController;
 use App\Http\Controllers\ProjectReviewerOptionsController;
@@ -34,6 +35,7 @@ use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielGroupReportPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielProfilePage;
@@ -258,6 +260,12 @@ Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-fi
 // riding along on the POST is the tree that decides the acted-on set.
 Page::route('oriel-query-builder', OrielQueryBuilderPage::class, 'oriel-query-builder');
 Route::post('oriel-query-builder/bulk-archive', QueryBuilderBulkController::class)->name('oriel-query-builder.bulk-archive');
+
+// ADR-0098: grouping as a report (groupsOnly) and as a selection
+// (selectGroupsOnly). The archive endpoint re-resolves the posted keys through
+// the same shared factory the page renders.
+Page::route('oriel-group-report', OrielGroupReportPage::class, 'oriel-group-report');
+Route::post('oriel-group-report/archive', ProjectGroupArchiveController::class)->name('oriel-group-report.archive');
 
 // ADR-0059: the dashboard. A plain GET, because nothing on it re-evaluates a
 // form; the polling half is an ordinary ADR-0039 region reload against this
