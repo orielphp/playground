@@ -65,6 +65,25 @@ const GROUPING_ALL_REQUESTS = <<<'JS'
 })()
 JS;
 
+/**
+ * Records every XHR body, which is the transport Inertia's bulk post rides.
+ * Prefixed per file for the suite-wide const namespace, and idempotent across
+ * Inertia visits.
+ */
+const GROUPING_RECORD_BODIES_JS = <<<'JS'
+    window.__orielGroupingBodies = [];
+
+    if (!window.__orielGroupingSendProbe) {
+        window.__orielGroupingSendProbe = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function (body) {
+            if (typeof body === 'string') {
+                window.__orielGroupingBodies.push(body);
+            }
+            return window.__orielGroupingSendProbe.call(this, body);
+        };
+    }
+JS;
+
 /** The rendered group header titles, in document order. */
 const GROUPING_TITLES = <<<'JS'
 (function () {
@@ -275,21 +294,46 @@ it('sorts WITHIN a group rather than across the table', function () {
     $page->assertNoJavaScriptErrors();
 });
 
-it('ticks only its own run from the group checkbox, which is page scoped', function () {
-    groupingSeedProjects();
+it('selects its whole group across every page from the group checkbox, as v5 does', function () {
+    // ADR-0098 D3, BREAKING against ADR-0058's page-scoped checkbox: the heading's
+    // checkbox covers the WHOLE group, v5's default. Twelve active projects
+    // against a ten-row page, so two of the group sit on page 2.
+    for ($i = 1; $i <= 12; $i++) {
+        Project::factory()->create(['name' => sprintf('Active %02d', $i), 'status' => 'active']);
+    }
+
+    Project::factory()->create(['name' => 'Planned one', 'status' => 'planned']);
 
     $page = withoutMotion(visit('/oriel-projects?group=status')->inLightMode());
+    $page->script(GROUPING_RECORD_BODIES_JS);
 
     $page->click('[data-slot="table-group-select"] >> nth=0');
 
-    // Three active projects, and the planned ones untouched: the group checkbox
-    // is scoped to its own run, not to the page and not to the whole table.
-    expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"], [data-slot="table-select-row"][aria-checked="true"]\').length'))
-        ->toBe(3);
+    // All twelve are selected though ten are on screen, and every one of the ten
+    // reads ticked.
+    $page->assertSeeIn('[data-slot="table-selection-count"]', '12 selected');
 
-    // The page-level select-all reads indeterminate, because a subset is ticked:
-    // the two controls compose rather than fight.
-    $page->assertSee('3');
+    expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(10);
+
+    // Page 2 opens on the group's last two, already selected: the keys crossed
+    // the page because the server sent them, not because the reader visited.
+    $page->click('[data-slot="pagination-next"]')
+        ->assertQueryStringHas('page', '2');
+
+    expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(2);
+
+    // Rule 9: the request carries every key of the group, and the server counts
+    // twelve from it.
+    $page->click('Archive selected')
+        ->click('[data-slot="alert-dialog-action"]')
+        ->assertSee('12 projects archived from toolbar');
+
+    $bodies = array_map(static fn (string $body): mixed => json_decode($body, true), $page->script('window.__orielGroupingBodies'));
+    $posted = array_values(array_filter($bodies, static fn (mixed $body): bool => is_array($body) && ($body['mode'] ?? null) === 'explicit'));
+
+    expect($posted)->toHaveCount(1)
+        ->and($posted[0]['records'])->toHaveCount(12)
+        ->and(array_map('intval', $posted[0]['records']))->toEqualCanonicalizing(Project::query()->where('status', 'active')->pluck('id')->all());
 
     $page->assertNoJavaScriptErrors();
 });

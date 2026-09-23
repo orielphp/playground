@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Pages;
+
+use App\Tables\ProjectGroupsTable;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Section;
+
+/**
+ * ADR-0098: grouping as a report and as a selection. The first table shows each
+ * group's totals and no record; the second selects whole groups, across pages.
+ */
+class OrielGroupReportPage extends Page
+{
+    protected static ?string $title = 'Oriel Group Report';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Section::make('Budget by group')
+                ->description('One row per group, totalled over every project in it. Pick another group, or turn grouping off to see the projects themselves.')
+                ->schema([ProjectGroupsTable::report()]),
+            Section::make('Archive whole groups')
+                ->description('Each group\'s checkbox selects every project in it, on this page and the next, and it is the only way to select here.')
+                ->schema([ProjectGroupsTable::selection()]),
+        ];
+    }
+}

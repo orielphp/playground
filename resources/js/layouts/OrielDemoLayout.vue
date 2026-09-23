@@ -39,6 +39,7 @@ const NAV = [
     // nobody can reach.
     { href: '/oriel-deferred', label: 'Deferred' },
     { href: '/oriel-container-chrome', label: 'Chrome' },
+    { href: '/oriel-group-report', label: 'Groups' },
 ];
 
 const page = usePage();
