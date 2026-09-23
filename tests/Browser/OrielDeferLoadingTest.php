@@ -458,6 +458,59 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
         ->and(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(1);
 });
 
+it('keeps a sorted table sorted through a reactive re-evaluation (ADR-0099 review, finding 6)', function () {
+    seedDeferLoadingBrowserDemo();
+
+    $page = openDeferLoadingDemo();
+    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+
+    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget')->assertSee('Docs sweep');
+
+    $first = 'document.querySelector(\'[data-slot="table-body"] tr td:nth-child(2)\').innerText';
+
+    expect($page->script($first))->toBe('Docs sweep');
+
+    $page->click('[data-oriel-select="scope"]')
+        ->click('[role="option"] >> text="Featured only"')
+        ->assertSee('Why featured only?');
+
+    $reactive = array_values(array_filter(
+        deferLoadingRequests($page),
+        static fn (array $request): bool => $request['method'] === 'POST' && str_contains($request['url'], '_oriel/reactive'),
+    ));
+
+    // The request carried the page's state, and the order the reader sees held.
+    expect($reactive)->toHaveCount(1)
+        ->and($reactive[0]['url'])->toContain('sort=budget')
+        ->and($page->script($first))->toBe('Docs sweep');
+});
+
+it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, finding 1)', function () {
+    seedDeferLoadingBrowserDemo();
+
+    $page = openDeferLoadingDemo();
+    $page->script('window.__dlHold = true');
+    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
+
+    // Both follow-ups are held. The reactive post leaves the path, so Inertia
+    // cancels them; its answer fills the projects table, and the feed must ask
+    // again on its own.
+    $page->click('[data-oriel-select="scope"]')
+        ->click('[role="option"] >> text="Featured only"')
+        ->assertSee('Why featured only?')
+        ->assertSee('Wire protocol v2');
+
+    $page->script('window.__dlRelease()');
+    $page->wait(1);
+
+    $feed = deferLoadingFollowUps($page, 'regions.feed');
+
+    expect($feed[0]['aborted'] ?? false)->toBeTrue()
+        ->and(count($feed))->toBeGreaterThanOrEqual(2)
+        ->and($page->script('document.querySelectorAll(\'[data-slot="table-loading-live"]\')[1].textContent'))->toBe('')
+        ->and((int) $page->script('document.querySelectorAll(\'[data-slot="table-body"]\')[1].querySelectorAll("tr").length'))->toBe(3);
+});
+
 it('saves a cell edit without any page request, so the loaded table stays loaded', function () {
     seedDeferLoadingBrowserDemo();
 
