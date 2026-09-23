@@ -144,6 +144,68 @@ it('renders every filter placement, axe-clean in dark', function () {
         ->assertNoAccessibilityIssues();
 });
 
+// ---- ADR-0097: where the filter form's reset paints ----
+
+// The default is v5's header, so an inline placement with a heading puts the
+// reset on the heading's row at its far end; the modal ignores the position and
+// puts it after Apply, as v5's modal does. Both are geometry claims, so both are
+// measured rather than looked up by slot.
+it('paints the reset beside the heading inline, and after Apply in the modal', function () {
+    seedCrossMatchingUsers();
+
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit('/oriel-filter-placement?below[filter][role][values][]=admin&modal[filter][role][values][]=admin')->{$mode}());
+
+        $inline = $page->script(<<<'JS'
+        (() => {
+            const block = document.querySelector('[data-slot="table-filters-block"][data-placement="below-content"]');
+            const header = block.querySelector('[data-slot="table-filters-header"]');
+            const heading = header.querySelector('span').getBoundingClientRect();
+            const reset = header.querySelector('[data-slot="table-filters-reset"]').getBoundingClientRect();
+            const grid = block.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
+
+            return [
+                block.querySelectorAll('[data-slot="table-filters-reset"]').length,
+                Math.round((reset.top + reset.height / 2) - (heading.top + heading.height / 2)),
+                reset.left > heading.right,
+                Math.abs(Math.round(reset.right - grid.right)) <= 1,
+                reset.bottom <= grid.top,
+            ].join(',');
+        })()
+        JS);
+
+        // One reset, centred on the heading's row, after it, flush with the
+        // controls' end edge, above the controls.
+        expect($inline)->toBe('1,0,true,true,true');
+
+        // The page lists the placements in a fixed order, dropdown then modal,
+        // and only those two triggers open an overlay.
+        $page->click('[data-slot="table-filters-trigger"][aria-haspopup="dialog"] >> nth=1');
+
+        $modal = $page->script(<<<'JS'
+        (() => new Promise((resolve) => setTimeout(() => {
+            const dialog = document.querySelector('[role="dialog"][data-slot="table-filters"]');
+            const reset = dialog.querySelector('[data-slot="table-filters-reset"]').getBoundingClientRect();
+            const apply = dialog.querySelector('[data-slot="table-filters-apply"]').getBoundingClientRect();
+            const grid = dialog.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
+
+            resolve([
+                dialog.querySelectorAll('[data-slot="table-filters-reset"]').length,
+                dialog.querySelector('[data-slot="table-filters-header"]') === null,
+                reset.top >= grid.bottom,
+                Math.round((reset.top + reset.height / 2) - (apply.top + apply.height / 2)),
+                reset.left > apply.right,
+            ].join(','));
+        }, 120)))()
+        JS);
+
+        // One reset, no header row, beneath the controls, on Apply's row, after it.
+        expect($modal)->toBe('1,true,true,0,true');
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
+});
+
 // ---- ADR-0094: the filters chrome family ----
 
 it('replaces the trigger word and glyph, and the two words around the form', function () {

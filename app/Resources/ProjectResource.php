@@ -61,7 +61,7 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
-use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
+use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
@@ -1257,9 +1257,14 @@ class ProjectResource extends Resource
             // with enough toggleable columns for the two-column list to be
             // worth having; the users table keeps the dropdown, so both
             // layouts are reachable in one playground.
+            // ADR-0097: both resets default to v5's header since 2026-09-23, and
+            // the users table shows that. Here the MODAL manager puts its reset
+            // in its footer after Apply, as v5's modal does whatever the setting,
+            // and the filter form asks for the footer, so both positions stay
+            // reachable side by side.
             ->columnManagerLayout(ColumnManagerLayout::Modal)
             ->columnManagerColumns(2)
-            ->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)
+            ->filtersResetActionPosition(FiltersResetPosition::Footer)
             ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger->label('Choose columns'))
             ->recordUrlCarriesState();
     }

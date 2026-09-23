@@ -446,6 +446,66 @@ it('reproduces a shared filter from the URL and clears it with a reset', functio
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0097: both resets default to v5's HEADER. The users table sets neither,
+// so it is where the default is measured, in both surfaces, in both modes.
+it('paints both resets in their headers by default, above what they reset', function () {
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Mel Member']);
+
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit('/oriel-users?filter[role][values][]=admin')->{$mode}());
+
+        $page->click('[data-slot="table-filters-trigger"]');
+
+        $filters = $page->script(<<<'JS'
+        (() => new Promise((resolve) => setTimeout(() => {
+            const form = document.querySelector('[data-oriel-table-filters]');
+            const resets = form.querySelectorAll('[data-slot="table-filters-reset"]');
+            const reset = resets[0].getBoundingClientRect();
+            const grid = form.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
+            const footer = form.querySelector('[data-slot="table-filters-footer"]');
+
+            resolve([
+                resets.length,
+                resets[0].closest('[data-slot="table-filters-header"]') !== null,
+                reset.bottom <= grid.top,
+                Math.abs(Math.round(reset.right - grid.right)) <= 1,
+                footer !== null && footer.querySelector('[data-slot="table-filters-reset"]') === null,
+            ].join(','));
+        }, 120)))()
+        JS);
+
+        // One reset, in the header row, above the controls, flush with their
+        // end edge, and gone from the footer that still holds Apply.
+        expect($filters)->toBe('1,true,true,true,true');
+
+        $page->assertNoAccessibilityIssues();
+
+        $page->click('[data-slot="table-filters-trigger"]')
+            ->click(COLUMN_MANAGER_TRIGGER);
+
+        $manager = $page->script(<<<'JS'
+        (() => new Promise((resolve) => setTimeout(() => {
+            const surface = document.querySelector('[data-slot="table-column-manager"]');
+            const resets = surface.querySelectorAll('[data-slot="table-column-manager-reset"]');
+            const toggles = [...surface.querySelectorAll('[data-slot="table-column-toggle"]')];
+            const apply = surface.querySelector('[data-slot="table-column-manager-apply"]');
+
+            resolve([
+                resets.length,
+                resets[0].getBoundingClientRect().bottom <= toggles[0].getBoundingClientRect().top,
+                apply.getBoundingClientRect().top >= toggles[toggles.length - 1].getBoundingClientRect().bottom,
+            ].join(','));
+        }, 120)))()
+        JS);
+
+        // One reset, above the first toggle; Apply stays beneath the last.
+        expect($manager)->toBe('1,true,true');
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
+});
+
 it('shows the no-results state when a filter matches nothing', function () {
     User::factory()->count(2)->create();
 

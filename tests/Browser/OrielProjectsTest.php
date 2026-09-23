@@ -1650,7 +1650,8 @@ it('wraps a long heading onto a second line without wrapping the cells below it'
 });
 
 // ADR-0082: the column manager's chrome. The modal layout, the two-column
-// list, the header reset and a relabelled trigger, all on one table.
+// list, the footer reset (ADR-0097: a modal always puts it there, after Apply,
+// as v5's does) and a relabelled trigger, all on one table.
 it('opens the column manager as a modal, stages its toggles, and applies them together', function () {
     tunersProject();
 
@@ -1677,9 +1678,10 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
         .' r({'
         .'  isDialog: surface.getAttribute("role") === "dialog",'
         .'  tracks: lefts.size,'
-        .'  resetBeforeToggles: surface.querySelector(\'[data-slot="table-column-manager-reset"]\')'
-        .'   ? surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect().top < toggles[0].getBoundingClientRect().top'
-        .'   : null,'
+        .'  resets: surface.querySelectorAll(\'[data-slot="table-column-manager-reset"]\').length,'
+        .'  resetBelowToggles: surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect().top > toggles[toggles.length - 1].getBoundingClientRect().bottom,'
+        .'  resetOnApplyRow: (() => { const a = surface.querySelector(\'[data-slot="table-column-manager-apply"]\').getBoundingClientRect(); const b = surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect(); return Math.round((a.top + a.height / 2) - (b.top + b.height / 2)); })(),'
+        .'  resetAfterApply: surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect().left > surface.querySelector(\'[data-slot="table-column-manager-apply"]\').getBoundingClientRect().right,'
         .'  hasApply: !!surface.querySelector(\'[data-slot="table-column-manager-apply"]\'),'
         .'  listGrid: list ? getComputedStyle(list).gridTemplateColumns.split(" ").length : null,'
         .' }); }, 120)))()',
@@ -1691,11 +1693,53 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
         // vendored one still reads as present while the list stays single file.
         ->and($panel['listGrid'])->toBe(2)
         ->and($panel['tracks'])->toBe(2)
-        // resetActionPosition(Header) puts the reset above the toggles.
-        ->and($panel['resetBeforeToggles'])->toBeTrue()
+        // The modal paints ONE reset, beneath the last toggle and on the
+        // Apply row, centre to centre, although Header is now the default.
+        ->and($panel['resets'])->toBe(1)
+        ->and($panel['resetBelowToggles'])->toBeTrue()
+        ->and($panel['resetOnApplyRow'])->toBe(0)
+        ->and($panel['resetAfterApply'])->toBeTrue()
         ->and($panel['hasApply'])->toBeTrue();
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// ADR-0097: this table asks for the filter form's reset in the FOOTER, the
+// non-default since both resets moved to v5's header. WHERE it paints is the
+// claim, so it is measured: below the last control, on the Apply row.
+it('paints the footer filter reset beneath the controls, beside Apply', function () {
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'owner_id' => $owner->id]);
+
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit('/oriel-projects?filter[status][value]=active')->{$mode}());
+
+        $page->click('[data-slot="table-filters-trigger"]');
+
+        $geometry = $page->script(<<<'JS'
+        (() => new Promise((resolve) => setTimeout(() => {
+            const form = document.querySelector('[data-oriel-table-filters]');
+            const resets = form.querySelectorAll('[data-slot="table-filters-reset"]');
+            const reset = resets[0].getBoundingClientRect();
+            const apply = form.querySelector('[data-slot="table-filters-apply"]').getBoundingClientRect();
+            const grid = form.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
+
+            resolve([
+                resets.length,
+                form.querySelector('[data-slot="table-filters-header"]') === null,
+                reset.top >= grid.bottom,
+                Math.round((reset.top + reset.height / 2) - (apply.top + apply.height / 2)),
+                reset.left > apply.right,
+            ].join(','));
+        }, 120)))()
+        JS);
+
+        // One reset, no header row left to hold it, beneath the controls, on
+        // Apply's row, and after Apply.
+        expect($geometry)->toBe('1,true,true,0,true');
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
 });
 
 // ADR-0084: a relationship aggregate column. The column is toggled hidden by
