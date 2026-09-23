@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
@@ -32,6 +33,7 @@ use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielDashboardPage;
+use App\Pages\OrielDeferLoadingPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
@@ -54,6 +56,7 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Search\OrielSearch;
 
@@ -280,6 +283,19 @@ Route::get('oriel-dashboard', OrielDashboardPage::class)->name('oriel-dashboard'
 // ADR-0048 guard refuses to advertise an endpoint no POST route answers.
 Page::route('oriel-deferred', OrielDeferredPage::class)->name('oriel-deferred');
 Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
+
+// ADR-0099: deferred loading without a region. Page::route() for the reactive
+// form's `_oriel/reactive` twin. The store route gives that form somewhere real
+// to point, and the bulk route answers with a notification and changes nothing,
+// because what is under test is the full visit it makes, not a write.
+Page::route('oriel-defer-loading', OrielDeferLoadingPage::class, 'oriel-defer-loading');
+Route::post('oriel-defer-loading', fn () => back())->name('oriel-defer-loading.store');
+Route::post('oriel-defer-loading/reviewed', function () {
+    Notification::make()->title('Marked reviewed')->success()->send();
+
+    return back();
+})->name('oriel-defer-loading.reviewed');
+Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'store'])->name('oriel-defer-loading.views');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])

@@ -37,6 +37,16 @@ final class SlowSubmits
 {
     private const SESSION_KEY = 'playground.slow_submit_ms';
 
+    /**
+     * The second window (ADR-0099): a deferred node's follow-up is a GET, so the
+     * write delay above cannot hold it. Armed the same way (`?slow_load=1500`)
+     * and applied only to a request naming a loaded set, which only a deferred
+     * node's follow-up or a partial on a page holding one ever sends.
+     */
+    private const LOAD_SESSION_KEY = 'playground.slow_load_ms';
+
+    private const LOADED_HEADER = 'X-Oriel-Loaded';
+
     private const MAX_MS = 5000;
 
     /** @var list<string> */
@@ -55,7 +65,18 @@ final class SlowSubmits
             );
         }
 
-        $delay = $request->isMethod('GET') ? 0 : (int) $request->session()->get(self::SESSION_KEY, 0);
+        if ($request->isMethod('GET') && $request->has('slow_load')) {
+            $request->session()->put(
+                self::LOAD_SESSION_KEY,
+                min(self::MAX_MS, max(0, $request->integer('slow_load'))),
+            );
+        }
+
+        $delay = match (true) {
+            ! $request->isMethod('GET') => (int) $request->session()->get(self::SESSION_KEY, 0),
+            $request->headers->has(self::LOADED_HEADER) => (int) $request->session()->get(self::LOAD_SESSION_KEY, 0),
+            default => 0,
+        };
 
         if ($delay > 0) {
             usleep($delay * 1000);
