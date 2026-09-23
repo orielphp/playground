@@ -958,6 +958,92 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
+// v5's `fi-selected` (tables/resources/css/row.css, the `.fi-selected` block):
+// a ticked record row carries a fill and a 2px start edge on its first cell.
+// Read off the RESOLVED paint, because a `data-state` attribute passes on a
+// utility Tailwind never generated (rule 11). The pointer is moved off the row
+// first, since a clickable row's hover fill would otherwise stand in for it.
+//
+// `mutedContrast` is the muted-foreground pair against the row's fill composited
+// over the surface beneath it, because a gray column is exactly that token
+// (`lib/colorVariant.ts`) and the vendored `bg-muted` takes it to 4.31:1.
+function selectedRowPaint(object $page): array
+{
+    return json_decode((string) $page->script(<<<'JS'
+        (() => {
+            const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const paint = (...layers) => {
+                canvas.clearRect(0, 0, 1, 1);
+                layers.forEach((layer) => { canvas.fillStyle = layer; canvas.fillRect(0, 0, 1, 1); });
+                return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+            };
+            const luminance = (rgb) => rgb.reduce((sum, channel, i) => {
+                const c = channel / 255;
+                return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+            }, 0);
+            const surface = (element) => {
+                for (let node = element.parentElement; node; node = node.parentElement) {
+                    const background = getComputedStyle(node).backgroundColor;
+                    if (background !== 'rgba(0, 0, 0, 0)') return background;
+                }
+                return 'rgb(255, 255, 255)';
+            };
+            const rows = [...document.querySelectorAll('[data-slot="table-body"] tr[data-oriel-row-key]')];
+            const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted-foreground');
+            return JSON.stringify(rows.slice(0, 2).map((row) => {
+                const fill = luminance(paint(surface(row), getComputedStyle(row).backgroundColor));
+                const text = luminance(paint(muted));
+                return {
+                    state: row.getAttribute('data-state'),
+                    background: getComputedStyle(row).backgroundColor,
+                    edge: getComputedStyle(row.querySelector('td')).boxShadow,
+                    mutedContrast: (Math.max(fill, text) + 0.05) / (Math.min(fill, text) + 0.05),
+                };
+            }));
+        })()
+    JS), true);
+}
+
+it('paints a ticked row with a fill and a start edge, and leaves its neighbour bare', function () {
+    User::factory()->count(2)->create();
+
+    $page = withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '1 selected')
+        ->hover(SELECTION_COUNT);
+
+    [$selected, $neighbour] = selectedRowPaint($page);
+
+    expect($selected['state'])->toBe('selected')
+        ->and($neighbour['state'])->toBeNull()
+        ->and($selected['background'])->not->toBe($neighbour['background'])
+        ->and($selected['background'])->not->toBe('rgba(0, 0, 0, 0)')
+        ->and($selected['edge'])->toContain('2px 0px 0px 0px inset')
+        ->and($neighbour['edge'])->not->toContain('2px 0px 0px 0px inset')
+        ->and($selected['mutedContrast'])->toBeGreaterThanOrEqual(4.5);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps a ticked row readable in dark mode', function () {
+    User::factory()->count(2)->create();
+
+    $page = withoutMotion(visit('/oriel-users')->inDarkMode())
+        ->click(FIRST_ROW_CHECKBOX)
+        ->assertSeeIn(SELECTION_COUNT, '1 selected')
+        ->hover(SELECTION_COUNT);
+
+    [$selected, $neighbour] = selectedRowPaint($page);
+
+    expect($selected['background'])->not->toBe($neighbour['background'])
+        ->and($selected['edge'])->toContain('2px 0px 0px 0px inset')
+        ->and($selected['mutedContrast'])->toBeGreaterThanOrEqual(4.5);
+
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 // ADR-0050 D3: the grouped bulk actions are a SUBMENU now, not a labelled
 // section, so "Deactivate permanently" is no longer in the DOM until the submenu
 // opens. Its absence before the hover is the assertion that the section reading
