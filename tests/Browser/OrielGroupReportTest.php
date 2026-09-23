@@ -137,7 +137,7 @@ it('gives the projects back, paginated and sortable, when the reader turns group
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('leaves the group checkbox as the only selection control, and archives the whole group', function () {
+it('removes the page checkbox and the Select all offer, keeps the row and group checkboxes, and archives the whole group', function () {
     groupReportBrowserSeed();
 
     $page = withoutMotion(visit('/oriel-group-report')->inLightMode());
@@ -157,9 +157,10 @@ it('leaves the group checkbox as the only selection control, and archives the wh
     })()
     JS);
 
-    // Page 1 shows five of the six active projects under one heading, and the
-    // heading's checkbox is the only selection control on the table.
-    expect($controls())->toBe(['groups' => 1, 'rows' => 0, 'page' => 0, 'selectAll' => 0, 'records' => 5]);
+    // Page 1 shows five of the six active projects under one heading. The two
+    // controls that select across groups are gone and the row checkboxes stay,
+    // which is v5's reading of the flag: its row checkbox never reads it.
+    expect($controls())->toBe(['groups' => 1, 'rows' => 5, 'page' => 0, 'selectAll' => 0, 'records' => 5]);
 
     $page->click(GROUP_SELECTION_CARD.' >> [data-slot="table-group-select"]')
         ->assertSeeIn(GROUP_SELECTION_CARD.' >> [data-slot="table-selection-count"]', '6 selected');
@@ -178,6 +179,16 @@ it('leaves the group checkbox as the only selection control, and archives the wh
         ->and(array_map('intval', $posted[0]['records']))->toEqualCanonicalizing(Project::query()->where('status', 'active')->pluck('id')->all());
 
     $page->assertNoJavaScriptErrors();
+
+    // The positive control for both absences: the projects table, grouped the
+    // same way without the flag, draws the page checkbox and, once a row is
+    // ticked, the "Select all" offer.
+    $control = withoutMotion(visit('/oriel-projects?group=status')->inLightMode());
+
+    $control->assertVisible('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-select-row"] >> nth=0')
+        ->assertVisible('[data-slot="table-select-all-matching"]')
+        ->assertNoJavaScriptErrors();
 });
 
 it('passes axe with a whole group selected, in both modes', function () {
