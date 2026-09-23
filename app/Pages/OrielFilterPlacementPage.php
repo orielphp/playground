@@ -4,6 +4,7 @@ namespace App\Pages;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
@@ -116,7 +117,14 @@ class OrielFilterPlacementPage extends Page
                         }
 
                         return $query;
-                    }),
+                    })
+                    // ADR-0097 D2: a schema filter has no option vocabulary, so
+                    // v5 gives it no chip until its author writes one. Keyed by
+                    // field, so each chip removes only its own end of the range.
+                    ->indicateUsing(fn (array $data): array => array_filter([
+                        'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
+                        'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
+                    ])),
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple(),
             ])
             ->paginationPageOptions([5, 10])
