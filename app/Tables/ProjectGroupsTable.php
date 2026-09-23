@@ -58,9 +58,10 @@ final class ProjectGroupsTable
     }
 
     /**
-     * selectGroupsOnly(): the group checkbox is the only selection control, and
-     * it selects its group across every page, so ticking a group that runs past
-     * this page archives all of it.
+     * selectGroupsOnly(): no page checkbox and no "Select all" offer, so no one
+     * click selects across groups, while the row checkboxes and each group's own
+     * checkbox stay. The group checkbox selects its group across every page, so
+     * ticking a group that runs past this page archives all of it.
      */
     public static function selection(): Table
     {

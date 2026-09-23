@@ -25,7 +25,7 @@ class OrielGroupReportPage extends Page
                 ->description('One row per group, totalled over every project in it. Pick another group, or turn grouping off to see the projects themselves.')
                 ->schema([ProjectGroupsTable::report()]),
             Section::make('Archive whole groups')
-                ->description('Each group\'s checkbox selects every project in it, on this page and the next, and it is the only way to select here.')
+                ->description('Each group\'s checkbox selects every project in it, on this page and the next. There is no select-all here, so no single click selects across groups.')
                 ->schema([ProjectGroupsTable::selection()]),
         ];
     }
