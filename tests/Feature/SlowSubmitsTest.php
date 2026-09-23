@@ -43,6 +43,25 @@ it('arms from a GET and delays the write requests that follow, under a listed en
     expect(elapsedThrough($write))->toBeGreaterThanOrEqual(100.0);
 });
 
+it('arms a second window that holds only a request naming a loaded set (ADR-0099)', function () {
+    app()->detectEnvironment(fn (): string => 'testing');
+
+    $arming = slowRequest('GET', '/anything?slow_load=120');
+
+    expect(elapsedThrough($arming))->toBeLessThan(60.0);
+
+    $followUp = slowRequest('GET', '/anything');
+    $followUp->headers->set('X-Oriel-Loaded', 'projects');
+    $followUp->setLaravelSession($arming->session());
+
+    // The positive control: the same session, the same GET, without the header.
+    $plain = slowRequest('GET', '/anything');
+    $plain->setLaravelSession($arming->session());
+
+    expect(elapsedThrough($followUp))->toBeGreaterThanOrEqual(100.0)
+        ->and(elapsedThrough($plain))->toBeLessThan(60.0);
+});
+
 it('refuses to arm at all under an environment that is not on the list', function () {
     app()->detectEnvironment(fn (): string => 'staging');
 
