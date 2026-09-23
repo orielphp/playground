@@ -159,3 +159,24 @@ it('re-evaluates a reactive form without withholding what the renderer says is l
     expect(deferLoadingNode($body, 'table')['props']['rows'])->toHaveCount(2)
         ->and(array_column(array_column($form['children'], 'props'), 'name'))->toContain('reason');
 });
+
+it('re-evaluates against the page\'s own table state when the renderer carries the query (ADR-0099 review, finding 6)', function (): void {
+    // Rule 11: the property a reader sees is the ORDER, not the count. The
+    // renderer now posts to the endpoint with the page's query; without it (the
+    // positive control below) the table comes back at its default order.
+    seedDeferLoadingDemo();
+
+    $post = fn (string $uri): array => test()->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        ...deferLoadingPartialHeaders(['envelope'], ['projects']),
+    ])->postJson($uri, [
+        '_oriel_reactive' => ['state' => ['scope' => 'featured'], 'updated' => 'scope'],
+    ])->assertOk()->json();
+
+    $sorted = array_column(deferLoadingNode($post('/oriel-defer-loading/_oriel/reactive?sort=budget'), 'table')['props']['rows'], 'name');
+    $bare = array_column(deferLoadingNode($post('/oriel-defer-loading/_oriel/reactive'), 'table')['props']['rows'], 'name');
+
+    expect($sorted)->toBe(['Renderer audit', 'Wire protocol v2'])
+        ->and($bare)->not->toBe($sorted);
+});
