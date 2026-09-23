@@ -99,12 +99,17 @@ it('carries the picker keys in translations alongside the shared item chrome', f
 
     // reorderable(), collapsible(), and cloneable() are all on in the demo, so
     // every optional chrome key is present; picker_label and unknown_block are
-    // the two a Builder adds on top of the shared item bag.
+    // the two a Builder adds on top of the shared item bag, and add_between is
+    // the third, riding addBetweenAction() since ADR-0096.
+    //
+    // The COUNT is asserted beside the keys deliberately: it is what catches a
+    // key arriving that nobody named, which is how a gated chrome string ends up
+    // on a surface that never asked for it.
     expect($node['props']['translations'])->toHaveKeys([
         'remove', 'add_first', 'item_position', 'removed_item',
         'reorder', 'clone', 'collapse', 'expand',
-        'picker_label', 'unknown_block',
-    ])->and($node['props']['translations'])->toHaveCount(10);
+        'picker_label', 'unknown_block', 'add_between',
+    ])->and($node['props']['translations'])->toHaveCount(11);
 });
 
 it('reaches a per-block maxItems and a per-block columns to only the template they belong to', function (): void {
