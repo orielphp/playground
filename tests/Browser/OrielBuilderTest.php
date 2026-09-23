@@ -222,6 +222,44 @@ it('inserts a chosen block into the gap it was chosen from', function () {
     expect(array_column($project->fresh()->content, 'type'))->toBe(['heading', 'quote', 'paragraph']);
 });
 
+it('paints the trigger in the gap, not inside the block above it', function () {
+    // RULE 3(c). Presence, count and the accessible name all passed on a build
+    // that rendered this control as the last thing INSIDE the block above, where
+    // it read as "add something to this block" rather than "insert a block here".
+    // Only painted position tells those two apart, so that is what is asserted.
+    $project = seedContentProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())->resize(1440, 900);
+
+    $geometry = $page->script(<<<'JS'
+    (function () {
+        var blocks = document.querySelectorAll('[data-slot="oriel-builder-item"]');
+        var trigger = document.querySelector('[data-slot="oriel-builder-add-between"]');
+        var first = blocks[0].getBoundingClientRect();
+        var second = blocks[1].getBoundingClientRect();
+        var box = trigger.getBoundingClientRect();
+        var centre = box.top + box.height / 2;
+
+        return {
+            // The trigger's centre sits BELOW the first card's bottom edge and
+            // ABOVE the second card's top edge: in the gap, in other words.
+            belowFirst: centre > first.bottom,
+            aboveSecond: centre < second.top,
+            // And it is horizontally centred on the list rather than tucked into
+            // a corner of either card.
+            centred: Math.abs((box.left + box.width / 2) - (first.left + first.width / 2)) <= 1,
+            // The gap it has to live in, so a later change to the list's own
+            // spacing shows up here as a number rather than as a silent overlap.
+            gap: Math.round(second.top - first.bottom),
+        };
+    })()
+    JS);
+
+    expect($geometry['belowFirst'])->toBeTrue()
+        ->and($geometry['aboveSecond'])->toBeTrue()
+        ->and($geometry['centred'])->toBeTrue()
+        ->and($geometry['gap'])->toBeGreaterThan(0);
+});
 it('names every between trigger for the block it sits under', function () {
     $project = seedContentProject();
 
