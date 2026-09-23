@@ -788,6 +788,12 @@ class ProjectResource extends Resource
                         // trigger-sized menu is what the first build shipped
                         // and shed.
                         ->blockPickerColumns(2)
+                        // ADR-0096: a picker per gap, so a block lands where it
+                        // belongs rather than being appended and dragged up.
+                        // Opt-in here where v5 draws it on every addable builder,
+                        // and this is the surface that earns it: six blocks of
+                        // three types is a list a reader inserts into.
+                        ->addBetweenAction()
                         ->maxItems(6),
                 ]),
         ]);

@@ -22,6 +22,8 @@ const BLOCK_GRIP = '[data-oriel-builder-grip]';
 const PICKER = '[data-slot="oriel-builder-picker"]';
 
 const ADD_BLOCK = '[data-slot="oriel-builder-add"]';
+/** ADR-0096: one per GAP, so on a two-block builder there is exactly one. */
+const ADD_BETWEEN = '[data-slot="oriel-builder-add-between"]';
 
 /** Field-level errors: everything the Builder draws that is not inside a block. */
 const BUILDER_FIELD_ERROR_JS = <<<'JS'
@@ -175,6 +177,83 @@ it('adds two different block types through the picker, and submits them in paint
         ->toBe(['heading', 'paragraph', 'quote', 'heading']);
 });
 
+// ---- ADR-0096: the between-item pickers ----
+
+it('inserts a chosen block into the gap it was chosen from', function () {
+    $project = seedContentProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    // Two blocks, so exactly ONE gap: the slot after the last block is the bottom
+    // add control, and drawing both would offer one position twice.
+    $page->assertScript('document.querySelectorAll(\''.BLOCK.'\').length', 2)
+        ->assertScript('document.querySelectorAll(\''.ADD_BETWEEN.'\').length', 1);
+
+    $page->script(RECORD_BUILDER_PAYLOADS_JS);
+
+    $page->click(ADD_BETWEEN)
+        ->click(PICKER.' >> [data-block-type="quote"]');
+
+    // ORDER is the assertion rather than the count. A splice that appended would
+    // give three blocks too, and only the position tells a working insert from a
+    // broken one.
+    expect(array_column($page->script(BLOCKS_JS), 'type'))
+        ->toBe(['heading', 'quote', 'paragraph']);
+
+    // A second gap appears with the third block, because gaps are one fewer than
+    // blocks.
+    $page->assertScript('document.querySelectorAll(\''.ADD_BETWEEN.'\').length', 2);
+
+    $page->fill(BLOCK.' >> nth=1 >> textarea', 'A quotable line');
+
+    $page->click('form >> text="Save changes"')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+
+    // Rule 9: the payload is the behaviour, and the inserted block must carry its
+    // own data at its own index rather than the one it displaced.
+    $submitted = submittedContent($page);
+
+    expect(array_column($submitted, 'type'))->toBe(['heading', 'quote', 'paragraph'])
+        ->and($submitted[0]['data']['text'])->toBe('Alpha heading')
+        ->and($submitted[1]['data']['quote'])->toBe('A quotable line')
+        ->and($submitted[2]['data']['body'])->toBe('Bravo paragraph');
+
+    expect(array_column($project->fresh()->content, 'type'))->toBe(['heading', 'quote', 'paragraph']);
+});
+
+it('names every between trigger for the block it sits under', function () {
+    $project = seedContentProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    $page->click(ADD_BETWEEN)->click(PICKER.' >> [data-block-type="paragraph"]');
+
+    // Where Oriel goes past v5, which names every between-slot with one shared
+    // word and leaves DOM order to disambiguate. Two triggers reading the same
+    // thing is a list a screen reader cannot navigate.
+    $names = $page->script('Array.from(document.querySelectorAll(\''.ADD_BETWEEN.'\')).map(function (t) { return t.getAttribute("aria-label"); })');
+
+    expect($names)->toBe(['Add a block after block 1', 'Add a block after block 2'])
+        ->and(array_unique($names))->toHaveCount(2);
+});
+
+it('scans clean with a between picker open, in both modes', function () {
+    $project = seedContentProject();
+
+    foreach (['light', 'dark'] as $mode) {
+        $page = withoutMotion($mode === 'light'
+            ? visit("/oriel-projects/{$project->id}/edit")->inLightMode()
+            : visit("/oriel-projects/{$project->id}/edit")->inDarkMode());
+
+        // Settled, not mid-transition: withoutMotion removes the transient whose
+        // partial opacity is what a mid-open scan reports as a contrast failure.
+        $page->click(ADD_BETWEEN)
+            ->assertVisible(PICKER)
+            ->assertNoAccessibilityIssues()
+            ->assertNoJavaScriptErrors();
+    }
+});
 it('adds a block of a chosen type by keyboard alone', function () {
     $project = seedContentProject();
 
