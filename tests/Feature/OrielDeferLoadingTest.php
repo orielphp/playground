@@ -83,6 +83,11 @@ it('paints the first response with every deferred node withheld and runs none of
 
     [$body, $sql] = deferLoadingRun(fn () => deferLoadingVisit());
 
+    // Rule 9's fingerprint first: it is ADR-0099's named mutation seam. Neither
+    // table's from-clause reached the database.
+    expect($sql)->not->toContain('from "projects"')
+        ->and($sql)->not->toContain('from "tasks"');
+
     $table = deferLoadingNode($body, 'table')['props'];
 
     expect($table['withheld'])->toBe('load')
@@ -92,10 +97,7 @@ it('paints the first response with every deferred node withheld and runs none of
         ->and($body['props']['regions']['feed'][0]['props'])->not->toHaveKey('pollingInterval')
         ->and(deferLoadingNode($body, 'section', 'portfolio-totals')['props']['withheld'])->toBe('visible')
         ->and(deferLoadingNode($body, 'section', 'portfolio-totals'))->not->toHaveKey('children')
-        ->and(deferLoadingNode($body, 'tabs')['children'][1]['props']['withheld'])->toBe('visible')
-        // Rule 9's fingerprint: neither table's from-clause reached the database.
-        ->and($sql)->not->toContain('from "projects"')
-        ->and($sql)->not->toContain('from "tasks"');
+        ->and(deferLoadingNode($body, 'tabs')['children'][1]['props']['withheld'])->toBe('visible');
 });
 
 it('fills the table on the follow-up that names it, and only the table', function (): void {
