@@ -208,16 +208,19 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     $page->click('button[type="submit"] >> text=Save project');
     $page->assertSee('The budget field is required.');
 
-    // The redirect after the 422 is a full response, so the section was withheld
-    // again and fetched again (ADR-0099 D3). Rule 11: what the reader sees is the
-    // message beside the field they cleared, still cleared, never the form's
-    // notice for errors nothing on the page can draw (ADR-0074).
+    // The redirect after the 422 is a full response, and it withholds the
+    // section again (ADR-0099 D3). Since the ADR-0048 amendment of 2026-09-24 the
+    // form keeps drawing what its own follow-up answered, because the rebuilt
+    // form is exactly the one the first paint drew, so the section is not
+    // fetched a second time. Rule 11: what the reader sees is the message beside
+    // the field they cleared, still cleared, never the form's notice for errors
+    // nothing on the page can draw (ADR-0074).
     $budget = deferredFormInput($page, 'Budget');
 
     expect($page->script('document.querySelector(\''.$budget.'\').getAttribute("aria-invalid")'))->toBe('true')
         ->and($page->script('document.querySelector(\''.$budget.'\').value'))->toBe('')
         ->and($page->script('document.querySelectorAll(\'[data-slot="oriel-form-orphan-errors"]\').length'))->toBe(0)
-        ->and(count(deferredFormFollowUps($page)))->toBeGreaterThanOrEqual(2);
+        ->and(count(deferredFormFollowUps($page)))->toBe(1);
 
     $page->assertNoAccessibilityIssues();
 });

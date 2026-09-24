@@ -218,6 +218,7 @@ it('hides the amount cell per row on the reactive round trip while its heading s
                 ],
             ],
             'updated' => 'budget_lines.1.kind',
+            Page::REACTIVE_FORM_KEY => route('projects.update', $project, absolute: false),
         ],
     ])->assertOk();
 

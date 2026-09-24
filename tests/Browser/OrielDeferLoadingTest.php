@@ -453,8 +453,10 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
         static fn (array $request): bool => $request['method'] === 'POST' && str_contains($request['url'], '_oriel/reactive'),
     ));
 
+    // Since the ADR-0048 amendment of 2026-09-24 the form asks for itself alone,
+    // so the table is not rebuilt by it at all.
     expect($reactive)->toHaveCount(1)
-        ->and($reactive[0]['only'])->toBe('envelope')
+        ->and($reactive[0]['only'])->toBe('formScope')
         ->and((string) $reactive[0]['loaded'])->toContain('projects')
         ->and($samples)->not->toBeEmpty()
         ->and(array_filter($samples, static fn (array $sample): bool => $sample['busy'] || $sample['rows'] === 0))->toBe([])
@@ -495,15 +497,18 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
     $page->script('window.__dlHold = true');
     $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
 
-    // Both follow-ups are held. The reactive post leaves the path, so Inertia
-    // cancels them; its answer fills the projects table, and the feed must ask
-    // again on its own.
+    // Both follow-ups are held. The reactive post goes to another path, so
+    // Inertia cancels every async request in flight, and both are owed. Since
+    // the ADR-0048 amendment of 2026-09-24 the post asks for the form alone, so
+    // the form's answer lands while the tables are still waiting: filling them
+    // is the re-asked follow-ups' job, not the form's.
     $page->click('[data-oriel-select="scope"]')
         ->click('[role="option"] >> text="Featured only"')
         ->assertSee('Why featured only?')
-        ->assertSee('Wire protocol v2');
+        ->assertDontSee('Wire protocol v2');
 
     $page->script('window.__dlRelease()');
+    $page->assertSee('Wire protocol v2');
     $page->wait(1);
 
     $feed = deferLoadingFollowUps($page, 'regions.feed');

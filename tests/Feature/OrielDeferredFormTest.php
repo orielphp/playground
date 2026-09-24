@@ -89,7 +89,7 @@ it('builds the arriving section against the posted status when the follow-up is 
 
     $form = deferredFormNode($this->withHeaders(deferredFormHeaders(deferredFormPartial(OrielDeferredFormPage::BUDGET_SECTION_KEY)))
         ->postJson('/oriel-form-deferral/'.Page::REACTIVE_SEGMENT, [
-            Page::REACTIVE_KEY => ['state' => ['name' => 'Wire protocol v2', 'status' => 'done'], 'updated' => null],
+            Page::REACTIVE_KEY => ['state' => ['name' => 'Wire protocol v2', 'status' => 'done'], 'updated' => null, Page::REACTIVE_FORM_KEY => '/oriel-form-deferral'],
         ]));
 
     expect(deferredFormContents($form))->toContain('budget', 'A finished project keeps its budget for the record.')

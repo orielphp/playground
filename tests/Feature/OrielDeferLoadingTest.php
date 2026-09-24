@@ -153,7 +153,7 @@ it('re-evaluates a reactive form without withholding what the renderer says is l
         'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
         ...deferLoadingPartialHeaders(['envelope'], ['projects']),
     ])->postJson('/oriel-defer-loading/_oriel/reactive', [
-        '_oriel_reactive' => ['state' => ['scope' => 'featured'], 'updated' => 'scope'],
+        '_oriel_reactive' => ['state' => ['scope' => 'featured'], 'updated' => 'scope', 'form' => '/oriel-defer-loading'],
     ])->assertOk()->json();
 
     $form = deferLoadingNode($body, 'form');
@@ -173,7 +173,7 @@ it('re-evaluates against the page\'s own table state when the renderer carries t
         'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
         ...deferLoadingPartialHeaders(['envelope'], ['projects']),
     ])->postJson($uri, [
-        '_oriel_reactive' => ['state' => ['scope' => 'featured'], 'updated' => 'scope'],
+        '_oriel_reactive' => ['state' => ['scope' => 'featured'], 'updated' => 'scope', 'form' => '/oriel-defer-loading'],
     ])->assertOk()->json();
 
     $sorted = array_column(deferLoadingNode($post('/oriel-defer-loading/_oriel/reactive?sort=budget'), 'table')['props']['rows'], 'name');
