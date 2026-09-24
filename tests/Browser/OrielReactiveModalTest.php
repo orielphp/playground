@@ -98,7 +98,7 @@ it('reveals a modal field from its own state and writes the server\'s answer int
         ->and($reactive[0]['partial'])->toBe(Page::ACTION_SCOPE_PROP)
         ->and(json_decode((string) $reactive[0]['body'], true)[Page::REACTIVE_KEY])->toMatchArray([
             'updated' => 'method',
-            Page::REACTIVE_ACTION => 'estimate',
+            Page::REACTIVE_ACTION_KEY => 'estimate',
             'state' => ['method' => 'express', 'eta' => '5 working days'],
         ]);
 });
@@ -118,7 +118,7 @@ it('submits the fields the modal shows to its own endpoint, carrying nothing of 
     $body = json_decode((string) $submit['body'], true);
 
     expect($body)->toMatchArray(['method' => 'express', 'eta' => '1 working day', 'fee' => '9.50'])
-        ->and($body)->not->toHaveKeys([Page::REACTIVE_KEY, Page::REACTIVE_ACTION]);
+        ->and($body)->not->toHaveKeys([Page::REACTIVE_KEY, Page::REACTIVE_ACTION_KEY]);
 });
 
 it('refunds the row the modal was opened from, after its round trip answered with the table\'s template', function () {
@@ -157,7 +157,7 @@ it('opens a row\'s modal on its fetched values and re-evaluates once, so a prefi
     $opening = collect(modalCalls($page))->filter(fn (array $call): bool => str_contains($call['url'], MODAL_REACTIVE_PATH))->values();
 
     expect($opening)->toHaveCount(1)
-        ->and(json_decode((string) $opening[0]['body'], true)[Page::REACTIVE_KEY])->toMatchArray(['updated' => null, Page::REACTIVE_ACTION => 'refund']);
+        ->and(json_decode((string) $opening[0]['body'], true)[Page::REACTIVE_KEY])->toMatchArray(['updated' => null, Page::REACTIVE_ACTION_KEY => 'refund']);
 
     // The control: an order with nothing to prefill opens on the defaults and
     // sends nothing until the reader chooses.
