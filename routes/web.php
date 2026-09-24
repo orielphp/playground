@@ -325,7 +325,12 @@ Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'st
 Page::route('oriel-form-deferral', OrielDeferredFormPage::class, 'oriel-form-deferral');
 Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->name('oriel-form-deferral.update');
 Page::route('oriel-team-membership', OrielTeamMembershipPage::class, 'oriel-team-membership');
-Route::put('oriel-team-membership', [TeamMembershipController::class, 'update'])->name('oriel-team-membership.update');
+// A live() field validates on blur through Precognition, which sends the form's
+// body to this route: without the middleware the validate-only request would
+// run the controller and save.
+Route::put('oriel-team-membership', [TeamMembershipController::class, 'update'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-team-membership.update');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 

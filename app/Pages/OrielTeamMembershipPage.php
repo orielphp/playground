@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /**
  * ADR-0104's demo: a container bound to a BelongsTo. The first member's own
@@ -62,10 +63,15 @@ class OrielTeamMembershipPage extends Page
                         TextInput::make('name')
                             ->label('Team name')
                             ->maxLength(120)
+                            ->live(onBlur: true)
                             // Refused by the server alone, so a refusal of a
                             // field inside the relation has something to show.
                             ->rules(['not_in:Everyone,Admins'])
                             ->helperText('Leave it empty to leave the team. "Everyone" and "Admins" are reserved.'),
+                        // Read relative to the relation, so `name` here is the
+                        // team's name, not the member's (ADR-0048's relative $get).
+                        Text::make('Saving now takes this member out of the team. The team itself is kept.')
+                            ->visible(fn (Get $get): bool => $member->team_id !== null && blank($get('name'))),
                     ]),
             ])
             ->fill($member->only(['name']))
