@@ -29,6 +29,7 @@ use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReorderController;
+use App\Http\Controllers\TeamMembershipController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
@@ -48,6 +49,7 @@ use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
+use App\Pages\OrielTeamMembershipPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Resources\ProjectResource;
@@ -322,6 +324,8 @@ Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'st
 // saves the first project through a request composed from the page's schema.
 Page::route('oriel-form-deferral', OrielDeferredFormPage::class, 'oriel-form-deferral');
 Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->name('oriel-form-deferral.update');
+Page::route('oriel-team-membership', OrielTeamMembershipPage::class, 'oriel-team-membership');
+Route::put('oriel-team-membership', [TeamMembershipController::class, 'update'])->name('oriel-team-membership.update');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 
