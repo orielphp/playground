@@ -68,7 +68,10 @@ function recordDeferLoadingRequests(): string
                 const held = window.__dlHeld;
                 window.__dlHeld = [];
                 held.forEach(function (entry) {
-                    if (!entry.xhr.__dl.aborted) send.call(entry.xhr, entry.body);
+                    if (!entry.xhr.__dl.aborted) {
+                        entry.xhr.__dl.sent = true;
+                        send.call(entry.xhr, entry.body);
+                    }
                 });
             };
             XMLHttpRequest.prototype.abort = function () {
@@ -551,4 +554,32 @@ it('starts the region table\'s poll after its records arrive, naming the loaded 
     }
 
     expect($page->script('document.querySelectorAll(\'[data-slot="table-loading-live"]\')[1].textContent'))->toBe('');
+});
+
+it('keeps a sort on the address bar when a region poll sent before it lands after it (ADR-0099 filing 2)', function () {
+    seedDeferLoadingBrowserDemo();
+
+    $page = openDeferLoadingDemo();
+    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2')->assertSee('Docs sweep');
+
+    // Hold the next poll tick in the browser, so it is in flight across the sort.
+    $page->script('window.__dlHold = true');
+    $page->wait(6);
+
+    $held = static fn (): array => array_values(array_filter(
+        deferLoadingFollowUps($page, 'regions.feed'),
+        static fn (array $request): bool => ($request['held'] ?? false) === true,
+    ));
+
+    expect($held())->toHaveCount(1);
+
+    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
+
+    $page->script('window.__dlRelease()');
+    $page->wait(1);
+
+    // The held tick was sent, not cancelled, so its response is what landed.
+    expect($held()[0]['sent'] ?? false)->toBeTrue()
+        ->and($held()[0]['aborted'] ?? false)->toBeFalse()
+        ->and($page->script('location.search'))->toContain('sort=budget');
 });
