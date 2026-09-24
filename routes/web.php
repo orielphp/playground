@@ -332,6 +332,11 @@ Route::post('oriel-reactive/estimate', function (Request $request) {
 
     return back();
 })->name('oriel-reactive.estimate');
+Route::get('oriel-reactive/refund/{order}', fn (string $order) => response()->json(match ($order) {
+    'A-1002' => ['reason' => 'late'],
+    'A-1003' => ['reason' => 'other', 'note' => 'Left at the wrong address'],
+    default => [],
+}))->name('oriel-reactive.refund.prefill');
 Route::post('oriel-reactive/refund/{order}', function (Request $request, string $order) {
     $validated = $request->validate([
         'reason' => ['required', 'in:damaged,late,other'],

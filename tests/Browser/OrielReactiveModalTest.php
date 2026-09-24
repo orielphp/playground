@@ -137,9 +137,37 @@ it('refunds the row the modal was opened from, after its round trip answered wit
 
     // The submit went to the row's own url: the modal kept the one the table
     // filled with the row's key, not the `{key}` template the page answered with.
-    expect(collect(modalCalls($page))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-reactive/refund/'))->values()->all())
+    // The GET beside it is the prefill fetch, which reads the same row's url.
+    expect(collect(modalCalls($page))->filter(fn (array $call): bool => $call['method'] === 'POST' && str_contains($call['url'], '/oriel-reactive/refund/'))->pluck('url')->values()->all())
         ->toHaveCount(1)
         ->each->toEndWith('/oriel-reactive/refund/A-1002');
+});
+
+it('opens a row\'s modal on its fetched values and re-evaluates once, so a prefilled condition is already met', function () {
+    $page = withoutMotion(visit('/oriel-reactive')->inLightMode());
+    $page->script(MODAL_PROBE_JS);
+
+    // Order A-1003's last reason was "Something else", so its note is on screen
+    // without the reader choosing anything.
+    $page->click('[data-slot="table-body"] tr:nth-child(3) button:has-text("Refund")')
+        ->assertSeeIn('[role="dialog"]', 'Tell us what happened');
+
+    expect($page->script('document.querySelector(\'[role="dialog"] textarea\').value'))->toBe('Left at the wrong address');
+
+    $opening = collect(modalCalls($page))->filter(fn (array $call): bool => str_contains($call['url'], MODAL_REACTIVE_PATH))->values();
+
+    expect($opening)->toHaveCount(1)
+        ->and(json_decode((string) $opening[0]['body'], true)[Page::REACTIVE_KEY])->toMatchArray(['updated' => null, Page::REACTIVE_ACTION => 'refund']);
+
+    // The control: an order with nothing to prefill opens on the defaults and
+    // sends nothing until the reader chooses.
+    $page->click('[role="dialog"] [data-slot="dialog-close"]');
+    $page->script('window.__modalCalls = []');
+    $page->click('[data-slot="table-body"] tr:nth-child(1) button:has-text("Refund")')
+        ->assertVisible('[role="dialog"] [data-oriel-select="reason"]');
+
+    expect(modalLabels($page))->toBe(['Reason'])
+        ->and(collect(modalCalls($page))->filter(fn (array $call): bool => str_contains($call['url'], MODAL_REACTIVE_PATH))->all())->toBe([]);
 });
 
 it('keeps each side\'s round trip out of the other under a click-through modal', function () {
