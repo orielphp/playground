@@ -138,6 +138,11 @@ class OrielReactivePage extends Page
                     ->modalHeading('Refund order')
                     ->modalSubmitActionLabel('Request refund')
                     ->action('/oriel-reactive/refund/{key}')
+                    // The reason last given for this order, fetched from the
+                    // action's own url. A modal that opens holding values it did
+                    // not render with re-evaluates once as it opens, so an order
+                    // whose last reason was "Something else" opens with its note.
+                    ->prefill()
                     ->schema([
                         Select::make('reason')
                             ->label('Reason')
