@@ -172,19 +172,22 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
             ],
         ]);
 
-    // The Create action, now RESTATED by the resource rather than supplied by
-    // the ListRecords default: declaring toolbarActions() for the ADR-0040 S1
-    // demo opts out of that default, so the resource owns both entries. The
-    // create button's label and url are unchanged, which is the point of the
-    // pin; the second entry is the selection-carrying plain action.
+    // The Create action is the page's HEADER action beside the heading (ADR-0100
+    // D1, BREAKING against ADR-0029 R5), so the resource no longer restates it
+    // on the toolbar. Its label and url are unchanged, which is the point of
+    // the pin; the toolbar keeps the selection-carrying plain action.
+    $header = $schema['children'][0];
+    $create = projectFindNode($header, 'action');
+
+    expect($header['type'])->toBe('flex')
+        ->and($create['props'])->toBe(['label' => 'New project', 'url' => '/oriel-projects/create']);
+
     $toolbar = $table['props']['toolbarActions'];
 
-    // FIVE since ADR-0080: the two above plus the three soft-delete bulk twins.
-    expect($toolbar)->toHaveCount(5)
-        ->and($toolbar[0]['props']['label'])->toBe('New project')
-        ->and($toolbar[0]['props']['url'])->toBe('/oriel-projects/create')
-        ->and($toolbar[1]['props']['label'])->toBe('Archive selected')
-        ->and($toolbar[1]['props']['accessesSelectedRecords'])->toBeTrue()
+    // FOUR: the plain action plus the three ADR-0080 soft-delete bulk twins.
+    expect($toolbar)->toHaveCount(4)
+        ->and($toolbar[0]['props']['label'])->toBe('Archive selected')
+        ->and($toolbar[0]['props']['accessesSelectedRecords'])->toBeTrue()
         // `selectable` is now ABSENT rather than true, and that is ADR-0040
         // S1 working rather than breaking: the key only rides the wire when no
         // bulk action exists, and this table gained three. The S1 illustration
@@ -192,7 +195,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         // app/Tables/QueryBuilderProjectsTable.php, and the rule itself is
         // pinned both ways in ../oriel/tests/TableSelectionTest.php:84,95.
         ->and($table['props'])->not->toHaveKey('selectable')
-        ->and(array_column(array_column(array_slice($toolbar, 2), 'props'), 'label'))
+        ->and(array_column(array_column(array_slice($toolbar, 1), 'props'), 'label'))
         ->toBe(['Restore selected', 'Force delete selected', 'Delete selected']);
 
     // ADR-0080's three row presets, in declaration order. Their labels,

@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
 use App\Models\User;
 use App\Resources\Pages\EditProject;
+use App\Resources\Pages\ListProjects;
 use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -182,6 +183,7 @@ class ProjectResource extends Resource
     {
         return [
             ...parent::getPages(),
+            'index' => ListProjects::class,
             'view' => ViewProject::class,
             'edit' => EditProject::class,
         ];
@@ -1211,12 +1213,10 @@ class ProjectResource extends Resource
                             : null,
                     ),
             ])
-            // Declaring toolbarActions() opts OUT of the resource's default
-            // create action (ListRecords only supplies a DEFAULT), so the
-            // "New project" button is restated here rather than silently lost.
+            // The "New project" button is not restated here: it is the list
+            // page's header action beside the heading (ADR-0100 D1), which a
+            // table's own toolbar no longer suppresses.
             ->toolbarActions([
-                Action::make((string) trans('oriel::resources.create', ['label' => static::getModelLabel()]))
-                    ->url(static::getUrl('create')),
                 // The endpoint states a parameter of its OWN, which is the
                 // shape the toolbar-state merge has to keep intact beside the
                 // reader's filter. Spliced, the two collided into one corrupted
