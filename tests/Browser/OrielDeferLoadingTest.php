@@ -583,3 +583,58 @@ it('keeps a sort on the address bar when a region poll sent before it lands afte
         ->and($held()[0]['aborted'] ?? false)->toBeFalse()
         ->and($page->script('location.search'))->toContain('sort=budget');
 });
+
+// ADR-0100's filed sibling of the test above: a tick sent before a state visit
+// IN ITS OWN REGION. preserveUrl keeps the address bar, but the tick's response
+// is still the older page, and nothing supersedes a poll, so it lands after the
+// newer visit and puts the older rows back. The state visit here is a page
+// change, the feed table's one state control; a sort goes through the same
+// navigate() and the same `only`.
+it('keeps the newer page\'s rows when a region poll sent before a page change in that region lands after it', function () {
+    seedDeferLoadingBrowserDemo();
+
+    $project = Project::query()->firstOrFail();
+
+    foreach (range(1, 8) as $n) {
+        Task::factory()->create(['project_id' => $project->id, 'title' => "Feed task {$n}", 'done' => false]);
+    }
+
+    $page = openDeferLoadingDemo();
+    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Feed task 8');
+
+    // Hold the next poll tick in the browser, so it is in flight across the page change.
+    $page->script('window.__dlHold = true');
+    $page->wait(6);
+
+    $held = static fn (): array => array_values(array_filter(
+        deferLoadingFollowUps($page, 'regions.feed'),
+        static fn (array $request): bool => ($request['held'] ?? false) === true,
+    ));
+
+    expect($held())->toHaveCount(1);
+
+    $page->click('[data-slot="card"]:has-text("Recent tasks") [aria-label="Next page"]')->assertSee('Feed task 3');
+
+    expect($page->script('location.search'))->toContain('feed%5Bpage%5D=2');
+
+    $page->script('window.__dlRelease()');
+    $page->wait(1);
+
+    // The reader's page is what stays on screen, and the address bar agrees.
+    expect($page->script('[...document.querySelectorAll(\'[data-slot="table-body"]\')].map((b) => b.textContent).join(" ")'))
+        ->toContain('Feed task 3')
+        ->not->toContain('Feed task 8')
+        ->and($page->script('location.search'))->toContain('feed%5Bpage%5D=2');
+
+    // Rule 9, the request: the page change cancelled the held tick, so it was
+    // never sent, where the address-bar test above sends its tick on purpose.
+    expect($held()[0]['aborted'] ?? false)->toBeTrue()
+        ->and($held()[0]['sent'] ?? false)->toBeFalse();
+
+    // The poll resumes once the page change has landed, on the newer URL.
+    $page->wait(6);
+
+    $after = array_slice(deferLoadingFollowUps($page, 'regions.feed'), count(deferLoadingFollowUps($page, 'regions.feed')) - 1);
+
+    expect($after[0]['url'] ?? '')->toContain('feed%5Bpage%5D=2');
+});
