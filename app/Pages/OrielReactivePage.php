@@ -6,14 +6,18 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type as MorphToSelectType;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 
@@ -57,6 +61,94 @@ class OrielReactivePage extends Page
         'fr' => 'EUR',
         'us' => 'USD',
     ];
+
+    /**
+     * ADR-0102: what the estimate modal's $set hook reads, server side for the
+     * same reason the currency map above is.
+     */
+    private const array ARRIVALS = [
+        'standard' => '5 working days',
+        'express' => '1 working day',
+        'pickup' => 'Ready in 2 hours',
+    ];
+
+    /**
+     * ADR-0102: a modal whose fields answer each other, the page's own
+     * re-evaluation endpoint reaching an action. The method reveals the field
+     * that belongs to it and a hook writes the arrival estimate from a map the
+     * client never sees. It opens click-through, so the billing form above stays
+     * usable behind it, which is the case that proves the two round trips keep to
+     * themselves: the modal's asks for the modal alone, and the page form's never
+     * reaches the modal.
+     */
+    public static function estimateAction(): Action
+    {
+        return Action::make('Estimate delivery')
+            ->key('estimate')
+            ->color('gray')
+            ->modalHeading('Estimate delivery')
+            ->modalDescription('Pick a method. The arrival estimate is worked out on the server as you choose.')
+            ->modalSubmitActionLabel('Send estimate')
+            ->modalClickThrough()
+            ->action(route('oriel-reactive.estimate', absolute: false))
+            ->schema([
+                Select::make('method')
+                    ->label('Delivery method')
+                    ->options(['standard' => 'Standard', 'express' => 'Express', 'pickup' => 'Pick up in store'])
+                    ->default('standard')
+                    ->live()
+                    ->afterStateUpdated(fn (?string $state, Set $set) => $set('eta', self::ARRIVALS[$state] ?? '')),
+                TextInput::make('eta')
+                    ->label('Arrives in')
+                    ->default(self::ARRIVALS['standard']),
+                TextInput::make('fee')
+                    ->label('Express fee')
+                    ->default('9.50')
+                    ->visible(fn (Get $get): bool => $get('method') === 'express'),
+                Select::make('store')
+                    ->label('Store')
+                    ->options(['leeds' => 'Leeds', 'york' => 'York'])
+                    ->visible(fn (Get $get): bool => $get('method') === 'pickup'),
+            ]);
+    }
+
+    /**
+     * ADR-0102: a row action whose modal re-evaluates. The table serializes one
+     * modal for every row, so what the page re-evaluates is that one schema; the
+     * row reaches the submit through its url, which the table filled with the
+     * row's key before the modal opened and which the modal keeps.
+     */
+    public static function ordersTable(): Table
+    {
+        return Table::make('orders')
+            ->records([
+                ['_key' => 'A-1001', 'number' => 'A-1001', 'customer' => 'Ada Lovelace', 'total' => '£48.00'],
+                ['_key' => 'A-1002', 'number' => 'A-1002', 'customer' => 'Grace Hopper', 'total' => '£112.50'],
+                ['_key' => 'A-1003', 'number' => 'A-1003', 'customer' => 'Katherine Johnson', 'total' => '£19.99'],
+            ])
+            ->columns([
+                TextColumn::make('number')->label('Order'),
+                TextColumn::make('customer')->label('Customer'),
+                TextColumn::make('total')->label('Total'),
+            ])
+            ->recordActions([
+                Action::make('Refund')
+                    ->key('refund')
+                    ->color('gray')
+                    ->modalHeading('Refund order')
+                    ->modalSubmitActionLabel('Request refund')
+                    ->action('/oriel-reactive/refund/{key}')
+                    ->schema([
+                        Select::make('reason')
+                            ->label('Reason')
+                            ->options(['damaged' => 'Arrived damaged', 'late' => 'Arrived late', 'other' => 'Something else'])
+                            ->live(),
+                        Textarea::make('note')
+                            ->label('Tell us what happened')
+                            ->visible(fn (Get $get): bool => $get('reason') === 'other'),
+                    ]),
+            ]);
+    }
 
     /**
      * ADR-0073: the billing account form, extracted so ONE definition is both the
@@ -362,6 +454,14 @@ class OrielReactivePage extends Page
                     // by. Empty on any ordinary visit, where fill() is a no-op.
                     self::accountForm()->fill(self::refusedInput()),
                 ]),
+
+            Section::make('Delivery estimate')
+                ->description('The modal re-evaluates on the server as you choose, like the form above. It leaves this page usable behind it, so you can keep editing the billing account while it is open.')
+                ->schema([self::estimateAction()]),
+
+            Section::make('Recent orders')
+                ->description('Each row opens its own refund modal. Choosing "Something else" asks for a note, and the refund goes to the row you opened.')
+                ->schema([self::ordersTable()]),
 
             // ADR-0065 D4: the SAVED order, which is the shape that found the
             // first-render seed gap.
