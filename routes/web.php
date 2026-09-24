@@ -40,6 +40,7 @@ use App\Pages\OrielFormPage;
 use App\Pages\OrielGroupReportPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
+use App\Pages\OrielPaginationModesPage;
 use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
@@ -288,6 +289,10 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // form's `_oriel/reactive` twin. The store route gives that form somewhere real
 // to point, and the bulk route answers with a notification and changes nothing,
 // because what is under test is the full visit it makes, not a write.
+// ADR-0100 D4: the two pagination modes that skip the count. Reads only, so
+// nothing beside the page route.
+Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
+
 Page::route('oriel-defer-loading', OrielDeferLoadingPage::class, 'oriel-defer-loading');
 Route::post('oriel-defer-loading', fn () => back())->name('oriel-defer-loading.store');
 Route::post('oriel-defer-loading/reviewed', function () {
