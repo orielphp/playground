@@ -37,7 +37,29 @@ class OrielCustomDataPage extends Page
             Section::make('Library catalogue')
                 ->description('Tick titles on more than one page, then reserve them together.')
                 ->schema([self::catalogueTable()]),
+
+            Section::make('Shelf in hand')
+                ->description('A records() array: these rows were built before the page drew, so they all sit on its one page.')
+                ->schema([self::shelfTable()]),
         ];
+    }
+
+    /**
+     * The static source beside the closure (ADR-0011 D2): request blind and one
+     * page. It holds more rows than its page size, so its summary is what shows
+     * the page counting every row it draws.
+     */
+    public static function shelfTable(): Table
+    {
+        return Table::make('shelf')
+            ->queryStringIdentifier('shelf')
+            ->records(array_slice(self::catalogue(), 7, 6))
+            ->columns([
+                TextColumn::make('title')->label('Title'),
+                TextColumn::make('author')->label('Author'),
+            ])
+            ->paginationPageOptions([5, 10])
+            ->defaultPaginationPageOption(5);
     }
 
     /**

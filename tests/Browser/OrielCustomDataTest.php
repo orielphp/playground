@@ -8,7 +8,10 @@ declare(strict_types=1);
  * and page reach the closure through the ordinary state visits, and a selection
  * made across two pages resolves through resolveSelectedRecordsUsing().
  */
-const CATALOGUE_ROWS = '[data-slot="table-body"] tr';
+// Scoped to the searchable table's card: the page also draws the shelf, a
+// records() array whose rows would otherwise join this list.
+const CATALOGUE_ROWS = '[data-slot="card"]:has([data-slot="table-search"]) [data-slot="table-body"] tr';
+const SHELF = '[data-slot="card"]:has([data-slot="table-body"]):not(:has([data-slot="table-search"]))';
 
 /**
  * @return list<string>
@@ -19,6 +22,23 @@ function catalogueTitles(mixed $page): array
         '[...document.querySelectorAll(\''.CATALOGUE_ROWS.'\')].map((tr) => tr.querySelectorAll("td")[1].textContent.trim())',
     ));
 }
+
+// The maintainer's 2026-09-24 verdict on ADR-0103's member 3: a records()
+// array keeps its pager, and its summary counts the rows the one page draws.
+// The shelf holds six rows under a page size of five, which read "Showing 1
+// to 5 of 6" above all six before the renderer counted the page it drew. Its
+// titles are ones no other test here asserts by page text, so neither table
+// can answer the other's assertSee.
+it('counts every row a records() array draws on its one page', function () {
+    $page = withoutMotion(visit('/oriel-custom-data')->inLightMode())
+        ->assertSee('Shelf in hand');
+
+    $shelf = $page->script('(() => { const card = document.querySelector(\''.SHELF.'\'); return { rows: card.querySelectorAll(\'[data-slot="table-body"] tr\').length, summary: card.querySelector(\'[data-slot="table-pagination-summary"]\')?.textContent.trim() ?? null, perPage: card.querySelector(\'[data-slot="table-per-page"]\') !== null }; })()');
+
+    expect($shelf)->toBe(['rows' => 6, 'summary' => 'Showing 1 to 6 of 6 results', 'perPage' => true]);
+
+    $page->assertNoAccessibilityIssues();
+});
 
 it('draws the first page the closure fetched, in the declared order, under a numbered pager', function () {
     $page = withoutMotion(visit('/oriel-custom-data')->inLightMode())
