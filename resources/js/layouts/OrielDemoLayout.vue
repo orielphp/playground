@@ -42,6 +42,8 @@ const NAV = [
     { href: '/oriel-group-report', label: 'Groups' },
     // ADR-0099's demo, appended for the same reason as the entries above.
     { href: '/oriel-defer-loading', label: 'Defer loading' },
+    // ADR-0100 D4's demo, appended for the same reason as the entries above.
+    { href: '/oriel-pagination', label: 'Pagination' },
 ];
 
 const page = usePage();
