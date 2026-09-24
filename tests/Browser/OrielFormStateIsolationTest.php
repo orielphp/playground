@@ -281,3 +281,36 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
         ->and($assign[0]['only'])->toBe('formScope')
         ->and(json_decode((string) $assign[0]['body'], true)['_oriel_reactive']['form'])->toBe('/oriel-reactive/assign');
 });
+
+// ---------------------------------------------------------------------------
+// Several forms round-tripping at once never feed each other (review finding 1)
+// ---------------------------------------------------------------------------
+
+it('settles in a bounded number of round trips when a rebuild finds several forms diverged', function () {
+    User::factory()->create(['name' => 'Ada Lovelace']);
+    Team::factory()->create(['name' => 'Platform']);
+    Task::factory()->create(['project_id' => Project::factory()->create()->id]);
+
+    $page = withoutMotion(visit('/oriel-reactive')->inLightMode())->assertSee('When a rule outlives its field');
+
+    // Two forms the reader moves away from their seeds, then a refused submit in
+    // a third: its redirect rebuilds the page, and both diverged forms ask for
+    // themselves. Each one's post goes to another path, which Inertia answers by
+    // cancelling every async request in flight, so two forms re-asking on each
+    // other's responses cancelled each other without end (hundreds a second).
+    $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
+    $page->fill(fsiInput($page, 'Description'), 'Consulting');
+    $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');
+    $page->wait(1);
+
+    $page->script(FSI_PROBE_JS);
+    $page->click('button[type="submit"] >> text=Save filing');
+    $page->wait(3);
+
+    $reactive = fsiReevaluations($page);
+
+    // One scoped round trip per diverged form, sent one at a time.
+    expect(count($reactive))->toBeGreaterThanOrEqual(1)
+        ->and(count($reactive))->toBeLessThanOrEqual(3)
+        ->and($page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === "Reference"); return document.getElementById(l.htmlFor).value; })()'))->toBe('ORD-7');
+});
