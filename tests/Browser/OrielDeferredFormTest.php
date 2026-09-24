@@ -209,12 +209,14 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     $page->assertSee('The budget field is required.');
 
     // The redirect after the 422 is a full response, and it withholds the
-    // section again (ADR-0099 D3). Since the ADR-0048 amendment of 2026-09-24 the
-    // form keeps drawing what its own follow-up answered, because the rebuilt
-    // form is exactly the one the first paint drew, so the section is not
-    // fetched a second time. Rule 11: what the reader sees is the message beside
-    // the field they cleared, still cleared, never the form's notice for errors
-    // nothing on the page can draw (ADR-0074).
+    // section (ADR-0099 D3). Since the ADR-0048 amendment of 2026-09-24 the
+    // section arrives in the form's own answer, which never touches the page's
+    // envelope, so this redirect's envelope is deep-equal to the first paint's
+    // and Inertia keeps the old object: the form sees no rebuild, keeps the
+    // section its follow-up answered, and does not fetch it a second time.
+    // Rule 11: what the reader sees is the message beside the field they
+    // cleared, still cleared, never the form's notice for errors nothing on the
+    // page can draw (ADR-0074).
     $budget = deferredFormInput($page, 'Budget');
 
     expect($page->script('document.querySelector(\''.$budget.'\').getAttribute("aria-invalid")'))->toBe('true')
