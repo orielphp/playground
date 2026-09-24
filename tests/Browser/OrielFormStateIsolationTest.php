@@ -106,22 +106,26 @@ function fsiSeedDeferLoading(): void
 }
 
 /**
- * Rule 9 for the two rebuilds above. The reveal was the form's one request, and
- * it named the form and asked for the form alone; the rebuild beside it left the
- * form's own node as the first paint drew it, so the form had nothing to ask
- * again and kept what its answer drew.
+ * Rule 9 for the rebuilds below. The reveal was the form's first request; the
+ * rebuild it did not send was answered by exactly one more, the form asking for
+ * itself alone, naming no field and carrying what the reader holds.
  */
-function fsiAssertOnlyTheRevealAsked(mixed $page): void
+function fsiAssertTheFormAskedForItselfOnce(mixed $page): void
 {
     $reevaluations = fsiReevaluations($page);
 
-    expect($reevaluations)->toHaveCount(1)
-        ->and($reevaluations[0]['only'])->toBe('formScope')
+    expect($reevaluations)->toHaveCount(2)
+        ->and(array_column($reevaluations, 'only'))->toBe(['formScope', 'formScope'])
         ->and(json_decode((string) $reevaluations[0]['body'], true)['_oriel_reactive'])->toMatchArray([
             'form' => '/oriel-defer-loading',
             'updated' => 'scope',
             // The reason field was not on the page when the choice was sent.
             'state' => ['scope' => 'featured'],
+        ])
+        ->and(json_decode((string) $reevaluations[1]['body'], true)['_oriel_reactive'])->toMatchArray([
+            'form' => '/oriel-defer-loading',
+            'updated' => null,
+            'state' => ['scope' => 'featured', 'reason' => 'For the board pack'],
         ]);
 }
 
@@ -165,7 +169,32 @@ it('keeps a revealed field and what was typed in it through a table sort beside 
         // The positive control that the sort really rebuilt the page beside it.
         ->and($page->script('document.querySelector(\'[data-slot="table-body"] tr td:nth-child(2)\').innerText'))->toBe('Docs sweep');
 
-    fsiAssertOnlyTheRevealAsked($page);
+    fsiAssertTheFormAskedForItselfOnce($page);
+});
+
+it('asks for itself once, keeping the revealed field meanwhile, when the rebuild changed the form', function () {
+    $page = fsiRevealReason();
+
+    $page->assertSee('1 of 3 projects are featured.');
+
+    // Someone else features a project while this reader holds the form, so
+    // the next rebuild of the page draws a different form: its count moved.
+    Project::query()->where('name', 'Renderer audit')->update(['is_featured' => true]);
+
+    fsiStartSampling($page, 'Why featured only?');
+
+    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
+    $page->assertSee('2 of 3 projects are featured.');
+    $page->wait(1);
+
+    $samples = fsiStopSampling($page);
+
+    // The revealed field and its value never left, and the count the server
+    // now draws arrived through the form's own answer.
+    expect($samples)->not->toBeEmpty()
+        ->and(array_values(array_filter($samples, static fn (array $sample): bool => ! $sample['present'] || $sample['value'] !== 'For the board pack')))->toBe([]);
+
+    fsiAssertTheFormAskedForItselfOnce($page);
 });
 
 it('keeps a revealed field through a deferred section outside the form arriving', function () {
@@ -185,7 +214,7 @@ it('keeps a revealed field through a deferred section outside the form arriving'
         ->and(array_values(array_filter($samples, static fn (array $sample): bool => ! $sample['present'] || $sample['value'] !== 'For the board pack')))->toBe([])
         ->and($page->script('document.querySelector(\'[data-oriel-select="scope"]\').innerText'))->toContain('Featured only');
 
-    fsiAssertOnlyTheRevealAsked($page);
+    fsiAssertTheFormAskedForItselfOnce($page);
 
     $page->assertNoAccessibilityIssues();
 });

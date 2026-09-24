@@ -70,6 +70,19 @@ class OrielDeferLoadingPage extends Page
                     TextInput::make('reason')
                         ->label('Why featured only?')
                         ->visible(fn (Get $get): bool => $get('scope') === 'featured'),
+                    // Counted when the form is built with this scope chosen, so
+                    // the first paint still runs no project query; a project
+                    // featured by someone else then changes this form on the
+                    // next rebuild of the page, which is the case where a form
+                    // must ask for itself again rather than keep what it drew
+                    // (the ADR-0048 amendment of 2026-09-24).
+                    Text::make()
+                        ->content(fn (): string => sprintf(
+                            '%d of %d projects are featured.',
+                            Project::query()->where('is_featured', true)->count(),
+                            Project::query()->count(),
+                        ))
+                        ->visible(fn (Get $get): bool => $get('scope') === 'featured'),
                 ]),
 
             self::projectsTable(),
