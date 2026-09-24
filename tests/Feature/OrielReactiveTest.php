@@ -23,10 +23,15 @@ use Oriel\Oriel\Page;
  * the property that matters because the server never trusts the client's verdict.
  */
 
-/** @return array<string, mixed> */
+/**
+ * Names the billing account form, whose action is its name (the ADR-0048
+ * amendment of 2026-09-24): the page hands posted state to the form it names.
+ *
+ * @return array<string, mixed>
+ */
 function reactivePayload(array $state, ?string $updated = null): array
 {
-    return [Page::REACTIVE_KEY => ['state' => $state, 'updated' => $updated]];
+    return [Page::REACTIVE_KEY => ['state' => $state, 'updated' => $updated, Page::REACTIVE_FORM_KEY => '/oriel-reactive/submit']];
 }
 
 function reactiveFieldNames(array $node): array

@@ -188,14 +188,15 @@ it('keeps each side\'s round trip out of the other under a click-through modal',
         ->assertSee('VAT number');
 
     // And the page form's round trip, made through the modal it leaves usable,
-    // never reaches the modal: its revealed field survives an envelope rebuild.
+    // never reaches the modal. Since the ADR-0048 amendment of 2026-09-24 it asks
+    // for its own form alone, so it rebuilds neither the modal nor the envelope.
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="Individual"');
     $page->assertSee('Full name')
         ->assertSeeIn('[role="dialog"]', 'Express fee');
 
     expect(modalLabels($page))->toBe(['Delivery method', 'Arrives in', 'Express fee'])
-        ->and(collect(modalCalls($page))->pluck('partial')->filter()->values()->all())->toBe(['envelope', Page::ACTION_SCOPE_PROP, 'envelope']);
+        ->and(collect(modalCalls($page))->pluck('partial')->filter()->values()->all())->toBe([Page::FORM_SCOPE_PROP, Page::ACTION_SCOPE_PROP, Page::FORM_SCOPE_PROP]);
 });
 
 it('passes axe with the modal open and its revealed field drawn, in both modes', function () {
