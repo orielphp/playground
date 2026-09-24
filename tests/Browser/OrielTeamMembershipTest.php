@@ -79,9 +79,15 @@ it('takes the member out of the team when its name is cleared, and keeps the tea
     $member = User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => $team->id]);
     $colleague = User::factory()->create(['name' => 'Grace Hopper', 'team_id' => $team->id]);
 
-    $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership');
+    $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership')
+        ->assertDontSee('Saving now takes this member out of the team.');
 
+    // A relative $get inside the relation container reads the TEAM's name: the
+    // note appears once the reader has cleared it and left the field.
     $page->fill(tmsInput($page, 'Team name'), '');
+    $page->click('text=Member name');
+    $page->assertSee('Saving now takes this member out of the team.');
+
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
     // The maintainer's verdict, "Dissociate BelongsTo (Recommended)": the
