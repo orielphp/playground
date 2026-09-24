@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Pages;
+
+use App\Models\Project;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+/**
+ * ADR-0103: a layout container deferred inside a page form.
+ *
+ * The budget section is withheld on the first response and arrives when it
+ * scrolls into view. The note above it reads the withheld budget, so it shows
+ * what a condition sees before the reader has been sent a field, and the note
+ * inside it reads the live status, so it shows that what arrives is built
+ * against the reader's entries. A submit pressed before the section arrives
+ * waits for it.
+ */
+class OrielDeferredFormPage extends Page
+{
+    protected static ?string $title = 'Oriel Deferred Form';
+
+    /** The key the renderer names the section by in its loaded set. */
+    public const string BUDGET_SECTION_KEY = 'project-budget';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Heading::make('Deferred form section')->level(1),
+
+            Text::make('The budget section loads when it scrolls into view. Saving before it arrives waits for it, so the budget is always part of what is saved.'),
+
+            self::projectForm(self::project()),
+        ];
+    }
+
+    /** The project this demo edits: the first one, so the page needs no route key. */
+    public static function project(): Project
+    {
+        return Project::query()->orderBy('id')->firstOrFail();
+    }
+
+    /**
+     * Shared with the request that validates the submit, so the rules come from
+     * the schema the page drew, withheld section included (ADR-0073).
+     */
+    public static function projectForm(Project $project): Form
+    {
+        return Form::make(route('oriel-form-deferral.update', absolute: false))
+            ->method('put')
+            ->submitLabel('Save project')
+            ->schema([
+                TextInput::make('name')->label('Project name')->required()->maxLength(120),
+                Select::make('status')
+                    ->label('Status')
+                    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+                    ->required()
+                    ->live(),
+                Text::make('Budgets above 100,000 need a second approver.')
+                    ->visible(fn (Get $get): bool => (float) $get('budget') > 100000),
+                Section::make('Budget')
+                    ->key(self::BUDGET_SECTION_KEY)
+                    ->description('Loaded when this section scrolls into view.')
+                    ->deferLoading()
+                    ->schema([
+                        TextInput::make('budget')->label('Budget')->required()->rules(['numeric', 'min:0']),
+                        Text::make('A finished project keeps its budget for the record.')
+                            ->visible(fn (Get $get): bool => $get('status') === 'done'),
+                    ]),
+            ])
+            ->fill($project->only(['name', 'status', 'budget']));
+    }
+}

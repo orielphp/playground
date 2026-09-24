@@ -46,6 +46,8 @@ const NAV = [
     { href: '/oriel-pagination', label: 'Pagination' },
     // ADR-0100 D3's demo, appended for the same reason as the entries above.
     { href: '/oriel-custom-data', label: 'Custom data' },
+    // ADR-0103's demo, appended for the same reason as the entries above.
+    { href: '/oriel-form-deferral', label: 'Deferred form' },
 ];
 
 const page = usePage();
