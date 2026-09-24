@@ -74,6 +74,31 @@ it('fills the team from the member, and renames it through the member\'s relatio
     $page->assertNoAccessibilityIssues();
 });
 
+// Found by the rule 6 live click: after a successful submit Inertia rebuilt its
+// defaults from the NESTED body, so the second save posted no `team` at all and
+// the rename back was silently dropped while the page said "Membership saved".
+it('renames the team again on a second save from the same page', function () {
+    $team = Team::factory()->create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => $team->id]);
+
+    $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership');
+    $page->script(TMS_PROBE_JS);
+
+    $page->fill(tmsInput($page, 'Team name'), 'Core platform');
+    $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
+
+    expect($team->fresh()->name)->toBe('Core platform');
+
+    $page->fill(tmsInput($page, 'Team name'), 'Platform');
+    $page->click('button[type="submit"] >> text=Save membership');
+
+    // Rule 9 first: the second PUT itself carries the team.
+    $page->wait(1);
+
+    expect(tmsLastPut($page))->toMatchArray(['name' => 'Ada Lovelace', 'team' => ['name' => 'Platform']])
+        ->and($team->fresh()->name)->toBe('Platform');
+});
+
 it('takes the member out of the team when its name is cleared, and keeps the team', function () {
     $team = Team::factory()->create(['name' => 'Platform']);
     $member = User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => $team->id]);
@@ -126,7 +151,7 @@ it('draws a refusal of the team\'s field beside it', function () {
 
     // Rule 11: the message beside the field, the field marked invalid, and no
     // notice for an error nothing on the page can draw (ADR-0074).
-    $page->assertSee('The selected Team name is invalid.');
+    $page->assertSee('The selected team name is invalid.');
 
     expect($page->script('document.querySelector(\''.tmsInput($page, 'Team name').'\').getAttribute("aria-invalid")'))->toBe('true')
         ->and($page->script('document.querySelectorAll(\'[data-slot="oriel-form-orphan-errors"]\').length'))->toBe(0)
