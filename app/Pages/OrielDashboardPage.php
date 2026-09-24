@@ -7,10 +7,13 @@ use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
@@ -51,7 +54,18 @@ class OrielDashboardPage extends Page
     protected function content(): array
     {
         return [
-            Heading::make('Dashboard')->level(1),
+            // ADR-0100 D1: a plain page composes its header, and this is the
+            // docs/15-pages.md recipe verbatim, the same row the resource
+            // pages build (v5's header.css:2).
+            Flex::make([
+                Stack::make()->gap(2)->schema([
+                    Heading::make('Dashboard')->level(1),
+                    Text::make('Everything your team is working on.')->color('gray')->size('lg'),
+                ]),
+                Flex::make([
+                    Action::make('View projects')->url(route('projects.index')),
+                ])->grow(false),
+            ])->from('sm'),
 
             // A stats overview with no container node above it, which is the
             // whole point: v5's StatsOverviewWidget is a Section with a

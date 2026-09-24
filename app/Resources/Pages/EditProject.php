@@ -28,18 +28,18 @@ class EditProject extends EditRecord
      */
     protected function content(): array
     {
-        // The heading comes off parent::content() so the navigation can sit
-        // UNDER the page title rather than above it. Found in the rule 3(b)
+        // The header row comes off parent::content() so the navigation can
+        // sit UNDER the page title rather than above it. Found in the rule 3(b)
         // visual pass: floating above the heading, the pair read as unanchored
         // breadcrumb chrome; under it, the title anchors them and they sit
         // directly above the form they move between. Placement is the author's
         // (ADR-0037 R3), so this is a demo composition choice and not a
         // renderer rule.
         $base = parent::content();
-        $heading = array_shift($base);
+        $header = array_shift($base);
 
         return [
-            $heading,
+            $header,
             // ADR-0075: previous and next record, inside the SET the reader
             // came from. The table is the same one the list page renders, so the
             // filter, search and sort the row's link carried resolve to the same
@@ -107,7 +107,7 @@ class EditProject extends EditRecord
     private function project(): Project
     {
         /** @var Project $project */
-        $project = ProjectResource::resolveRecord((string) $this->request()->route('record'));
+        $project = $this->getRecord();
 
         return $project;
     }
