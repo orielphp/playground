@@ -32,6 +32,7 @@ use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielContainerChromePage;
+use App\Pages\OrielCustomDataPage;
 use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferLoadingPage;
 use App\Pages\OrielDeferredPage;
@@ -292,6 +293,18 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // ADR-0100 D4: the two pagination modes that skip the count. Reads only, so
 // nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
+
+// ADR-0100 D3: a table fed by a records() closure. The reserve route resolves
+// the selection through the page's own factory, which is what reaches
+// resolveSelectedRecordsUsing() for titles ticked on more than one page.
+Page::route('oriel-custom-data', OrielCustomDataPage::class, 'oriel-custom-data');
+Route::post('oriel-custom-data/reserve', function (Request $request) {
+    $keys = OrielCustomDataPage::catalogueTable()->selectedKeys($request);
+
+    Notification::make()->title(sprintf('Reserved %d %s', count($keys), count($keys) === 1 ? 'title' : 'titles'))->success()->send();
+
+    return back();
+})->name('oriel-custom-data.reserve');
 
 Page::route('oriel-defer-loading', OrielDeferLoadingPage::class, 'oriel-defer-loading');
 Route::post('oriel-defer-loading', fn () => back())->name('oriel-defer-loading.store');
