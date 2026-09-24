@@ -57,7 +57,7 @@ class OrielPaginationModesPage extends Page
                         ->columns([
                             TextColumn::make('name')->label('Project')->sortable(),
                             TextColumn::make('status')->label('Status')->badge(),
-                            TextColumn::make('budget')->label('Budget')->sortable(),
+                            TextColumn::make('budget')->label('Budget')->money('USD')->sortable(),
                         ])
                         ->paginationPageOptions([5, 10])
                         ->defaultPaginationPageOption(5)
