@@ -316,6 +316,32 @@ Route::post('oriel-defer-loading/reviewed', function () {
 Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'store'])->name('oriel-defer-loading.views');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
+
+// ADR-0102: the two modals whose schemas re-evaluate. Each answers with a
+// notification naming what it received and changes nothing, because what is
+// under test is the modal's round trip and the submit that follows it.
+Route::post('oriel-reactive/estimate', function (Request $request) {
+    $validated = $request->validate([
+        'method' => ['required', 'in:standard,express,pickup'],
+        'eta' => ['required', 'string'],
+        'fee' => ['nullable', 'string'],
+        'store' => ['nullable', 'in:leeds,york'],
+    ]);
+
+    Notification::make()->title(sprintf('Estimate sent: %s, %s', $validated['method'], $validated['eta']))->success()->send();
+
+    return back();
+})->name('oriel-reactive.estimate');
+Route::post('oriel-reactive/refund/{order}', function (Request $request, string $order) {
+    $validated = $request->validate([
+        'reason' => ['required', 'in:damaged,late,other'],
+        'note' => ['required_if:reason,other', 'nullable', 'string'],
+    ]);
+
+    Notification::make()->title(sprintf('Refund requested for order %s: %s', $order, $validated['reason']))->success()->send();
+
+    return back();
+})->name('oriel-reactive.refund');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-reactive.store');
