@@ -156,7 +156,7 @@ it('passes axe on the list and view headers in both modes', function () {
     }
 });
 
-// ADR-0100 deviation 6: the docs/15-pages.md recipe had never been rendered,
+// The docs visual ADR-0100 owed: the docs/15-pages.md recipe had never been rendered,
 // and as written it split the row in half and painted its button mid-page.
 // The dashboard carries the corrected recipe verbatim, so this pins the docs.
 it('draws the docs page-header recipe with its action at the row edge and the subheading under the heading', function () {

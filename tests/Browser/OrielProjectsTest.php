@@ -466,7 +466,9 @@ it('changes a select cell and persists the new status', function () {
         ->assertNoJavaScriptErrors();
 
     expect($project->fresh()->status)->toBe('active');
-    $page->assertSee('Active');
+    // Scoped to the cell: the page's "Active in view" header stat (ADR-0100 D1)
+    // would satisfy a page-wide assertSee on its own.
+    $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
 });
 
 it('commits a text cell on blur and reverts an uncommitted edit on Escape', function () {
@@ -1299,7 +1301,7 @@ it('surfaces the refusal in the cell when the row moved under a stale list', fun
 
     $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
         ->assertVisible('[role="listbox"]')
-        ->assertSee('Active');
+        ->assertSeeIn('[role="listbox"]', 'Active');
 
     $project->forceFill(['status' => 'done'])->save();
 
