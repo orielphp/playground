@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DeferLoadingViewController;
+use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
@@ -35,6 +36,7 @@ use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielCustomDataPage;
 use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferLoadingPage;
+use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
@@ -314,6 +316,12 @@ Route::post('oriel-defer-loading/reviewed', function () {
     return back();
 })->name('oriel-defer-loading.reviewed');
 Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'store'])->name('oriel-defer-loading.views');
+
+// ADR-0103: a layout deferred inside a page form. Page::route() for the form's
+// `_oriel/reactive` twin, which also carries the section's follow-up; the PUT
+// saves the first project through a request composed from the page's schema.
+Page::route('oriel-form-deferral', OrielDeferredFormPage::class, 'oriel-form-deferral');
+Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->name('oriel-form-deferral.update');
 
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 
