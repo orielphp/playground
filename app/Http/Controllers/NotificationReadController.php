@@ -8,22 +8,16 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The two mark-as-read routes behind the ADR-0035 N5 reader. Both are ordinary
- * application routes: Oriel registers none, and a notifications table is not the
- * feature to start with.
- *
- * Every query in here starts from NotificationsTable::query(), which is scoped
- * to the notifiable. That is the point rather than a detail: a route that marked
- * rows by id alone would let anyone stamp anyone else's notifications, and the
- * ids are uuids in a shared table.
+ * The two mark-as-read routes behind the notifications reader, ordinary application routes. Every
+ * query starts from NotificationsTable::query(), which is scoped to the notifiable: marking rows
+ * by id alone would let anyone stamp anyone else's notifications.
  */
 class NotificationReadController extends Controller
 {
     /**
-     * The bulk action (ADR-0019 D3 envelope). Explicit mode marks the posted
-     * keys; all mode re-resolves the matching set through the same table
-     * definition the page rendered and subtracts the client's exclude list, so
-     * the client never gets to widen the set.
+     * The bulk action. Explicit mode marks the posted keys; all mode re-resolves the matching set
+     * through the table definition the page rendered and subtracts the client's exclude list, so
+     * the client never widens the set.
      */
     public function __invoke(Request $request): RedirectResponse
     {

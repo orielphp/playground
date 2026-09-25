@@ -7,10 +7,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0047 demo 2: a polymorphic labels relation, a MorphToMany with a pivot
- * `note` column. `labelables` carries both the project and the task morph rows,
- * which is the whole point of the demo: the morph type is what keeps a label
- * attached to a Task from ever excluding it from a Project's picker.
+ * A polymorphic labels relation, a MorphToMany with a pivot `note` column. `labelables` carries
+ * both project and task rows, so the morph type is what keeps a label on a Task from excluding it
+ * from a Project's picker.
  */
 return new class extends Migration
 {

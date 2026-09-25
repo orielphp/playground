@@ -7,15 +7,10 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * One rule over the WHOLE address value, which is the shape the live consumer's
- * own server uses (`['array', new AddressRule(...)]` on a single field
- * name, validating parts inside one rule).
- *
- * It ships beside the per-part rules rather than instead of them, and the pair
- * is the point: this one reports under the field's OWN key, the per-part rules
- * report under dotted CHILD keys, and an application-owned field aggregates
- * both through the same ADR-0027 D2 contract a core compound field uses. A
- * demo carrying only one of the two would leave half that contract unproven.
+ * One rule over the whole address value, the shape the live consumer's server uses (`['array', new
+ * AddressRule(...)]` on one field name). It ships beside the per-part rules: this one reports
+ * under the field's own key, those under dotted child keys, and the field aggregates both, so the
+ * demo proves both halves of the error contract.
  */
 final readonly class PostalAddress implements ValidationRule
 {

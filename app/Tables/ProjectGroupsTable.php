@@ -11,14 +11,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 
 /**
- * The ADR-0098 demos: a groupsOnly() report, and a table whose only selection
- * control is the group checkbox.
- *
- * Shared because two doors need the second one: the page renders it and the
- * archive endpoint re-resolves the posted selection through it (ADR-0022 D2),
- * so the keys a group checkbox wrote are held to the same search and filters
- * the reader saw. Each table carries its own query string identifier, because
- * one page holds both and their group parameters would otherwise collide.
+ * A groupsOnly() report, and a table that selects by group. Shared because the archive endpoint
+ * re-resolves the posted selection through the second one, so a group checkbox's keys are held to
+ * the search and filters the reader saw. Each table has its own query string identifier, since one
+ * page holds both.
  */
 final class ProjectGroupsTable
 {

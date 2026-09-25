@@ -3,16 +3,15 @@
 @import 'tw-animate-css';
 
 /*
- * The renderer's whole theming contract in one line (ADR-0010): it supplies the
- * reka-nova state variants the vendored components depend on, registers the
- * content-scan path into the built renderer, and adds the extended palette
- * tokens. It replaces the hand-copied reka-nova variant layer and the manual
- * @source into the renderer's dist that used to live here.
+ * The renderer's whole theming contract in one line: the reka-nova state variants the vendored
+ * components depend on, the content-scan path into the built renderer, and the extended palette
+ * tokens.
  */
-/* ADR-0056: EasyMDE is an OPTIONAL peer dependency of the renderer, so its
-   stylesheet is the CONSUMER's import rather than oriel.css's -- an app with no
-   markdown field installs neither. The token retargeting that makes it match
-   reka-nova in both modes lives in oriel.css, which is imported below. */
+/*
+ * EasyMDE is an optional peer dependency of the renderer, so its stylesheet is the consumer's
+ * import: an app with no markdown field installs neither. oriel.css, imported below, retargets its
+ * tokens.
+ */
 @import 'easymde/dist/easymde.min.css';
 @import '@oriel/vue3/oriel.css';
 
@@ -118,10 +117,11 @@
     --muted-foreground: hsl(0 0% 45.1%);
     --accent: hsl(0 0% 96.1%);
     --accent-foreground: hsl(0 0% 9%);
-    /* Host-owned contrast tune (ADR-0010 D4): the vendored reka-nova destructive
-       is soft (bg-destructive/10 text-destructive), and the stock red failed
-       WCAG AA for the small badge/button text over its tint (~3.3:1). This
-       darker red clears it (~5.3:1). */
+    /*
+     * Host-owned contrast tune: the vendored reka-nova destructive is soft (bg-destructive/10
+     * text-destructive), and the stock red fails WCAG AA for small text over its tint (about
+     * 3.3:1). This darker red clears it (about 5.3:1).
+     */
     --destructive: oklch(0.5 0.22 27);
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(0 0% 92.8%);
@@ -159,14 +159,11 @@
     --muted-foreground: hsl(0 0% 63.9%);
     --accent: hsl(0 0% 14.9%);
     --accent-foreground: hsl(0 0% 98%);
-    /* Dark counterpart (ADR-0010 D4): a brighter red so the soft destructive
-       text stays legible over its tint against the near-black surface (~5.3:1). */
-    /* ADR-0033: raised from 0.7 to 0.74. At 0.7 the soft destructive text
-       cleared 4.5:1 on the resting row, but a NAVIGABLE row also paints
-       dark:hover:bg-muted/50 under the pointer, and on that lifted background
-       the same text measured 4.47:1. Pre-existing rather than introduced here:
-       it took the first axe scan performed with the pointer resting inside a
-       row to see it, which is what the ADR-0033 editable-cell test does. */
+    /*
+     * Dark counterpart: a brighter red keeps the soft destructive text legible over its tint on
+     * the near-black surface. 0.74 rather than 0.7, because a navigable row paints
+     * dark:hover:bg-muted/50 under the pointer, where 0.7 measured 4.47:1.
+     */
     --destructive: oklch(0.74 0.18 25);
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(0 0% 14.9%);
@@ -197,18 +194,10 @@
     }
 
     /*
-     * The table's horizontal scroll container is the vendored shadcn-vue
-     * `[data-slot="table-container"]` wrapper (@oriel/vue3's
-     * src/components/ui/table/Table.vue), which carries no color-scheme of
-     * its own, so its native scrollbar chrome always painted light even in
-     * dark mode. data-slot is that vendored component's own public styling
-     * hook (the same contract Radix/shadcn-vue attributes are meant to be
-     * reached through), so this reaches it from the host stylesheet rather
-     * than editing the renderer. Same mechanism as the renderer's own
-     * scheme-light/dark:scheme-dark pair on its native date/time inputs
-     * (OrielDatePicker.vue and friends): color-scheme is what tells the
-     * browser which palette to paint native chrome in, scoped to the element
-     * it is set on.
+     * The table's scroll container is the vendored `[data-slot="table-container"]` wrapper, which
+     * sets no color-scheme, so its native scrollbar painted light in dark mode. data-slot is the
+     * vendored component's public styling hook, so the host stylesheet reaches it without editing
+     * the renderer; color-scheme tells the browser which palette to paint native chrome in.
      */
     [data-slot='table-container'] {
         @apply scheme-light dark:scheme-dark;

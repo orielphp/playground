@@ -14,10 +14,9 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * ADR-0100 D4's demo: the two pagination modes that skip the count, one table
- * each, side by side on one page so each needs its own query string identity.
- * That is also what puts the cursor on a NAMESPACED page key, the case where a
- * cursor left to Laravel's own resolver would read the wrong one.
+ * The two pagination modes that skip the count, one table each on one page, so each needs its own
+ * query string identity. That puts the cursor on a namespaced page key, where Laravel's own
+ * resolver would read the wrong one.
  */
 class OrielPaginationModesPage extends Page
 {

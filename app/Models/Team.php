@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * The relationship-filter demo target (ADR-0030 D4): the users table filters
- * by team through SelectFilter::relationship('team', 'name').
+ * The relationship-filter target: the users table filters by team through
+ * SelectFilter::relationship('team', 'name').
  */
 class Team extends Model
 {

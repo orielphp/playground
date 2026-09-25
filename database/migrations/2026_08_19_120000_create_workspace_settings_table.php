@@ -4,16 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// ADR-0068 demo: the non-navigating save's surface. A settings RECORD with an
-// owner, rather than a column bolted onto `projects`, because the authorization
-// boundary is the point of the demo and `owner_id` here has one job: deciding who
-// may write this row. `projects.owner_id` could not be reused, since ProjectSeeder
-// deliberately assigns it the LATEST user so the record picker's optionsLimit(5)
-// exclusion has a positive control.
-//
-// `notifications_enabled` is the save-on-change trigger (a toggle), and
-// `visibility` plus `seat_limit` are the button-saved section, so one table
-// carries both of the elected D4 triggers.
+// The non-navigating save's surface: a settings record with an owner, because the authorization
+// boundary is the point and `owner_id` here only decides who may write. `projects.owner_id` could
+// not serve: ProjectSeeder assigns it the latest user for the picker's optionsLimit(5) control.
+// `notifications_enabled` is the save-on-change toggle, and `visibility` plus `seat_limit` the
+// button-saved section.
 return new class extends Migration
 {
     public function up(): void

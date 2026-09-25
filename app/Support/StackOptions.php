@@ -3,11 +3,10 @@
 namespace App\Support;
 
 /**
- * The technology catalogue behind the ADR-0031 stack demo: the form's static
- * options carry the popular subset (shown while the search box is empty), the
- * options endpoint searches the full catalogue, and the FormRequest's in:
- * rule validates against the same full set — the security stance pinned: the
- * endpoint offers, the FormRequest decides.
+ * The technology catalogue behind the stack select: the form's static options are the popular
+ * subset (shown for an empty search), the options endpoint searches the full catalogue, and the
+ * FormRequest's in: rule validates against the full set. The endpoint offers; the FormRequest
+ * decides.
  */
 final class StackOptions
 {
@@ -40,8 +39,7 @@ final class StackOptions
     ];
 
     /**
-     * The full catalogue filtered by a case-insensitive label match, as the
-     * ADR-0006 pairs encoding.
+     * The full catalogue filtered by a case-insensitive label match, in the pairs encoding.
      *
      * @return list<array{value: string, label: string}>
      */

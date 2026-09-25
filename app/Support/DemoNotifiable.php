@@ -6,20 +6,13 @@ use App\Models\User;
 use RuntimeException;
 
 /**
- * THE DEMO SHORTCUT, IN ONE PLACE (ADR-0035 amendment, DB3).
+ * The demo shortcut, in one place. This playground has no login, so every Oriel page is reachable
+ * anonymously for the browser suite, and the notifications reader pins a notifiable instead.
  *
- * This playground has no login, deliberately: every Oriel page is reachable
- * anonymously so the browser suite can drive them without an auth dance. A
- * notifications reader needs a notifiable anyway, so the demo pins one.
- *
- * A real application does NOT do this. It resolves `auth()->user()`, and the
- * reader query is scoped to that user. The scoping is not cosmetic: the
- * `notifications` table holds every notifiable's rows in one place, so a reader
- * that queries the table instead of the relation shows one person another
- * person's notifications. That is the single most important line in
- * `docs/07-notifications.md`, and this class exists so the shortcut is one
- * obvious, greppable place rather than a habit spread across a page, a seeder,
- * and three routes.
+ * A real application resolves `auth()->user()` and scopes the reader to that user. The scoping
+ * matters: the `notifications` table holds every notifiable's rows, so a reader querying the table
+ * instead of the relation shows one person another's notifications (the key line of
+ * `docs/07-notifications.md`). This class keeps the shortcut greppable in one place.
  */
 final class DemoNotifiable
 {
@@ -27,13 +20,10 @@ final class DemoNotifiable
     public const string EMAIL = 'ada@example.com';
 
     /**
-     * The stand-in for `auth()->user()`, or null on a database with no users at
-     * all. Nullable rather than throwing, because the unread count is shared on
-     * EVERY response: a freshly migrated database, and every feature test that
-     * creates no user, must still render a page rather than a 500.
-     *
-     * Falls back to the oldest user so the demo works on a database seeded some
-     * other way.
+     * The stand-in for `auth()->user()`, or null with no users at all. Nullable because the unread
+     * count is shared on every response, so a fresh database and every feature test that creates
+     * no user must still render. Falls back to the oldest user for a database seeded some other
+     * way.
      */
     public static function current(): ?User
     {

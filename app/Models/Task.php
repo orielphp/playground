@@ -9,9 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-/**
- * A project's child record, the ADR-0037 relation-manager demo.
- */
+/** A project's child record, managed by TasksRelationManager. */
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
@@ -20,9 +18,8 @@ class Task extends Model
     protected $guarded = [];
 
     /**
-     * ADR-0043's repeater needs a flat top-level state key to bind to, the same
-     * reason Project exposes checklist_items: `steps.rows` would submit as a
-     * path Laravel reads as neither an array element nor a field.
+     * A flat top-level state key for the repeater, as Project's checklist_items: `steps.rows`
+     * would submit as a path Laravel reads as neither an array element nor a field.
      *
      * @var list<string>
      */
@@ -67,9 +64,8 @@ class Task extends Model
     }
 
     /**
-     * ADR-0092's demo relation: a task can be assigned to a user or to a team,
-     * and the reader picks which KIND before picking which one. This is the
-     * side of a morph where nothing else can fill the type in.
+     * A task is assigned to a user or a team, and the reader picks which kind before which one:
+     * the side of a morph where nothing else fills the type in.
      *
      * @return MorphTo<Model, $this>
      */

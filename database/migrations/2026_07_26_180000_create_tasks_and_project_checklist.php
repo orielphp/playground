@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // The ADR-0037 relation-manager demo: a project HasMany tasks.
+        // A project HasMany tasks, for the relation manager.
         Schema::create('tasks', function (Blueprint $table) {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
@@ -18,9 +18,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Closes the ADR-0036 demo gap: KeyValueEntry and RepeatableEntry both
-        // shipped with no record attribute to read, so the view page could not
-        // demonstrate either. One JSON column feeds both.
+        // One JSON column feeds the view page's KeyValueEntry and RepeatableEntry.
         Schema::table('projects', function (Blueprint $table) {
             $table->json('checklist')->nullable();
         });

@@ -27,11 +27,10 @@ class OrielCheckPage extends Page
         $rendererVersion = $this->rendererVersion();
 
         return [
-            // The geometry control for the collapsible section: a heading and a
-            // body, no footer() and no aside(), so the collapsed and expanded
-            // padding here is what the users page's footer-bearing section is
-            // measured against. Open by default, so the page still reports the
-            // link versions and the palette at a glance.
+            // The geometry control for the collapsible section: a heading and a body, no footer()
+            // or aside(), so its collapsed and expanded padding is what the users page's
+            // footer-bearing section is measured against. Open by default, so the page reports the
+            // link versions and palette at a glance.
             Section::make('Oriel link check')
                 ->collapsible()
                 ->schema([
@@ -44,30 +43,14 @@ class OrielCheckPage extends Page
                     Badge::make('Warning')->color('warning'),
                     Badge::make('Info')->color('info'),
                 ]),
-            // ADR-0077 D4, and this is a diagnostics page, so the tolerant
-            // runtime's least pleasant branch belongs on it. The node below
-            // has a type no renderer registers, deliberately. Until
-            // 2026-09-08 a production build drew NOTHING for it and logged to
-            // a console no reader opens, so a missing or misspelled
-            // registration made a node silently disappear. It now says so.
+            // Both nodes are declared by this application and rendered by components it registers;
+            // nothing reaches the renderer package. Side by side because they are the whole
+            // authoring API: StatCard extends CustomComponent because the type earns typed
+            // setters, and the callout uses Custom because it appears once.
             //
-            // The message names no type here, which is the elected half of
-            // D4: a wire type is a developer's identifier and the console
-            // still carries it in both modes. Run the dev server instead of a
-            // build and the same node names itself, which is the difference
-            // this section exists to show.
-            // ADR-0077 D3, and the registered sibling of the section below.
-            // Both nodes here are declared by THIS application and rendered by
-            // components THIS application registers; nothing about either
-            // reaches the renderer package. The two surfaces are shown side by
-            // side because they are the whole authoring API: StatCard extends
-            // CustomComponent because the type earns typed setters, and the
-            // callout goes through Custom because it appears once.
-            //
-            // The callout's body carries markup on purpose. It renders as those
-            // characters rather than as an image, which is the property that
-            // makes the hatch the sanctioned answer to "render my own thing"
-            // rather than a markup channel under another name.
+            // The callout's body carries markup on purpose: it renders as characters, which is
+            // what makes the hatch the sanctioned answer to "render my own thing" rather than a
+            // markup channel.
             Section::make('Application-owned components')
                 ->description('Node types this application declares, rendered by components this application registers')
                 ->schema([
@@ -83,6 +66,9 @@ class OrielCheckPage extends Page
                             ->key('hatch-callout'),
                     ]),
                 ]),
+            // A node whose type no renderer registers, deliberately: a production build says so
+            // instead of drawing nothing. The message names no type (the console carries it); the
+            // dev server names it.
             Section::make('Tolerant runtime')
                 ->description('What a reader sees when a node\'s component is missing')
                 ->schema([

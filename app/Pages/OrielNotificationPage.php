@@ -10,21 +10,13 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * One notification, read only (ADR-0034 L1 demo).
+ * One notification, read only, the target of the inbox row's anchor. Opening it does not mark it
+ * read, since reading must not write by accident; the bulk and toolbar actions are the only
+ * writers.
  *
- * This page exists because columns-layout mode gave the inbox row an anchor,
- * and an anchor needs somewhere to go. It deliberately does NOT mark the
- * notification read: the index page's original note that "marking a
- * notification read by looking at it makes reading destructive by accident"
- * was right, and it still holds. Opening a notification shows it; the bulk
- * action and the toolbar action are still the only two things that write.
- *
- * THE SECURITY BOUNDARY IS UNCHANGED AND IS THE WHOLE POINT OF resolve(). The
- * lookup runs through NotificationsTable::query(), the same scoped relation the
- * index reads, so a guessed id belonging to another notifiable 404s rather than
- * rendering. Reaching for DatabaseNotification::findOrFail() here would have
- * opened a read path around the boundary every other surface respects, which is
- * exactly the kind of hole a detail page tends to introduce.
+ * resolve() is the security boundary: the lookup runs through NotificationsTable::query(), the
+ * scoped relation the index reads, so another notifiable's id 404s.
+ * DatabaseNotification::findOrFail() would open a read path around that boundary.
  */
 class OrielNotificationPage extends Page
 {
@@ -54,9 +46,8 @@ class OrielNotificationPage extends Page
     }
 
     /**
-     * Scoped resolution. The route parameter is a raw id rather than a bound
-     * model precisely so this cannot be bypassed: binding would resolve against
-     * the whole notifications table before this page ever ran.
+     * Scoped resolution. The route parameter is a raw id rather than a bound model, because
+     * binding would resolve against the whole notifications table before this page ran.
      */
     private function resolve(): DatabaseNotification
     {

@@ -6,14 +6,9 @@ use App\Models\Project;
 use Illuminate\Database\Seeder;
 
 /**
- * ADR-0054 D5: four projects chosen so that AND and OR give DIFFERENT answers.
- *
- * The demo needs that, and so does the mutation check. A rule tree whose OR
- * groups were flattened into the surrounding AND-list compiles to a query that
- * is still valid SQL and still returns rows, so a test staged on data where the
- * two agree passes on the broken serialiser. These four rows are the staging
- * that makes the difference visible, against the query the demo and the browser
- * test both build:
+ * Four projects on which AND and OR give different answers, so a tree whose OR groups were
+ * flattened into the AND-list (still valid SQL, still returning rows) is caught. Against the query
+ * the demo and the browser test build:
  *
  *   name contains "api" AND (budget >= 90000 OR status is planned)
  *
@@ -21,26 +16,15 @@ use Illuminate\Database\Seeder;
  *
  *   name contains "api" AND budget >= 90000 AND status is planned
  *
- * it matches only "API core". Three rows against one, on the same four records.
+ * it matches only "API core".
  *
- * They are `firstOrCreate`d on `code`, so running this beside the ordinary
- * project seeder adds these four rather than replacing anything, and running it
- * twice changes nothing.
+ * The same four stage the relationship family: QB-001 gets three tasks, QB-002 one, QB-003 none
+ * and QB-004 two, so `hasMin 2` ({QB-001, QB-004}), its inverse ({QB-002, QB-003}), `equals 1`
+ * ({QB-002}) and `isEmpty` ({QB-003}) each return a different set, and a flipped comparison or a
+ * swapped `whereHas` shows at row level.
  *
- * ADR-0054 slice 2: the same four projects also stage the RELATIONSHIP family,
- * and the staging is chosen for the same reason as the OR arms above. QB-001
- * gets THREE tasks, QB-002 ONE, QB-003 ZERO, and QB-004 TWO, so `hasMin 2`, its
- * inverse, `equals 1` and `isEmpty` each return a DIFFERENT set of rows:
- * `hasMin 2` matches {QB-001, QB-004}, its inverse matches {QB-002, QB-003},
- * `equals 1` matches only {QB-002}, and `isEmpty` matches only {QB-003}. Four
- * operators, four distinct answers on the same four rows, which is what makes a
- * mutation of the comparison direction (`>=` flipped to `<`, say) or of
- * `whereHas` swapped for `whereDoesntHave` observable at the row level rather
- * than invisible. Staging where any two of those four agreed would pass just as
- * happily on a compiler that had lost the distinction between them, the same
- * trap the OR staging above avoids one level up. The tasks are `firstOrCreate`d
- * on (`project_id`, `title`) through the relation, so re-running this seeder
- * beside itself or the ordinary one is still a no-op.
+ * Projects are `firstOrCreate`d on `code` and tasks on (`project_id`, `title`), so running this
+ * beside the ordinary seeder, or twice, changes nothing.
  */
 class QueryBuilderSeeder extends Seeder
 {

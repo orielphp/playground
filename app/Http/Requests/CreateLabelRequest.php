@@ -5,15 +5,10 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The create-option form's authority for the ADR-0093 demo, and it is a plain
- * FormRequest for the reason ADR-0046's sibling is: the modal submits through
- * the shipped form lifecycle, so a failure redirects back with the error bag
- * and the modal stays open exactly as any other modal form does.
- *
- * The `unique` rule is what makes this demo worth clicking twice: a
- * create-and-create-another loop that happens to repeat a name is refused on the
- * second submit, and the modal has to keep the reader where they were rather
- * than closing on a create that did not happen.
+ * The create-option form's authority, a plain FormRequest: the modal submits through the shipped
+ * form lifecycle, so a failure redirects back with the error bag and the modal stays open. The
+ * `unique` rule makes a create-and-create-another loop that repeats a name fail on the second
+ * submit, where the modal must keep the reader where they were.
  */
 class CreateLabelRequest extends FormRequest
 {

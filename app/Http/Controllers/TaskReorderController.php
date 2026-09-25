@@ -11,22 +11,13 @@ use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The app-owned reorder handler for a project's tasks (ADR-0055 D4), and the
- * demo that shows what "Oriel routes nothing" costs an application: eleven lines
- * of controller, two of which are the boundary.
+ * The app-owned reorder handler for a project's tasks, with TaskCellController's posture: the
+ * table is rebuilt from the declaration that rendered the page, so a claim is checked against the
+ * reader's view, and parent scoping runs before the body is read.
  *
- * IT FOLLOWS TaskCellController EXACTLY, because it is the same posture one
- * feature later. The table is rebuilt from the SAME declaration that rendered the
- * page, so the scope a claim is checked against is literally the view the reader
- * was looking at, and the wire is never the authority on anything. The parent
- * scoping runs first, before a single byte of the body is read: a task belonging
- * to another project is not found rather than reorderable.
- *
- * WHY THE QUERY STRING MATTERS HERE. `validateReorder()` resolves the filtered
- * set out of the request's own query parameters, so the client posts to a URL
- * carrying the table's live filter, search and page state. That is what makes a
- * reorder made under an active filter legal, and a claim naming a row the filter
- * excludes a 422.
+ * `validateReorder()` resolves the filtered set from the request's query parameters, so the client
+ * posts to a URL carrying the live filter, search and page state: a reorder under an active filter
+ * is legal, and a claim naming a row the filter excludes is a 422.
  */
 class TaskReorderController extends Controller
 {
@@ -55,12 +46,9 @@ class TaskReorderController extends Controller
         $table->applyReorder($keys);
 
         return response()->json([
-            // The region refresh, for the same reason the cell edit sends one
-            // (ADR-0039 R5): a reorder navigates nowhere, so the summary row and
-            // anything else derived from the whole filtered query would keep
-            // showing what it showed before. The region name is DERIVED from the
-            // manager rather than typed, so it cannot be misspelled into an
-            // effect the client silently drops.
+            // The region refresh, for the cell edit's reason: a reorder navigates nowhere, so the
+            // summary would keep its old value. The region name is derived from the manager, so it
+            // cannot be misspelled into an effect the client drops.
             'oriel' => [
                 'effects' => [
                     Effect::refresh(TasksRelationManager::getQueryStringIdentifier())->toArray(),

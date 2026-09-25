@@ -25,14 +25,9 @@ class OrielProfilePage extends Page
     protected static ?string $title = 'Oriel Profile';
 
     /**
-     * The layout flagship: the ADR-0027 fields grouped under Tabs (ADR-0032
-     * T1), each panel laying its own fields out on the ADR-0028 grid.
-     *
-     * The tabs matter for more than presentation here. `skills` is validated
-     * (max 5 items, each at most 30 characters) and lives in the THIRD tab, so
-     * a failed submit has to reveal and mark a tab the user is not looking at.
-     * That is the ADR-0032 T2 contract, and this page is what the browser suite
-     * drives to prove it.
+     * The layout flagship: the profile fields under Tabs, each panel on the grid. `skills` is
+     * validated (max 5, each at most 30 characters) and lives in the third tab, so a failed submit
+     * must reveal and mark a tab the user is not looking at, which the browser suite drives.
      *
      * @return array<Component>
      */
@@ -49,50 +44,39 @@ class OrielProfilePage extends Page
                         ->submitLabel('Save profile')
                         ->schema([
                             Tabs::make('Profile sections')
-                                // The active tab rides the URL, so a link to a
-                                // failing tab reproduces the view (ADR-0032 T3).
+                                // The active tab rides the URL, so a link to a failing tab
+                                // reproduces the view.
                                 ->persistTabInQueryString()
                                 // These tabs already sit inside a Section, so the
                                 // contained surface would draw a card inside a
                                 // card. contained() is for tabs standing alone.
                                 ->contained(false)
                                 ->tabs([
-                                    // The columnOrder demo (ADR-0032 F2): the
-                                    // reminder is DECLARED first but ordered
-                                    // second, so the visible order differs from
-                                    // the declaration order at every width. The
-                                    // required field reads first, which is why
-                                    // you would reach for order in the first
-                                    // place.
+                                    // columnOrder: the reminder is declared first but ordered
+                                    // second, so the visible order differs from the declaration at
+                                    // every width and the required field reads first.
                                     Tab::make('Dates')
                                         ->icon('circle-check')
                                         ->schema([
-                                            // The polarity counterpart (ADR-0027 D4): native(false)
-                                            // elects the vendored calendar, so the native input below
-                                            // and the calendar popover here demo both render modes.
-                                            // Optional, so it never gates the happy submit.
-                                            // No placeholder, deliberately: the popover trigger's
-                                            // accessible name comes from the field label, so an
-                                            // empty calendar-mode field needs no placeholder to
-                                            // stay named (the axe dialog-name contract).
+                                            // native(false) elects the vendored calendar, so this
+                                            // and the native input below demo both modes.
+                                            // Optional, so it never gates the happy submit. No
+                                            // placeholder: the popover trigger is named by the
+                                            // field label.
                                             DatePicker::make('reminder')
                                                 ->label('Reminder date')
                                                 ->native(false)
-                                                // Month and year dropdowns in the caption (ADR-0027
-                                                // date amendment), so a far-off date is a couple of
-                                                // clicks away rather than many prev/next presses.
+                                                // Month and year dropdowns in the caption, so a
+                                                // far-off date is a couple of clicks away.
                                                 ->captionLayout('month-and-year')
                                                 ->displayFormat('d/m/Y')
                                                 ->columnOrder(['default' => 2]),
-                                            // ADR-0088's five calendar tuners, on a field of their
-                                            // own rather than loaded onto `reminder`. Two of them
-                                            // are incompatible with the guard that field carries:
-                                            // the ADR-0027 hover test clicks [data-today] and then
-                                            // hovers the selected cell, which a focused month puts
-                                            // out of view and a close-on-select dismisses. Putting
-                                            // them here keeps both demos honest and both tests
-                                            // independent. All five sit together so one open panel
-                                            // shows four of them at once.
+                                            // The five calendar tuners on a field of their own:
+                                            // two conflict with `reminder`'s hover test (a focused
+                                            // month moves the selected cell out of view, and
+                                            // close-on-select dismisses it), so both demos stay
+                                            // independent. Together, one open panel shows four of
+                                            // them.
                                             DatePicker::make('deadline')
                                                 ->label('Deadline')
                                                 ->native(false)
@@ -112,18 +96,11 @@ class OrielProfilePage extends Page
                                     Tab::make('Preferences')
                                         ->columns(1)
                                         ->schema([
-                                            // ADR-0079: the APPLICATION'S OWN
-                                            // field, sitting in a core form
-                                            // beside core fields and treated by
-                                            // every walk as one of them. It is
-                                            // the object-valued leaf -- one
-                                            // name, a structured value -- and
-                                            // the FormRequest keys rules on
-                                            // both that name and its parts, so
-                                            // the page proves the whole
-                                            // ADR-0027 D2 error contract
-                                            // reaches a field Oriel does not
-                                            // ship.
+                                            // The application's own field in a core form, treated
+                                            // by every walk as one of them: an object-valued leaf
+                                            // whose rules are keyed on its name and its parts, so
+                                            // the whole error contract reaches a field Oriel does
+                                            // not ship.
                                             AddressField::make('address')
                                                 ->label('Postal address')
                                                 ->helperText('An application-owned field type. Oriel ships no address field.')
@@ -133,19 +110,10 @@ class OrielProfilePage extends Page
                                                     'AU' => 'Australia',
                                                     'GB' => 'United Kingdom',
                                                 ])
-                                                // A COMPLETE address, and the
-                                                // completeness is the point
-                                                // rather than the content: a
-                                                // one-part seed is invalid
-                                                // under this page's own
-                                                // PostalAddress rule, so the
-                                                // page would have opened in a
-                                                // state that fails the moment
-                                                // a reader saves anything at
-                                                // all, blaming a field they
-                                                // never touched. Seeding four
-                                                // parts also proves more of
-                                                // the resolver than one does.
+                                                // A complete address: a one-part seed would fail
+                                                // this page's PostalAddress rule, so the page
+                                                // would open failing on a field the reader never
+                                                // touched.
                                                 ->default([
                                                     'street' => '221 Galle Road',
                                                     'city' => 'Colombo',
@@ -153,12 +121,9 @@ class OrielProfilePage extends Page
                                                     'country' => 'LK',
                                                 ])
                                                 ->columnSpanFull(),
-                                            // The Flex row (ADR-0032 F1): two
-                                            // panels side by side from md up,
-                                            // stacked below it, with the
-                                            // narrower one opted out of growing
-                                            // so the radio group takes the
-                                            // slack.
+                                            // Two panels side by side from md up, stacked below,
+                                            // with the narrower one not growing so the radio group
+                                            // takes the slack.
                                             Flex::make([
                                                 Radio::make('contact_preference')
                                                     ->label('Preferred contact')
@@ -167,12 +132,10 @@ class OrielProfilePage extends Page
                                                         'none' => 'We will keep your profile but never reach out.',
                                                     ])
                                                     ->default('email'),
-                                                // ADR-0060's mutation seam. Enough options
-                                                // that a search really narrows the list, so
-                                                // select-all under a filter is observably
-                                                // different from select-all over everything
-                                                // -- which is the whole behaviour, and the
-                                                // difference only shows in what is SUBMITTED.
+                                                // Enough options that a search narrows the list,
+                                                // so select-all under a filter differs from
+                                                // select-all over everything, which shows only in
+                                                // what is submitted.
                                                 CheckboxList::make('interests')
                                                     ->label('Interests')
                                                     ->options([
@@ -186,18 +149,12 @@ class OrielProfilePage extends Page
                                                     ->bulkToggleable()
                                                     ->grow(false),
                                             ])->from('md'),
-                                            // ADR-0091. Both shapes on one
-                                            // surface, because the difference
-                                            // is announced rather than drawn:
-                                            // the single control is a
-                                            // radiogroup over real radios and
-                                            // the multiple one is a plain group
-                                            // over real checkboxes, which is
-                                            // v5's own split and the reason
-                                            // this is not built on a toggle
-                                            // group. The colour is what
-                                            // SELECTION looks like, so only the
-                                            // chosen button carries one.
+                                            // Both shapes on one surface: the single control is a
+                                            // radiogroup over real radios and the multiple one a
+                                            // group over real checkboxes, v5's split and why this
+                                            // is not a toggle group. Only the chosen button
+                                            // carries the colour, since the colour is what
+                                            // selection looks like.
                                             ToggleButtons::make('visibility')
                                                 ->label('Profile visibility')
                                                 ->helperText('One joined bar, and the tooltip explains the option it disables.')
@@ -223,31 +180,27 @@ class OrielProfilePage extends Page
                                                 ->inline()
                                                 ->default(['mon', 'fri']),
                                         ]),
-                                    // The T2 target: skills is validated and
-                                    // lives here, in a tab that is not the
-                                    // default, so a failed submit must reveal
-                                    // and mark this tab.
+                                    // The tab-reveal target: skills is validated and lives in a
+                                    // non-default tab, so a failed submit must reveal and mark it.
                                     Tab::make('Expertise')
                                         ->schema([
                                             TagsInput::make('skills')
                                                 ->label('Skills')
                                                 ->placeholder('Add a skill and press Enter')
-                                                // Enough candidates to overflow the listbox, so the
-                                                // browser suite can prove it scrolls past ~8 rather
-                                                // than growing the form (ADR-0027 listbox amendment).
+                                                // Enough candidates to overflow the listbox, so
+                                                // the browser suite proves it scrolls past about
+                                                // eight rather than growing the form.
                                                 ->suggestions([
                                                     'PHP', 'Vue', 'Laravel', 'TypeScript', 'JavaScript', 'Python', 'Go',
                                                     'Rust', 'Ruby', 'Java', 'Kotlin', 'Swift', 'React', 'Tailwind CSS',
                                                 ])
-                                                // A live compound field (ADR-0027 D2): Precognition
-                                                // validates the whole skills array on each change.
+                                                // A live compound field: Precognition validates
+                                                // the whole skills array on each change.
                                                 ->live(onBlur: true)
                                                 ->columnSpanFull(),
-                                            // ADR-0089: the five tags members on a
-                                            // field of their own, beside the plain
-                                            // `skills` above so a browser run can
-                                            // compare a tuned chip against an
-                                            // untuned one on the same page.
+                                            // The five tags members on their own field, beside the
+                                            // plain `skills`, so a browser run compares a tuned
+                                            // chip with an untuned one.
                                             TagsInput::make('labels')
                                                 ->label('Labels')
                                                 ->placeholder('Add a label')
@@ -263,26 +216,12 @@ class OrielProfilePage extends Page
                                                 ->valueLabel('Detail')
                                                 ->reorderable()
                                                 ->columnSpanFull(),
-                                            // ADR-0060: the locked shape. The keys
-                                            // belong to the application, so the
-                                            // reader edits values and nothing
-                                            // else. A locked key is readonly
-                                            // rather than disabled, so it keeps
-                                            // its place in the tab order.
-                                            // ADR-0063. The header-less item, which
-                                            // needs a repeater declaring none of
-                                            // the controls the header is the only
-                                            // place to draw: core REFUSES
-                                            // itemHeaders(false) beside
-                                            // reorderable(), collapsible() or
-                                            // cloneable(), where v5 accepts the
-                                            // combination and leaves those
-                                            // controls undrawable. A fixed-length
-                                            // list is the coherent use: minItems
-                                            // equals maxItems, so there is nothing
-                                            // to add and nothing to remove, and
-                                            // the removal control the header would
-                                            // have carried is not missed.
+                                            // The header-less item, on a repeater declaring none
+                                            // of the controls only a header can draw: core refuses
+                                            // itemHeaders(false) beside reorderable(),
+                                            // collapsible() or cloneable(), where v5 accepts it
+                                            // and leaves them undrawable. A fixed-length list
+                                            // (minItems equals maxItems) is the coherent use.
                                             Repeater::make('references')
                                                 ->label('References')
                                                 ->helperText('Exactly two, so these rows need no chrome of their own.')
@@ -299,6 +238,9 @@ class OrielProfilePage extends Page
                                                         ->placeholder('grace@example.com'),
                                                 ])
                                                 ->columnSpanFull(),
+                                            // The locked shape: the keys are the application's, so the reader edits
+                                            // values only. A locked key is readonly rather than disabled, so it keeps
+                                            // its place in the tab order.
                                             KeyValue::make('limits')
                                                 ->label('Limits')
                                                 ->keyLabel('Setting')

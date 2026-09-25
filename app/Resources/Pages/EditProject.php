@@ -14,12 +14,9 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
- * The ADR-0037 R3 demo: placement is the AUTHOR'S. The relation manager's table
- * is an ordinary node, so putting it below the form means appending it to
- * content() inside whatever container reads best — here a Section, which needed
- * no new placement concept at all. Filament reaches the same layout by
- * auto-appending a Livewire component and only lets an author move it by
- * overriding content() wholesale.
+ * Relation manager placement is the author's: its table is an ordinary node, appended to content()
+ * inside whatever container reads best, here a Section. Filament auto-appends a Livewire component
+ * and lets an author move it only by overriding content() wholesale.
  */
 class EditProject extends EditRecord
 {
@@ -28,24 +25,18 @@ class EditProject extends EditRecord
      */
     protected function content(): array
     {
-        // The header row comes off parent::content() so the navigation can
-        // sit UNDER the page title rather than above it. Found in the rule 3(b)
-        // visual pass: floating above the heading, the pair read as unanchored
-        // breadcrumb chrome; under it, the title anchors them and they sit
-        // directly above the form they move between. Placement is the author's
-        // (ADR-0037 R3), so this is a demo composition choice and not a
-        // renderer rule.
+        // The header row comes off parent::content() so the navigation sits under the page title,
+        // where the title anchors it above the form it moves between; above the heading it read as
+        // unanchored breadcrumb chrome.
         $base = parent::content();
         $header = array_shift($base);
 
         return [
             $header,
-            // ADR-0075: previous and next record, inside the SET the reader
-            // came from. The table is the same one the list page renders, so the
-            // filter, search and sort the row's link carried resolve to the same
-            // ordered set here; the neighbours are re-derived from where this
-            // record NOW sits rather than from a stored position, so an insert
-            // or a delete elsewhere shifts the count and never skips a record.
+            // Previous and next record inside the set the reader came from: the table is the list
+            // page's, so the filter, search and sort the row's link carried resolve to the same
+            // ordered set. Neighbours are re-derived from where the record sits now, so an insert
+            // or delete elsewhere never skips a record.
             RecordNavigation::make()
                 ->table(ProjectResource::getTable())
                 ->record((string) $this->project()->getKey())
@@ -54,21 +45,17 @@ class EditProject extends EditRecord
             Section::make('Tasks')
                 ->description('This project\'s work, managed without leaving the page')
                 ->schema([
-                    // ADR-0039: a PLACEHOLDER, not the table. The table is built
-                    // by regions() below, so paging or filtering it reloads only
-                    // `regions.tasks` and this content() is never called at all.
-                    // Placement is still entirely the author's: a region is an
-                    // ordinary node and sits wherever it reads best.
+                    // A placeholder, not the table: regions() builds it, so paging or filtering
+                    // reloads only `regions.tasks` and content() is not called.
                     Region::make(TasksRelationManager::getQueryStringIdentifier()),
                 ]),
-            // ADR-0047 demo 1: a BelongsToMany with a pivot `role` column.
+            // A BelongsToMany with a pivot `role` column.
             Section::make('Collaborators')
                 ->description('Who has access, and in what capacity')
                 ->schema([
                     Region::make(CollaboratorsRelationManager::getQueryStringIdentifier()),
                 ]),
-            // ADR-0047 demo 2: a MorphToMany with a pivot `note` column, shared
-            // with Task through the same `labelables` table.
+            // A MorphToMany with a pivot `note` column, sharing the `labelables` table with Task.
             Section::make('Labels')
                 ->description('Labels attached to this project')
                 ->schema([
@@ -78,14 +65,12 @@ class EditProject extends EditRecord
     }
 
     /**
-     * The tasks region (ADR-0039 R1b). Declared separately from content() on
-     * purpose: this closure is the only thing a region-scoped partial resolves,
-     * so the form above, its fill, and its queries are all skipped on every
-     * pagination, sort, and filter of the table below.
+     * The tasks region, declared apart from content() because this closure is all a region-scoped
+     * partial resolves: the form above, its fill and its queries are skipped on every page, sort
+     * and filter of the table.
      *
-     * The name comes from the relation manager's own query string identity
-     * rather than a literal, which is what makes the region name and the table's
-     * state namespace the same string by construction (R2).
+     * The name is the relation manager's own query string identity, so the region name and the
+     * table's state namespace are the same string by construction.
      *
      * @return array<string, callable(): array<Component>>
      */

@@ -4,9 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// ADR-0031 demo columns: owner_id backs the relationship()->searchable()
-// select (the resource options route), stack backs the multiple() select
-// with the generic optionsUrl endpoint.
+// owner_id backs the searchable relationship select (the resource options route), and stack the
+// multiple() select with the generic optionsUrl endpoint.
 return new class extends Migration
 {
     public function up(): void

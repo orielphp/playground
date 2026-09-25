@@ -19,33 +19,23 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0051 D2/D6: the filter placement gallery.
+ * The filter placement gallery: nine tables, one per live `FiltersLayout` case, each with the same
+ * two filters, so the only difference is where the filter form renders. A placement is a geometry
+ * claim, and nine are only comparable side by side.
  *
- * Nine tables, one per live `FiltersLayout` case, each carrying the SAME two
- * filters so the only difference between them is where the filter form renders.
- * That is the point of putting them on one page: a placement is a geometry
- * claim, and nine claims are only comparable side by side.
- *
- * The first filter is the ADR-0051 D1 shape, a filter carrying real schema: a
- * from/to range over an ADR-0028 `Grid`. It is deliberately built from the
- * ordinary layout vocabulary rather than anything filter-specific, because
- * "a filter form is a form" is the whole decision D1 made.
- *
- * Every table declares its own `queryStringIdentifier()` (ADR-0037 T1). Nine
- * tables on one page is exactly the collision that record exists to close, and
- * it makes each placement's filter state independently addressable, which is
- * what lets a browser test open one placement's form without disturbing the
- * other eight.
+ * The first filter carries real schema, a from/to range over a `Grid`, built from the ordinary
+ * layout vocabulary because a filter form is a form. Every table declares its own
+ * `queryStringIdentifier()`, so nine tables on one page do not collide and a test can open one
+ * placement without disturbing the others.
  */
 class OrielFilterPlacementPage extends Page
 {
     protected static ?string $title = 'Oriel Filter Placement';
 
     /**
-     * The nine live placements, in the order a reader meets them: the two boxed
-     * ones Oriel already had chrome for, then the always-visible family, then
-     * the width-bounded side blocks. `FiltersLayout::Hidden` is absent because
-     * Oriel does not reproduce it (it is inert in v5).
+     * The nine live placements in reading order: the two boxed ones, the always-visible family,
+     * then the width-bounded side blocks. `FiltersLayout::Hidden` is absent because Oriel does not
+     * reproduce it (it is inert in v5).
      *
      * @return list<array{id: string, layout: FiltersLayout, heading: string, description: string}>
      */
@@ -78,12 +68,10 @@ class OrielFilterPlacementPage extends Page
     }
 
     /**
-     * One table per placement. Only the layout differs, plus the two controls
-     * that are layout-dependent by v5's own reading: `filtersFormColumns()` is
-     * meaningful wherever the form is laid out as a grid, and
-     * `filtersFormWidth()` only where the form sits in a bounded box, which is
-     * why the always-visible three are not given one. Oriel REFUSES a width
-     * there rather than accepting it and doing nothing, which is what v5 does.
+     * One table per placement. Beyond the layout, only the two layout-dependent controls vary:
+     * `filtersFormColumns()` applies wherever the form is a grid, and `filtersFormWidth()` only
+     * where it sits in a bounded box, so the always-visible three get none. Oriel refuses a width
+     * there, where v5 accepts it and does nothing.
      */
     private function table(string $id, FiltersLayout $layout): Table
     {
@@ -96,9 +84,8 @@ class OrielFilterPlacementPage extends Page
                 TextColumn::make('created_at')->label('Registered')->date('M j, Y'),
             ])
             ->filters([
-                // The ADR-0051 D1 schema filter. Its query closure runs on every
-                // request, blank state included, which is v5's reading, so the
-                // guard for "no dates chosen" is the closure's own job.
+                // The schema filter. Its query closure runs on every request, blank state
+                // included, as in v5, so guarding "no dates chosen" is the closure's job.
                 Filter::make('registered')
                     ->label('Registered between')
                     ->schema([
@@ -118,9 +105,9 @@ class OrielFilterPlacementPage extends Page
 
                         return $query;
                     })
-                    // ADR-0097 D2: a schema filter has no option vocabulary, so
-                    // v5 gives it no chip until its author writes one. Keyed by
-                    // field, so each chip removes only its own end of the range.
+                    // A schema filter has no option vocabulary, so v5 gives it no chip until its
+                    // author writes one. Keyed by field, so each chip removes only its own end of
+                    // the range.
                     ->indicateUsing(fn (array $data): array => array_filter([
                         'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
                         'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
@@ -138,14 +125,9 @@ class OrielFilterPlacementPage extends Page
         }
 
         if ($layout === FiltersLayout::Dropdown) {
-            // The default, set explicitly so the demo reads as a deliberate
-            // choice. It carries no width, which is what every table shipped
-            // before this record looked like.
-            //
-            // ADR-0094 rides the DEFAULT placement, deliberately: the chrome
-            // family is about the trigger and the two words around the form, so
-            // it belongs on the one layout every author meets first. The other
-            // eight tables carry none of it, which makes them the control.
+            // The default, set explicitly so it reads as a choice, and with no width. The trigger
+            // chrome members ride this placement, the one every author meets first; the other
+            // eight tables carry none, which makes them the control.
             return $table
                 ->filtersLayout($layout)
                 ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger

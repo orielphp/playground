@@ -16,14 +16,10 @@ class OrielRelationshipPage extends Page
     protected static ?string $title = 'Oriel Relationship Repeater';
 
     /**
-     * ADR-0067: a Repeater whose items ARE rows of a relation.
-     *
-     * IT SITS ON ITS OWN PAGE rather than beside `TasksRelationManager` on the
-     * project edit screen, and that is a decision rather than convenience. Both
-     * edit the same children, and two editors of one relation on one screen is a
-     * demo nobody can read: a failure in either could not be attributed. They do
-     * still share the physical `position` column, which is the interplay worth
-     * having — one column, one convention, the ADR-0055 permutation.
+     * A Repeater whose items are rows of a relation. On its own page rather than beside
+     * `TasksRelationManager` on the edit screen: two editors of one relation on one screen would
+     * make a failure in either unattributable. They share the `position` column, one column and
+     * one convention.
      *
      * @return array<Component>
      */
@@ -51,10 +47,9 @@ class OrielRelationshipPage extends Page
                                 ->reorderable()
                                 ->cloneable()
                                 ->addActionLabel('Add task')
-                                // The read half. The ORDER is this page's to
-                                // choose: the field takes the relation as the
-                                // app hands it over rather than sorting behind
-                                // the author's back (ADR-0067 D4).
+                                // The read half. The order is this page's to choose: the field
+                                // takes the relation as the app hands it over rather than sorting
+                                // behind the author's back.
                                 ->fillFromRelationship($project->tasks()->orderBy('position')->get()),
                         ]),
                 ]),
@@ -62,13 +57,9 @@ class OrielRelationshipPage extends Page
     }
 
     /**
-     * The demo's parent, resolved by name so the page and its controller cannot
-     * disagree about which project they are editing.
-     *
-     * `Renderer audit` is the seeder's SECOND project, chosen because its three
-     * tasks are a readable repeater where the flagship's fourteen would be a
-     * scrolling wall, and because the flagship is what the relation-manager
-     * demos already drive.
+     * The demo's parent, resolved by name so the page and its controller agree. `Renderer audit`
+     * is the seeder's second project: three tasks make a readable repeater where the flagship's
+     * fourteen would be a scrolling wall.
      */
     public static function project(): Project
     {

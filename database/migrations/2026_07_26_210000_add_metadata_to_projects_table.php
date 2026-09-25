@@ -5,10 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The jsonPath() demo column (ADR-0038 Q3, core commit 275fbf7). metadata is
- * cast through AsArrayObject in the model, a CLASS cast that Model::hasCast()
- * cannot recognise as JSON, so a dot path over it is display-only until the
- * column declares jsonPath() itself.
+ * The jsonPath() demo column. metadata is cast through AsArrayObject, a class cast
+ * `Model::hasCast()` cannot recognise as JSON, so a dot path over it is display-only until the
+ * column declares jsonPath().
  */
 return new class extends Migration
 {

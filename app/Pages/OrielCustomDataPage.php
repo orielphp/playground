@@ -15,10 +15,9 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0100 D3's demo: a table fed by a records() closure. The catalogue below
- * stands in for a remote API, and the closure does what a client for one does:
- * it searches, filters, sorts and pages on its own, from the state the table
- * validated and handed it. Nothing here touches the database.
+ * A table fed by a records() closure. The catalogue stands in for a remote API, and the closure
+ * searches, filters, sorts and pages on its own from the state the table validated. Nothing here
+ * touches the database.
  */
 class OrielCustomDataPage extends Page
 {
@@ -45,9 +44,8 @@ class OrielCustomDataPage extends Page
     }
 
     /**
-     * The static source beside the closure (ADR-0011 D2): request blind and one
-     * page. It holds more rows than its page size, so its summary is what shows
-     * the page counting every row it draws.
+     * The static source beside the closure: request-blind, one page. It holds more rows than its
+     * page size, so its summary shows the page counting every row it draws.
      */
     public static function shelfTable(): Table
     {

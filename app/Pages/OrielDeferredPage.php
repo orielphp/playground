@@ -19,39 +19,24 @@ use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
- * ADR-0070 D5: the interplay cells, on one page.
+ * Three machineries inside deferred regions, each with a reason to care when its nodes appear:
  *
- * A deferred region is a region that arrives late, and the question this page
- * exists to answer is whether "late" breaks anything that already worked inside
- * one. Three machineries are put inside deferred regions here, each chosen
- * because it has a reason to care WHEN its nodes appear:
+ * - A table with saved views. A view is expanded server side in `tableState()`, so the region's
+ * own request must still carry the first paint's `?view=`. It does, because a partial reload
+ * visits the same URL.
+ * - A reactive form. Its first-render seed is built when it serializes, which for a deferred
+ * region is the second request; nothing about the seed depends on which request that is.
+ * - A non-navigating save, reused verbatim from its own demo: it posts its own body to its own
+ * endpoint and consults no region.
  *
- * - A TABLE WITH SAVED VIEWS (ADR-0069). A view is expanded SERVER side inside
- *   `tableState()`, so the question is whether the deferred region's own request
- *   still carries the `?view=` that the first paint was asked for. It does,
- *   because a partial reload visits the same URL; this pins it rather than
- *   assuming it.
- * - A REACTIVE FORM (ADR-0048). Its first-render seed is built when the form
- *   serializes, which for a deferred region is the SECOND request rather than
- *   the first. Nothing about the seed depends on which request that is, and this
- *   is where that stops being an argument and becomes a test.
- * - A NON-NAVIGATING SAVE (ADR-0068). Reused verbatim from its own demo rather
- *   than restated, because the point is that the identical form behaves
- *   identically inside a deferred region: it posts its own body to its own
- *   endpoint and consults no region at all.
- *
- * All three regions are LOAD triggered. The visible trigger has its own demo on
- * the dashboard, and using it here would mean every assertion had to scroll
- * first for reasons that have nothing to do with what is being asserted.
+ * All three regions load on page load. The visible trigger has its demo on the dashboard, and
+ * using it here would make every assertion scroll first.
  */
 class OrielDeferredPage extends Page
 {
     protected static ?string $title = 'Oriel Deferred Regions';
 
-    /**
-     * The region name IS the table's query-string identity (ADR-0039 R2), which
-     * is why this constant is used in three places and spelled once.
-     */
+    /** The region name is the table's query-string identity, used in three places and spelled once. */
     private const string ROSTER_REGION = 'roster';
 
     private const string REACTIVE_REGION = 'reactive';
@@ -70,10 +55,9 @@ class OrielDeferredPage extends Page
 
             Section::make('A table with saved views')
                 ->description('Apply a view, then reload: the ?view= is expanded on the region\'s own request, not the page\'s.')
-                // 26rem is MEASURED rather than guessed: the arrived table
-                // block is 420px, and a hint that under-reserves lets the page
-                // jump on arrival exactly as one that reserves nothing does. The
-                // visual review caught the first draft's 18rem doing that.
+                // 26rem is measured: the arrived table block is 420px, and a hint that
+                // under-reserves makes the page jump on arrival just as one reserving nothing
+                // does.
                 ->schema([Region::make(self::ROSTER_REGION)->skeleton(height: '26rem', lines: 5)]),
 
             Section::make('A reactive form')
@@ -114,10 +98,9 @@ class OrielDeferredPage extends Page
                             ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
                             ->default('monthly')
                             ->live(),
-                        // Visible only on the annual branch, decided server side.
-                        // A deferred region's form reaches its first render on
-                        // the SECOND request, so if the seed were built from
-                        // anything request-shaped this is where it would show.
+                        // Visible only on the annual branch, decided server side. A deferred
+                        // region's form first renders on the second request, so a seed built from
+                        // anything request-shaped would show here.
                         TextInput::make('purchase_order')
                             ->label('Purchase order')
                             ->helperText('Annual billing only.')
@@ -132,10 +115,8 @@ class OrielDeferredPage extends Page
     }
 
     /**
-     * Two views, declared inline rather than stored. This page pins APPLYING a
-     * view inside a deferred region, and applying is a read: the save and delete
-     * affordances have their own demo on the members table and adding them here
-     * would be a second copy of a shipped surface for no new assertion.
+     * Two views, declared inline rather than stored: this page pins applying a view inside a
+     * deferred region, and saving and deleting have their own demo on the members table.
      *
      * @return array<SavedView>
      */

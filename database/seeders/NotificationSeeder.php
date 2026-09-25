@@ -8,15 +8,10 @@ use Illuminate\Database\Seeder;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * A realistic unread/read mix for the ADR-0035 N5 reader demo, written through
- * the shipped writer rather than by inserting rows: the seeder is the first
- * consumer of sendToDatabase(), so a payload change that broke it would break
- * here first.
- *
- * A second notifiable is seeded on purpose. It never appears on the demo page,
- * and the feature suite pins that it never can: the reader is scoped to one
- * recipient, and the `notifications` table is exactly where an unscoped query
- * leaks.
+ * A realistic unread/read mix for the notifications reader, written through sendToDatabase()
+ * rather than raw rows, so a payload change that broke the writer breaks here first. A second
+ * notifiable is seeded on purpose: it never appears on the demo page, which the feature suite
+ * pins, since the shared `notifications` table is where an unscoped query leaks.
  */
 class NotificationSeeder extends Seeder
 {

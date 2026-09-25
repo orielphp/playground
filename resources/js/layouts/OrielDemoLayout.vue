@@ -4,10 +4,10 @@ import { OrielGlobalSearch, OrielModalHost, OrielToaster } from '@oriel/vue3';
 import { computed } from 'vue';
 import { useAppearance } from '@/composables/useAppearance';
 
-// The shared demo nav (N1): one top bar across the four Oriel pages, the single
-// home for the appearance toggle (retired from every page), and the single
-// OrielModalHost/OrielToaster instance the pages used to each mount. A
-// persistent Inertia layout, so it survives navigation between the pages.
+// The shared demo nav: one top bar across the Oriel pages, the one home for the appearance toggle,
+// and the single OrielModalHost/OrielToaster instance. A persistent Inertia layout, so it survives
+// navigation. Every demo page's GET route belongs here, or nothing links to it; routes that need a
+// record, and endpoints, are reached otherwise.
 const NAV = [
     { href: '/oriel-check', label: 'Check' },
     { href: '/oriel-dashboard', label: 'Dashboard' },
@@ -17,38 +17,18 @@ const NAV = [
     { href: '/oriel-projects', label: 'Projects' },
     { href: '/oriel-notifications', label: 'Notifications' },
     { href: '/oriel-profile', label: 'Profile' },
-    // Two pages with no other link INTO them (routes/web.php registers both,
-    // but nothing on any page ever hrefs to either), so the top nav was their
-    // only possible way in and they were unreachable. Appended rather than
-    // interleaved so the seven pre-existing entries keep their order exactly.
     { href: '/oriel-reactive', label: 'Reactive' },
     { href: '/oriel-wizard', label: 'Wizard' },
-    // Two more with the same defect, found by auditing every registered GET
-    // route against this list rather than by noticing one of them (2026-08-08).
-    // Filters shipped with ADR-0051 and was never linked; Query builder is
-    // ADR-0054's demo. The audit's other candidates are deliberately absent:
-    // /oriel-teams/{team}, /oriel-users/{user} and /oriel-projects-owners/{user}
-    // need a record to address and are reached from their tables, and
-    // /oriel-projects-stack-options and /oriel/search are endpoints rather than
-    // pages.
     { href: '/oriel-filter-placement', label: 'Filters' },
     { href: '/oriel-query-builder', label: 'Query builder' },
     { href: '/oriel-workspace-settings', label: 'Workspace' },
-    // ADR-0070's interplay demo, appended for the same reason the two audits
-    // above appended theirs: a registered GET route nothing hrefs to is a page
-    // nobody can reach.
     { href: '/oriel-deferred', label: 'Deferred' },
     { href: '/oriel-container-chrome', label: 'Chrome' },
     { href: '/oriel-group-report', label: 'Groups' },
-    // ADR-0099's demo, appended for the same reason as the entries above.
     { href: '/oriel-defer-loading', label: 'Defer loading' },
-    // ADR-0100 D4's demo, appended for the same reason as the entries above.
     { href: '/oriel-pagination', label: 'Pagination' },
-    // ADR-0100 D3's demo, appended for the same reason as the entries above.
     { href: '/oriel-custom-data', label: 'Custom data' },
-    // ADR-0103's demo, appended for the same reason as the entries above.
     { href: '/oriel-form-deferral', label: 'Section deferral' },
-    // ADR-0104's demo, appended for the same reason as the entries above.
     { href: '/oriel-team-membership', label: 'Team membership' },
     { href: '/oriel-slider', label: 'Slider' },
 ];
@@ -56,11 +36,9 @@ const NAV = [
 const page = usePage();
 const currentPath = computed(() => page.url.split('?')[0]);
 
-// ADR-0035 N5/DB5: the app-level unread badge, and every line of it is
-// application code. Oriel ships no bell, because a bell lives in the shell,
-// outside any envelope, and Oriel has deliberately never had a shell. This is
-// the honest answer to "where does the bell go": an app shares its own count
-// (HandleInertiaRequests) and paints its own badge, here.
+// The app-level unread badge, all application code: a bell lives in the shell, outside any
+// envelope, and Oriel has no shell, so the app shares its own count (HandleInertiaRequests) and
+// paints its own badge here.
 const unreadNotifications = computed(() => {
     const count = page.props.unreadNotifications;
 
@@ -73,12 +51,10 @@ function isActive(href: string): boolean {
 
 const { resolvedAppearance, updateAppearance } = useAppearance();
 
-// Toaster placement (ADR-0071). Oriel has no core surface for the toaster, so
-// where the toasts sit is the host's call, which is why this reads a page prop
-// here rather than arriving on the wire. Filament v5's equivalent is a service
-// provider calling Notifications::alignment(); this layout is the playground's
-// equivalent of that one global decision, with the notification-breadth demo
-// able to override it per visit so both axes are drivable.
+// Toaster placement is the host's call, since Oriel has no core surface for the toaster, so it
+// reads a page prop rather than the wire. This layout is the playground's equivalent of v5's
+// global Notifications::alignment(), and the notification-breadth page overrides it per visit so
+// both axes are drivable.
 const toasterPlacement = computed(
     () =>
         (page.props.toasterPlacement as
@@ -95,14 +71,9 @@ function toggleAppearance(): void {
     <div class="min-h-screen bg-background text-foreground">
         <header class="border-b border-border">
             <!--
-                flex-wrap, not overflow-x-auto: nine demo links plus the
-                appearance toggle do not fit one row at 390px (seven already
-                measured 670 against a 390 viewport before Reactive and Wizard
-                joined the list), so every demo page inherited a horizontal
-                scrollbar and every narrow-width visual pass was polluted by
-                it. Wrapping keeps every link reachable where a scroll strip
-                would hide the tail behind a gesture; at nine links it now
-                costs two extra rows at 390px instead of one.
+              flex-wrap, not overflow-x-auto: the demo links plus the appearance toggle do not fit
+              one row at 390px, and a scroll strip would hide the tail behind a gesture and give
+              every demo page a horizontal scrollbar.
             -->
             <nav
                 class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-2 px-4 py-3"
@@ -131,10 +102,10 @@ function toggleAppearance(): void {
                         <span class="sr-only">unread notifications</span>
                     </span>
                 </Link>
-                <!-- ADR-0052 D2: the third host-mounted surface, and it lives
-                HERE rather than on a page for the reason the record gives, that
-                a per-page search box cannot outlive its page. The persistent
-                layout is what makes one instance serve every demo page. -->
+                <!--
+                  The host-mounted global search lives in the persistent layout, because a
+                  per-page search box cannot outlive its page.
+                -->
                 <OrielGlobalSearch
                     url="/oriel/search"
                     class="w-full max-w-none sm:ml-auto sm:max-w-xs"

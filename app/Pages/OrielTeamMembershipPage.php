@@ -14,15 +14,11 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /**
- * ADR-0104's demo: a container bound to a BelongsTo. The first member's own
- * name, and beside it the team the member belongs to, whose fields are the
- * TEAM's, filled from it and saved to it through the member's `team()` relation.
- *
- * The three things a BelongsTo can do are all reachable here. Renaming the team
- * updates it, for everyone in it, because the team is shared. Naming a team when
- * the member has none creates it and then the member points at it, v5's
- * inverted write. And clearing the name leaves the team without deleting it,
- * which is the maintainer's verdict on v5's delete ("Dissociate BelongsTo").
+ * A container bound to a BelongsTo: the first member's name, and beside it the member's team,
+ * whose fields are filled from and saved to the team through `team()`. Renaming the team updates
+ * it for everyone in it; naming a team for a member with none creates it and points the member at
+ * it, v5's inverted write; clearing the name dissociates rather than deleting the team, where v5
+ * deletes it.
  */
 class OrielTeamMembershipPage extends Page
 {
@@ -68,8 +64,8 @@ class OrielTeamMembershipPage extends Page
                             // field inside the relation has something to show.
                             ->rules(['not_in:Everyone,Admins'])
                             ->helperText('Leave it empty to leave the team. "Everyone" and "Admins" are reserved.'),
-                        // Read relative to the relation, so `name` here is the
-                        // team's name, not the member's (ADR-0048's relative $get).
+                        // Read relative to the relation, so `name` here is the team's name, not
+                        // the member's.
                         Text::make('Saving now takes this member out of the team. The team itself is kept.')
                             ->visible(fn (Get $get): bool => $member->team_id !== null && blank($get('name'))),
                     ]),
@@ -79,9 +75,8 @@ class OrielTeamMembershipPage extends Page
     }
 
     /**
-     * The demo's member, the first by id. Nullable, for the reason
-     * OrielReactivePage::assignedTask() records: an unseeded database should
-     * still render the page.
+     * The demo's member, the first by id. Nullable, so an unseeded database still renders the
+     * page.
      */
     public static function member(): ?User
     {

@@ -9,12 +9,8 @@ use Illuminate\Database\Seeder;
 class WorkspaceSettingSeeder extends Seeder
 {
     /**
-     * Two workspaces with DIFFERENT owners (ADR-0068 D5).
-     *
-     * The second one is not decoration. A refusal assertion needs a positive
-     * control (the project doctrine's own line), and the control here has to be a
-     * row the acting reader does not own: without it, "the write refused" passes
-     * just as happily when saving is broken for everyone.
+     * Two workspaces with different owners. A refusal needs a positive control: a row the acting
+     * reader does not own, or "the write refused" would pass with saving broken for everyone.
      */
     public function run(): void
     {

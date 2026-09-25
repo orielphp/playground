@@ -8,11 +8,9 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0098 group checkbox, as a real endpoint. A group checkbox writes the
- * group's keys into the ordinary explicit envelope, so this route validates the
- * same body every bulk route does and resolves it through the shared factory:
- * the count in the toast is the server's, taken from the whole group rather
- * than from the rows the page happened to show.
+ * The group checkbox as a real endpoint. A group checkbox writes the group's keys into the
+ * ordinary explicit envelope, so this validates the same body as every bulk route and resolves it
+ * through the shared factory: the toast's count is the server's, taken from the whole group.
  */
 class ProjectGroupArchiveController extends Controller
 {

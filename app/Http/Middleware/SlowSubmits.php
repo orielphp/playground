@@ -9,39 +9,27 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A deliberate delay on submits, so a test can observe the state a form is in
- * WHILE its request is in flight rather than only after it lands.
+ * A deliberate delay on submits, so a test can observe a form while its request is in flight: a
+ * transient defect (a corrected field re-painting invalid during the round trip) passes every
+ * assertion that runs after the response.
  *
- * The ADR-0043 amendment-4 defect was a transient: a corrected field re-painted
- * its invalid treatment for the duration of the round trip and cleared when the
- * response arrived, so every assertion that ran after the response passed on the
- * live defect. Asserting the window itself needs the window to be wide enough to
- * assert in, and rule 11 makes the window the property under test.
+ * Armed on a GET (`?slow=1200`) and stored in the session, because the slow request is the form's
+ * POST and its action is built by the route, so a query string cannot ride onto it. Once armed,
+ * every later write in the session waits.
  *
- * The delay is armed on a GET (`?slow=1200`) and stored in the session, because
- * the thing that has to be slow is the POST the FORM makes, and a form's action
- * is built by the resource route rather than from the current URL, so a query
- * string cannot be carried onto it. Armed once, every subsequent write request
- * in that session waits.
- *
- * The gate is an ALLOWLIST, not a denylist, and the difference is the whole of
- * its safety. A delay armed from a query string is a denial-of-service
- * primitive anywhere a stranger can reach it, and `isProduction()` only ever
- * refuses the one environment literally named `production`, so a staging box, a
- * demo box or a review app would each have carried it. The two environments
- * named here are the two that observe it: `local` is what Herd serves for the
- * rule 3 visual review, and `testing` is what both Pest layers run under.
- * Anything else, named or unnamed, gets no delay and no arming.
+ * The gate is an allowlist: a delay armed from a query string is a denial-of-service primitive
+ * anywhere a stranger can reach it, and `isProduction()` refuses only an environment literally
+ * named `production`. `local` (the visual review) and `testing` (both Pest layers) get it; nothing
+ * else does.
  */
 final class SlowSubmits
 {
     private const SESSION_KEY = 'playground.slow_submit_ms';
 
     /**
-     * The second window (ADR-0099): a deferred node's follow-up is a GET, so the
-     * write delay above cannot hold it. Armed the same way (`?slow_load=1500`)
-     * and applied only to a request naming a loaded set, which only a deferred
-     * node's follow-up or a partial on a page holding one ever sends.
+     * The second window: a deferred node's follow-up is a GET, so the write delay cannot hold it.
+     * Armed the same way (`?slow_load=1500`) and applied only to a request naming a loaded set,
+     * which only a deferred follow-up or a partial on a page holding one sends.
      */
     private const LOAD_SESSION_KEY = 'playground.slow_load_ms';
 

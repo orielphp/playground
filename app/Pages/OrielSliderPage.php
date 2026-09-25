@@ -16,12 +16,10 @@ class OrielSliderPage extends Page
     protected static ?string $title = 'Oriel Slider';
 
     /**
-     * The slider (ADR-0105), v5's field drawn by noUiSlider behind one adapter.
-     * Each slider below shows a different part of it, and between them they
-     * reach every option family the build hands noUiSlider: a range of two
-     * handles with a filled middle, pips at set values and a minimum gap; a
-     * stepped single handle with pips on its steps; a decimal one held off
-     * its ends by padding; a vertical one; and a disabled one.
+     * The slider, v5's field drawn by noUiSlider behind one adapter. Between them the sliders
+     * reach every option family the build hands noUiSlider: a two-handle range with a filled
+     * middle, pips at set values and a minimum gap; a stepped single handle with step pips; a
+     * decimal one held off its ends by padding; a vertical one; and a disabled one.
      *
      * @return array<Component>
      */
@@ -51,8 +49,8 @@ class OrielSliderPage extends Page
                     ->pips(PipsMode::Values, density: 5)
                     ->pipsValues([0, 250, 500, 750, 1000])
                     ->minDifference(100),
-                // An author rule composed after v5's own (ADR-0073), so an
-                // untouched submit is refused under the slider.
+                // An author rule composed after v5's own, so an untouched submit is refused under
+                // the slider.
                 Slider::make('rating')
                     ->label('Minimum rating')
                     ->range(0, 5)

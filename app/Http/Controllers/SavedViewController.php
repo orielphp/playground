@@ -11,19 +11,12 @@ use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0069 demo's write side, and the point of it is how little there is.
+ * The saved-view write side. Core owns the boundary and this controller the write:
+ * `validateSavedView()` refuses, or hands back exactly what may be stored, captured canonically
+ * through the table's resolvers, so this file never parses a query string.
  *
- * The division of labour is the ADR-0055/0067/0068 lineage unchanged: core owns
- * the boundary and this controller owns the write. `validateSavedView()` refuses,
- * or hands back exactly what may be stored, and what it hands back is CANONICAL,
- * because it captured the live request through the table's own resolvers. So this
- * file never parses a query string, never decides what a sort means, and never
- * has to know that `filter[role][values][]` is a thing.
- *
- * The label is validated HERE rather than in core, and that is ADR-0005 rather
- * than an omission: a view's name is ordinary user input with ordinary rules, and
- * the application is the sole validation authority for those. What core owns is
- * the part an application could not get right on its own.
+ * The label is validated here: a view's name is ordinary user input with ordinary rules, which the
+ * application owns.
  */
 class SavedViewController extends Controller
 {
@@ -103,10 +96,8 @@ class SavedViewController extends Controller
     }
 
     /**
-     * A refusal is flashed like any other notification and the reader stays where
-     * they were. 403 would be the answer on a non-visit write (ADR-0035 Part B's
-     * `forbidden` kind); this is an ordinary visit, so it says so in the ordinary
-     * place.
+     * A refusal is flashed like any notification and the reader stays put. A non-visit write would
+     * answer 403; this is an ordinary visit, so it says so in the ordinary place.
      */
     private function refuse(string $message): RedirectResponse
     {

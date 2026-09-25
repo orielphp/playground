@@ -14,14 +14,11 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /**
- * ADR-0103: a layout container deferred inside a page form.
- *
- * The budget section is withheld on the first response and arrives when it
- * scrolls into view. The note above it reads the withheld budget, so it shows
- * what a condition sees before the reader has been sent a field, and the note
- * inside it reads the live status, so it shows that what arrives is built
- * against the reader's entries. A submit pressed before the section arrives
- * waits for it.
+ * A layout container deferred inside a page form. The budget section is withheld on the first
+ * response and arrives when it scrolls into view. The note above it reads the withheld budget,
+ * showing what a condition sees before the field is sent; the note inside reads the live status,
+ * showing that what arrives is built against the reader's entries. A submit pressed before the
+ * section arrives waits for it.
  */
 class OrielDeferredFormPage extends Page
 {
@@ -51,8 +48,8 @@ class OrielDeferredFormPage extends Page
     }
 
     /**
-     * Shared with the request that validates the submit, so the rules come from
-     * the schema the page drew, withheld section included (ADR-0073).
+     * Shared with the request that validates the submit, so the rules come from the schema the
+     * page drew, withheld section included.
      */
     public static function projectForm(Project $project): Form
     {

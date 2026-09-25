@@ -7,11 +7,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The generic async options endpoint demo (ADR-0031 D1, the optionsUrl
- * surface): an ordinary app route the application owns and authorizes,
- * answering ?search= with the ADR-0006 pairs encoding. Read-only per
- * ADR-0018 D3 — it offers options; StoreProjectRequest's in: rule is what
- * accepts or rejects a submitted value.
+ * The generic async options endpoint: an ordinary app route the application owns and authorizes,
+ * answering ?search= with the pairs encoding. Read-only: it offers options, and
+ * StoreProjectRequest's in: rule decides what is accepted.
  */
 class StackOptionsController extends Controller
 {

@@ -15,22 +15,14 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * ADR-0068: the non-navigating save demo.
+ * The non-navigating save demo: two triggers on one endpoint. The toggle commits the moment it
+ * flips, and the access section's button commits without navigating; both send the body a submit
+ * sends, so one FormRequest validates all three paths. The ordinary submit stays, to show the two
+ * coexist without competing for the form's state.
  *
- * Two triggers on ONE endpoint, which is the shape D1 elected. The toggle commits
- * the moment it is flipped (the consumer's settings-toggle consumer), and the access
- * section's own button commits without navigating (the consumer's per-tab save, its
- * judging Next/Previous, and its checkout apply are all this shape). Both send the
- * SAME body a submit sends, so the same FormRequest validates all three paths.
- *
- * The form ALSO keeps its ordinary submit, deliberately. the consumer's entry form has
- * both, and a demo where the non-navigating save replaced the submit would not show
- * that the two coexist on one form without competing for its state.
- *
- * The visible reader is chosen with `?as=owner@example.com` (ActingAsDemoUser),
- * because these pages are public and D3's boundary needs someone to authorize. The
- * second seeded workspace has a DIFFERENT owner, so the refusal has a positive
- * control rather than passing on a feature that never worked.
+ * The reader is chosen with `?as=owner@example.com` (ActingAsDemoUser), since these pages are
+ * public and the boundary needs someone to authorize. The second seeded workspace has a different
+ * owner, the refusal's positive control.
  */
 class OrielWorkspaceSettingsPage extends Page
 {
@@ -57,27 +49,17 @@ class OrielWorkspaceSettingsPage extends Page
     }
 
     /**
-     * The schema, built once and reachable from the write controller.
-     *
-     * THE CONTROLLER BUILDS THE SAME FORM IT RENDERED, and that is the whole
-     * mechanism rather than a convenience: `validateSave()` reads which fields are
-     * writable and who may write them off the SERVER'S schema, so the declaration
-     * that drew the affordance is the declaration that guards the write. Two
-     * copies could drift; one cannot.
+     * The schema, built once and reachable from the write controller. The controller builds the
+     * same form it rendered: `validateSave()` reads which fields are writable and who may write
+     * off the server's schema, so the declaration that drew the affordance guards the write.
      */
     public static function form(WorkspaceSetting $setting): Form
     {
         return Form::make(route('oriel-workspace-settings.store', $setting, absolute: false))
             ->saveUsing(route('oriel-workspace-settings.save', $setting, absolute: false), 'patch')
-            // D3: the per-record check, evaluated server side inside the boundary.
-            // A signed-out reader gets null from the `?->` chain, and the boundary
-            // treats anything other than a literal true as a refusal, so this fails
-            // closed without the closure having to say so.
-            // `?->is()` rather than a key comparison, deliberately: it returns NULL for
-            // a signed-out reader rather than false, which is the exact shape the
-            // security audit's M2 pattern warns about and the exact shape the
-            // boundary treats as a refusal. Written the safe way round, the author
-            // gets fail-closed behaviour without having to think about it.
+            // The per-record check, evaluated server side inside the boundary. `?->is()` returns
+            // null for a signed-out reader, and the boundary treats anything but a literal true as
+            // a refusal, so this fails closed.
             ->authorizeSaveUsing(fn (?User $viewer): ?bool => $viewer?->is($setting->owner))
             ->submitLabel('Save everything (a normal submit)')
             ->schema([
@@ -103,12 +85,10 @@ class OrielWorkspaceSettingsPage extends Page
                     ->footer([
                         Action::make('Save access')->savesForm()->button(),
                     ]),
-                // The server's ANSWER, made visible. It is disabled, which does two
-                // jobs at once: it is the only field a reader cannot type into, and
-                // it proves the boundary's second tier — the client posts it with
-                // every body (its value is in the form's state) and the write drops
-                // it rather than refusing, so nothing the server said ever comes
-                // back as something the reader wrote.
+                // The server's answer, made visible. Disabled, so it is the one field a reader
+                // cannot type into, and it proves the boundary's second tier: the client posts it
+                // with every body and the write drops it rather than refusing, so nothing the
+                // server said comes back as something the reader wrote.
                 TextInput::make('saved_at')
                     ->label('Last saved (from the server)')
                     ->helperText('Written by the response, never by you.')
@@ -117,9 +97,8 @@ class OrielWorkspaceSettingsPage extends Page
     }
 
     /**
-     * The one workspace the demo drives. Lowest id, so the seeded "Design
-     * workspace" (owned by Olive) is the default and the second seeded row stays
-     * available as the not-owned control.
+     * The one workspace the demo drives: lowest id, so the seeded Design workspace (owned by
+     * Olive) is the default and the second row stays the not-owned control.
      */
     public static function setting(): WorkspaceSetting
     {

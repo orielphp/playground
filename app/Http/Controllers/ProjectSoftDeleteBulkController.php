@@ -10,35 +10,22 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Actions\BulkProcessingReport;
 
 /**
- * The ADR-0080 D3 demo handler: one route per bulk twin, and the point of it is
- * the ARITHMETIC rather than the writes.
+ * The soft-delete bulk handlers, one route per bulk twin; the point is the arithmetic. Oriel does
+ * not send a bulk action's notification, because the outcome is decided here.
+ * `BulkProcessingReport` holds how many of the selection were processed and derives success,
+ * partial or failure, as v5's `reportBulkProcessingFailure()` does, so a run that skipped half its
+ * records says so.
  *
- * Oriel does not send a bulk action's notification, because the outcome is
- * decided inside this route (the standing rejection, ADR-0072). What ADR-0080
- * ships is the counting v5 does inside its own pipeline through
- * `reportBulkProcessingFailure()`: `BulkProcessingReport` holds how many of the
- * selection were actually processed and derives success, partial or failure
- * from it, so a run that skipped half its records announces that rather than
- * flashing a bare success. The handler still decides when to send.
- *
- * The selection envelope and its validation are the ADR-0019 D3 / ADR-0022 D5
- * shape unchanged, re-resolved through the same table definition the page
- * rendered so the two cannot drift.
- *
- * WHY THE QUERY DROPS THE GLOBAL SCOPE HERE. `selectedKeys()` answers with keys,
- * and the models behind them are fetched below; a restore or a force delete
- * operates on rows Eloquent's default scope hides, so this query has to see
- * them. That is the same removal `ProjectResource::recordRouteBindingWithoutScopes()`
- * makes for a single record, made once more for a set.
+ * The query drops the global scope: a restore or force delete acts on rows Eloquent's default
+ * scope hides, the same removal `ProjectResource::recordRouteBindingWithoutScopes()` makes for one
+ * record.
  */
 class ProjectSoftDeleteBulkController extends Controller
 {
     public function restore(Request $request): RedirectResponse
     {
-        // A project that is not trashed cannot be restored, and saying so is
-        // what makes a mixed selection report honestly. `restore()` on a live
-        // model would happily save and return true, so the guard is here rather
-        // than left to Eloquent.
+        // A project that is not trashed cannot be restored, and saying so keeps a mixed
+        // selection's report honest; `restore()` on a live model would save and return true.
         return $this->process($request, static fn (Project $project): bool => $project->trashed() && $project->restore() === true);
     }
 

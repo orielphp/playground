@@ -9,16 +9,13 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Stat;
 
 /**
- * The ADR-0100 D1 demo: v5's resource-page widgets on the list page, as two
- * hooks rather than a splice of parent::content(). The heading and its Create
- * action come from ListRecords unchanged.
+ * v5's resource-page widgets on the list page, as two hooks rather than a splice of
+ * parent::content(); the heading and Create action come from ListRecords.
  *
- * The header band counts over the TABLE'S OWN filtered set, so a search or a
- * filter the reader applies moves the numbers with the rows. v5 reaches this
- * through its page-table bridge (`InteractsWithPageTable`); here the widget
- * and the table are built in the same request, so the band asks the table
- * directly. It works because this table declares no
- * `checkIfRecordIsSelectableUsing()`, on which `filteredQuery()` refuses.
+ * The header band counts over the table's own filtered set, so search and filters move the numbers
+ * with the rows. v5 uses its page-table bridge (`InteractsWithPageTable`); here widget and table
+ * are built in one request, so the band asks the table directly. That works because this table
+ * declares no `checkIfRecordIsSelectableUsing()`, on which `filteredQuery()` refuses.
  */
 class ListProjects extends ListRecords
 {

@@ -6,10 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * The ADR-0068 demo target: a settings record that commits without a page visit.
- *
- * `owner` is what the form's authorizeSaveUsing() closure checks, so the model's
- * only job beyond holding the four columns is answering who owns it.
+ * A settings record that commits without a page visit. The form's authorizeSaveUsing() closure
+ * checks `owner`, so beyond its four columns the model only answers who owns it.
  */
 class WorkspaceSetting extends Model
 {

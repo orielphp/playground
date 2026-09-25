@@ -29,9 +29,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Demonstrates ADR-0013 global configuration: every table in the app offers
-     * this non-default set of page sizes without repeating the call per table. A
-     * per-table paginationPageOptions() would still override it.
+     * Global configuration: every table offers this non-default set of page sizes; a per-table
+     * paginationPageOptions() still overrides it.
      */
     protected function configureOriel(): void
     {

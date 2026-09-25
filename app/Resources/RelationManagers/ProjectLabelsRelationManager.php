@@ -13,17 +13,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
- * The ADR-0047 MorphToMany demo: a project's labels, attached and detached
- * without leaving the project's Edit page, each carrying a freeform `note` on
- * the pivot row.
- *
- * Named ProjectLabelsRelationManager rather than LabelsRelationManager (the class
- * name core's own RelationManagerTest uses for its fixture) so the two never
- * read as the same thing.
- *
- * No create route is demoed here, so $storeRequest and $updateRequest both
- * name AttachLabelRequest: RelationManager::routes() requires both regardless,
- * and it already validates the one pivot field either route would touch.
+ * A project's labels, attached and detached from the Edit page, each with a freeform pivot `note`.
+ * Named apart from core's LabelsRelationManager test fixture so the two never read as one. No
+ * create route is demoed, so $storeRequest and $updateRequest both name AttachLabelRequest, which
+ * validates the one pivot field.
  */
 class ProjectLabelsRelationManager extends RelationManager
 {
@@ -40,11 +33,9 @@ class ProjectLabelsRelationManager extends RelationManager
     protected static ?string $recordLabel = 'label';
 
     /**
-     * ADR-0061 V4: the labels picker embeds its options in the attach modal rather
-     * than fetching them, because the label catalogue is small and fixed. It is the
-     * eager half of the pair — the collaborators picker beside it stays lazy — so
-     * "fired no request" and "failed to open" are two readings rather than one, and
-     * a client that fetched for a preloaded picker breaks exactly one of them.
+     * This picker embeds its options in the attach modal because the label catalogue is small and
+     * fixed; the collaborators picker stays lazy. So "fired no request" and "failed to open" are
+     * separate readings, and a client that fetched for a preloaded picker breaks exactly one.
      */
     protected static bool $preloadRecordSelect = true;
 
@@ -67,28 +58,20 @@ class ProjectLabelsRelationManager extends RelationManager
         $resource = ProjectResource::class;
 
         return static::getTable($parent)
-            // ADR-0071 (amendment): the pivot list a table does NOT paginate. A
-            // project carries a handful of labels, so a pager, a page-size
-            // selector and a "showing 1 to 2 of 2" summary are three controls
-            // that can never do anything. The whole bar goes as one unit, which
-            // is Filament's shape too.
+            // A pivot list with no pagination: a project has a handful of labels, so a pager,
+            // page-size selector and summary could never do anything. The whole bar goes as one
+            // unit, as in Filament.
             ->paginated(false)
-            // ADR-0071 (amendment): the actions lead the data cells rather than
-            // trailing them, which is the placement that reads best on a table
-            // whose rows are short — the reader is not tracking a value across
-            // an empty stretch to reach its controls. The checkbox still leads,
-            // which is what before-columns means and why after-cells is not on
-            // offer at all.
+            // The actions lead the data cells, which reads best on short rows. The checkbox still
+            // leads, which is what before-columns means.
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->headerActions([
                 static::attachAction($resource, $parent, [
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
                 ]),
             ])
-            // ADR-0071: a house style for every UNGROUPED row action, applied
-            // where they are declared. link() is what Filament's own
-            // pushRecordActions() applies by default, so this is the same
-            // decision stated rather than inherited.
+            // A house style for every ungrouped row action. link() is what Filament's
+            // pushRecordActions() applies by default, stated here rather than inherited.
             ->modifyUngroupedRecordActionsUsing(static fn (Action $action) => $action->link())
             ->recordActions([
                 Action::make('Edit note')

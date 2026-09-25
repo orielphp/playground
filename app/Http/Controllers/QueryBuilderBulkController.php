@@ -8,15 +8,11 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0054 select-all-matching pin, as a real endpoint.
- *
- * In tracking mode the client posts an exclude list and NOT a key list, so the
- * matching set is resolved here, off the query string the ride-along carried —
- * which for this table includes the whole rule tree under `qb[filter][...]`.
- * Resolving it through the shared table factory is what makes the count in the
- * toast evidence: it is the number of rows the reader's tree matched, produced
- * by the same boundary that produced the rows on screen, so a ride-along that
- * dropped the tree would report the unfiltered total and say so out loud.
+ * Select-all-matching over a query builder, as a real endpoint. In tracking mode the client posts
+ * an exclude list, so the matching set is resolved here from the ride-along query string, which
+ * includes the whole rule tree under `qb[filter][...]`. Resolving through the shared table factory
+ * makes the toast's count evidence: a ride-along that dropped the tree would report the unfiltered
+ * total.
  */
 class QueryBuilderBulkController extends Controller
 {
