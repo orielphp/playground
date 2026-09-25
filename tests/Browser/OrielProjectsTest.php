@@ -1216,6 +1216,89 @@ function seedApolloWithOwner(): array
     ];
 }
 
+// The reported click lands on the chevron icon itself, which sat outside every
+// element the row's navigation guard skips, so the row navigated instead.
+it('opens both editable selects from their chevrons and never leaves the table', function () {
+    [$apollo] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $reviewerChevron = '[data-slot="table-edit-select-combobox"]:has('.REVIEWER_CELL.') svg >> nth=0';
+    $iconIsHit = <<<'JS'
+    (function () {
+        var input = document.querySelector('[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]');
+        var icon = input.closest('[data-slot="table-edit-select-combobox"]').querySelector('svg');
+        var r = icon.getBoundingClientRect();
+        var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.width > 0 && (hit === icon || icon.contains(hit));
+    })()
+    JS;
+    expect($page->script($iconIsHit))->toBeTrue();
+
+    $page->click($reviewerChevron)
+        ->assertVisible('[role="listbox"]')
+        ->assertPathIs('/oriel-projects');
+    expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper');
+
+    $page->keys('[role="listbox"]', ['Escape'])
+        ->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"] svg')
+        ->assertVisible('[role="listbox"]')
+        ->assertPathIs('/oriel-projects')
+        ->assertNoJavaScriptErrors();
+    expect($page->script(openListboxOptions()))->toBe('Planned | Active');
+});
+
+it('navigates from a display cell but from no part of an editable one', function () {
+    [$apollo] = seedApolloWithOwner();
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $clickCellItself = fn (string $key): string => <<<JS
+    (function () {
+        var head = document.querySelector('[data-slot="table-head"][data-oriel-col-key="{$key}"]');
+        var cell = document.querySelector('[data-slot="table-body"] tr').children[head.cellIndex];
+        cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        return head.cellIndex;
+    })()
+    JS;
+
+    foreach (['is_featured', 'status', 'reviewer_id', 'code'] as $key) {
+        expect($page->script($clickCellItself($key)))->toBeGreaterThanOrEqual(0);
+        $page->wait(0.3);
+        $page->assertPathIs('/oriel-projects');
+    }
+
+    $page->script($clickCellItself('budget'));
+    $page->assertPathIs("/oriel-projects/{$apollo->id}");
+});
+
+// v5 floors an editable text input at 12rem (`.fi-ta-text-input`, `min-w-48`);
+// without a floor the column shrank to its header and clipped the value.
+it('paints the editable code input wide enough to show its whole value, in both modes', function () {
+    Project::factory()->create(['name' => 'Apollo', 'code' => 'ABCD-123']);
+
+    $geometry = <<<'JS'
+    (function () {
+        var input = document.querySelector('[data-slot="table-edit-input"][aria-label="Code for Apollo"]');
+        return JSON.stringify({
+            width: Math.round(input.getBoundingClientRect().width),
+            clipped: input.scrollWidth > input.clientWidth,
+            value: input.value,
+        });
+    })()
+    JS;
+
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit('/oriel-projects')->{$mode}());
+        $painted = json_decode($page->script($geometry), true);
+
+        expect($painted['value'])->toBe('ABCD-123')
+            ->and($painted['width'])->toBeGreaterThanOrEqual(192)
+            ->and($painted['clipped'])->toBeFalse();
+        $page->assertNoAccessibilityIssues();
+    }
+});
+
 it('fetches a reviewer list once, on open, for that row only', function () {
     [$apollo, $ada, $grace] = seedApolloWithOwner();
 
