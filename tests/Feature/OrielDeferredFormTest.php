@@ -8,10 +8,9 @@ use App\Pages\OrielDeferredFormPage;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 
-// ADR-0103 at the request, on the real demo page: a layout deferred inside a
-// page form. What the renderer does before the section arrives (it holds the
-// submit) is the browser suite's; this pins what each response carries and
-// what the server does with a submit that arrives without the section.
+// A layout deferred inside a page form, at the request, on the real demo page. What the renderer
+// does before the section arrives (it holds the submit) is the browser suite's; this pins what
+// each response carries and what the server does with a submit that arrives without the section.
 
 function seedDeferredFormDemo(): Project
 {

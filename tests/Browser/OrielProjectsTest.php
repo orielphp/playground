@@ -6,14 +6,12 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 
-// ADR-0009 layer 4 for ADR-0029: the resource screens (List, Create, Edit)
-// served by the generic shipped pages. The browser plugin's in-process server
-// shares this app container and sees the factory rows.
+// The resource screens (List, Create, Edit) served by the generic shipped pages. The browser
+// plugin's in-process server shares this app container and sees the factory rows.
 
-// The selection column is first since ADR-0040 S1: the table declares no bulk
-// action, but it does declare selectable(), so a checkbox cell precedes the
-// name. This constant is the only nth-child selector in the suite, which is why
-// adding a column cost one line rather than a sweep.
+// The selection column is first: the table declares no bulk action, but it does declare
+// selectable(), so a checkbox cell precedes the name. This constant is the only nth-child selector
+// in the suite, so adding a column costs one line rather than a sweep.
 const FIRST_PROJECT_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(2)';
 
 function seedTwoProjects(): void
@@ -41,10 +39,9 @@ it('lists the seeded projects with the status badge and the default create actio
         ->assertSee('Projects')
         ->assertSee('Wire protocol v2')
         ->assertSee('Renderer audit')
-        // ADR-0033: status became an editable SelectColumn, so the cell is a
-        // select trigger rather than the ADR-0024 badge it used to render.
+        // status is an editable SelectColumn, so the cell is a select trigger rather than a badge.
         ->assertVisible('[data-slot="table-edit-select"] >> nth=0')
-        // The R5 default Create action, labelled with the v5 literal.
+        // The default Create action, labelled with the v5 literal.
         ->assertSee('New project')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -59,13 +56,11 @@ it('renders the list dark and axe-clean', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// The reported defect: the table's horizontal scroll container below the
-// table painted its native scrollbar chrome light even in dark mode. Headless
-// Chromium hides native scrollbars regardless (the session baseline note),
-// so the property that was actually observed -- which palette the scrollbar
-// paints -- has to be asserted through the CSS property that DECIDES that
-// paint (color-scheme), never through a screenshot or through mere presence
-// of a class, which passes just as happily if the property never resolved.
+// The table's horizontal scroll container must paint its native scrollbar chrome in the page's
+// mode. Headless Chromium hides native scrollbars regardless, so which palette the scrollbar
+// paints has to be asserted through the CSS property that decides that paint (color-scheme), never
+// through a screenshot or through mere presence of a class, which passes just as happily if the
+// property never resolved.
 it('gives the table scroll container a light color-scheme in light mode', function () {
     seedTwoProjects();
 
@@ -94,19 +89,18 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->click('text=New project')
         ->assertPathIs('/oriel-projects/create')
         ->assertSee('Create project')
-        // Invalid first: empty name (required is a UI hint only, so the submit
-        // reaches the FormRequest and comes back with the error bag).
+        // Invalid first: empty name (required is a UI hint only, so the submit reaches the
+        // FormRequest and comes back with the error bag).
         //
-        // The form carries a repeater seeded with one blank row (ADR-0043), so
-        // an empty submit now fails three rules rather than one and the bare
-        // slot selector matches three elements. Scoping to the name field's own
-        // error is what the assertion always meant.
+        // The form carries a repeater seeded with one blank row, so an empty submit fails three
+        // rules and the bare slot selector matches three elements. Scoping to the name field's own
+        // error is what the assertion means.
         ->submit()
         ->assertVisible('[data-slot="field"]:has([placeholder="Project name"]) [data-slot="field-error"]')
         ->assertSee('The name field is required.')
-        // Then valid: the redirect lands on the new record's edit page (R3),
-        // prefilled, with the Created toast riding the flash. The checklist row
-        // has to be filled too, or its own rules keep the submit invalid.
+        // Then valid: the redirect lands on the new record's edit page, prefilled, with the
+        // Created toast riding the flash. The checklist row has to be filled too, or its own rules
+        // keep the submit invalid.
         ->fill('[placeholder="Project name"]', 'Fresh initiative')
         ->fill('[data-slot="oriel-repeater-item"] [data-slot="input"]', 'Draft the brief')
         ->click('[data-slot="oriel-repeater-item"] [role="combobox"]')
@@ -125,9 +119,8 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0036 E4 migration: a row click now lands on the VIEW page, so reaching
-// edit goes through the view page's Edit action. The prefill assertions below
-// are unchanged, and still prove the edit form fills from the record.
+// A row click lands on the view page, so reaching edit goes through the view page's Edit action.
+// The prefill assertions below prove the edit form fills from the record.
 it('opens edit from a row click via the view page, shows the prefilled compound state, saves, and toasts Saved', function () {
     seedTwoProjects();
 
@@ -136,20 +129,18 @@ it('opens edit from a row click via the view page, shows the prefilled compound 
     visit('/oriel-projects')->inLightMode()
         ->click(FIRST_PROJECT_CELL.' a')
         ->assertPathIs("/oriel-projects/{$project->id}")
-        // Scoped to the button role: a bare text=Edit also matches any prose
-        // containing the word, which the ADR-0037 relation section's own
-        // description now does.
+        // Scoped to the button role: a bare text=Edit also matches any prose containing the word,
+        // which the relation section's own description does.
         ->click('button:has-text("Edit")')
         ->assertPathIs("/oriel-projects/{$project->id}/edit")
         ->assertValue('[placeholder="Project name"]', 'Wire protocol v2')
-        // The tags array prefill renders as removable pills (the compound
-        // fill contract, ADR-0029 R4 over the ADR-0027 wire shape).
+        // The tags array prefill renders as removable pills (the compound fill contract).
         ->assertVisible('[aria-label="Remove sdui"]')
         ->assertVisible('[aria-label="Remove wire"]')
         ->fill('[placeholder="Project name"]', 'Wire protocol v3')
         ->submit()
-        // Update redirects to the index (R3) with the Saved toast, and the
-        // edited cell shows the new value by construction.
+        // Update redirects to the index with the Saved toast, and the edited cell shows the new
+        // value by construction.
         ->assertPathIs('/oriel-projects')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Saved')
@@ -172,8 +163,8 @@ it('deletes a project through the confirmation dialog and toasts Deleted', funct
 });
 
 it('passes axe on the create screen in both modes, including the open calendar (the non-default DatePicker render)', function () {
-    // withoutMotion so the popover opens instantly at full opacity: axe scans
-    // the settled calendar, not the fade-in transient (ADR-0009 open-state rule).
+    // withoutMotion so the popover opens instantly at full opacity: axe scans the settled
+    // calendar, not the fade-in transient.
     withoutMotion(visit('/oriel-projects/create')->inLightMode())
         ->assertSee('Create project')
         ->assertNoAccessibilityIssues()
@@ -245,9 +236,9 @@ it('passes axe on the edit screen in both modes', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0031: the select breadth on the resource screens — the stack multiple()
-// chips, the owner relationship search through the resource options route,
-// and the edit-value guarantee with zero option fetches.
+// The select breadth on the resource screens: the stack multiple() chips, the owner relationship
+// search through the resource options route, and the edit-value guarantee with zero option
+// fetches.
 
 it('renders stack chips from the record, removes one, adds one from the list, and round-trips the save (ADR-0031 D4)', function () {
     seedTwoProjects();
@@ -261,8 +252,7 @@ it('renders stack chips from the record, removes one, adds one from the list, an
         // Remove one chip through its interpolated aria.
         ->click('[aria-label="Remove Vue"]')
         ->assertMissing('[data-oriel-select-chip="vue"]')
-        // Add one from the browse-all list (static options show while the
-        // query is empty, E2).
+        // Add one from the browse-all list (static options show while the query is empty).
         ->click('[data-oriel-select="stack"] input')
         ->click('[data-oriel-select-option="pest"]')
         ->assertVisible('[data-oriel-select-chip="pest"]')
@@ -360,13 +350,12 @@ it('passes axe with the stack and owner lists open (settled) in both modes (ADR-
 });
 
 /**
- * Counts the options requests the CLIENT actually made, off the performance
- * timeline, across BOTH transports. Rule 9's own territory: the rendered list
- * is byte-identical whether the page fetched it once, twice, or on every open,
- * so only the request count can tell a working preload from a broken one.
+ * Counts the options requests the client actually made, off the performance timeline, across both
+ * transports. The rendered list is byte-identical whether the page fetched it once, twice, or on
+ * every open, so only the request count can tell a working preload from a broken one.
  *
- * `$field` narrows to one select's endpoint; the two demo selects share a page
- * precisely so a mutant has to choose which one to break.
+ * `$field` narrows to one select's endpoint; the two demo selects share a page precisely so a
+ * mutant has to choose which one to break.
  */
 function optionsRequestCount(string $field): string
 {
@@ -382,10 +371,9 @@ function optionsRequestCount(string $field): string
     JS;
 }
 
-// ADR-0061 D1 rule-9 evidence, completed 2026-08-12. The feature tests pin the
-// SERIALIZED shape (options present or absent); this pins the LIFECYCLE, which
-// only a real browser can show. The eager control sits beside the lazy subject
-// because "fires no request" and "is broken" look identical without one.
+// The feature tests pin the serialized shape (options present or absent); this pins the lifecycle,
+// which only a real browser can show. The eager control sits beside the lazy subject because
+// "fires no request" and "is broken" look identical without one.
 it('fetches lazy options once on first open and never again, while the eager control never fetches (ADR-0061 D1)', function () {
     seedTwoProjects();
     User::factory()->count(3)->create();
@@ -424,12 +412,10 @@ it('renders the eager select from the wire with no request at all (ADR-0061 D1, 
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0061 V2 rule-9 evidence. The feature test pins the ROUTE's answer; this
-// pins the whole chain a reader actually drives — keystroke, debounced request,
-// and the option the server sent back — for a term that exists only in the
-// SECOND declared column. The reviewer select beside it declares no columns and
-// so cannot see an email at all, which is what makes the pair a reading rather
-// than "any search finds anything".
+// The feature test pins the route's answer; this pins the whole chain a reader drives (keystroke,
+// debounced request, and the option the server sent back) for a term that exists only in the
+// second declared column. The reviewer select beside it declares no columns and so cannot see an
+// email at all, which is what makes the pair a reading rather than "any search finds anything".
 it('finds an owner by the second declared search column and labels it by name (ADR-0061 V2)', function () {
     seedTwoProjects();
     User::factory()->count(3)->create();
@@ -451,7 +437,7 @@ it('finds an owner by the second declared search column and labels it by name (A
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0033: editable columns, cell links, and cell actions ----
+// ---- editable columns, cell links, and cell actions ----
 
 /**
  * One project with every editable column in a known state, so an assertion can
@@ -475,12 +461,12 @@ it('toggles an editable cell: the switch flips, persists, and the row reflects i
     $page = visit('/oriel-projects')->inLightMode();
 
     $page->click('[data-slot="table-edit-toggle"] >> nth=0')
-        // The optimistic value paints immediately (ADR-0033 D3); once the
-        // non-navigating request settles, the server's value is what remains.
+        // The optimistic value paints immediately; once the non-navigating request settles, the
+        // server's value is what remains.
         ->assertAttribute('[data-slot="table-edit-toggle"] >> nth=0', 'aria-checked', 'true')
         ->assertNoJavaScriptErrors();
 
-    // The write really happened, and it did NOT navigate (D1(b)).
+    // The write really happened, and it did not navigate.
     expect($project->fresh()->is_featured)->toBeTrue();
     $page->assertPathIs('/oriel-projects');
 });
@@ -495,8 +481,8 @@ it('changes a select cell and persists the new status', function () {
         ->assertNoJavaScriptErrors();
 
     expect($project->fresh()->status)->toBe('active');
-    // Scoped to the cell: the page's "Active in view" header stat (ADR-0100 D1)
-    // would satisfy a page-wide assertSee on its own.
+    // Scoped to the cell: the page's "Active in view" header stat would satisfy a page-wide
+    // assertSee on its own.
     $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
 });
 
@@ -525,20 +511,20 @@ it('shows a toast and reverts the cell when an edit is rejected', function () {
 
     $page = visit('/oriel-projects')->inLightMode();
 
-    // max:8 on the code column; the rejection rides the inline oriel bag
-    // because a non-navigating request has no flash to carry it (D4).
+    // max:8 on the code column; the rejection rides the inline oriel bag because a non-navigating
+    // request has no flash to carry it.
     $page->fill('[data-slot="table-edit-input"] >> nth=0', 'WAY-TOO-LONG-FOR-EIGHT')
         ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
         ->assertVisible('[data-sonner-toast][data-type="error"]')
         ->assertSee('Could not save')
         ->assertNoJavaScriptErrors();
 
-    // Rolled back, both on the server and in the cell (D3).
+    // Rolled back, both on the server and in the cell.
     expect($project->fresh()->code)->toBe('AB-123');
     $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'AB-123');
 });
 
-// ---- ADR-0071 completion: the lifecycle hooks, at the reader's end ----
+// ---- the lifecycle hooks, at the reader's end ----
 
 /**
  * An active project with one task, so the before-hook's condition is the thing
@@ -601,18 +587,15 @@ it('runs the after-hook and shows its effect once the same edit is allowed', fun
     expect($project->status)->toBe('done')
         ->and($project->archived_at)->not->toBeNull();
 
-    // The after-hook wrote a SIBLING column, so its effect lands on the next
-    // render rather than in the edit's own one-cell response. That is the
-    // ADR-0033 D5 staleness this feature inherits rather than a defect, and
-    // showing it is more honest than hiding it behind a refresh.
+    // The after-hook wrote a sibling column, so its effect lands on the next render rather than in
+    // the edit's own one-cell response. That staleness is inherited from the one-cell response,
+    // not a defect, and showing it is more honest than hiding it behind a refresh.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->assertSee('Archived')
         ->assertNoJavaScriptErrors();
 });
 
-// THE GUARD PIN (ADR-0017 D5 / ADR-0033 C3). This is the test the mutation
-// check targets: drop `input` from INTERACTIVE_SELECTOR in rowNavigation.ts and
-// this must go red.
+// The guard pin: drop `input` from INTERACTIVE_SELECTOR in rowNavigation.ts and this must go red.
 it('does not navigate the row when an editable cell is clicked', function () {
     seedEditableProject();
 
@@ -631,14 +614,11 @@ it('navigates through a cell link while the row link still works elsewhere', fun
     $project = seedEditableProject();
     $project->update(['owner_id' => $owner->id]);
 
-    // Owner starts hidden (the 2026-07-25 demo-width change), so the cell link
-    // is revealed through the column manager first. That the reveal restores a
-    // working per-cell anchor is itself worth pinning: a hidden column's cell
+    // Owner starts hidden, so the cell link is revealed through the column manager first. That the
+    // reveal restores a working per-cell anchor is itself worth pinning: a hidden column's cell
     // decorations have to survive being re-added.
-    // ADR-0082 changed BOTH halves of this reveal. The manager is a MODAL on
-    // this table now, so there is no second trigger click to close a dropdown
-    // with, and its toggles STAGE, so the reveal needs Apply. Applying closes
-    // the modal, which is also what clears the way to the table.
+    // The manager is a modal on this table and its toggles stage, so the reveal needs Apply.
+    // Applying closes the modal, which is also what clears the way to the table.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->click('[data-slot="table-column-manager-trigger"]')
         ->click('[data-column-key="owner.name"]')
@@ -649,9 +629,7 @@ it('navigates through a cell link while the row link still works elsewhere', fun
         ->assertPathIs('/oriel-users')
         ->assertNoJavaScriptErrors();
 
-    // The row anchor still rides the name column, and now reaches the VIEW
-    // page (ADR-0036 E4): the destination changed, the anchor placement rule
-    // did not.
+    // The row anchor still rides the name column, and reaches the view page.
     visit('/oriel-projects')->inLightMode()
         ->click('text=Wire protocol v2')
         ->assertPathIs("/oriel-projects/{$project->id}")
@@ -663,8 +641,8 @@ it('fires a cell action through its confirmation without navigating the row', fu
 
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->click('[data-slot="table-cell-action"] button >> nth=0')
-        // The confirmation is the hoisted ADR-0015 dialog, inherited for free
-        // because a cell action is a full Action node (L2).
+        // The confirmation is the hoisted dialog, inherited for free because a cell action is a
+        // full Action node.
         ->assertSee('Archive this project?')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertSee('Project archived')
@@ -676,17 +654,16 @@ it('fires a cell action through its confirmation without navigating the row', fu
 it('hides an editable column from the column manager', function () {
     seedEditableProject();
 
-    // Editable columns are ordinary manager citizens (ADR-0025 interplay).
+    // Editable columns are ordinary column manager citizens.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->assertVisible('[data-slot="table-edit-toggle"]')
         ->assertNoJavaScriptErrors();
 });
 
 it('keeps the row a single line high with inputs in the cells', function () {
-    // Rule 3(c): a control in a cell is a layout change, so this asserts
-    // computed geometry rather than presence. A row with a switch, a select,
-    // and an input must not grow past a single control's height plus padding;
-    // a wrapping or double-height row is exactly what presence would miss.
+    // A control in a cell is a layout change, so this asserts computed geometry rather than
+    // presence. A row with a switch, a select, and an input must not grow past a single control's
+    // height plus padding; a wrapping or double-height row is exactly what presence would miss.
     seedEditableProject();
 
     $page = visit('/oriel-projects')->inLightMode()->resize(1280, 900);
@@ -719,16 +696,11 @@ it('renders the editable row axe-clean in both modes with a cell focused', funct
 it('renders an OPEN select cell axe-clean in both modes', function () {
     seedEditableProject();
 
-    // UN-SKIPPED 2026-09-08 (ninth election item 4). This is the surface that
-    // genuinely reproduces the open-listbox axe wall, and it is the only one
-    // left: reka's Select suppresses the rest of the page with `aria-hidden`
-    // alone while blocking Tab, so axe's `aria-hidden-focus` fires on chrome no
-    // user can reach. `assertOpenOverlayAccessible()` carries the mechanism, the
-    // two positive controls that keep the exclusion honest, and the reason it
-    // expires by itself when reka-ui #2923 lands.
-    //
-    // The name said "in both modes" while the body visited only light, for the
-    // whole time the skip hid it. Dark is added rather than the name narrowed.
+    // This is the surface that genuinely reproduces the open-listbox axe wall: reka's Select
+    // suppresses the rest of the page with `aria-hidden` alone while blocking Tab, so axe's
+    // `aria-hidden-focus` fires on chrome no user can reach. `assertOpenOverlayAccessible()`
+    // carries the mechanism, the two positive controls that keep the exclusion honest, and the
+    // reason it expires by itself when reka-ui #2923 lands.
     assertOpenOverlayAccessible(
         withoutMotion(visit('/oriel-projects')->inLightMode())
             ->click('[data-slot="table-edit-select"] >> nth=0')
@@ -742,7 +714,7 @@ it('renders an OPEN select cell axe-clean in both modes', function () {
     )->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0034: the summary footer, and the swatch ----
+// ---- the summary footer, and the swatch ----
 
 /**
  * Seeds a set whose totals are known, so the footer can be asserted against real
@@ -778,10 +750,9 @@ it('renders the summary footer axe-clean in dark mode', function () {
 });
 
 it('aligns each summary cell under the column it summarizes', function () {
-    // Rule 3(c): computed geometry, not presence. A summary that renders but sits
-    // one column to the left passes every presence assertion and every axe scan,
-    // which is exactly the defect class this pins. The footer cell's painted left
-    // edge must match its header cell's.
+    // Computed geometry, not presence. A summary that renders but sits one column to the left
+    // passes every presence assertion and every axe scan. The footer cell's painted left edge must
+    // match its header cell's.
     seedBudgetedProjects();
 
     $page = visit('/oriel-projects')->resize(1400, 900);
@@ -817,9 +788,8 @@ it('spans the summary heading across the leading unsummarized columns', function
         "document.querySelector('[data-oriel-summary-heading]').getAttribute('colspan')"
     );
 
-    // name, is_featured, status, reviewer_id, code all carry no summary, so the
-    // heading owns that leading run of five (one more since ADR-0061 V1 added the
-    // reviewer cell) and budget is the first tail cell.
+    // name, is_featured, status, reviewer_id, code all carry no summary, so the heading owns that
+    // leading run of five and budget is the first tail cell.
     expect((int) $span)->toBe(5);
 });
 
@@ -843,12 +813,10 @@ it('gives the footer row the same painted width as a body row', function () {
 });
 
 it('updates the summary when a filter narrows the table', function () {
-    // The S1 invariant, live in a real browser: the footer derives from the same
-    // filtered query the rows do, so narrowing the rows must move the total. The
-    // filter arrives through the query string rather than the popover because the
-    // popover interaction itself is already covered by the users suite; what is
-    // under test here is that the FOOTER follows the filter, which no amount of
-    // popover clicking would prove any better.
+    // The footer derives from the same filtered query the rows do, so narrowing the rows must move
+    // the total. The filter arrives through the query string rather than the popover, because the
+    // popover interaction is covered by the users suite; what is under test here is that the
+    // footer follows the filter.
     seedBudgetedProjects();
 
     visit('/oriel-projects')->inLightMode()
@@ -913,17 +881,14 @@ it('renders the swatch axe-clean in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0024 note (2026-07-25): a header follows its column's alignment ----
+// ---- a header follows its column's alignment ----
 
 it('right-aligns an alignEnd column header with its own cells', function () {
-    // Rule 3(c): computed geometry, not presence. ADR-0024 D4 applied alignment
-    // to the body cells only, so an alignEnd column painted a right-aligned
-    // number under a left-aligned header, and the ADR-0034 footer then put a
-    // right-aligned total under it too, leaving the header the only thing in the
-    // column pointing the other way. Presence and axe both pass on that.
-    // Filament v5 aligns the header cell with the column (fi-align-end sets
-    // text-end on the header cell and justify-end on its sort button), so the
-    // painted text boxes of header, body, and summary must share a right edge.
+    // Computed geometry, not presence. An alignEnd column must not paint a right-aligned number
+    // and total under a left-aligned header; presence and axe both pass on that. Filament v5
+    // aligns the header cell with the column (fi-align-end sets text-end on the header cell and
+    // justify-end on its sort button), so the painted text boxes of header, body, and summary must
+    // share a right edge.
     seedBudgetedProjects();
 
     $page = visit('/oriel-projects')->resize(1400, 900);
@@ -1002,9 +967,8 @@ it('centers an alignCenter column header over its own cells', function () {
         ->and(abs($headerLabel - $bodyControl))->toBeLessThanOrEqual(2);
 });
 
-// ADR-0036 E6: the view page itself. Rule 3(a) coverage for every shipped
-// entry type, the layout containers they sit in as computed geometry per rule
-// 3(c), and axe over both colour modes on the settled page.
+// The view page itself. Coverage for every shipped entry type, the layout containers they sit in
+// as computed geometry, and axe over both colour modes on the settled page.
 
 /** A project rich enough to feed every entry type the demo infolist declares. */
 function seedViewableProject(): Project
@@ -1065,8 +1029,8 @@ it('lays the view page entries out in the declared two-column grid', function ()
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->resize(1280, 900);
 
-    // Rule 3(c): resolved track count, not the presence of a grid class. The
-    // demo declares Grid::make(2), so two sections sit side by side at desktop.
+    // Resolved track count, not the presence of a grid class. The demo declares Grid::make(2), so
+    // two sections sit side by side at desktop.
     $tracks = $page->script(
         "getComputedStyle(document.querySelector('[data-slot=\"infolist\"] .grid')).gridTemplateColumns.split(' ').length"
     );
@@ -1104,14 +1068,11 @@ it('shows the placeholder for an empty value rather than a blank gap', function 
         ->assertNoJavaScriptErrors();
 });
 
-// Part 0b (2026-08-10, carried from the ADR-0058 session's visual pass). The
-// projects index toolbar measured a 495px scroll extent against a 390px
-// viewport, so every narrow-width visit to this page arrived with a horizontal
-// scrollbar the reader never asked for. Rule 3(c): the assertion is the
-// document's own resolved scroll extent, never the presence of a wrap class,
-// which passes just as happily on a toolbar that still overflows. The desktop
-// case beneath it is the positive control, proving the probe can observe an
-// overflow-free document rather than always reporting one.
+// The projects index toolbar must fit a 390px viewport, or every narrow-width visit arrives with a
+// horizontal scrollbar the reader never asked for. The assertion is the document's own resolved
+// scroll extent, never the presence of a wrap class, which passes just as happily on a toolbar
+// that still overflows. The desktop case beneath it is the positive control, proving the probe can
+// observe an overflow-free document rather than always reporting one.
 it('keeps the projects toolbar inside the viewport at 390', function () {
     seedTwoProjects();
 
@@ -1134,7 +1095,7 @@ it('keeps the projects toolbar inside the viewport at desktop width', function (
     expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
 });
 
-// ---- ADR-0061 V1: the per-row options, where the listbox really opens ----
+// ---- the per-row options, where the listbox really opens ----
 
 /** One row's reviewer create affordance, scoped by the row it sits in. */
 function reviewerCreateIn(string $project): string
@@ -1143,25 +1104,21 @@ function reviewerCreateIn(string $project): string
 }
 
 /**
- * The reviewer cell's own control. Unscoped the slot matches the status cell too,
- * and nth-based selection would silently follow a column reorder; the accessible
- * name is the stable identity, and it is the one ADR-0033 C1 composes.
+ * The reviewer cell's own control. Unscoped the slot matches the status cell too, and nth-based
+ * selection would silently follow a column reorder; the accessible name is the stable identity.
  *
- * IT IS A COMBOBOX INPUT rather than a listbox trigger, because the column
- * declares `searchableOptions()`. The name moved with the control: a combobox
- * input is what takes focus where the trigger did before, so the same composed
- * name is still the identity and still what a reader hears.
+ * It is a combobox input rather than a listbox trigger, because the column declares
+ * `searchableOptions()`. A combobox input is what takes focus, so the composed name is still the
+ * identity and still what a reader hears.
  */
 const REVIEWER_CELL = '[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]';
 
 /**
- * Rule 9 at the browser layer: the per-row fetch is something the CLIENT does,
- * and the rendered listbox would look identical if the server had embedded the
- * list. So the assertion is the REQUEST, read off the resource timeline across
- * BOTH transports (the fetch rides Inertia's http client, whose initiatorType is
- * not guaranteed to be one of them), and it returns the request's own path so the
- * substituted row key is the thing asserted rather than merely that something
- * was fetched.
+ * The per-row fetch is something the client does, and the rendered listbox would look identical if
+ * the server had embedded the list. So the assertion is the request, read off the resource
+ * timeline across both transports (the fetch rides Inertia's http client, whose initiatorType is
+ * not guaranteed to be one of them), and it returns the request's own path so the substituted row
+ * key is the thing asserted rather than merely that something was fetched.
  */
 /**
  * The option labels in the OPEN listbox, in order, as one string. Scoped on
@@ -1216,8 +1173,8 @@ function seedApolloWithOwner(): array
     ];
 }
 
-// The reported click lands on the chevron icon itself, which sat outside every
-// element the row's navigation guard skips, so the row navigated instead.
+// A click on the chevron icon itself must open the select: an element outside every element the
+// row's navigation guard skips would navigate the row instead.
 it('opens both editable selects from their chevrons and never leaves the table', function () {
     [$apollo] = seedApolloWithOwner();
 
@@ -1272,8 +1229,8 @@ it('navigates from a display cell but from no part of an editable one', function
     $page->assertPathIs("/oriel-projects/{$apollo->id}");
 });
 
-// v5 floors an editable text input at 12rem (`.fi-ta-text-input`, `min-w-48`);
-// without a floor the column shrank to its header and clipped the value.
+// v5 floors an editable text input at 12rem (`.fi-ta-text-input`, `min-w-48`); without a floor the
+// column shrinks to its header and clips the value.
 it('paints the editable code input wide enough to show its whole value, in both modes', function () {
     Project::factory()->create(['name' => 'Apollo', 'code' => 'ABCD-123']);
 
@@ -1342,11 +1299,10 @@ it('commits a lazily-fetched reviewer through the cell edit endpoint', function 
 
     expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
 
-    // The control now names the value, and the page never navigated. Read off the
-    // input's VALUE rather than the page's text, because a combobox holds its
-    // label in an input where the listbox trigger held it as text; assertSee
-    // cannot see it, and asserting on text here would pass for the wrong reason
-    // once the owner column's avatar alt also carries the name.
+    // The control names the value, and the page never navigated. Read off the input's value rather
+    // than the page's text, because a combobox holds its label in an input; assertSee cannot see
+    // it, and asserting on text here would pass for the wrong reason since the owner column's
+    // avatar alt also carries the name.
     expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
         ->toBe('Grace Hopper');
 
@@ -1418,8 +1374,8 @@ it('surfaces the refusal in the cell when the row moved under a stale list', fun
     $project->forceFill(['status' => 'done'])->save();
 
     $page->click('[role="option"]:has-text("Active")')
-        // ADR-0033 D3: rejected, so a toast explains and the cell returns to the
-        // value it held before the commit rather than sitting there looking saved.
+        // Rejected, so a toast explains and the cell returns to the value it held before the
+        // commit rather than sitting there looking saved.
         ->assertVisible('[data-sonner-toast][data-type="error"]')
         ->assertSee('Could not save')
         ->assertNoJavaScriptErrors();
@@ -1431,10 +1387,9 @@ it('surfaces the refusal in the cell when the row moved under a stale list', fun
 // ---- the searchable cell (v5's searchableOptions) ----
 
 it('names the value it holds before anyone touches it', function () {
-    // RULE 11, and the property is the one a reader actually sees. reka re-runs a
-    // combobox input's displayValue only from resetSearchTerm, which fires on a
-    // selection or a close and never at mount, so a cell that simply mirrored
-    // reka would paint an EMPTY input on every row of a table whose job is to be
+    // The property a reader sees. reka re-runs a combobox input's displayValue only from
+    // resetSearchTerm, which fires on a selection or a close and never at mount, so a cell that
+    // simply mirrored reka would paint an empty input on every row of a table whose job is to be
     // read. The cell seeds its own text instead, and this is what pins that.
     [$apollo, $ada, $grace] = seedApolloWithOwner();
     $apollo->forceFill(['reviewer_id' => $grace->id])->save();
@@ -1450,9 +1405,8 @@ it('names the value it holds before anyone touches it', function () {
 });
 
 it('sends what a reader types to the row own options route', function () {
-    // Rule 9 at the browser layer. A combobox that filtered only in the client
-    // would look identical on this page, so the REQUEST is the assertion: the
-    // term must reach the endpoint, carrying this row's key.
+    // A combobox that filtered only in the client would look identical on this page, so the
+    // request is the assertion: the term must reach the endpoint, carrying this row's key.
     [$apollo, $ada, $grace] = seedApolloWithOwner();
     $katherine = User::factory()->create(['name' => 'Katherine Johnson']);
 
@@ -1544,11 +1498,11 @@ it('scans clean while the searchable cell is open, in both modes', function () {
     }
 });
 
-// ---- ADR-0061 D5: a cell that mints its own option (past v5) ----
+// ---- a cell that mints its own option (past v5) ----
 
 it('creates a reviewer from inside the cell and commits the new option', function () {
-    // One user, who owns the project, so the row starts with nothing to choose:
-    // the create affordance is the only way out, which is what D5 is for.
+    // One user, who owns the project, so the row starts with nothing to choose: the create
+    // affordance is the only way out.
     $ada = User::factory()->create(['name' => 'Ada Lovelace']);
     $apollo = Project::factory()->create([
         'name' => 'Apollo',
@@ -1559,9 +1513,8 @@ it('creates a reviewer from inside the cell and commits the new option', functio
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode());
 
-    // The affordance sits BESIDE the trigger, not inside the listbox: a button
-    // inside reka's role="listbox" is a critical aria-required-children
-    // violation, which measuring the open cell is what found.
+    // The affordance sits beside the trigger, not inside the listbox: a button inside reka's
+    // role="listbox" is a critical aria-required-children violation.
     $page->click(reviewerCreateIn('Apollo'))
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertSee('New reviewer')
@@ -1571,9 +1524,9 @@ it('creates a reviewer from inside the cell and commits the new option', functio
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertNoJavaScriptErrors();
 
-    // The whole chain: the route created the user, flashed the pair against the
-    // token this cell minted, and the cell committed it through its own edit
-    // endpoint — so the created option is also the row's saved value.
+    // The whole chain: the route created the user, flashed the pair against the token this cell
+    // minted, and the cell committed it through its own edit endpoint, so the created option is
+    // also the row's saved value.
     $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
 
     expect($grace->name)->toBe('Grace Hopper')
@@ -1584,10 +1537,9 @@ it('creates a reviewer from inside the cell and commits the new option', functio
 });
 
 it('narrows the row own transitions after the edit that changed them', function () {
-    // Rule 11, the property the live pass actually observed: after committing
-    // planned -> active, REOPENING the cell must offer the new set. The server
-    // answers with it; the cell used to keep the set it was painted with, so the
-    // stale list stayed on screen and only a real navigation fixed it.
+    // The observed property: after committing planned -> active, reopening the cell must offer the
+    // new set. The server answers with it; a cell that kept the set it was painted with would
+    // leave the stale list on screen until a real navigation.
     $project = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned']);
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode());
@@ -1607,10 +1559,8 @@ it('narrows the row own transitions after the edit that changed them', function 
 });
 
 it('keeps the create affordance in the cell without growing the row', function () {
-    // Rule 3(c): the affordance is a control in a cell, so this asserts computed
-    // geometry. It moved OUT of the listbox after the open-cell axe measurement
-    // reported a critical aria-required-children violation, and out is also where
-    // it stops needing a scroll past fifty options to reach: the vendored
+    // The affordance is a control in a cell, so this asserts computed geometry. It sits outside
+    // the listbox, which also means no scroll past fifty options to reach it: the vendored
     // SelectContent renders its slot inside reka's scroll viewport.
     $ada = User::factory()->create(['name' => 'Ada Lovelace']);
     User::factory()->count(40)->create();
@@ -1618,7 +1568,7 @@ it('keeps the create affordance in the cell without growing the row', function (
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode())->resize(1280, 900);
 
-    // Visible with nothing opened at all, which is the whole point of the move.
+    // Visible with nothing opened at all.
     $page->assertVisible('[data-slot="table-edit-select-create"]');
 
     $geometry = $page->script(<<<'JS'
@@ -1645,9 +1595,8 @@ it('keeps the create affordance in the cell without growing the row', function (
 });
 
 it('routes a created pair to the cell that opened the modal, not its neighbour', function () {
-    // The two-candidate staging (ADR-0053's routing rule at cell scale): two
-    // reviewer cells, both able to create. The pair must reach the one that
-    // minted the token, and the other must not move.
+    // The two-candidate staging at cell scale: two reviewer cells, both able to create. The pair
+    // must reach the one that minted the token, and the other must not move.
     $ada = User::factory()->create(['name' => 'Ada Lovelace']);
     $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
     $borealis = Project::factory()->create(['name' => 'Borealis', 'status' => 'planned', 'owner_id' => $ada->id]);
@@ -1670,9 +1619,9 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
         ->and($apollo->fresh()->reviewer_id)->toBeNull();
 });
 
-// ADR-0082: the cross axis on a table column. Asserted as the RESOLVED style
-// rather than the class, because a class that tailwind-merge fails to win with
-// is still present on the element while the cell keeps the vendored middle.
+// The cross axis on a table column. Asserted as the resolved style rather than the class, because
+// a class that tailwind-merge fails to win with is still present on the element while the cell
+// keeps the vendored middle.
 it('puts a cross-axis column at the top of its cell and leaves its neighbours alone', function () {
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     Project::factory()->count(2)->create(['owner_id' => $owner->id]);
@@ -1715,9 +1664,9 @@ it('puts a cross-axis column at the top of its cell and leaves its neighbours al
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ADR-0082: wrapHeader() is the HEADING's own opt-out. The assertion is the
-// heading's painted HEIGHT in line boxes, not the class: a heading that carries
-// whitespace-normal and still fits on one line proves nothing.
+// wrapHeader() is the heading's own opt-out. The assertion is the heading's painted height in line
+// boxes, not the class: a heading that carries whitespace-normal and still fits on one line proves
+// nothing.
 it('wraps a long heading onto a second line without wrapping the cells below it', function () {
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     Project::factory()->count(2)->create(['owner_id' => $owner->id]);
@@ -1756,16 +1705,14 @@ it('wraps a long heading onto a second line without wrapping the cells below it'
         // wrapHeader, stays on one line at the same viewport.
         ->and($wrap['budgetLines'])->toBe(1)
         ->and($wrap['retainerHeadWhiteSpace'])->toBe('normal')
-        // The CELLS below it keep their single line, which is the split v5 draws
-        // and this renderer did not before ADR-0082.
+        // The cells below it keep their single line, which is the split v5 draws.
         ->and($wrap['retainerCellWhiteSpace'])->toBe('nowrap');
 
     $page->assertNoJavaScriptErrors();
 });
 
-// ADR-0082: the column manager's chrome. The modal layout, the two-column
-// list, the footer reset (ADR-0097: a modal always puts it there, after Apply,
-// as v5's does) and a relabelled trigger, all on one table.
+// The column manager's chrome. The modal layout, the two-column list, the footer reset (a modal
+// always puts it there, after Apply, as v5's does) and a relabelled trigger, all on one table.
 it('opens the column manager as a modal, stages its toggles, and applies them together', function () {
     tunersProject();
 
@@ -1807,8 +1754,8 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
         // vendored one still reads as present while the list stays single file.
         ->and($panel['listGrid'])->toBe(2)
         ->and($panel['tracks'])->toBe(2)
-        // The modal paints ONE reset, beneath the last toggle and on the
-        // Apply row, centre to centre, although Header is now the default.
+        // The modal paints one reset, beneath the last toggle and on the Apply row, centre to
+        // centre, although Header is the default.
         ->and($panel['resets'])->toBe(1)
         ->and($panel['resetBelowToggles'])->toBeTrue()
         ->and($panel['resetOnApplyRow'])->toBe(0)
@@ -1818,9 +1765,8 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ADR-0097: this table asks for the filter form's reset in the FOOTER, the
-// non-default since both resets moved to v5's header. WHERE it paints is the
-// claim, so it is measured: below the last control, on the Apply row.
+// This table asks for the filter form's reset in the footer, the non-default. Where it paints is
+// the claim, so it is measured: below the last control, on the Apply row.
 it('paints the footer filter reset beneath the controls, beside Apply', function () {
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'owner_id' => $owner->id]);
@@ -1856,12 +1802,10 @@ it('paints the footer filter reset beneath the controls, beside Apply', function
     }
 });
 
-// ADR-0084: a relationship aggregate column. The column is toggled hidden by
-// default for the demo's width, so the reveal is part of the assertion and not
-// setup noise: what it pins is that the sub-select ran for a column the READER
-// had put away, which is this port's one deliberate divergence from v5's
-// visible-columns gate (ADR-0025 D4 keeps that choice in the browser, where the
-// server cannot see it).
+// A relationship aggregate column. The column is toggled hidden by default for the demo's width,
+// so the reveal is part of the assertion and not setup noise: what it pins is that the sub-select
+// ran for a column the reader had put away, which is this port's one deliberate divergence from
+// v5's visible-columns gate (the browser keeps that choice, where the server cannot see it).
 it('shows a relationship count in its cell and its footer, for a column the reader reveals', function () {
     $busy = Project::factory()->create(['name' => 'Wire protocol v2', 'archived_at' => null]);
     $quiet = Project::factory()->create(['name' => 'Renderer audit', 'archived_at' => null]);
@@ -1874,9 +1818,8 @@ it('shows a relationship count in its cell and its footer, for a column the read
         ->click('[data-column-key="tasks_count"]')
         ->click('[data-slot="table-column-manager-apply"]');
 
-    // The cell carries the count Laravel wrote, and the footer carries their
-    // total, which is the interaction the whole row was sized on: the summary
-    // reads the SAME builder through a sub-select and sees the alias for free.
+    // The cell carries the count Laravel wrote, and the footer carries their total: the summary
+    // reads the same builder through a sub-select and sees the alias for free.
     $cells = $page->script(
         '(() => new Promise((r) => setTimeout(() => {'
         .' const index = [...document.querySelectorAll("thead th")]'
@@ -1892,10 +1835,10 @@ it('shows a relationship count in its cell and its footer, for a column the read
     expect($cells['index'])->toBeGreaterThan(-1)
         ->and($cells['rows'])->toContain('3')
         ->and($cells['rows'])->toContain('1')
-        // The footer's own total over the two seeded projects. The summary row
-        // is indexed differently from the header row, so this reads the
-        // footer's text rather than a positional cell — and it asserts the
-        // NUMBER, because a presence assertion passes on an empty footer cell.
+        // The footer's own total over the two seeded projects. The summary row is indexed
+        // differently from the header row, so this reads the footer's text rather than a
+        // positional cell, and it asserts the number, because a presence assertion passes on an
+        // empty footer cell.
         ->and($cells['footer'])->toContain('Total4');
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();

@@ -8,10 +8,10 @@ use App\Models\Task;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
-// ADR-0099 at the request, on the real demo page. The rendered page is the same
-// once everything has arrived whichever way it was built, so the claims are made
-// about what each response carries and which queries it ran (rule 9). The client
-// half, which request the renderer makes and when, is the browser suite's.
+// Deferred loading at the request, on the real demo page. The rendered page is the same once
+// everything has arrived whichever way it was built, so the claims are made about what each
+// response carries and which queries it ran. The client half, which request the renderer makes and
+// when, is the browser suite's.
 
 function seedDeferLoadingDemo(): void
 {
@@ -83,8 +83,8 @@ it('paints the first response with every deferred node withheld and runs none of
 
     [$body, $sql] = deferLoadingRun(fn () => deferLoadingVisit());
 
-    // Rule 9's fingerprint first: it is ADR-0099's named mutation seam. Neither
-    // table's from-clause reached the database.
+    // The fingerprint first, because it is the mutation seam: neither table's from-clause reached
+    // the database.
     expect($sql)->not->toContain('from "projects"')
         ->and($sql)->not->toContain('from "tasks"');
 
@@ -163,9 +163,9 @@ it('re-evaluates a reactive form without withholding what the renderer says is l
 });
 
 it('re-evaluates against the page\'s own table state when the renderer carries the query (ADR-0099 review, finding 6)', function (): void {
-    // Rule 11: the property a reader sees is the ORDER, not the count. The
-    // renderer now posts to the endpoint with the page's query; without it (the
-    // positive control below) the table comes back at its default order.
+    // The property a reader sees is the order, not the count. The renderer posts to the endpoint
+    // with the page's query; without it (the positive control below) the table comes back at its
+    // default order.
     seedDeferLoadingDemo();
 
     $post = fn (string $uri): array => test()->withHeaders([

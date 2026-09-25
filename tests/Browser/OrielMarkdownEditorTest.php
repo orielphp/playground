@@ -5,26 +5,20 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0056 at the browser layer (ADR-0009 layer 4), where the editor is a real
- * CodeMirror instance and where an XSS would actually fire.
+ * The markdown editor in a browser, where the editor is a real CodeMirror instance and where an
+ * XSS would actually fire.
  *
- * THE HOSTILE MATRIX'S OUTERMOST LAYER lives here. The unit layer pins what
- * MarkdownRenderer produces and the Feature layer pins that the endpoint routes
- * through it; neither can see the DOM the reader ends up looking at, and a
- * sanitizer that is correct in isolation still fails if the renderer injects its
- * output somewhere the earlier layers never look. So the assertions below are
- * about the rendered DOM and about whether anything EXECUTED, with a sentinel
- * that a real payload would have set.
+ * The hostile matrix's outermost layer lives here. The unit layer pins what MarkdownRenderer
+ * produces and the Feature layer pins that the endpoint routes through it; neither can see the DOM
+ * the reader ends up looking at, and a sanitizer that is correct in isolation still fails if the
+ * renderer injects its output somewhere the earlier layers never look. So the assertions below are
+ * about the rendered DOM and about whether anything executed, with a sentinel that a real payload
+ * would have set.
  */
 const MARKDOWN_FIELD = '.oriel-markdown';
 const PREVIEW_PANE = '.oriel-markdown-preview';
 
-/**
- * Scoped in ADR-0057, when the edit page gained a SECOND editor whose toolbar is
- * also named "Formatting". These assertions were never wrong about what they
- * asserted, only about which element they meant, so they were scoped rather than
- * weakened.
- */
+/** Scoped to this field, because the edit page's rich editor has a toolbar also named "Formatting". */
 const MARKDOWN_TOOLBAR = '.oriel-markdown-field [role="toolbar"]';
 
 function seedMarkdownProject(string $description = ''): Project
@@ -125,7 +119,7 @@ it('wraps the selection when a toolbar button is pressed', function () {
 });
 
 // ---------------------------------------------------------------------------
-// THE SECURITY INTERLOCK (ADR-0056 D1): EasyMDE's own preview stays unbound
+// THE SECURITY INTERLOCK: EasyMDE's own preview stays unbound
 // ---------------------------------------------------------------------------
 
 it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () {
@@ -142,14 +136,11 @@ it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () 
     $page->keys(MARKDOWN_FIELD.' .CodeMirror textarea', ['Meta', 'p'])
         ->keys(MARKDOWN_FIELD.' .CodeMirror textarea', ['F9']);
 
-    // ASSERTED ON ACTIVATION, NOT ON EXISTENCE. The first draft of this test
-    // asserted that no `.editor-preview-side` element existed and failed against
-    // correct code: EasyMDE builds that element in its CONSTRUCTOR
-    // (`this.gui.sideBySide = this.createSideBySide()`), so it is present from
-    // mount whether the shortcut is bound or not. Its presence proves nothing.
-    // What the interlock actually claims is that no client-side render HAPPENED,
-    // and EasyMDE marks a live preview with an `-active` class, so that is the
-    // property measured here.
+    // Asserted on activation, not on existence. EasyMDE builds `.editor-preview-side` in its
+    // constructor (`this.gui.sideBySide = this.createSideBySide()`), so it is present from mount
+    // whether the shortcut is bound or not, and its presence proves nothing. What the interlock
+    // claims is that no client-side render happened, and EasyMDE marks a live preview with an
+    // `-active` class, so that is the property measured here.
     $state = $page->script(<<<'JS'
         (() => {
             const active = document.querySelectorAll('.editor-preview-active, .editor-preview-active-side').length;
@@ -253,7 +244,7 @@ it('is axe-clean with the preview open, in both modes', function () {
 });
 
 // ---------------------------------------------------------------------------
-// STANDING RULE 9: the REQUEST the client makes
+// The request the client makes
 // ---------------------------------------------------------------------------
 
 it('posts the markdown STRING to the preview endpoint', function () {

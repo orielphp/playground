@@ -5,13 +5,12 @@ declare(strict_types=1);
 use App\Models\Team;
 use App\Models\User;
 
-// ADR-0009 layer 4 for ADR-0104: a Fieldset bound to the member's BelongsTo
-// team. Rule 9 governs the body: the team's field is posted nested under its
-// path, because Laravel's validator cannot reach a flat dotted key. The rest
-// is read back from the database, which is where a relation write lands.
+// A Fieldset bound to the member's BelongsTo team. The team's field is posted nested under its
+// path, because Laravel's validator cannot reach a flat dotted key. The rest is read back from the
+// database, which is where a relation write lands.
 //
-// The CSRF-bearing PUT cannot be proven by either Pest layer (rule 6); it is
-// clicked live on the Yerd site and recorded in ADR-0104.
+// The CSRF-bearing PUT cannot be proven by either Pest layer, so it is clicked live on the Yerd
+// site.
 
 const TMS_PROBE_JS = <<<'JS'
     window.__tms = [];
@@ -64,7 +63,7 @@ it('fills the team from the member, and renames it through the member\'s relatio
     $page->fill(tmsInput($page, 'Team name'), 'Core platform');
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
-    // Rule 9: nested under the relation's path, the member's own field beside it.
+    // Nested under the relation's path, the member's own field beside it.
     expect(tmsLastPut($page))->toMatchArray(['name' => 'Ada Lovelace', 'team' => ['name' => 'Core platform']])
         ->and($team->fresh()->name)->toBe('Core platform')
         ->and($member->fresh()->team_id)->toBe($team->id)
@@ -74,9 +73,9 @@ it('fills the team from the member, and renames it through the member\'s relatio
     $page->assertNoAccessibilityIssues();
 });
 
-// Found by the rule 6 live click: after a successful submit Inertia rebuilt its
-// defaults from the NESTED body, so the second save posted no `team` at all and
-// the rename back was silently dropped while the page said "Membership saved".
+// After a successful submit Inertia rebuilds its defaults from the nested body, so a second save
+// must still post `team`, or the rename back is silently dropped while the page says "Membership
+// saved".
 it('renames the team again on a second save from the same page', function () {
     $team = Team::factory()->create(['name' => 'Platform']);
     User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => $team->id]);
@@ -92,7 +91,7 @@ it('renames the team again on a second save from the same page', function () {
     $page->fill(tmsInput($page, 'Team name'), 'Platform');
     $page->click('button[type="submit"] >> text=Save membership');
 
-    // Rule 9 first: the second PUT itself carries the team.
+    // The request first: the second PUT itself carries the team.
     $page->wait(1);
 
     expect(tmsLastPut($page))->toMatchArray(['name' => 'Ada Lovelace', 'team' => ['name' => 'Platform']])
@@ -115,8 +114,7 @@ it('takes the member out of the team when its name is cleared, and keeps the tea
 
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
-    // The maintainer's verdict, "Dissociate BelongsTo (Recommended)": the
-    // member leaves; the team and the colleague in it stay.
+    // Dissociate: the member leaves; the team and the colleague in it stay.
     expect($member->fresh()->team_id)->toBeNull()
         ->and($team->fresh())->not->toBeNull()
         ->and($colleague->fresh()->team_id)->toBe($team->id);
@@ -149,8 +147,8 @@ it('draws a refusal of the team\'s field beside it', function () {
     $page->fill(tmsInput($page, 'Team name'), 'Everyone');
     $page->click('button[type="submit"] >> text=Save membership');
 
-    // Rule 11: the message beside the field, the field marked invalid, and no
-    // notice for an error nothing on the page can draw (ADR-0074).
+    // The message beside the field, the field marked invalid, and no notice for an error nothing
+    // on the page can draw.
     $page->assertSee('The selected team name is invalid.');
 
     expect($page->script('document.querySelector(\''.tmsInput($page, 'Team name').'\').getAttribute("aria-invalid")'))->toBe('true')

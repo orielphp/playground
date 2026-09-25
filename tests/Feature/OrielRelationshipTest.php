@@ -6,12 +6,12 @@ use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
 /**
- * ADR-0067 end to end through the application, which is where the seam actually
- * closes: Oriel owns no submit, so the only proof that this capability works is
- * a real POST that a real controller turns into real rows.
+ * The Repeater's relationship() end to end through the application, which is where the seam
+ * actually closes: Oriel owns no submit, so the only proof that this capability works is a real
+ * POST that a real controller turns into real rows.
  *
- * EVERY TEST TRAVERSES THE REAL JOIN (ADR-0066's lesson): the rows are read back
- * through `$project->tasks()`, never out of the payload that was just sent.
+ * Every test traverses the real join: the rows are read back through `$project->tasks()`, never
+ * out of the payload that was just sent.
  *
  * Helpers carry a `rel` prefix because Pest loads test files independently.
  */
@@ -138,14 +138,13 @@ it('REFUSES WHOLE when a row claims another project\'s task, and writes nothing'
 it('creates NO phantom row from a cross-parent claim, asserted at the rows alone', function (): void {
     [$ours, $theirs, $a, , , $foreign] = relSeed();
 
-    // Deliberately asserts NOTHING about the response, so the damage stays
-    // visible even when the refusal itself is what broke.
+    // Deliberately asserts nothing about the response, so the damage stays visible even when the
+    // refusal itself is what broke.
     //
-    // MEASURED under the mutation check, and it is worse than a phantom insert:
-    // with membership resolved against the model instead of the relation the
-    // claim is accepted, so the two rows the submit did NOT name are deleted as
-    // absent AND the foreign claim creates a row here, leaving two rows where
-    // three stood. The refusal is what keeps all three.
+    // Measured under the mutation check, and it is worse than a phantom insert: with membership
+    // resolved against the model instead of the relation the claim is accepted, so the two rows
+    // the submit did not name are deleted as absent and the foreign claim creates a row here,
+    // leaving two rows where three stood. The refusal is what keeps all three.
     $this->post('/oriel-relationship', ['tasks' => [
         relRow($a->id, 'Renamed'),
         relRow($foreign->id, 'Stolen'),
@@ -177,8 +176,8 @@ it('permutes the positions the rows already hold rather than renumbering them', 
         relRow($a->id, 'Alpha'),
     ]])->assertRedirect();
 
-    // The TENS SURVIVE. A v5-style 1..N stamp would leave 1, 2, 3 here, and
-    // would silently rewrite the sequence ADR-0055's own table reorder shares.
+    // The tens survive. A v5-style 1..N stamp would leave 1, 2, 3 here, and would silently rewrite
+    // the sequence the table reorder shares.
     expect($ours->tasks()->orderBy('position')->pluck('title')->all())
         ->toBe(['Gamma', 'Beta', 'Alpha'])
         ->and($ours->tasks()->orderBy('position')->pluck('position')->all())
@@ -199,10 +198,9 @@ it('rejects a row with no title before the boundary is ever consulted', function
 it('carries the reserved key through validated(), because the ruleset names it', function (): void {
     [$ours, , $a] = relSeed();
 
-    // The FormRequest contract this feature adds: without a rule for the
-    // reserved key, validated() would strip every claim and each existing task
-    // would look like a create. Proven by outcome — the task is UPDATED, and no
-    // duplicate appears.
+    // The FormRequest contract this feature adds: without a rule for the reserved key, validated()
+    // would strip every claim and each existing task would look like a create. Proven by outcome:
+    // the task is updated, and no duplicate appears.
     $this->post('/oriel-relationship', ['tasks' => [relRow($a->id, 'Still one row')]])
         ->assertRedirect();
 

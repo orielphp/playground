@@ -7,17 +7,13 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 
 /**
- * ADR-0009 layer 4 for ADR-0051: the per-column search and the filter
- * placements, at the level the feature suite cannot reach.
+ * The per-column search and the filter placements, at the level the feature suite cannot reach.
  *
- * Rule 9 is the reason most of this file exists. Per-column search is something
- * the CLIENT does: it writes a query-string key and navigates. A server-side
- * assertion proves the server reads `column_search[name]` correctly and says
- * nothing at all about whether the input ever writes it, which is exactly the
- * gap ADR-0039's mutation A left open with 18 green tests. So the requests are
- * read off the performance timeline, and BOTH transports are counted, because
- * Precognition rides fetch rather than XHR and a filter that watched only
- * XMLHttpRequest would miss half of what this app sends.
+ * Per-column search is something the client does: it writes a query-string key and navigates. A
+ * server-side assertion proves the server reads `column_search[name]` correctly and says nothing
+ * at all about whether the input ever writes it. So the requests are read off the performance
+ * timeline, and both transports are counted, because Precognition rides fetch rather than XHR and
+ * a filter that watched only XMLHttpRequest would miss half of what this app sends.
  */
 
 /**
@@ -120,8 +116,8 @@ it('carries the column search on the select-all ride-along so the server resolve
         // request: the server re-resolved 25 THROUGH the ride-along search, not
         // the 45 rows the table holds.
         ->assertSee('25 users deactivated')
-        // Rule 9 as well: the bulk POST must carry the column search on its query
-        // string, or the server re-resolves a set the reader was not looking at.
+        // The bulk POST must carry the column search on its query string, or the server
+        // re-resolves a set the reader was not looking at.
         ->assertScript(requestsCarrying('column_search[email]'), 'yes')
         ->assertNoJavaScriptErrors();
 });
@@ -144,7 +140,7 @@ it('renders every filter placement, axe-clean in dark', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- ADR-0097: where the filter form's reset paints ----
+// ---- where the filter form's reset paints ----
 
 // The default is v5's header, so an inline placement with a heading puts the
 // reset on the heading's row at its far end; the modal ignores the position and
@@ -206,10 +202,9 @@ it('paints the reset beside the heading inline, and after Apply in the modal', f
     }
 });
 
-// ADR-0097 D2: a schema filter's chips come from its author's indicateUsing(),
-// keyed by field, so each chip removes one end of the range and leaves the
-// other applied. The removal is something the CLIENT does, so the URL it writes
-// is the assertion, not only the chips that come back.
+// A schema filter's chips come from its author's indicateUsing(), keyed by field, so each chip
+// removes one end of the range and leaves the other applied. The removal is something the client
+// does, so the URL it writes is the assertion, not only the chips that come back.
 it('removes only the field a keyed chip names, and counts the badge per chip', function () {
     seedCrossMatchingUsers();
 
@@ -235,7 +230,7 @@ it('removes only the field a keyed chip names, and counts the badge per chip', f
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0094: the filters chrome family ----
+// ---- the filters chrome family ----
 
 it('replaces the trigger word and glyph, and the two words around the form', function () {
     seedCrossMatchingUsers();
@@ -283,10 +278,9 @@ it('replaces the trigger word and glyph, and the two words around the form', fun
 it('paints an above-content filter form between the header region and the toolbar', function () {
     seedCrossMatchingUsers();
 
-    // Rule 3(c): a placement is a LAYOUT claim, so the assertion is a painted
-    // position rather than the block's presence. Presence passes just as
-    // happily on a filter form rendered in the wrong region entirely, which is
-    // the failure this rule exists to catch.
+    // A placement is a layout claim, so the assertion is a painted position rather than the
+    // block's presence. Presence passes just as happily on a filter form rendered in the wrong
+    // region entirely.
     $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
         <<<'JS'
         (function () {
@@ -324,13 +318,11 @@ it('paints an above-content filter form between the header region and the toolba
 it('paints an after-content filter form below the pagination bar, not between the rows and their own pager', function () {
     seedCrossMatchingUsers();
 
-    // The property a visual review actually observed: the width-bounded
-    // after-content block was painting BETWEEN the rows and their pagination,
-    // because Oriel renders one flat container and the DOM order IS the
-    // distinction from below-content. v5 puts below-content inside the content
-    // container after the pager and after-content outside it altogether, so
-    // after-content is last. Nothing failed when it was wrong: every ordering
-    // assertion in the suite compared it against the table, not the pager.
+    // The width-bounded after-content block must paint after the pagination, not between the rows
+    // and their pager: Oriel renders one flat container and the DOM order is the distinction from
+    // below-content. v5 puts below-content inside the content container after the pager and
+    // after-content outside it altogether, so after-content is last. An ordering assertion against
+    // the table alone, not the pager, cannot see this.
     $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
         <<<'JS'
         (function () {

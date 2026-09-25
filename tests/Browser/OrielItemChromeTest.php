@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0009 layer 4 for ADR-0063's item chrome. Rule 3(c): every flag here changes
-// LAYOUT, so what is asserted is resolved geometry — padding in pixels, painted
-// positions, grid track counts — never the presence of a class. Presence passed on
-// the repeater's own inert add control for a whole release, which is the precedent
-// the rule exists for.
+// The item chrome. Every flag here changes layout, so what is asserted is resolved geometry
+// (padding in pixels, painted positions, grid track counts), never the presence of a class, which
+// passes on an inert control.
 //
-// The two surfaces are the project edit form (a repeater with headers, a wrapped
-// heading and an end-aligned add control) and the profile form (the header-LESS
-// repeater, which needs a field declaring none of the controls the header is the
-// only place to draw, because core refuses that combination).
+// The two surfaces are the project edit form (a repeater with headers, a wrapped heading and an
+// end-aligned add control) and the profile form (the header-less repeater, which needs a field
+// declaring none of the controls the header is the only place to draw, because core refuses that
+// combination).
 
 const CHROME_ITEM = '[data-slot="oriel-repeater-item"]';
 
@@ -63,8 +61,8 @@ it('draws no item header, and no band where it would have been, under itemHeader
 });
 
 it('leaves a header-less item operable: its fields edit and its values submit', function () {
-    // The claim the guard rests on, asserted at the REQUEST rather than the DOM
-    // (rule 9): chrome must not change what posts.
+    // The claim the guard rests on, asserted at the request rather than the DOM: chrome must not
+    // change what posts.
     $page = withoutMotion(visit('/oriel-profile')->inLightMode())
         ->click('[data-oriel-tab-trigger="expertise"]');
 

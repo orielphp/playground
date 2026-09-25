@@ -5,13 +5,11 @@ declare(strict_types=1);
 use App\Models\Team;
 use App\Models\User;
 
-// ADR-0009 layer 4. Factory-seeds a deterministic dataset per scenario; the
-// whole Browser suite runs under RefreshDatabase (see tests/Pest.php). The
-// first body cell selector pins row order.
+// Factory-seeds a deterministic dataset per scenario; the whole Browser suite runs under
+// RefreshDatabase (see tests/Pest.php). The first body cell selector pins row order.
 
-// The selection checkbox column (ADR-0019) is the first cell and avatar is fixed()
-// so it pins to the second (ADR-0025 table-level amendment); the name is the third.
-// Row navigation and the name assertions target it.
+// The selection checkbox column is the first cell and avatar is fixed() so it pins to the second;
+// the name is the third. Row navigation and the name assertions target it.
 const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(3)';
 
 function seedThreeBrowserUsers(): void
@@ -29,43 +27,38 @@ it('renders the users table with headers and the default descending order', func
         ->assertSee('Name')
         ->assertSee('Email')
         ->assertSee('Registered')
-        // email declares no label() (ADR-0024 amendment): its header is the
-        // server-derived sentence-case headline of the key.
+        // email declares no label(): its header is the server-derived sentence-case headline of
+        // the key.
         ->assertSeeIn('[data-slot="table-head"]:nth-child(4)', 'Email')
         ->assertSeeIn(FIRST_NAME_CELL, 'Carol Clark') // created_at descending
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0024 column display breadth. With the leading selection checkbox and avatar
-// pinned to the start (fixed(), ADR-0025 table-level amendment), and subscribed
-// revealed, the cell columns are avatar=2, name=3, email=4, role=5, subscribed=6.
+// The column display breadth. With the leading selection checkbox and avatar pinned to the start
+// (fixed()), and subscribed revealed, the cell columns are avatar=2, name=3, email=4, role=5,
+// subscribed=6.
 
 it('renders the display columns: a role badge, a boolean icon per row, and an avatar with alt', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin', 'email' => 'ada@example.com', 'subscribed' => true, 'created_at' => now()]);
     User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'subscribed' => false, 'created_at' => now()->subDay()]);
 
-    // withoutMotion since ADR-0082, and the reason is the record's own lesson
-    // rather than a preference. Applying CLOSES the manager, so the axe scan
-    // below would sample the dismissal's fade-out, whose partial opacity reads
-    // as a washed-out #f3f3f3 on white and fails contrast. Before that record
-    // the manager stayed open through the scan and there was no transient to
-    // race; zeroing the durations is what keeps that true now it closes.
+    // withoutMotion because applying closes the manager, so the axe scan below would otherwise
+    // sample the dismissal's fade-out, whose partial opacity reads as a washed-out #f3f3f3 on
+    // white and fails contrast.
     withoutMotion(visit('/oriel-users')->inLightMode())
-        // subscribed is toggledHiddenByDefault (ADR-0025); reveal it through the
-        // column manager so the boolean IconColumn renders for this ADR-0024
-        // display-column check, restoring the full declared column order.
+        // subscribed is toggledHiddenByDefault; reveal it through the column manager so the
+        // boolean IconColumn renders, restoring the full declared column order.
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-column-key="subscribed"]')
-        // ADR-0082: the manager STAGES since that record, so a toggle is an
-        // intention until Apply replays it. This was a one-click reveal before.
+        // The manager stages, so a toggle is an intention until Apply replays it.
         ->click(COLUMN_MANAGER_APPLY)
         ->assertSee('Subscribed')
         ->assertSee('Avatar')
         // role renders as a badge pill carrying the role text
         ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(5) [data-slot="badge"]', 'admin')
-        // subscribed renders the true icon on the subscribed row and the false
-        // icon on the unsubscribed one (ADR-0024 boolean IconColumn)
+        // subscribed renders the true icon on the subscribed row and the false icon on the
+        // unsubscribed one (the boolean IconColumn)
         ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(6) .lucide-circle-check')
         ->assertVisible('[data-slot="table-body"] tr:nth-child(2) td:nth-child(6) .lucide-circle-x')
         // avatar is pinned to the start (fixed()), so its image cell is column 2
@@ -93,8 +86,8 @@ it('renders the display columns in dark mode without accessibility issues', func
     User::factory()->create(['name' => 'Mel Member', 'subscribed' => false]);
 
     visit('/oriel-users')->inDarkMode()
-        // avatar is fixed(), so it pins to column 2 (checkbox, avatar, name, email,
-        // role), with subscribed hidden by default (ADR-0025 table-level amendment).
+        // avatar is fixed(), so it pins to column 2 (checkbox, avatar, name, email, role), with
+        // subscribed hidden by default.
         ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(2) img')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -113,12 +106,10 @@ it('cycles a sortable header between ascending and descending and updates the UR
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0021 D5 regression: the users page's URL-state visits (sort/search/
-// filter/paginate) now scope themselves to `only: ['envelope']` through the
-// envelope prop name OrielPage provides, instead of reloading every Inertia
-// prop. The Name column above already pins the sort round trip; this exercises
-// the other sortable column (Registered/created_at) through the same
-// envelope-scoped partial path so a regression there fails loudly here too.
+// The users page's URL-state visits (sort/search/filter/paginate) scope themselves to `only:
+// ['envelope']` through the envelope prop name OrielPage provides, rather than reloading every
+// Inertia prop. The Name column above pins the sort round trip; this exercises the other sortable
+// column (Registered/created_at) through the same envelope-scoped partial path.
 it('sorts by the Registered column through the envelope-scoped partial reload after the OrielPage migration', function () {
     seedThreeBrowserUsers();
 
@@ -231,8 +222,7 @@ it('applies two role members as ONE v5 chip, and clears the filter on its remova
         ->click('Admin')
         ->click('Member')
         ->click('[data-slot="table-filters-apply"]')
-        // BREAKING since ADR-0097 D2: the server writes v5's combined chip,
-        // replacing ADR-0030 D4's chip per value.
+        // The server writes v5's combined chip, one per filter rather than one per value.
         ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin & Member')
         ->assertDontSee('Edna Editor');
 
@@ -292,10 +282,9 @@ it('applies the base filter from its switch and shows a label-only chip (ADR-003
 });
 
 /**
- * One searchable filter's own region. Since ADR-0061 V5 the demo carries two of
- * them in one popover (a lazy `team` and a preloaded `team_eager`), so an
- * unscoped `[data-oriel-filter-option]` matches both lists and cannot say which
- * one it read.
+ * One searchable filter's own region. The demo carries two of them in one popover (a lazy `team`
+ * and a preloaded `team_eager`), so an unscoped `[data-oriel-filter-option]` matches both lists
+ * and cannot say which one it read.
  */
 function filterRegion(string $name): string
 {
@@ -307,10 +296,9 @@ it('narrows through the team relationship filter (ADR-0030 D4)', function () {
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
     User::factory()->create(['name' => 'Nia Nowhere']);
 
-    // The team filter is searchable (ADR-0031 D7), so its control is the
-    // popover combobox: a filter input over press-button option rows. Since
-    // ADR-0061 V5 it is also LAZY, so the option row below arrives from the
-    // endpoint after the popover opens rather than off the page.
+    // The team filter is searchable, so its control is the popover combobox: a filter input over
+    // press-button option rows. It is also lazy, so the option row below arrives from the endpoint
+    // after the popover opens rather than off the page.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
         ->click(filterRegion('team').' [data-oriel-filter-option="'.$platform->id.'"]')
@@ -327,9 +315,8 @@ it('narrows the searchable team filter options by the typed query before applyin
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
     User::factory()->create(['name' => 'Des Designer', 'team_id' => $design->id]);
 
-    // The PRELOADED twin, whose narrowing is still client-side over the options
-    // that rode the node — which is what this test was always about. The lazy
-    // one's narrowing is a server round trip and is covered separately below.
+    // The preloaded twin, whose narrowing is client-side over the options that rode the node. The
+    // lazy one's narrowing is a server round trip and is covered separately below.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
         ->assertVisible(filterRegion('team_eager').' [data-oriel-filter-option="'.$design->id.'"]')
@@ -343,9 +330,9 @@ it('narrows the searchable team filter options by the typed query before applyin
 });
 
 /**
- * Counts the filter options requests the CLIENT actually made, off the
- * performance timeline and across BOTH transports — the same rule-9 instrument
- * ADR-0061 D1 used for the field, pointed at a filter's route.
+ * Counts the filter options requests the client actually made, off the performance timeline and
+ * across both transports: the instrument the field's lazy options use, pointed at a filter's
+ * route.
  */
 function filterOptionsRequestCount(string $name): string
 {
@@ -361,9 +348,8 @@ function filterOptionsRequestCount(string $name): string
     JS;
 }
 
-// ADR-0061 V5 rule-9 evidence. The feature tests pin the SERIALIZED shape
-// (options present for eager, absent for lazy); only the browser can show the
-// LIFECYCLE, because the painted list is identical either way.
+// The feature tests pin the serialized shape (options present for eager, absent for lazy); only
+// the browser can show the lifecycle, because the painted list is identical either way.
 it('fetches the lazy filters first page when the filters open, while the preloaded twin fetches nothing (ADR-0061 V5)', function () {
     $platform = Team::create(['name' => 'Platform']);
     User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
@@ -386,12 +372,10 @@ it('fetches the lazy filters first page when the filters open, while the preload
         ->assertNoJavaScriptErrors();
 });
 
-// Rule 3(c): a panel whose height grows with its content is geometry, so this
-// asserts resolved extents rather than presence. Found by measuring during
-// ADR-0061 V5 — adding a fifth filter pushed the panel 69px past a 900px
-// viewport with max-height:none and overflow-y:visible, so the last filter's
-// option rows were painted, focusable and unreachable. Presence and axe both
-// passed on it.
+// A panel whose height grows with its content is geometry, so this asserts resolved extents rather
+// than presence. With five filters an unbounded panel runs 69px past a 900px viewport with
+// max-height:none and overflow-y:visible, so the last filter's option rows are painted, focusable
+// and unreachable, and presence and axe both pass on it.
 it('bounds the filters panel to the space it has and scrolls inside it (ADR-0061 V5)', function () {
     seedThreeBrowserUsers();
     Team::create(['name' => 'Platform']);
@@ -449,8 +433,8 @@ it('reproduces a shared filter from the URL and clears it with a reset', functio
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0097: both resets default to v5's HEADER. The users table sets neither,
-// so it is where the default is measured, in both surfaces, in both modes.
+// Both resets default to v5's header. The users table sets neither, so it is where the default is
+// measured, in both surfaces, in both modes.
 it('paints both resets in their headers by default, above what they reset', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
@@ -518,10 +502,9 @@ it('shows the no-results state when a filter matches nothing', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0017 D5: the inline "View" row action is gone; the row itself
-// navigates instead, via recordUrl(). These pin the row/kebab interplay so a
-// future click-guard regression (accidentally treating the row-actions kebab
-// or a menu item as plain row content) fails loudly here first.
+// The row itself navigates, via recordUrl(), rather than an inline "View" row action. These pin
+// the row/kebab interplay so a click-guard regression (treating the row-actions kebab or a menu
+// item as plain row content) fails loudly here first.
 
 it('navigates to the right user detail page when clicking the row', function () {
     $user = User::factory()->create(['name' => 'Zed Zephyr', 'email' => 'zed@example.com']);
@@ -562,13 +545,10 @@ it('fires a menu item\'s own action without navigating the row it lives in', fun
 });
 
 it('renders relative registration dates, worded by the client rather than by Carbon', function () {
-    // This asserted the literal substring "ago", which was Carbon's wording from
-    // the hand-rolled formatStateUsing() this column carried until ADR-0049.
-    // since() now hands the phrase to the client after mount, and
-    // Intl.RelativeTimeFormat with numeric:"auto" says "yesterday" where Carbon
-    // says "1 day ago". The old assertion was therefore pinning the SERVER's
-    // wording through a rendered-DOM read, which is precisely the thing D1
-    // changed; the wire-level pin lives in Feature/OrielUsersTest.
+    // since() hands the phrase to the client after mount, and Intl.RelativeTimeFormat with
+    // numeric:"auto" says "yesterday" where Carbon says "1 day ago". So this does not assert
+    // Carbon's wording through a rendered-DOM read; the wire-level pin lives in
+    // Feature/OrielUsersTest.
     seedThreeBrowserUsers();
 
     visit('/oriel-users')
@@ -580,26 +560,21 @@ it('anchors the row link on a text cell, not the pinned avatar, and passes axe i
     seedThreeBrowserUsers();
 
     visit('/oriel-users')->inDarkMode()
-        // The row's real <a> link rides the first ELIGIBLE TEXT column, not the
-        // pinned avatar image at cell two: a text link is announced and reached
-        // far better by assistive tech (ADR-0017 D5 amendment 2026-07-19). A
+        // The row's real <a> link rides the first eligible text column, not the pinned avatar
+        // image at cell two: a text link is announced and reached far better by assistive tech. A
         // click anywhere in the row still navigates.
         //
-        // The cell it lands on moved from Name (cell three) to Role (cell five)
-        // when ADR-0082 gave Name a disabledClick(), and this pin's SUBJECT is
-        // unchanged by that: what it protects is that an image column never takes
-        // the anchor, and Role is text exactly as Name was. The neighbouring
-        // per-column-chrome test asserts the move itself.
+        // Name declares disabledClick(), so the anchor lands on Role (cell five). What this pins
+        // is that an image column never takes the anchor; the per-column-chrome test asserts the
+        // move itself.
         ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(5) a')
         ->assertNotPresent('[data-slot="table-body"] tr:first-child td:nth-child(2) a')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0050 D3: "Danger zone" is a SUBMENU entry now, not a section heading, so
-// "Deactivate" is behind it rather than beside it and there is no separator. The
-// two inverted assertions are what prove the section reading is gone: both
-// passed on it.
+// "Danger zone" is a submenu entry, so "Deactivate" is behind it rather than beside it and there
+// is no separator.
 it('opens the row action group, revealing the danger submenu only when entered (ADR-0050 D3)', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
@@ -634,7 +609,7 @@ it('cancels the grouped deactivate confirmation without making a request', funct
 
     visit('/oriel-users')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -648,7 +623,7 @@ it('deactivates from the group after confirming and shows a warning toast', func
 
     visit('/oriel-users')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -682,12 +657,9 @@ it('renders the open row action menu in dark mode', function () {
 it('selects a grouped action with the keyboard from the portalled menu', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
-    // UNSKIPPED 2026-08-17 by the depth-coverage sweep's skips half. The skip
-    // blamed the plugin's element-scoped key presses, and OrielBuilderTest's
-    // "adds a block of a chosen type by keyboard alone" was already green doing
-    // the identical portalled ArrowDown+Enter through the same keys() API — the
-    // one difference being that it wraps withoutMotion. So the wall was a
-    // transition race, not a routing limitation.
+    // withoutMotion is what makes the portalled ArrowDown+Enter land, as OrielBuilderTest's
+    // keyboard block pick does through the same keys() API: without it this is a transition race,
+    // not a routing limitation.
     withoutMotion(visit('/oriel-users'))
         ->keys('[aria-label="Open menu"]', 'Enter')
         ->keys('[data-slot="dropdown-menu-content"]', 'ArrowDown')
@@ -757,13 +729,11 @@ it('renders active-filter chips in dark mode without accessibility issues', func
         ->assertNoJavaScriptErrors();
 });
 
-// Part 1 regression net (ADR-0016 brief): before this, the action tests above
-// asserted the dialog and the toast but never the URL or rows the action lands
-// on, so a row action silently dropping the table's query string shipped
-// undetected. These pin the post-action state. Twelve members all match the
-// search on their example.com email, spanning two pages at the default page
-// size of 10; one admin on another domain proves the role filter and the search
-// stay applied, because a dropped query string brings the admin back on page 1.
+// A row action must land back on the table state it was fired from: a row action that dropped the
+// table's query string would pass assertions on the dialog and the toast alone. Twelve members all
+// match the search on their example.com email, spanning two pages at the default page size of 10;
+// one admin on another domain proves the role filter and the search stay applied, because a
+// dropped query string brings the admin back on page 1.
 
 it('preserves the filtered, searched, paginated state after a plain grouped row action', function () {
     User::factory()->count(12)->sequence(fn ($sequence) => [
@@ -804,7 +774,7 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertDontSee('Zoe Admin')
         // Fire the confirmed "Deactivate" action and confirm the dialog.
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // ADR-0050 D3: Deactivate lives in the "Danger zone" submenu now.
+        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -818,10 +788,9 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0018 modal action mode. The kebab's "Edit" item opens a form modal
-// prefilled by a read-only fetch; a valid save closes it through a server
-// closeModal effect, toasts, and refreshes the row behind it by construction,
-// while an invalid save keeps it open with its errors.
+// Modal action mode. The kebab's "Edit" item opens a form modal prefilled by a read-only fetch; a
+// valid save closes it through a server closeModal effect, toasts, and refreshes the row behind it
+// by construction, while an invalid save keeps it open with its errors.
 
 it('opens the prefilled edit modal from the kebab without navigating the row', function () {
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
@@ -833,8 +802,8 @@ it('opens the prefilled edit modal from the kebab without navigating the row', f
         ->assertSee('Edit user')
         ->assertPathIs('/oriel-users')
         ->assertValue('[data-slot="dialog-content"] input >> nth=0', 'Carol Clark')
-        // The declared prefill fired a GET to the row's own url (ADR-0018
-        // amendment A2): the resource timing log carries a fetch to /oriel-users/<id>.
+        // The declared prefill fired a GET to the row's own url: the resource timing log carries a
+        // fetch to /oriel-users/<id>.
         ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /\/oriel-users\/[0-9]+/.test(e.name); }).length >= 1", true)
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -896,7 +865,7 @@ it('renders the open edit modal in dark mode without accessibility issues', func
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0019 bulk actions.
+// Bulk actions.
 
 const SELECT_PAGE = '[data-slot="table-select-page"]';
 const SELECTION_COUNT = '[data-slot="table-selection-count"]';
@@ -958,15 +927,14 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
-// v5's `fi-selected` (tables/resources/css/row.css, the `.fi-selected` block):
-// a ticked record row carries a fill and a 2px start edge on its first cell.
-// Read off the RESOLVED paint, because a `data-state` attribute passes on a
-// utility Tailwind never generated (rule 11). The pointer is moved off the row
-// first, since a clickable row's hover fill would otherwise stand in for it.
+// v5's `fi-selected` (tables/resources/css/row.css, the `.fi-selected` block): a ticked record row
+// carries a fill and a 2px start edge on its first cell. Read off the resolved paint, because a
+// `data-state` attribute passes on a utility Tailwind never generated. The pointer is moved off
+// the row first, since a clickable row's hover fill would otherwise stand in for it.
 //
-// `mutedContrast` is the muted-foreground pair against the row's fill composited
-// over the surface beneath it, because a gray column is exactly that token
-// (`lib/colorVariant.ts`) and the vendored `bg-muted` takes it to 4.31:1.
+// `mutedContrast` is the muted-foreground pair against the row's fill composited over the surface
+// beneath it, because a gray column is exactly that token (`lib/colorVariant.ts`) and the vendored
+// `bg-muted` takes it to 4.31:1.
 function selectedRowPaint(object $page): array
 {
     return json_decode((string) $page->script(<<<'JS'
@@ -1044,10 +1012,8 @@ it('keeps a ticked row readable in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0050 D3: the grouped bulk actions are a SUBMENU now, not a labelled
-// section, so "Deactivate permanently" is no longer in the DOM until the submenu
-// opens. Its absence before the hover is the assertion that the section reading
-// is really gone: it would have been visible immediately.
+// The grouped bulk actions are a submenu, not a labelled section, so "Deactivate permanently" is
+// not in the DOM until the submenu opens.
 const SUB_TRIGGER = '[data-slot="dropdown-menu-sub-trigger"]';
 
 it('reveals the grouped bulk actions only once the submenu opens, then fires one (ADR-0050 D3)', function () {
@@ -1081,9 +1047,9 @@ it('reveals the grouped bulk actions only once the submenu opens, then fires one
         ->assertNoJavaScriptErrors();
 });
 
-// D4: reka's keyboard model, which v5 has no equivalent for at all. Right Arrow
-// enters the submenu and Left Arrow leaves it, and leaving must return focus to
-// the entry that opened it rather than dropping it to the document.
+// reka's keyboard model, which v5 has no equivalent for at all. Right Arrow enters the submenu and
+// Left Arrow leaves it, and leaving must return focus to the entry that opened it rather than
+// dropping it to the document.
 it('opens and closes a submenu from the keyboard, returning focus to its entry (ADR-0050 D4)', function () {
     User::factory()->count(2)->create();
 
@@ -1101,18 +1067,15 @@ it('opens and closes a submenu from the keyboard, returning focus to its entry (
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0050 D1/D2: the bulk prefill, pinned at the REQUEST level per rule 9,
-// because what this feature does is issue one particular GET and the resulting
-// modal would look identical if the server had guessed.
+// The bulk prefill, pinned at the request level, because what this feature does is issue one
+// particular GET and the resulting modal would look identical if the server had guessed.
 //
-// The query reads the performance timeline for BOTH transports, since a prefill
-// rides Inertia's http client and the initiatorType is not guaranteed to be one
-// of them. It returns the decoded query string of the prefill request so the
-// envelope itself is the assertion, not merely that something was fetched.
-// The Select inside the open modal. Unscoped, `[data-slot="select-trigger"]`
-// also matches the pagination's rows-per-page control, which is a strict-mode
-// violation rather than a wrong answer, and would have been a wrong answer if
-// the pagination control had happened to be first.
+// The query reads the performance timeline for both transports, since a prefill rides Inertia's
+// http client and the initiatorType is not guaranteed to be one of them. It returns the decoded
+// query string of the prefill request so the envelope itself is the assertion, not merely that
+// something was fetched.
+// The Select inside the open modal. Unscoped, `[data-slot="select-trigger"]` also matches the
+// pagination's rows-per-page control, which is a strict-mode violation rather than a wrong answer.
 const MODAL_SELECT = '[data-slot="dialog-content"] [data-slot="select-trigger"]';
 
 const PREFILL_QUERY = <<<'JS'
@@ -1145,9 +1108,9 @@ it('prefills the bulk form from an explicit selection, and the GET carries the r
     expect($query)->toContain('mode=explicit')
         ->and($query)->toContain('records[]=');
 
-    // D2: the two share a role, so the endpoint returned it and the Select opens
-    // on that value rather than blank. Scoped to the dialog, because "Admin" also
-    // appears in the table's own role column behind it.
+    // The two share a role, so the endpoint returned it and the Select opens on that value rather
+    // than blank. Scoped to the dialog, because "Admin" also appears in the table's own role
+    // column behind it.
     $page->assertSeeIn(MODAL_SELECT, 'Admin')
         ->assertNoJavaScriptErrors();
 });
@@ -1185,19 +1148,17 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
     $page->assertNoJavaScriptErrors();
 });
 
-// The except-list observed by its OUTCOME rather than by its presence in the
-// query string. Twelve admins and one member match; select all 13, untick the
-// member, and the remaining 12 agree, so the modal opens on "Admin". Ignore the
-// except-list anywhere along the chain -- in the url the client builds or in the
-// server's re-resolution of it -- and the resolved set becomes all 13, which
-// disagree, so the modal opens BLANK instead. The two readings therefore differ
-// in what the reader sees, not merely in what the request contains.
+// The except-list observed by its outcome rather than by its presence in the query string. Twelve
+// admins and one member match; select all 13, untick the member, and the remaining 12 agree, so
+// the modal opens on "Admin". Ignore the except-list anywhere along the chain (in the url the
+// client builds or in the server's re-resolution of it) and the resolved set becomes all 13, which
+// disagree, so the modal opens blank instead. The two readings therefore differ in what the reader
+// sees, not merely in what the request contains.
 it('opens on the shared role of the selection MINUS the except-list (ADR-0050 D1)', function () {
     User::factory()->admin()->count(12)->create(['name' => 'Zz Admin']);
-    // Named to sort FIRST under ?sort=name, so the row to untick is row one on
-    // page one deterministically. Locating it by text instead was flaky: 13 rows
-    // over a 10-row page means the odd member sometimes sorted onto page two and
-    // the selector waited 5s for a row that was not there.
+    // Named to sort first under ?sort=name, so the row to untick is row one on page one
+    // deterministically: with 13 rows over a 10-row page, a member located by text can sort onto
+    // page two.
     User::factory()->create(['role' => 'member', 'name' => 'Aa Odd One']);
 
     withoutMotion(visit('/oriel-users?sort=name')->inLightMode())
@@ -1214,9 +1175,9 @@ it('opens on the shared role of the selection MINUS the except-list (ADR-0050 D1
         ->assertNoJavaScriptErrors();
 });
 
-// D2 observed in the modal rather than at the endpoint: a selection that
-// disagrees opens blank. The positive control is the explicit-selection test
-// above, which sees "Admin" under the same machinery.
+// Observed in the modal rather than at the endpoint: a selection that disagrees opens blank. The
+// positive control is the explicit-selection test above, which sees "Admin" under the same
+// machinery.
 it('opens the prefilled bulk form blank when the selected roles disagree (ADR-0050 D2)', function () {
     User::factory()->create(['role' => 'admin']);
     User::factory()->create(['role' => 'member']);
@@ -1226,22 +1187,20 @@ it('opens the prefilled bulk form blank when the selected roles disagree (ADR-00
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Change role')
         ->assertVisible('[data-slot="dialog-content"]')
-        // The Select shows its placeholder, not a role: no shared value exists and
-        // Oriel invents none. Scoped to the Select, since both role names appear in
-        // the table behind the modal and a page-wide assertion would be reading
-        // the wrong element entirely (rule 11).
+        // The Select shows its placeholder, not a role: no shared value exists and Oriel invents
+        // none. Scoped to the Select, since both role names appear in the table behind the modal
+        // and a page-wide assertion would be reading the wrong element entirely.
         ->assertDontSeeIn(MODAL_SELECT, 'Admin')
         ->assertDontSeeIn(MODAL_SELECT, 'Member')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
-// D5's error-bag pin, observed rather than simulated. The blank Select above is
-// the prefill contract's own output for a disagreeing selection, and blank fails
-// the route's `required` rule, so this is the one path where a prefilled form
-// meets a verdict. What it pins is that the modal survives it and the error is
-// attached to the field: a prefill is applied ONCE into the form's initial data,
-// so it is not a live source that could overwrite the verdict on re-render.
+// The error-bag pin, observed rather than simulated. The blank Select above is the prefill
+// contract's own output for a disagreeing selection, and blank fails the route's `required` rule,
+// so this is the one path where a prefilled form meets a verdict. What it pins is that the modal
+// survives it and the error is attached to the field: a prefill is applied once into the form's
+// initial data, so it is not a live source that could overwrite the verdict on re-render.
 it('keeps a prefilled bulk modal open with its field error after a rejected submit (ADR-0050 D5)', function () {
     User::factory()->create(['role' => 'admin']);
     User::factory()->create(['role' => 'member']);
@@ -1266,10 +1225,9 @@ it('keeps a prefilled bulk modal open with its field error after a rejected subm
         ->assertNoJavaScriptErrors();
 });
 
-// D5: the full chain. A prefilled bulk form submits, the handler reconciles
-// (ADR-0026 amendment 2), and the survivors come back on the table-scoped prop.
-// Changing the role while filtered to admins moves every selected row OUT of the
-// filter, so the honest survivor set is empty and the banner must clear.
+// The full chain. A prefilled bulk form submits, the handler reconciles, and the survivors come
+// back on the table-scoped prop. Changing the role while filtered to admins moves every selected
+// row out of the filter, so the honest survivor set is empty and the banner must clear.
 it('reconciles the selection after a prefilled bulk form completes (ADR-0050 D5, ADR-0026 amendment 2)', function () {
     User::factory()->count(2)->create(['role' => 'admin']);
 
@@ -1291,9 +1249,8 @@ it('reconciles the selection after a prefilled bulk form completes (ADR-0050 D5,
         ->assertNoJavaScriptErrors();
 });
 
-// Rule 3(c) plus the axe gate on a SETTLED state: the open submenu is one, and it
-// is the state the whole feature adds, so it is checked in both modes rather than
-// only on the closed menu the other tests leave behind.
+// The axe gate on a settled state: the open submenu is the state the whole feature adds, so it is
+// checked in both modes rather than only on the closed menu the other tests leave behind.
 it('has no accessibility issues with a submenu open, in both modes (ADR-0050 D4)', function () {
     User::factory()->count(2)->create();
 
@@ -1312,7 +1269,7 @@ it('has no accessibility issues with a submenu open, in both modes (ADR-0050 D4)
         ->assertNoAccessibilityIssues();
 });
 
-// ADR-0022 select all matching.
+// Select all matching.
 
 const SELECT_ALL_MATCHING = '[data-slot="table-select-all-matching"]';
 
@@ -1336,7 +1293,7 @@ it('offers select-all-matching, enters all mode, and the confirm cancels without
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Deactivate selected')
         ->assertVisible('[role="alertdialog"]')
-        // The confirm interpolates the effective count, client shown (ADR-0022 D4).
+        // The confirm interpolates the effective count, client shown.
         ->assertSee('deactivate the 38 selected')
         ->click('[data-slot="alert-dialog-cancel"]')
         ->assertNotPresent('[data-sonner-toast]')
@@ -1430,10 +1387,9 @@ it('creates a user from the New user toolbar modal, closing it and showing the n
         ->assertNoJavaScriptErrors();
 });
 
-// The Quick add action demos keepOpen (ADR-0021 Part 0b): a successful submit
-// resets the form for the next entry instead of closing the modal, and the
-// dismiss closes through the unified animated path (ADR-0018 unified close
-// amendment; assertMissing polls, so it absorbs the deferred removal).
+// The Quick add action demos keepOpen: a successful submit resets the form for the next entry
+// instead of closing the modal, and the dismiss closes through the animated close path
+// (assertMissing polls, so it absorbs the deferred removal).
 it('keeps the Quick add modal open across two saves and closes it on Escape (ADR-0021 keepOpen demo)', function () {
     User::factory()->count(2)->create();
 
@@ -1481,11 +1437,10 @@ it('renders the selection affordances in dark mode without accessibility issues'
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0025 column manager.
+// Column manager.
 
 const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
-// ADR-0082: the manager stages its toggles behind this control by default,
-// which is v5's shape and a deliberate break with what Oriel shipped before.
+// The manager stages its toggles behind this control by default, which is v5's shape.
 const COLUMN_MANAGER_APPLY = '[data-slot="table-column-manager-apply"]';
 const ROLE_HEADER = '[data-oriel-col-key="role"]';
 const SUBSCRIBED_HEADER = '[data-oriel-col-key="subscribed"]';
@@ -1549,10 +1504,8 @@ it('moves a column into a position the old per-column model forbade, keeping foc
     JS;
 
     withoutMotion(visit('/oriel-users')->inLightMode())
-        // Grab name and step it right twice through the contiguous run. role is
-        // reorderable now (table-level model), so name lands BETWEEN role and
-        // Registered: a slot the old per-column model forbade, where role was a
-        // fixed anchor name could only hop over. The run total is 4, not 3.
+        // Grab name and step it right twice through the contiguous run. role is reorderable
+        // (table-level model), so name lands between role and Registered. The run total is 4.
         ->keys($nameHandle, 'Space')
         ->assertScript($focusedHandleColumn, 'name')
         ->keys($nameHandle, 'ArrowRight')
@@ -1583,8 +1536,7 @@ it('hides a column from the manager, persists it across a reload, and resets (AD
         ->assertVisible(ROLE_HEADER)
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-column-key="role"]')
-        // ADR-0082: staged, so the column is still there until Apply. This
-        // assertion is the BREAKING change made visible rather than a wait.
+        // Staged, so the column is still there until Apply.
         ->assertVisible(ROLE_HEADER)
         ->click(COLUMN_MANAGER_APPLY)
         ->assertMissing(ROLE_HEADER)
@@ -1638,16 +1590,14 @@ it('reorders a column by real pointer drag', function () {
         ->assertNoJavaScriptErrors();
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
 
-// ADR-0026 bulk form modals.
+// Bulk form modals.
 
 const CHANGE_ROLE_SUBMIT = '[data-slot="dialog-content"] button[type="submit"]';
 
-// ADR-0050 changed this test's premise, so the seed changed with it rather than
-// the assertions. The form used to open blank always; now it prefills from the
-// selection, so a set that AGREES opens on a value and the "blank submit" step
-// would be submitting a valid form. Two members and one admin disagree, so the
-// prefill omits the key, the modal opens blank, and the ADR-0018 blank-submit
-// contract this test exists for is still the thing being exercised.
+// The form prefills from the selection, so a set that agrees would open on a value and the "blank
+// submit" step would be submitting a valid form. Two members and one admin disagree, so the
+// prefill omits the key, the modal opens blank, and the blank-submit contract this test exists for
+// is still the thing being exercised.
 it('opens the Change role form modal, keeps it open on a blank submit, then changes the role and toasts the count (ADR-0026)', function () {
     User::factory()->count(2)->create(['role' => 'member']);
     User::factory()->create(['role' => 'admin']);
@@ -1658,9 +1608,9 @@ it('opens the Change role form modal, keeps it open on a blank submit, then chan
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Change role')
         ->assertVisible('[data-slot="dialog-content"]')
-        // :count interpolates against the live selection (ADR-0026 D1).
+        // :count interpolates against the live selection.
         ->assertSee('Set the role of the 3 selected users')
-        // a blank submit fails validation and keeps the modal open (ADR-0018).
+        // a blank submit fails validation and keeps the modal open.
         ->click(CHANGE_ROLE_SUBMIT)
         ->assertVisible('[data-slot="dialog-content"]')
         // choosing a role and submitting closes the modal and toasts the count.
@@ -1716,9 +1666,9 @@ it('passes accessibility with the Change role form modal open, in light and dark
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0031 D6: the Team relationship select inside the edit modal template.
-// The options rode the serialized template (preload through the table model),
-// so the prefilled team renders its label with zero option-route fetches.
+// The Team relationship select inside the edit modal template. The options rode the serialized
+// template (preload through the table model), so the prefilled team renders its label with zero
+// option-route fetches.
 
 it('shows the prefilled team label in the edit modal with zero option fetches (ADR-0031 D6)', function () {
     $platform = Team::create(['name' => 'Platform']);
@@ -1766,11 +1716,10 @@ it('changes the team through the modal, saves, and shows the new team on reopen 
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0082, the per-column chrome, asserted as GEOMETRY and resolved attributes
-// rather than as prop presence (rule 3(c)): a width that reaches no style and a
-// wrapHeader that reaches no class both pass a presence check on an unchanged
-// header. Each assertion ships beside the positive control that would fail if
-// the flag were merely inert.
+// The per-column chrome, asserted as geometry and resolved attributes rather than as prop
+// presence: a width that reaches no style and a wrapHeader that reaches no class both pass a
+// presence check on an unchanged header. Each assertion ships beside the positive control that
+// would fail if the flag were merely inert.
 it('draws the per-column chrome and moves the row anchor off the unclickable column', function () {
     seedThreeBrowserUsers();
 
@@ -1835,8 +1784,8 @@ it('draws the per-column chrome and moves the row anchor off the unclickable col
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ADR-0082: an author-hidden column is not a column the reader can reach. The
-// assertions are the two surfaces that would otherwise still offer it.
+// An author-hidden column is not a column the reader can reach. The assertions are the two
+// surfaces that would otherwise still offer it.
 it('offers an author-hidden column nowhere the reader can reach it', function () {
     seedThreeBrowserUsers();
 
@@ -1863,10 +1812,8 @@ it('offers an author-hidden column nowhere the reader can reach it', function ()
     );
 
     expect($manager['entries'])->not->toContain('id')
-        // POSITIVE CONTROL for the read itself, and it EARNED its place: the
-        // first spelling of this probe matched nothing, so the assertion above
-        // was passing on an empty list rather than on a manager that omits the
-        // column.
+        // The positive control for the read itself: a probe that matched nothing would pass the
+        // assertion above on an empty list rather than on a manager that omits the column.
         ->and($manager['entries'])->toContain('role');
 
     // POSITIVE CONTROL, same page, condition flipped: the column IS a column,

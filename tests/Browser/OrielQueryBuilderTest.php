@@ -5,26 +5,23 @@ use Database\Seeders\QueryBuilderSeeder;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 
 /**
- * ADR-0054, the client half. The server slice shipped with 33 tests over the
- * boundary and the compiled SQL; none of them could say whether a reader can
- * BUILD a tree, because there was no renderer for the `rule-builder` node.
+ * The query builder's client half: whether a reader can build a tree through the `rule-builder`
+ * renderer.
  *
- * Rule 9 is why most of this file reads the request rather than the DOM. The
- * deferral, the query-string dialect and the select-all ride-along are all
- * things the CLIENT does, and the rows a server renders look identical whether
- * the client sent the tree correctly or the server happened to fall back to
- * something else. Both transports are counted, because Precognition rides fetch
- * and a filter watching only XHR would miss half of what this app sends.
+ * The deferral, the query-string dialect and the select-all ride-along are all things the client
+ * does, and the rows a server renders look identical whether the client sent the tree correctly or
+ * the server happened to fall back to something else, so most of this file reads the request
+ * rather than the DOM. Both transports are counted, because Precognition rides fetch and a filter
+ * watching only XHR would miss half of what this app sends.
  */
 const QB_ADD_RULE = '[data-slot="oriel-rule-add"]';
 const QB_ADD_GROUP = '[data-slot="oriel-rule-add-group"]';
 const QB_APPLY = '[data-slot="table-filters-apply"]';
 
 /**
- * The D5 staging, shared with the mutation check: four rows on which
- * `name contains "api" AND (budget >= 90000 OR status is planned)` and its
- * FLATTENED form return different sets — three rows against one. A test staged
- * on data where the two agree passes on a serialiser that has lost the OR.
+ * The staging, shared with the mutation check: four rows on which `name contains "api" AND (budget
+ * >= 90000 OR status is planned)` and its flattened form return different sets, three rows against
+ * one. A test staged on data where the two agree passes on a serialiser that has lost the OR.
  */
 function seedQueryBuilderProjects(): void
 {
@@ -74,16 +71,15 @@ it('fires no request at all while a tree is being built, and exactly one on Appl
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
         ->assertSee('No rules yet.');
 
-    // THE DEFERRED-APPLY PIN (ADR-0030 D5, owed by ADR-0054 D5). Adding a rule,
-    // choosing an operator and typing a value are three edits, and under
-    // deferred filters none of them may leave the browser.
+    // The deferred-apply pin. Adding a rule, choosing an operator and typing a value are three
+    // edits, and under deferred filters none of them may leave the browser.
     $page->click(QB_ADD_RULE)
         ->click('[data-constraint="name"]')
         ->type('[data-slot="oriel-rule-row"] input', 'api')
         ->assertScript(QB_ALL_REQUESTS, '0');
 
-    // And exactly one when Apply is pressed, carrying the tree in the ADR-0054
-    // D4a dialect, namespaced by the table's own query-string identifier.
+    // And exactly one when Apply is pressed, carrying the tree in the field-keyed dialect,
+    // namespaced by the table's own query-string identifier.
     $page->click(QB_APPLY)
         ->waitForText('API gateway')
         ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][type]=name'), '1')
@@ -95,10 +91,10 @@ it('fires no request at all while a tree is being built, and exactly one on Appl
 it('builds a nested OR group in the UI and sends it as a disjunction', function () {
     seedQueryBuilderProjects();
 
-    // THE CLIENT HALF. The URL-driven test below proves the server reads this
-    // dialect; only building the same tree by clicking proves the client WRITES
-    // it. A flattened serialiser produces two sibling leaves here, with no `or`
-    // node and no `groups` level, on markup that looks identical.
+    // The client half. The URL-driven test below proves the server reads this dialect; only
+    // building the same tree by clicking proves the client writes it. A flattened serialiser
+    // produces two sibling leaves here, with no `or` node and no `groups` level, on markup that
+    // looks identical.
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode());
 
     addNameContainsApi($page)
@@ -175,8 +171,8 @@ it('renders the applied tree back into the editor so a shared link is editable',
 it('summarises the applied tree in a chip and removes one top-level rule from it', function () {
     seedQueryBuilderProjects();
 
-    // Two top-level rules, so removing one leaves the other applied — a
-    // single-rule staging cannot tell per-rule removal from clear-the-filter.
+    // Two top-level rules, so removing one leaves the other applied: a single-rule staging cannot
+    // tell per-rule removal from clear-the-filter.
     $tree = implode('&', [
         'qb[filter][queryBuilder][rules][0][type]=name',
         'qb[filter][queryBuilder][rules][0][operator]=contains',
@@ -187,9 +183,8 @@ it('summarises the applied tree in a chip and removes one top-level rule from it
     ]);
 
     $page = withoutMotion(visit('/oriel-query-builder?'.$tree)->inLightMode())
-        // The chip carries the RULE with the select's own option label rather
-        // than its raw value, and since ADR-0097 D2 the SERVER writes it, with
-        // v5's shape: no filter-label prefix.
+        // The chip carries the rule with the select's own option label rather than its raw value,
+        // and the server writes it, with v5's shape: no filter-label prefix.
         ->assertSeeIn('[data-filter-chip="queryBuilder:0"]', 'Name contains api')
         ->assertSeeIn('[data-filter-chip="queryBuilder:1"]', 'Status is Planned')
         ->assertDontSeeIn('[data-slot="table-active-filters"]', 'Query builder:')
@@ -220,8 +215,8 @@ it('says how many rules are incomplete rather than dropping them silently', func
         ->click(QB_ADD_RULE)
         ->click('[data-constraint="name"]');
 
-    // ADR-0054 D2. The rule exists, its required setting is blank, and the
-    // reader is told both per row and once beside Apply. v5 shows neither.
+    // The rule exists, its required setting is blank, and the reader is told both per row and once
+    // beside Apply. v5 shows neither.
     $page->assertVisible('[data-slot="oriel-rule-incomplete"]')
         ->assertSeeIn('[data-slot="oriel-rule-builder-incomplete"]', '1 incomplete rules are not applied.')
         ->click(QB_APPLY)
@@ -240,10 +235,10 @@ it('says how many rules are incomplete rather than dropping them silently', func
 it('surfaces a crafted tree as a refusal rather than a white page', function () {
     seedQueryBuilderProjects();
 
-    // A constraint the page never declared. The boundary refuses the WHOLE tree
-    // with a 422 (ADR-0054 D2), and the point of asserting it from the browser
-    // is that the reader meets an error page rather than a blank document or a
-    // silently unfiltered table — the two ways a refusal can look like success.
+    // A constraint the page never declared. The boundary refuses the whole tree with a 422, and
+    // the point of asserting it from the browser is that the reader meets an error page rather
+    // than a blank document or a silently unfiltered table, the two ways a refusal can look like
+    // success.
     $crafted = implode('&', [
         'qb[filter][queryBuilder][rules][0][type]=password_hash',
         'qb[filter][queryBuilder][rules][0][operator]=contains',
@@ -287,13 +282,12 @@ it('carries the rule tree on the select-all ride-along so the server resolves th
         ->click('Archive selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast]')
-        // THE OWED PIN. Three rows match the tree; the table holds far more. The
-        // server re-resolved through the ride-along, so the count is the tree's.
+        // The table holds more rows than the tree matches, and the server re-resolved through the
+        // ride-along, so the count is the tree's.
         ->assertSee('18 projects archived')
-        // Rule 9's half of it: the tree really is on the POST's query string.
-        // ONE such request, not two — the initial visit is a document
-        // navigation and never appears on the resource timeline as a fetch or
-        // an XHR, so the single hit here IS the bulk POST.
+        // The tree really is on the POST's query string. One such request, not two: the initial
+        // visit is a document navigation and never appears on the resource timeline as a fetch or
+        // an XHR, so the single hit here is the bulk POST.
         ->assertScript(qbRequestsCarrying('rules][0][settings][text]=api'), '1')
         ->assertNoJavaScriptErrors();
 });
@@ -327,17 +321,14 @@ it('is accessible in every tree state, in both modes', function () {
 });
 
 // --------------------------------------------------------------------------
-// ADR-0054 slice 2, the client half: RelationshipConstraint's count operators
-// and picker, and the relationship aggregate NumberConstraint grows. The
-// server slice shipped 2024 Pest tests over the compiled SQL and the boundary;
-// none of them could say whether a reader can BUILD one of these rules through
-// the renderer, because `RelationshipConstraint` and the dotted-attribute
-// aggregate are new CONSTRAINT SHAPES, not new node types — the rule-builder
-// renderer needed zero changes, so what is actually new here is coverage.
+// The relationship family, client half: RelationshipConstraint's count operators and picker, and
+// the relationship aggregate NumberConstraint grows. These are new constraint shapes, not new node
+// types, so the rule-builder renderer needed no changes and what is new here is coverage of
+// building them.
 //
-// The staging is `QueryBuilderSeeder`'s: QB-001 carries three tasks, QB-002
-// one, QB-003 zero, QB-004 two, chosen so `hasMin 2`, its inverse, `equals 1`
-// and `isEmpty` each return a different row set (see the seeder's docblock).
+// The staging is `QueryBuilderSeeder`'s: QB-001 carries three tasks, QB-002 one, QB-003 zero,
+// QB-004 two, chosen so `hasMin 2`, its inverse, `equals 1` and `isEmpty` each return a different
+// row set (see the seeder's docblock).
 // --------------------------------------------------------------------------
 
 it('narrows by a relationship count rule, and its inverse returns the complementary set', function () {
@@ -364,13 +355,11 @@ it('narrows by a relationship count rule, and its inverse returns the complement
         ->assertDontSee('API core')
         ->assertNoJavaScriptErrors();
 
-    // THE MUTATION TARGET. Switching to "Has less than" (`hasMin.inverse`)
-    // resets the row's settings (OrielRuleRow's own contract: an operator
-    // change rebuilds settings from the NEW operator's declared keys), so the
-    // count is retyped before Apply. A comparison-direction flip (`>=` to
-    // `<`) or a `whereHas`/`whereDoesntHave` swap would leave one of these two
-    // blocks passing on the broken compiler and the other failing; only the
-    // pair together pins the direction.
+    // The mutation target. Switching to "Has less than" (`hasMin.inverse`) resets the row's
+    // settings (an operator change rebuilds settings from the new operator's declared keys), so
+    // the count is retyped before Apply. A comparison-direction flip (`>=` to `<`) or a
+    // `whereHas`/`whereDoesntHave` swap would leave one of these two blocks passing on the broken
+    // compiler and the other failing; only the pair together pins the direction.
     $page->click('[data-slot="oriel-rule-operator"]')
         ->click('[data-slot="select-item"]:has-text("Has less than")')
         ->type('[data-slot="oriel-rule-row"] input', '2')
@@ -390,9 +379,8 @@ it('shows only the project with no tasks under isEmpty, beside the positive cont
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
         ->waitForText('API gateway');
 
-    // isEmpty takes no settings, so the rule is complete the instant the
-    // operator is chosen (ADR-0054 D4b: `settingNodes` is empty, so
-    // `ruleIsComplete`'s `every()` holds vacuously).
+    // isEmpty takes no settings, so the rule is complete the instant the operator is chosen
+    // (`settingNodes` is empty, so `ruleIsComplete`'s `every()` holds vacuously).
     $page->click(QB_ADD_RULE)
         ->click('[data-constraint="tasks"]')
         ->click('[data-slot="oriel-rule-operator"]')
@@ -441,9 +429,8 @@ it('narrows by a relationship aggregate over the related estimate column', funct
 it('carries the relationship rule on the request query string, not only in the resulting DOM', function () {
     seedQueryBuilderProjects();
 
-    // Rule 9: a server that ignored the client's tree entirely and just
-    // returned every row filtered some OTHER way could paint an identical
-    // table, so the request itself is the thing asserted, exactly as the
+    // A server that ignored the client's tree entirely and returned every row filtered some other
+    // way could paint an identical table, so the request itself is the thing asserted, as the
     // OR-group and deferred-apply tests above do for their own rules.
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
         ->waitForText('API gateway');
@@ -464,17 +451,15 @@ it('carries the relationship rule on the request query string, not only in the r
 it('refuses a crafted related key over HTTP with a 422, leaking no row from the response body', function () {
     seedQueryBuilderProjects();
 
-    // The trust extension's own refusal (RelationshipConstraint::resolveRelatedKeys):
-    // task id 999999 exists nowhere in the freshly migrated test database, so
-    // this is the same shape as the core's "refuses a key no record carries"
-    // test, proven here from the browser rather than against the compiled SQL.
+    // The trust extension's own refusal (RelationshipConstraint::resolveRelatedKeys): task id
+    // 999999 exists nowhere in the freshly migrated test database, so this is the core's "refuses
+    // a key no record carries" test, proven from the browser rather than against the compiled SQL.
     //
-    // A real `fetch()` from the loaded page rather than a DOM assertion alone
-    // (rule 9's other half, and the ADR-0054 D2 contract: the WHOLE tree is
-    // refused with a 422, never silently trimmed to the rules that did parse).
-    // `visit()` cannot read the status of the navigation it performs, so this
-    // reads it the way the browser itself would: a request against the exact
-    // crafted URL, from inside the page that is already open.
+    // A real `fetch()` from the loaded page rather than a DOM assertion alone, because the
+    // contract is that the whole tree is refused with a 422, never silently trimmed to the rules
+    // that did parse. `visit()` cannot read the status of the navigation it performs, so this
+    // reads it the way the browser itself would: a request against the exact crafted URL, from
+    // inside the page that is already open.
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
         ->waitForText('API gateway');
 
@@ -507,11 +492,8 @@ it('refuses a crafted related key over HTTP with a 422, leaking no row from the 
         ->and($result['leaksAuditTrail'])->toBeFalse();
 });
 
-// Split into three tests, one per settled state, rather than one test walking
-// all three: a diagnostic run (below) proved the middle one fails for a reason
-// that has nothing to do with this session's work, and three tests say so
-// precisely where one lumped test would have hidden the two that are clean
-// behind the one that is not.
+// Three tests, one per settled state, rather than one test walking all three, so a failure in one
+// state names that state rather than hiding the clean ones behind it.
 
 it('is accessible with a relationship count rule, in both modes', function () {
     seedQueryBuilderProjects();
@@ -532,24 +514,19 @@ it('is accessible with a relationship count rule, in both modes', function () {
 it('is accessible with the relationship picker open over its own options, in both modes', function () {
     seedQueryBuilderProjects();
 
-    // THE MULTIPLE() COMBOBOX STATE (ADR-0027/ADR-0031's chips-and-listbox
-    // composition): no earlier constraint on this page reaches it, since every
+    // The multiple() combobox state: no earlier constraint on this page reaches it, since every
     // other select-backed setting here is a plain, non-multiple listbox.
     //
-    // UN-SKIPPED 2026-09-08 (ninth election item 4). This test carried the
-    // open-listbox axe wall's second skip from 2026-08-09, and the skip was
-    // STALE: the wall does not reproduce on this surface. Measured on this
-    // exact click path, `[data-aria-hidden="true"]` matches ZERO elements here,
-    // because `ComboboxContentImpl` calls `useHideOthers(parentElement)` rather
-    // than `useHideOthers(content)` as `SelectContentImpl` does, so nothing
-    // outside the popover is suppressed and `aria-hidden-focus` has nothing to
+    // The open-listbox axe wall does not reproduce on this surface: `[data-aria-hidden="true"]`
+    // matches zero elements here, because `ComboboxContentImpl` calls
+    // `useHideOthers(parentElement)` rather than `useHideOthers(content)` as `SelectContentImpl`
+    // does, so nothing outside the popover is suppressed and `aria-hidden-focus` has nothing to
     // fire on. The plain scan is clean at critical and serious, which is why
-    // `assertNoAccessibilityIssues()` below is restored UNCHANGED rather than
-    // routed through the exclusion helper the Select surface needs.
+    // `assertNoAccessibilityIssues()` below is used rather than the exclusion helper the Select
+    // surface needs.
     //
-    // The wall itself is real and lives on `SelectContentImpl`; see
-    // `OrielProjectsTest.php` for the surface that still reproduces it and the
-    // helper that scans it honestly.
+    // The wall itself is real and lives on `SelectContentImpl`; see `OrielProjectsTest.php` for
+    // the surface that reproduces it and the helper that scans it honestly.
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'light'
             ? visit('/oriel-query-builder')->inLightMode()
@@ -568,9 +545,8 @@ it('is accessible with the relationship picker open over its own options, in bot
 it('is accessible with a settled aggregate rule row, in both modes', function () {
     seedQueryBuilderProjects();
 
-    // The row's OWN settled state: both settings filled and every dropdown
-    // CLOSED, which is what makes this distinct from the picker test above
-    // rather than a second way of hitting the same known failure.
+    // The row's own settled state: both settings filled and every dropdown closed, which is what
+    // makes this distinct from the picker test above.
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'light'
             ? visit('/oriel-query-builder')->inLightMode()
@@ -586,12 +562,11 @@ it('is accessible with a settled aggregate rule row, in both modes', function ()
     }
 });
 
-// ---- ADR-0071: striped() ----
+// ---- striped() ----
 //
-// Rule 3(c). The stripe is a painted background, and a class assertion passes
-// on a utility Tailwind never generated (the `check:classes` guard in the
-// renderer exists because that has happened), so this reads the RESOLVED
-// background off alternating rows instead.
+// The stripe is a painted background, and a class assertion passes on a utility Tailwind never
+// generated (the `check:classes` guard in the renderer exists for that), so this reads the
+// resolved background off alternating rows instead.
 function rowBackgrounds(object $page): array
 {
     return json_decode((string) $page->script(<<<'JS'
@@ -644,7 +619,7 @@ it('keeps every cell readable on the tinted rows in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0071: extremePaginationLinks() ----
+// ---- extremePaginationLinks() ----
 it('draws jump-to-first and jump-to-last beside the pager, and each asks for the page it names', function () {
     seedQueryBuilderProjects();
     // The seeder is sized for the query-builder assertions, which need a
@@ -658,12 +633,11 @@ it('draws jump-to-first and jump-to-last beside the pager, and each asks for the
         ->assertVisible('[data-slot="pagination-first"]')
         ->assertVisible('[data-slot="pagination-last"]');
 
-    // The page is the server's, so the outcome is what came back. The REQUEST
-    // half of rule 9 is pinned in the renderer's own suite, where the router is
-    // a spy and `page=1` versus `page=6` is readable; here what matters is that
-    // the jump lands on the window it names. (assertQueryStringHas cannot see
-    // this table's parameter: the ADR-0037 dialect namespaces it as `qb[page]`,
-    // and the helper does not parse the bracket form.)
+    // The page is the server's, so the outcome is what came back. The request half is pinned in
+    // the renderer's own suite, where the router is a spy and `page=1` versus `page=6` is
+    // readable; here what matters is that the jump lands on the window it names.
+    // (assertQueryStringHas cannot see this table's parameter: the table identity namespaces it as
+    // `qb[page]`, and the helper does not parse the bracket form.)
     $page->click('[data-slot="pagination-last"]')
         ->assertSeeIn('[data-slot="table-pagination-summary"]', 'Showing 11 to');
 
@@ -686,7 +660,7 @@ it('names both controls, since neither carries visible text', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- ADR-0071: recordClasses() ----
+// ---- recordClasses() ----
 it('applies the authors per-record classes to the rows the condition picks, and to no others', function () {
     seedQueryBuilderProjects();
     // Explicit staging, for the same reason QueryBuilderSeeder's own docblock
@@ -734,21 +708,15 @@ it('applies the authors per-record classes to the rows the condition picks, and 
 });
 
 /**
- * THE GEOMETRY ASSERTION for the icon-size repair (2026-09-16), and rule 3(c) is
- * why it is a measurement rather than a class check.
+ * The geometry assertion for icon size: an icon's size is its layout, so it is measured rather
+ * than checked as a class. A declared size that reaches a class binding and changes no pixel
+ * passes a class check; the class is asserted in the renderer suite, and this asserts what a
+ * reader can see.
  *
- * An icon's size IS its layout, and the defect was precisely that a declared
- * size reached a class binding and changed no pixel — the same
- * declared-carried-applied-to-nothing shape the visual pass found on the global
- * search surface twice before, found here by reading the type instead. A test
- * asserting the CLASS would have been the honest unit test and is in the
- * renderer suite; this one asserts what a reader can see.
- *
- * `size(IconSize::Large)` is `size-5`, which is `1.25rem` at the host's 16px
- * root, so 20px square. Before the repair every icon cell drew `size-4`, 16px.
- * The four-pixel difference is the whole feature, and the positive control is
- * the row-action icons on the same page, which nobody sized and which must
- * still be 16px — so a pass cannot come from every icon on the page growing.
+ * `size(IconSize::Large)` is `size-5`, which is `1.25rem` at the host's 16px root, so 20px square,
+ * where an unsized icon cell draws `size-4`, 16px. The positive control is the row-action icons on
+ * the same page, which nobody sized and which must still be 16px, so a pass cannot come from every
+ * icon on the page growing.
  */
 it('paints a declared icon size at the size it declares, and leaves an unsized icon alone', function () {
     seedQueryBuilderProjects();
@@ -762,7 +730,7 @@ it('paints a declared icon size at the size it declares, and leaves an unsized i
         var unsized = null;
 
         // The icon CELL's svg is the one with an sr-only state label beside it,
-        // which is how an icon cell is built (ADR-0024 D5). Every other svg on
+        // which is how an icon cell is built. Every other svg on
         // the page is chrome nobody sized, and one of those is the control.
         document.querySelectorAll('svg').forEach(function (svg) {
             var box = Math.round(svg.getBoundingClientRect().width);
@@ -783,16 +751,13 @@ it('paints a declared icon size at the size it declares, and leaves an unsized i
 
     $measured = $boxes[0] ?? $boxes;
 
-    // The positive control first: both measurements happened, so neither
-    // assertion below can pass on a null. This one matters more than usual —
-    // the first draft of this test looked for its control among the row's own
-    // icons, and these rows carry exactly one icon, so the control was never
-    // measured at all and the assertion would have been vacuous.
+    // The positive control first: both measurements happened, so neither assertion below can pass
+    // on a null. The control is a row-action icon, because these rows carry exactly one icon of
+    // their own.
     expect($measured['sized'])->not->toBeNull()
         ->and($measured['unsized'])->not->toBeNull();
 
-    // size-5 at a 16px root. It was 16 before the repair, along with every other
-    // icon cell at every other declared size.
+    // size-5 at a 16px root.
     expect($measured['sized'])->toBe(20);
 
     // And nothing else on the page moved with it.
@@ -802,17 +767,15 @@ it('paints a declared icon size at the size it declares, and leaves an unsized i
 });
 
 // --------------------------------------------------------------------------
-// The constraint picker's layout levers (the 2026-09-18 decision sitting).
+// The constraint picker's layout levers.
 // --------------------------------------------------------------------------
 
 /**
- * The painted geometry of the open constraint picker. Rule 3(c) in its strictest
- * reading, and on the Builder's own precedent rather than a fresh guess: that
- * picker is where a geometry assertion has already been the WRONG geometry once,
- * passing a resolved track-count and max-width check while the painted menu was
- * ~128px wide and its label wrapped to three lines inside the first track. So
- * what is asserted here is the width a TRACK actually paints, the width the
- * PANEL actually paints, and the label sitting full width above the grid.
+ * The painted geometry of the open constraint picker, on the Builder picker's precedent: a
+ * resolved track-count and max-width check can pass while the painted menu is ~128px wide and its
+ * label wraps to three lines inside the first track. So what is asserted here is the width a track
+ * actually paints, the width the panel actually paints, and the label sitting full width above the
+ * grid.
  */
 const QB_PICKER = '[data-slot="oriel-rule-picker"]';
 
@@ -848,10 +811,9 @@ function assertConstraintPickerPaintsUsableTracks(string $mode): void
     $geometry = $page->script(QB_PICKER_GEOMETRY_JS);
     $measured = $geometry[0] ?? $geometry;
 
-    // The panel paints the DERIVED width. The demo declares
-    // constraintPickerColumns(2) and NO width, so the server derives `md`
-    // (28rem = 448px) from the count — v5's own coupling, and the half a
-    // declared width would have hidden.
+    // The panel paints the derived width. The demo declares constraintPickerColumns(2) and no
+    // width, so the server derives `md` (28rem = 448px) from the count, v5's own coupling and the
+    // half a declared width would hide.
     expect($measured['panelWidth'])->toBeGreaterThan(440.0, "[{$mode}] panel width")
         ->and($measured['panelWidth'])->toBeLessThan(456.0, "[{$mode}] panel width");
 
@@ -869,7 +831,7 @@ function assertConstraintPickerPaintsUsableTracks(string $mode): void
         expect($width)->toBeGreaterThan(150.0, "[{$mode}] track {$position} usable width");
     }
 
-    // The label spans the menu ABOVE the grid — never a wrapping cell in it.
+    // The label spans the menu above the grid, never a wrapping cell in it.
     expect($measured['labelWidth'])->toBeGreaterThan($expectedTrack * 1.5, "[{$mode}] label spans the menu");
     expect($measured['labelTop'])->toBeLessThan($measured['firstItemTop'], "[{$mode}] label above the items");
 

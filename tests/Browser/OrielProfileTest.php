@@ -2,23 +2,21 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4 for the ADR-0027 form field wave. Covers the profile form's
-// render, the native date picker, the tags add/remove keyboard model, the
-// key-value add/remove rows, radio selection, server-side date bounds, the
-// aggregated child-key error under a compound field (D2), a live compound field,
-// and axe in both modes.
+// The form field wave. Covers the profile form's render, the native date picker, the tags
+// add/remove keyboard model, the key-value add/remove rows, radio selection, server-side date
+// bounds, the aggregated child-key error under a compound field, a live compound field, and axe in
+// both modes.
 //
-// ADR-0032 regrouped this form under Tabs, so a field now sits in a panel that
-// is rendered but hidden until its tab is active (unmountOnHide is off). Tests
-// that drive a field outside the default Dates tab open its panel through the
-// ?tab= parameter persistTabInQueryString() already provides, which keeps the
-// interaction on a visible control and exercises the T3 restore path for free.
+// The form is grouped under Tabs, so a field sits in a panel that is rendered but hidden until its
+// tab is active (unmountOnHide is off). Tests that drive a field outside the default Dates tab
+// open its panel through the ?tab= parameter persistTabInQueryString() provides, which keeps the
+// interaction on a visible control and exercises the restore path for free.
 
 it('renders all five new fields and the submit button', function () {
     $page = withoutMotion(visit('/oriel-profile'));
 
-    // Each field is now behind its own tab, so the smoke test walks the three
-    // panels rather than expecting everything visible at once.
+    // Each field is behind its own tab, so the smoke test walks the three panels rather than
+    // expecting everything visible at once.
     $page->assertSee('Your profile')
         ->assertVisible('input[type="date"]')
         ->assertSee('Save profile')
@@ -76,8 +74,8 @@ it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping 
 it('commits an arbitrary typed skill that is not among the suggestions (free text preserved)', function () {
     $skills = '[placeholder="Add a skill and press Enter"]';
 
-    // A plain Enter commits the literal typed text, even though the list is open,
-    // so a value outside the suggestion set is never lost (ADR-0027 listbox amendment).
+    // A plain Enter commits the literal typed text, even though the list is open, so a value
+    // outside the suggestion set is never lost.
     visit('/oriel-profile?tab=expertise')
         ->fill($skills, 'Elixir')
         ->keys($skills, ['Enter'])
@@ -88,8 +86,8 @@ it('commits an arbitrary typed skill that is not among the suggestions (free tex
 it('commits the highlighted suggestion when Enter follows arrow-key roving', function () {
     $skills = '[placeholder="Add a skill and press Enter"]';
 
-    // Roving into the list with ArrowDown then pressing Enter takes the highlighted
-    // suggestion rather than free text (the other half of the conditional-Enter glue).
+    // Roving into the list with ArrowDown then pressing Enter takes the highlighted suggestion
+    // rather than free text (the other half of the conditional Enter).
     withoutMotion(visit('/oriel-profile?tab=expertise'))
         ->click($skills)
         ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
@@ -121,8 +119,8 @@ it('scrolls the suggestions listbox past its height cap rather than growing the 
 it('passes axe with the suggestions listbox open and settled, in light and dark', function () {
     $skills = '[placeholder="Add a skill and press Enter"]';
 
-    // withoutMotion so the listbox opens instantly at full opacity: axe scans the
-    // settled, open listbox, not the fade-in transient (ADR-0009 open-state rule).
+    // withoutMotion so the listbox opens instantly at full opacity: axe scans the settled, open
+    // listbox, not the fade-in transient.
     withoutMotion(visit('/oriel-profile?tab=expertise')->inLightMode())
         ->click($skills)
         ->assertVisible('[data-oriel-tag-listbox]')
@@ -227,13 +225,10 @@ it('aggregates a child-key error under the skills field (ADR-0027 D2)', function
 it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)', function () {
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
-    // The checkbox list's sibling compound fields both had this coverage and it
-    // did not, which is how the adapter came to render only SCALAR errors: a
-    // dotted `interests.1` never reached the field at all. The reader path is
-    // the cross-field beta rule -- asking never to be contacted and then joining
-    // an invite-only programme -- because every value a checkbox list can send
-    // is one of its own options, so nothing else the reader does can fail a
-    // wildcard rule.
+    // A dotted `interests.1` error must reach the checkbox list, as it does its sibling compound
+    // fields. The reader path is the cross-field beta rule (asking never to be contacted and then
+    // joining an invite-only programme), because every value a checkbox list can send is one of
+    // its own options, so nothing else the reader does can fail a wildcard rule.
     $page->click('label:has-text("Do not contact")')
         ->click('label:has-text("Beta programme")')
         // birthday is required and lives in the Dates panel.
@@ -243,12 +238,11 @@ it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)
         ->click('[data-oriel-tab-trigger="preferences"]')
         ->assertSee('contact preference we can reach you on');
 
-    // The PAINTED property, not the presence of a class. The vendored Field puts
-    // `data-[invalid=true]:text-destructive` on the container, which is right for a
-    // field whose content is one control and wrong for a list of five: one failing
-    // option used to paint every option label and both bulk buttons red, so the
-    // field claimed everything in it had failed. The remedy is the ADR-0043
-    // amendment 2 `text-foreground` reset, and only a resolved colour can tell
+    // The painted property, not the presence of a class. The vendored Field puts
+    // `data-[invalid=true]:text-destructive` on the container, which is right for a field whose
+    // content is one control and wrong for a list of five: one failing option would paint every
+    // option label and both bulk buttons red, so the field would claim everything in it had
+    // failed. The `text-foreground` reset is the remedy, and only a resolved colour can tell
     // whether it is still there.
     $painted = $page->script(<<<'JS'
         (function () {
@@ -292,10 +286,9 @@ it('leaves the interests list unmarked when the same options pass', function () 
 it('validates the live skills field without a full submit', function () {
     $page = visit('/oriel-profile?tab=expertise');
 
-    // skills is live(): adding tags triggers a precognitive validate of the
-    // field. Precognition scopes validate-only to the named key, so the parent
-    // rule (max:5 items) is what live validation catches; adding a sixth tag
-    // surfaces that error before any submit (ADR-0027 D2).
+    // skills is live(): adding tags triggers a precognitive validate of the field. Precognition
+    // scopes validate-only to the named key, so the parent rule (max:5 items) is what live
+    // validation catches; adding a sixth tag surfaces that error before any submit.
     $selector = '[placeholder="Add a skill and press Enter"]';
 
     foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $tag) {
@@ -310,16 +303,11 @@ it('validates the live skills field without a full submit', function () {
 it('navigates the radio group with the arrow keys', function () {
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
-    // RE-JUSTIFIED 2026-08-17 by the depth-coverage sweep's skips half, and the
-    // body is REWRITTEN even though it stays skipped, because two things about it
-    // were wrong. The selector `[data-slot="radio-group-item"]` matched all three
-    // radios, so Playwright refused it on strict mode before any key was pressed —
-    // the test could not have measured routing either way. And it asserted only
-    // `assertNoJavaScriptErrors()`, which passes on a key press that never lands,
-    // so had the routing worked this test would not have noticed. It now names one
-    // radio and asserts the roving RESULT, and in that form the skip's stated cause
-    // is CONFIRMED: the selection does not move, with an explicit click to put
-    // focus inside the group first, so it is not a focus-entry problem.
+    // The skip's stated cause holds: with an explicit click to put focus inside the group first,
+    // the selection does not move, so it is not a focus-entry problem. The body names one radio (a
+    // selector matching all three is refused by Playwright's strict mode before any key is
+    // pressed) and asserts the roving result, because assertNoJavaScriptErrors() alone passes on a
+    // key press that never lands.
     $page->click('[aria-label="Email"]')
         ->keys('[aria-label="Email"]', ['ArrowDown'])
         ->assertAttribute('[aria-label="Phone"]', 'aria-checked', 'true')
@@ -336,7 +324,7 @@ it('renders the profile form in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0027 D4 DatePicker stabilization: native() polarity and the dark calendar.
+// DatePicker: native() polarity and the dark calendar.
 
 it('renders the native input by default and the vendored calendar for native(false) (ADR-0027 D4 polarity)', function () {
     $page = visit('/oriel-profile');
@@ -346,20 +334,19 @@ it('renders the native input by default and the vendored calendar for native(fal
     // popover trigger, not a native date input: the two modes are distinct.
     $page->assertVisible('input[type="date"]')
         ->assertVisible('[aria-label="Reminder date"]')
-        // Exactly one native date input on the page (birthday); neither calendar
-        // field carries a native date input of its own. The trigger count is 2
-        // as of ADR-0088, which added a second native(false) field (`deadline`)
-        // for the calendar tuners — the polarity this test exists for is the
-        // ONE native input against the calendar triggers, and that is unchanged.
+        // Exactly one native date input on the page (birthday); neither calendar field carries a
+        // native date input of its own. Two native(false) fields (reminder and deadline) draw
+        // calendar triggers; the polarity this test exists for is the one native input against
+        // those triggers.
         ->assertScript("document.querySelectorAll('input[type=\"date\"]').length", 1)
         ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 2)
         // The trigger's accessible name is the FIELD LABEL even though this
         // field declares no placeholder (the empty trigger otherwise names
         // neither itself nor the calendar dialog, an axe serious failure).
         ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').getAttribute('aria-label')", 'Reminder date')
-        // The calendar-mode trigger always carries a decorative calendar icon
-        // (ADR-0027 date amendment), so this placeholder-less empty trigger is
-        // never a blank outline button; the accessible name stays the label.
+        // The calendar-mode trigger always carries a decorative calendar icon, so this
+        // placeholder-less empty trigger is never a blank outline button; the accessible name
+        // stays the label.
         ->assertScript("document.querySelector('[aria-label=\"Reminder date\"] svg').getAttribute('aria-hidden')", 'true')
         // Opening the trigger reveals the vendored calendar, confirming native(false)
         // elected it rather than the input.
@@ -422,10 +409,10 @@ it('paints the calendar month and year in a sibling, which is what makes their 1
 });
 
 it('keeps the selected calendar day legible on hover and passes axe with the calendar open in dark mode (ADR-0027 stabilization)', function () {
-    // Compares the selected day's computed background against a resolved
-    // var(--primary) probe, robust to whatever colour space the token computes to.
-    // The buggy dark hover fell to the ghost accent fill (dark-on-dark under the
-    // dark primary-foreground text); the correct fill is the light primary surface.
+    // Compares the selected day's computed background against a resolved var(--primary) probe,
+    // robust to whatever colour space the token computes to. A dark hover must not fall to the
+    // ghost accent fill (dark-on-dark under the dark primary-foreground text); the correct fill is
+    // the light primary surface.
     $selectedDayFill = <<<'JS'
         (function () {
             var cell = document.querySelector('[data-slot="calendar-cell-trigger"][data-selected]');
@@ -440,15 +427,14 @@ it('keeps the selected calendar day legible on hover and passes axe with the cal
         })()
     JS;
 
-    // withoutMotion so the popover opens instantly at full opacity: axe must scan
-    // the settled calendar, not the fade-in transient, whose partial opacity blends
-    // the day text toward the background and trips a false contrast failure
-    // (ADR-0009 open-state rule, the same reason the column manager test uses it).
+    // withoutMotion so the popover opens instantly at full opacity: axe must scan the settled
+    // calendar, not the fade-in transient, whose partial opacity blends the day text toward the
+    // background and trips a false contrast failure.
     $page = withoutMotion(visit('/oriel-profile')->inDarkMode());
 
     $page->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
-        // Axe on the open, settled calendar in dark mode (ADR-0009 open-state rule).
+        // Axe on the open, settled calendar in dark mode.
         ->assertNoAccessibilityIssues()
         // Select today, then hover the selected day: it must keep the light primary
         // surface under its dark text, not fall to the dark ghost-hover fill.
@@ -497,18 +483,16 @@ it('scopes color-scheme onto the native date input so its picker follows the the
         ->assertNoJavaScriptErrors();
 });
 
-// ---- The key-value drag binding (the refactoring conditions, 2026-09-04) ----
+// ---- The key-value drag binding ----
 
 /**
- * Named for this file rather than shared with OrielRepeaterTest's
- * sortableBoundTo(): Pest loads every test file into one process, so a second
- * top-level function of the same name is a fatal redeclare, not an override.
+ * Named for this file rather than shared with OrielRepeaterTest's sortableBoundTo(): Pest loads
+ * every test file into one process, so a second top-level function of the same name is a fatal
+ * redeclare, not an override.
  *
- * Addresses a key-value field by its ACCESSIBLE LABEL rather than by a data
- * attribute. `[data-oriel-field="..."]` does not exist in the renderer at all,
- * so the selector reads as though it scopes and matches nothing; the sibling
- * test in OrielFieldTunersTest survives it only through an `|| ...pop()`
- * fallback, which is filed separately.
+ * Addresses a key-value field by its accessible label rather than by a data attribute:
+ * `[data-oriel-field="..."]` does not exist in the renderer at all, so such a selector reads as
+ * though it scopes and matches nothing.
  */
 function keyValueRowsSortableBoundTo(string $label, bool $rowsContainer = true): string
 {
@@ -540,12 +524,11 @@ function keyValueRowsSortableBoundTo(string $label, bool $rowsContainer = true):
 }
 
 it('binds the key-value drag to the rows container, and to nothing else', function () {
-    // OrielKeyValue moved from a Sortable.create() in onMounted to useSortable,
-    // matching its three siblings. A real pointer drag cannot be driven from
-    // here (OrielRepeaterTest records why: SortableJS's non-fallback path rides
-    // native HTML5 drag-and-drop, which only real input generates), so the
-    // deterministic pin is that the binding exists on the right element. The
-    // keyboard reorder path is covered in the renderer's own unit suite.
+    // OrielKeyValue binds Sortable through useSortable, as its three siblings do. A real pointer
+    // drag cannot be driven from here (OrielRepeaterTest records why: SortableJS's non-fallback
+    // path rides native HTML5 drag-and-drop, which only real input generates), so the
+    // deterministic pin is that the binding exists on the right element. The keyboard reorder path
+    // is covered in the renderer's own unit suite.
     $page = withoutMotion(visit('/oriel-profile?tab=expertise')->inLightMode());
 
     // Metadata is the reorderable() one, and it needs a row to drag.
@@ -558,15 +541,14 @@ it('binds the key-value drag to the rows container, and to nothing else', functi
     // Sortable, so the assertion above is not passing on a probe that answers
     // true to anything...
     $page->assertScript(keyValueRowsSortableBoundTo('Metadata', rowsContainer: false), false)
-        // ...and false on Limits, the same component on the same tab rendered
-        // without reorderable(), which is the discriminating case for the
-        // conditional element getter the swap introduced.
+        // ...and false on Limits, the same component on the same tab rendered without
+        // reorderable(), which is the discriminating case for the conditional element getter.
         ->assertScript(keyValueRowsSortableBoundTo('Limits'), false);
 
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0088: the calendar tuners ----
+// ---- the calendar tuners ----
 
 // Scoped by the trigger's accessible name, which is how this file already
 // identifies a picker (see the reminder assertion above). The calendar itself
@@ -580,9 +562,8 @@ it('opens on the focused month, in the field\'s locale, with the blocked days bl
         ->click('[aria-label="Deadline"]')
         ->assertVisible('[data-slot="calendar"]')
         ->assertSee('März')
-        // weekStartsOnSunday(): the first weekday head is Sunday's, which in
-        // German is "S" — asserted as the whole row so a Monday-first calendar
-        // cannot pass on its trailing Sunday.
+        // weekStartsOnSunday(): the first weekday head is Sunday's, which in German is "S",
+        // asserted as the whole row so a Monday-first calendar cannot pass on its trailing Sunday.
         ->assertScript(
             "[...document.querySelectorAll('[data-slot=\"calendar\"] th')].map(e => e.textContent.trim()).slice(0, 7).join('')",
             'SMDMDFS',
@@ -618,7 +599,7 @@ it('scans the tuned calendar in both modes, because a disabled cell is new paint
     }
 });
 
-// ---- ADR-0089: the TagsInput breadth ----
+// ---- the TagsInput breadth ----
 
 it('paints the tuned chips and leaves the untuned ones alone on the same page', function () {
     // `skills` above is a plain tags field and `labels` carries all five
@@ -667,7 +648,7 @@ it('scans the tuned chips in both modes, because a success surface is new paint'
     }
 });
 
-// ---- ADR-0091: the segmented choice field ----
+// ---- the segmented choice field ----
 
 it('renders both toggle-button shapes with the semantics each one announces', function () {
     foreach (['light', 'dark'] as $mode) {
@@ -692,17 +673,14 @@ it('renders both toggle-button shapes with the semantics each one announces', fu
     }
 });
 
-// Rule 3(c): grouped() is a LAYOUT flag, so the assertion is computed geometry
-// rather than presence. It exists because the visual pass caught the bar
-// clipping every label it was wide enough to show ("Team only" painted as
-// "Team on..."), which a presence check and a track count both passed.
+// grouped() is a layout flag, so the assertion is computed geometry rather than presence: a bar
+// clipping every label it is wide enough to show ("Team only" painted as "Team on...") passes a
+// presence check and a track count.
 it('paints every label in the joined bar in full', function () {
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
-    // The SPAN is measured, not the button, and with NO tolerance. The first
-    // version of this assertion did both the other way and passed on the live
-    // defect: the button is not the element that overflows, and a `+ 1` meant
-    // for sub-pixel noise swallowed the exact one pixel the span was over by.
+    // The span is measured, not the button, and with no tolerance: the button is not the element
+    // that overflows, and a `+ 1` meant for sub-pixel noise would swallow a one-pixel overflow.
     $page->assertScript(
         "[...document.querySelectorAll('[data-oriel-toggle-button] span')].filter(s => s.scrollWidth > s.clientWidth).length",
         0,
@@ -718,8 +696,8 @@ it('paints every label in the joined bar in full', function () {
 });
 
 it('submits the value the reader clicked, not the one that was drawn', function () {
-    // Rule 9: the assertion is on what leaves the browser. A DOM-only check
-    // passes on a control that paints a selection and posts the default.
+    // The assertion is on what leaves the browser. A DOM-only check passes on a control that
+    // paints a selection and posts the default.
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
     $page->click('[data-oriel-toggle-button="public"]')
@@ -734,8 +712,8 @@ it('submits the value the reader clicked, not the one that was drawn', function 
 });
 
 it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip', function () {
-    // v5's own behaviour (ToggleButtons.php:118). The tooltip is a non-default
-    // state, so it is its own axe target per the ADR-0009 rule.
+    // v5's own behaviour (ToggleButtons.php:118). The tooltip is a non-default state, so it is its
+    // own axe target.
     $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inDarkMode());
 
     $page->hover('[data-oriel-toggle-button="public"]')

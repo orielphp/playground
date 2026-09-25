@@ -4,16 +4,13 @@ use App\Models\User;
 use App\Support\DemoNotifiable;
 use Oriel\Oriel\Notifications\Notification;
 
-// ADR-0035 N5 as built: the database-notifications reader driven for real. The
-// reader is composed entirely from shipped builders, so what these prove is the
-// composition, not new chrome: unread rows read as unread, the bulk action and
-// the toolbar action move read state, the count in the app's own nav badge
+// The database-notifications reader driven for real. The reader is composed entirely from shipped
+// builders, so what these prove is the composition, not new chrome: unread rows read as unread,
+// the bulk action and the toolbar action move read state, the count in the app's own nav badge
 // follows, and the ternary filter cycles.
 
-// The three selectors below moved with ADR-0034 L1, and the move IS the
-// feature: columns-layout mode renders a record list, so there is no <tbody>
-// and no <tr> to select. Only the selectors changed; every assertion made
-// through them is the one that was written for the headed table.
+// Columns-layout mode renders a record list, so there is no <tbody> and no <tr> to select; the
+// selectors below address the layout rows.
 const UNREAD_BADGE = '[data-testid="unread-badge"]';
 const NOTIFICATION_LIST = '[data-slot="table-layout-list"]';
 const NOTIFICATION_ROWS = '[data-slot="table-layout-list"] [data-slot="table-layout-row"]';
@@ -32,13 +29,11 @@ function seedNotificationDemo(): User
 
     $demo->notifications()->where('data->title', 'Weekly digest')->sole()->markAsRead();
 
-    // Distinct timestamps, newest first in the order the titles were sent, because
-    // the table declares `[nullness(read_at), 'created_at' => 'desc']` and four
-    // notifications written in one test share a created_at to the second. That tie
-    // used to be resolved by whatever order sqlite returned, and the ADR-0053 key
-    // tiebreaker now resolves it by PRIMARY KEY, which for a database notification
-    // is a UUID: stable, and arbitrary. So the demo data states its own order rather
-    // than leaning on either.
+    // Distinct timestamps, newest first in the order the titles were sent, because the table
+    // declares `[nullness(read_at), 'created_at' => 'desc']` and four notifications written in one
+    // test share a created_at to the second. The key tiebreaker would resolve that tie by primary
+    // key, which for a database notification is a UUID: stable, and arbitrary. So the demo data
+    // states its own order.
     foreach (['Nightly backup finished', 'Adapter drift detected', 'Deployment failed', 'Weekly digest'] as $index => $title) {
         $demo->notifications()->where('data->title', $title)->sole()
             ->forceFill(['created_at' => now()->subMinutes($index)])
@@ -65,8 +60,8 @@ it('shows the app-level unread badge in the nav and drops it as rows are read', 
     seedNotificationDemo();
 
     withoutMotion(visit('/oriel-notifications')->inLightMode())
-        // DB5: the badge is the application's own, painted from its own shared
-        // prop. Oriel ships no bell.
+        // The badge is the application's own, painted from its own shared prop. Oriel ships no
+        // bell.
         ->assertSeeIn(UNREAD_BADGE, '3')
         ->click(NOTIFICATION_FIRST_ROW_CHECKBOX)
         ->click('[data-slot="table-bulk-actions"]')
@@ -115,7 +110,7 @@ it('clears every unread row through the mark-all toolbar action and removes the 
 it('cycles the read-state ternary filter through all three states', function () {
     seedNotificationDemo();
 
-    // Deferred by default (ADR-0030 D5), so each state needs its own Apply.
+    // Deferred by default, so each state needs its own Apply.
     withoutMotion(visit('/oriel-notifications')->inLightMode())
         // Blank: every row.
         ->assertSee('Weekly digest')
@@ -144,7 +139,7 @@ it('cycles the read-state ternary filter through all three states', function () 
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0034 L1: columns-layout mode ----
+// ---- columns-layout mode ----
 
 it('renders a record list with no header row and no column manager', function () {
     seedNotificationDemo();
@@ -179,10 +174,9 @@ it('renders a record list with no header row and no column manager', function ()
 it('reflows the split side by side at wide and stacked at narrow', function () {
     seedNotificationDemo();
 
-    // Rule 3(c): computed geometry, never presence. from('sm') is 640px, so the
-    // same markup has to paint two different layouts either side of it. There is
-    // no header to align against in this mode, so the assertion targets the
-    // row's own internal axis.
+    // Computed geometry, never presence. from('sm') is 640px, so the same markup has to paint two
+    // different layouts either side of it. There is no header to align against in this mode, so
+    // the assertion targets the row's own internal axis.
     $page = withoutMotion(visit('/oriel-notifications')->inLightMode())->resize(390, 844);
 
     $narrow = $page->script(
@@ -319,11 +313,9 @@ it('sorts from the control that replaced the header', function () {
     // reads out of every row badge.
     $page->click('[data-slot="table-sort-column"]')
         ->click('Received')
-        // The sort landed in the URL, which is what makes it bookmarkable and
-        // what the ADR-0011 whitelist governs; the header that used to do this
-        // is gone. Asserted through assertQueryStringHas rather than a script
-        // read of location.href, which races the Inertia visit and reports the
-        // pre-navigation URL.
+        // The sort landed in the URL, which is what makes it bookmarkable and what the sort
+        // whitelist governs. Asserted through assertQueryStringHas rather than a script read of
+        // location.href, which races the Inertia visit and reports the pre-navigation URL.
         ->assertQueryStringHas('sort', 'created_at')
         ->assertNoJavaScriptErrors();
 
@@ -332,9 +324,9 @@ it('sorts from the control that replaced the header', function () {
 });
 
 /**
- * The ordering-composition fixture (ADR-0038). Four rows whose RECEIVED order
- * disagrees with the inbox order: the newest row is the read one, so the
- * relation's own ->latest() winning would be visible on screen.
+ * The ordering-composition fixture. Four rows whose received order disagrees with the inbox order:
+ * the newest row is the read one, so the relation's own ->latest() winning would be visible on
+ * screen.
  */
 function seedNotificationOrdering(): User
 {
@@ -363,12 +355,10 @@ it('orders unread first and newest within, and keeps the tiebreaker when sorted'
 
     $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
 
-    // The declared composite order, on screen: unread group first, newest
-    // inside each group. A surviving base ->latest() would lead with
-    // "Newest read", which is exactly what the removed reorder() workaround
-    // used to prevent.
-    // The row anchor is the first text column (ADR-0033 precedence), which here
-    // is the notification title, so reading the anchors reads the row order.
+    // The declared composite order, on screen: unread group first, newest inside each group. A
+    // surviving base ->latest() would lead with "Newest read".
+    // The row anchor is the first text column, which here is the notification title, so reading
+    // the anchors reads the row order.
     $titles = fn (): array => array_map(
         trim(...),
         $page->script('Array.from(document.querySelectorAll(\'[data-slot="table-layout-row"] a\')).map((a) => a.textContent)'),
@@ -480,8 +470,8 @@ it('passes accessibility on the detail page the row anchor reaches, in both mode
     }
 });
 
-// ADR-0040 T2: this table declines the cross-page offer, and its bulk action
-// clears the selection once it has run.
+// This table declines the cross-page offer, and its bulk action clears the selection once it has
+// run.
 
 it('offers no cross-page select-all, because the table declined it', function () {
     seedNotificationDemo();
@@ -511,10 +501,9 @@ it('clears the selection after marking as read, because the action asked to', fu
 });
 
 it('reads unread first and newest within on screen, and returns there after a sort', function () {
-    // ADR-0045 on screen. The fixture's read pair now has DISTINCT read times
-    // that disagree with their arrival order, which is the case the ADR-0038
-    // composite could not order: under it the read group listed by read time.
-    // The property asserted is the visible row sequence (rule 11).
+    // The null-ordering expression on screen. The fixture's read pair has distinct read times that
+    // disagree with their arrival order, so a composite that listed the read group by read time
+    // would show. The property asserted is the visible row sequence.
     $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL, 'name' => 'Ada Lovelace']);
 
     $rows = [
@@ -535,22 +524,19 @@ it('reads unread first and newest within on screen, and returns there after a so
 
     $page = withoutMotion(visit('/oriel-notifications')->inLightMode());
 
-    // The row anchor is the first text column (ADR-0033 precedence), which here
-    // is the title, so reading the anchors reads the row order.
+    // The row anchor is the first text column, which here is the title, so reading the anchors
+    // reads the row order.
     $titles = fn (): array => array_map(
         trim(...),
         $page->script('Array.from(document.querySelectorAll(\'[data-slot="table-layout-row"] a\')).map((a) => a.textContent)'),
     );
 
-    // Unread first, then NEWEST THROUGHOUT: the read pair is ordered by arrival
-    // rather than by when it was read. Under the ADR-0038 order this read
-    // ['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read'] only
-    // because both read rows shared one read_at; with distinct ones it read
-    // ['…', '…', 'Newest read', 'Oldest read'] for the wrong reason.
+    // Unread first, then newest throughout: the read pair is ordered by arrival rather than by
+    // when it was read.
     expect($titles())->toBe(['Newest unread', 'Oldest unread', 'Newest read', 'Oldest read']);
 
-    // A clicked sort still REPLACES the expression primary (ADR-0038 O1), and
-    // the declared created_at pair stays behind it as the tiebreaker.
+    // A clicked sort still replaces the expression primary, and the declared created_at pair stays
+    // behind it as the tiebreaker.
     $page->click('[data-slot="table-sort-column"]')
         ->assertVisible('[data-slot="table-sort-column"][aria-expanded="true"]')
         ->keys('[data-slot="table-sort-column"]', 'Escape')
@@ -594,10 +580,9 @@ it('passes accessibility with the expression order applied, in dark mode too', f
     }
 });
 
-// ADR-0082, the table-level chrome. Rule 9 governs the timing half: what
-// searchOnBlur() changes is the REQUEST the client makes, not the DOM the
-// server returns, so typing and reading the rows back would pass on a table
-// that navigated on every keystroke. The URL is what is asserted.
+// The table-level chrome. What searchOnBlur() changes is the request the client makes, not the DOM
+// the server returns, so typing and reading the rows back would pass on a table that navigated on
+// every keystroke. The URL is what is asserted.
 it('searches on blur rather than as the reader types, and names the box in its own words', function () {
     seedNotificationDemo();
 

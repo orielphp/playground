@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4. Covers the form's initial render, inline validation, the
-// live email field, the portalled select (mouse and keyboard), the toggle, and
-// the valid submit path whose success toast is the toaster regression net.
+// The form's initial render, inline validation, the live email field, the portalled select (mouse
+// and keyboard), the toggle, and the valid submit path whose success toast is the toaster
+// regression net.
 
 it('renders all five fields and the submit button', function () {
     $page = visit('/oriel-form');
@@ -65,23 +65,15 @@ it('selects a topic with the mouse from the portalled listbox', function () {
 });
 
 it('selects a topic with the keyboard from the portalled listbox', function () {
-    // RE-JUSTIFIED 2026-08-17 by the depth-coverage sweep's skips half, with the
-    // body rewritten and the attempt recorded because it nearly went the other way.
-    // Wrapped in withoutMotion (the fix that DID unskip the portalled-MENU sibling)
-    // and switched from typeahead to ArrowDown/Enter, this test passed — on
-    // `assertNoJavaScriptErrors()` alone, which passes just as happily on a key
-    // press that never lands. Adding the assertion that names the RESULT turned it
-    // red again: the selection genuinely does not route for a reka listbox, by
-    // either keyboard path. The skip's cause holds; the previous body could not
-    // have told us either way, which is the part worth keeping.
+    // The skip's cause holds by both keyboard paths under withoutMotion. The body asserts the
+    // selected value, because assertNoJavaScriptErrors() alone passes just as happily on a key
+    // press that never lands.
     $page = withoutMotion(visit('/oriel-form'));
 
     $page->keys('[data-slot="select-trigger"]', ['Enter'])
         ->keys('[data-slot="select-content"]', ['ArrowDown'])
         ->keys('[data-slot="select-content"]', ['Enter'])
-        // The RESULT, not merely the absence of a thrown error: the previous body
-        // asserted only assertNoJavaScriptErrors(), which passes just as happily on
-        // a key press that never lands.
+        // The result, not merely the absence of a thrown error.
         ->assertSeeIn('[data-slot="select-trigger"]', 'Sales')
         ->assertNoJavaScriptErrors();
 })->skip('reka-ui portalled listbox: keyboard selection does not route through the Pest browser plugin\'s key presses. RE-VERIFIED 2026-08-17 at pest-plugin-browser 4.3.1 / playwright 1.61.1 / reka-ui 2.10.1, by BOTH paths (typeahead and ArrowDown/Enter) and under withoutMotion, which is what unskipped the portalled-menu sibling. The body now asserts the selected value rather than only the absence of a JS error, so a future re-attempt measures the thing instead of passing vacuously. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review.');
@@ -94,11 +86,10 @@ it('flips the subscribe toggle and applies the reka-nova checked styling', funct
         ->assertAttribute('[data-slot="switch"]', 'data-state', 'checked')
         ->assertNoJavaScriptErrors();
 
-    // The checked track background comes from the reka-nova data-checked:bg-primary
-    // variant, which the host has only because @oriel/vue3/oriel.css supplies it
-    // (ADR-0010 D2). Removing that single import leaves the variant uncompiled and
-    // the track transparent, so this computed-style check pins the import contract
-    // where the data-state assertion above (driven by reka-ui JS) cannot.
+    // The checked track background comes from the reka-nova data-checked:bg-primary variant, which
+    // the host has only because @oriel/vue3/oriel.css supplies it. Removing that single import
+    // leaves the variant uncompiled and the track transparent, so this computed-style check pins
+    // the import contract where the data-state assertion above (driven by reka-ui JS) cannot.
     $trackBackground = $page->script(
         "getComputedStyle(document.querySelector('[data-slot=\"switch\"]')).backgroundColor"
     );
@@ -124,25 +115,22 @@ it('shows a success toast, resets the fields, and clears errors on a valid submi
 });
 
 /*
- * ADR-0066, rule 9. The storage format is something the CLIENT produces: the
- * server hands over a schema and never sees the submit, so the only place the
- * contract is observable is the request body the browser sends. Asserting the DOM
- * would prove nothing — a native control displays the same picked instant whatever
- * string the field then stores.
+ * The storage format is something the client produces: the server hands over a schema and never
+ * sees the submit, so the only place the contract is observable is the request body the browser
+ * sends. Asserting the DOM would prove nothing: a native control displays the same picked instant
+ * whatever string the field then stores.
  *
- * It matters that this reads the RAW body rather than a saved record. The contact
- * route validates and persists nothing, but the general trap is real and is why
- * D4 put the mutation here: a tolerant rule or an Eloquent cast downstream will
- * happily absorb a wrongly-separated string, so an assertion taken after either
- * one passes on the defect. This runs before any of that.
+ * It matters that this reads the raw body rather than a saved record. The contact route validates
+ * and persists nothing, but a tolerant rule or an Eloquent cast downstream will happily absorb a
+ * wrongly-separated string, so an assertion taken after either one passes on the defect. This runs
+ * before any of that.
  */
 /*
- * Prefixed, like every other probe in this suite. Test files share ONE global
- * constant namespace across a Pest run, so a generic `RECORD_BODIES_JS` collides
- * with OrielCreateOptionTest's own — and the first definition wins, which means
- * this test silently installs the OTHER file's probe, writing a window variable
- * this file never reads. It passes in isolation and reads null in the suite,
- * which is the vacuous-pass shape rather than a visible failure.
+ * Prefixed, like every other probe in this suite. Test files share one global constant namespace
+ * across a Pest run, so a generic `RECORD_BODIES_JS` collides with OrielCreateOptionTest's own,
+ * and the first definition wins: this test would silently install the other file's probe, writing
+ * a window variable this file never reads. It passes in isolation and reads null in the suite, the
+ * vacuous-pass shape rather than a visible failure.
  */
 const STORAGE_RECORD_BODIES_JS = <<<'JS'
     window.__storageBodies = [];
@@ -230,10 +218,8 @@ it('submits each picker in the format its own field declares', function () {
 });
 
 it('renders the vendored date-time panel and its declared display format accessibly', function () {
-    // The trigger's displayFormat was read by nothing before ADR-0066 D2, so this
-    // surface never existed to scan: an OPEN vendored calendar-plus-time panel in
-    // dark mode is its own axe target (the ADR-0027 datepicker-axe history, where a
-    // mid-transition scan and an unnamed dialog each passed on a real defect).
+    // An open vendored calendar-plus-time panel in dark mode is its own axe target: a
+    // mid-transition scan and an unnamed dialog can each pass on a real defect.
     $page = withoutMotion(visit('/oriel-form')->inDarkMode());
 
     $page->click('button:has-text("Choose a follow-up slot")')
@@ -241,8 +227,8 @@ it('renders the vendored date-time panel and its declared display format accessi
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 
-    // A picked value now renders through the declared format rather than the
-    // locale default: "Fri 14 Aug 2026, 00:00" shape, not "Aug 14, 2026".
+    // A picked value renders through the declared format rather than the locale default: "Fri 14
+    // Aug 2026, 00:00" shape, not "Aug 14, 2026".
     $page->click('[data-slot="calendar-cell-trigger"][data-value="'.date('Y-m-d').'"]');
 
     $label = $page->script('document.querySelector(\'[data-slot="popover-trigger"][aria-label="Follow-up slot"]\').textContent.trim()');
@@ -259,12 +245,12 @@ it('renders the form in dark mode on the initial state', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0035 Part B: the async options fetch stops swallowing a failure ----
+// ---- the async options fetch reports a failure ----
 
 it('says the session expired when an options fetch comes back 401', function () {
-    // The realistic non-visit failure on this surface: an options endpoint behind
-    // an expired session used to look exactly like "no matches", so the reader
-    // kept typing at a list that could never answer.
+    // The realistic non-visit failure on this surface: an options endpoint behind an expired
+    // session must not look like "no matches", or the reader keeps typing at a list that can never
+    // answer.
     $page = withoutMotion(visit('/oriel-form')->inLightMode());
 
     $page->click('[data-oriel-select="expired_options"] input')

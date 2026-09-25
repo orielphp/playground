@@ -4,9 +4,9 @@ use App\Models\SavedView;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
-// ADR-0069: the saved views wire, the capture, the drift contract's surface, and
-// the authorization boundary. The browser layer covers the picker's interaction
-// and the visual pass; this layer covers what the server decides.
+// Saved views: the wire, the capture, the drift contract's surface, and the authorization
+// boundary. The browser layer covers the picker's interaction and the visual pass; this layer
+// covers what the server decides.
 
 /**
  * The table node's props, found by walking the envelope rather than by indexing a
@@ -164,7 +164,7 @@ it('applies the default view on arrival, which is what ships instead of session 
         });
 });
 
-// ---- D2: the drift contract's surface ----
+// ---- the drift contract's surface ----
 
 it('surfaces a stored sort naming a column this table does not have', function (): void {
     ['owner' => $owner] = savedViewFixture();
@@ -272,7 +272,7 @@ it('refuses two of the reader own views sharing a name', function (): void {
         ->assertSessionHasErrors('label');
 });
 
-// ---- D3 authorization, on the ADR-0068 pattern ----
+// ---- authorization, on the non-navigating save's pattern ----
 
 it('refuses a save from a signed-out reader, because the closure answers null', function (): void {
     savedViewFixture();
@@ -311,7 +311,7 @@ it('refuses to delete a view this table never served', function (): void {
     expect(SavedView::query()->whereKey($foreign->id)->exists())->toBeTrue();
 });
 
-// ---- The ADR-0022 ride-along survives a view ----
+// ---- The select-all ride-along survives a view ----
 
 it('resolves a bulk action riding ?view= against the view own matching set', function (): void {
     ['owner' => $owner] = savedViewFixture();
@@ -321,11 +321,9 @@ it('resolves a bulk action riding ?view= against the view own matching set', fun
         'parameters' => ['filter' => ['role' => ['values' => ['admin']]]],
     ]);
 
-    // Render equals resolution: the expansion sits at the single state read, so a
-    // bulk action carrying only the view's NAME resolves the same set the reader
-    // was looking at. The demo handler deliberately writes nothing, so the
-    // resolved COUNT it reports is the observable, exactly as the ADR-0022 pins
-    // beside it assert it.
+    // Render equals resolution: the expansion sits at the single state read, so a bulk action
+    // carrying only the view's name resolves the same set the reader was looking at. The demo
+    // handler deliberately writes nothing, so the resolved count it reports is the observable.
     $this->actingAs($owner)
         ->post("/oriel-users/bulk-deactivate?view={$view->id}", ['mode' => 'all', 'deselected' => []])
         ->assertRedirect()

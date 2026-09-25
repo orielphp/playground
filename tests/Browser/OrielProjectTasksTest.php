@@ -2,20 +2,19 @@
 
 declare(strict_types=1);
 
-// ADR-0056: the project form's `description` is a markdown editor, so reading and
-// writing it means going through CodeMirror rather than through a textarea
-// selector. EasyMDE hides the original textarea, so `fill('textarea >> nth=0')`
-// silently targets an element the reader cannot reach and times out.
+// The project form's `description` is a markdown editor, so reading and writing it means going
+// through CodeMirror rather than through a textarea selector. EasyMDE hides the original textarea,
+// so `fill('textarea >> nth=0')` silently targets an element the reader cannot reach and times
+// out.
 const MARKDOWN_SET = 'document.querySelector(".CodeMirror").CodeMirror.setValue';
 const MARKDOWN_GET = 'document.querySelector(".CodeMirror").CodeMirror.getValue()';
 
 use App\Models\Project;
 use App\Models\Task;
 
-// ADR-0009 layer 4 for ADR-0037: the relation manager on the project's edit
-// page, and read-only on its view page.
+// The relation manager on the project's edit page, and read-only on its view page.
 
-/** The Tasks section, since ADR-0047 added two more tables to the same page. */
+/** The Tasks section, since the page holds three tables. */
 const TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
 
 /** A project with enough tasks to page at the relation table's perPage of 5. */
@@ -35,10 +34,9 @@ function seedProjectWithTasks(int $count = 8): Project
     return $project;
 }
 
-// THE T2 PIN. The contract is that a nested table interaction never costs the
-// reader their unsaved edits in the parent form. It TYPES a value rather than
-// asserting a flag, because a flag keeps passing through exactly the remount
-// that loses the data.
+// The parent form's dirty state. A nested table interaction must never cost the reader their
+// unsaved edits in the parent form. It types a value rather than asserting a flag, because a flag
+// keeps passing through exactly the remount that loses the data.
 
 it('keeps the parent form dirty state through a nested table pagination', function () {
     $project = seedProjectWithTasks();
@@ -48,13 +46,10 @@ it('keeps the parent form dirty state through a nested table pagination', functi
         // Type into the parent form WITHOUT saving.
         ->fill('[placeholder="Project name"]', 'Edited but not saved');
 
-    // ADR-0056: `description` is a markdown editor now, so it is typed into
-    // through CodeMirror rather than through a textarea selector. This is the
-    // same property under test and a STRONGER case for it: a field that mounts a
-    // third-party widget is exactly the kind that would lose its state to a
-    // remount, which is what this test exists to catch. It is a separate
-    // statement because script() returns the VALUE, not the page, so a chained
-    // call after it lands on null.
+    // `description` is typed into through CodeMirror rather than through a textarea selector. A
+    // field that mounts a third-party widget is exactly the kind that would lose its state to a
+    // remount. It is a separate statement because script() returns the value, not the page, so a
+    // chained call after it lands on null.
     $page->script(MARKDOWN_SET.'("A description in progress")');
 
     $page
@@ -81,8 +76,8 @@ it('keeps the parent form dirty state through a nested sort and filter too', fun
         ->assertNoJavaScriptErrors();
 });
 
-// The T1 pin on a real screen: a nested state change writes only its own
-// parameters and leaves any other table state on the URL verbatim.
+// On a real screen, a nested state change writes only its own parameters and leaves any other
+// table state on the URL verbatim.
 
 it('writes only its own namespaced parameters on a nested state change', function () {
     $project = seedProjectWithTasks();
@@ -105,7 +100,7 @@ it('writes only its own namespaced parameters on a nested state change', functio
         ->and($url)->toContain('per_page=50');
 });
 
-// The mutation set through the modal machinery (R2).
+// The mutation set through the modal machinery.
 
 it('creates a task from the relation toolbar modal and shows the new row', function () {
     $project = seedProjectWithTasks(2);
@@ -156,8 +151,8 @@ it('deletes a task through its confirmation', function () {
 it('bulk deletes the selected tasks', function () {
     $project = seedProjectWithTasks(3);
 
-    // Scoped to the Tasks card: ADR-0047 put two more selectable tables on this
-    // page, so a bare selection selector now matches three checkboxes.
+    // Scoped to the Tasks card: the page holds three selectable tables, so a bare selection
+    // selector matches three checkboxes.
     withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
         ->click(TASKS_CARD.' >> [data-slot="table-select-page"]')
         ->click(TASKS_CARD.' >> [data-slot="table-bulk-actions"]')
@@ -169,7 +164,7 @@ it('bulk deletes the selected tasks', function () {
     expect($project->tasks()->count())->toBe(0);
 });
 
-// R4: read-only on the view page, with the positive control beside it.
+// Read-only on the view page, with the positive control beside it.
 
 it('renders the relation table read-only on the view page', function () {
     $project = seedProjectWithTasks(3);
@@ -193,7 +188,7 @@ it('renders the relation table read-only on the view page', function () {
 });
 
 it('still paginates the read-only table under its own namespace', function () {
-    // Read-only suppresses mutation, not reading (ADR-0037 R4).
+    // Read-only suppresses mutation, not reading.
     $project = seedProjectWithTasks();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
@@ -204,7 +199,7 @@ it('still paginates the read-only table under its own namespace', function () {
     expect($page->script('window.location.search'))->toContain('tasks%5Bpage%5D=2');
 });
 
-// Part 0d: the two entry types ADR-0036 shipped with nothing to read.
+// The key-value and repeatable entries, with data to read.
 
 it('renders the key-value and repeatable entries on the view page', function () {
     $project = Project::factory()->create([
@@ -238,10 +233,9 @@ it('renders the key-value and repeatable entries on the view page', function () 
 });
 
 it('suppresses the repeated child labels geometrically, keeping the group label drawn', function () {
-    // hiddenLabel() is a VISIBILITY change, so this asserts painted geometry
-    // rather than presence (rule 3(c)): a suppressed label is still in the DOM
-    // carrying the dt/dd pairing, clipped to a 1px box, which a presence
-    // assertion cannot tell apart from a label that renders full size.
+    // hiddenLabel() is a visibility change, so this asserts painted geometry rather than presence:
+    // a suppressed label is still in the DOM carrying the dt/dd pairing, clipped to a 1px box,
+    // which a presence assertion cannot tell apart from a label that renders full size.
     $project = Project::factory()->create([
         'name' => 'Wire protocol v2',
         'checklist' => [
@@ -255,10 +249,10 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
 
-    // Scoped to the TABLE repeatable specifically. ADR-0049 added two more
-    // repeatables over the same items to demo grid()/contained(), and their child
-    // labels are NOT suppressed (they have no heading row to defer to), so an
-    // unscoped selector now counts ten labels and measures the wrong ones.
+    // Scoped to the table repeatable specifically. The page's two other repeatables over the same
+    // items demo grid()/contained(), and their child labels are not suppressed (they have no
+    // heading row to defer to), so an unscoped selector counts ten labels and measures the wrong
+    // ones.
     $childLabelWidths = $page->script(
         '[...document.querySelectorAll(\'[data-slot="repeatable-entry-table"] [data-slot="repeatable-entry-items"] [data-slot="entry-label"]\')]'
         .'.map((el) => Math.round(el.getBoundingClientRect().width))'
@@ -278,10 +272,8 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
 });
 
 it('shows both structured placeholders when the checklist is empty', function () {
-    // The counterpart to the render test above: with data the entries render,
-    // without it each shows its own placeholder rather than a blank gap. The
-    // repeatable half closes the gap filed in the parity report, where the
-    // builder accepted placeholder() and the renderer never read it.
+    // The counterpart to the render test above: with data the entries render, without it each
+    // shows its own placeholder rather than a blank gap.
     $project = Project::factory()->create(['name' => 'Bare', 'checklist' => null]);
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
@@ -310,14 +302,13 @@ it('renders the view page with its read-only relation table cleanly in dark mode
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0039: the tasks relation manager as a region, in a real browser.
+// The tasks relation manager as a region, in a real browser.
 // ---------------------------------------------------------------------------
 
-// THE NO-REMOUNT PIN, one layer stronger than the T2 pin above. That one proves
-// the typed VALUE survives; this one proves the parent's DOM was not rebuilt at
-// all, by stamping a property no re-render could reproduce and looking for it
-// afterwards. A remount passes the value assertion whenever the form happens to
-// re-seed from the same props, and fails this one always.
+// The no-remount pin, one layer stronger than the dirty-state pin above. That one proves the typed
+// value survives; this one proves the parent's DOM was not rebuilt at all, by stamping a property
+// no re-render could reproduce and looking for it afterwards. A remount passes the value assertion
+// whenever the form happens to re-seed from the same props, and fails this one always.
 it('patches rather than remounts the parent form when the region reloads', function () {
     $project = seedProjectWithTasks();
 
@@ -356,8 +347,8 @@ it('leaves the parent form untouched while the region pages, sorts, and filters'
         ->assertNoJavaScriptErrors();
 });
 
-// THE R5 DEMO. An inline edit does not navigate, so without the refresh effect
-// the Completed summary keeps the count it had before the flip.
+// The refresh effect. An inline edit does not navigate, so without it the Completed summary keeps
+// the count it had before the flip.
 it('recomputes the region summary after an inline toggle, without navigating', function () {
     $project = Project::factory()->create(['name' => 'Wire protocol v2']);
 
@@ -406,13 +397,10 @@ it('renders the region and its summary cleanly in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// The browser-layer guard for the CLIENT half of the scoping, added after a
-// mutation check found nothing here could see it. Dropping only:['regions.tasks']
-// from the region's visit left every other browser pin green, because Inertia
-// patches rather than remounts whenever preserveState is true, so a full reload
-// preserves a dirty form exactly as a scoped one does (which is ADR-0037 T2's
-// mechanism, and means the scoping buys cost rather than correctness on that
-// path). The request header is the one place the difference is observable.
+// The browser-layer guard for the client half of the scoping. Inertia patches rather than remounts
+// whenever preserveState is true, so a full reload preserves a dirty form exactly as a scoped one
+// does, and dropping only:['regions.tasks'] from the region's visit would leave every other
+// browser pin green. The request header is the one place the difference is observable.
 it('sends the region partial header and nothing wider when the region reloads', function () {
     $project = seedProjectWithTasks();
 
@@ -442,10 +430,9 @@ it('sends the region partial header and nothing wider when the region reloads', 
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0053 D1: the code entry on the same view page. The highlighting is the
-// SERVER's, so what these assert is that the markup arrives LIVE (real elements
-// with real colours, not escaped text), that both themes work off the one payload,
-// and that the surface passes axe in each.
+// The code entry on the same view page. The highlighting is the server's, so what these assert is
+// that the markup arrives live (real elements with real colours, not escaped text), that both
+// themes work off the one payload, and that the surface passes axe in each.
 // ---------------------------------------------------------------------------
 
 function projectWithPayload(): Project
@@ -482,10 +469,10 @@ it('renders highlighted code on the view page, as elements rather than escaped t
 });
 
 it('paints the code from the LIGHT theme in light mode and the DARK theme in dark mode', function () {
-    // Both themes ride the one payload: the light one as inline styles and the dark
-    // one as --phiki-dark-* custom properties. So this asserts computed COLOUR in
-    // each mode, which is the only way to tell a working swap from a stylesheet
-    // that never applied (presence would pass either way).
+    // Both themes ride the one payload: the light one as inline styles and the dark one as
+    // --phiki-dark-* custom properties. So this asserts computed colour in each mode, which is the
+    // only way to tell a working swap from a stylesheet that never applied (presence would pass
+    // either way).
     $project = projectWithPayload();
 
     $probe = <<<'JS'
@@ -523,10 +510,9 @@ it('passes accessibility over the highlighted code in dark mode too', function (
 });
 
 it('copies the raw code, and names the trigger after the entry', function () {
-    // Rule 6 rides along: navigator.clipboard needs a secure context, so the copy
-    // itself cannot be proven by either Pest layer over plain http. What IS
-    // provable is the affordance and what it is pointed at, so the clipboard is
-    // stubbed and the VALUE it receives is the assertion.
+    // navigator.clipboard needs a secure context, so the copy itself cannot be proven by either
+    // Pest layer over plain http. What is provable is the affordance and what it is pointed at, so
+    // the clipboard is stubbed and the value it receives is the assertion.
     $project = projectWithPayload();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
@@ -546,9 +532,8 @@ it('copies the raw code, and names the trigger after the entry', function () {
 });
 
 it('scrolls a long line inside the code block rather than widening the page', function () {
-    // Rule 3(c): overflow is a LAYOUT claim, so it is asserted as scroll extents on
-    // the block plus the absence of page-level horizontal scroll, never as presence
-    // of a class.
+    // Overflow is a layout claim, so it is asserted as scroll extents on the block plus the
+    // absence of page-level horizontal scroll, never as presence of a class.
     $project = Project::factory()->create([
         'name' => 'Wide payload',
         'checklist' => ['meta' => ['Note' => str_repeat('a very long unbroken value ', 20)]],
@@ -571,24 +556,22 @@ it('scrolls a long line inside the code block rather than widening the page', fu
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0055 D2's "the bar" claim, made a pin rather than a sentence. The record
-// asserts that at one page the numbered pager and the previous/next controls
-// "have nothing to draw and disappear, while the per-page control stays — which
-// is the way back out". v5 gates exactly that way: `@if ((! $isSimple) &&
-// $paginator->hasPages())` wraps the whole <ol> of numbered items, and the
-// per-page select sits OUTSIDE that gate, on `count($pageOptions) > 1`
-// (v5.7.6, packages/support/resources/views/components/pagination/index.blade.php
-// :118 and :60). Oriel mounted the whole bar on `total > 0`, so a one-page table
-// drew a solitary "1" beside a previous and a next that could not go anywhere.
+// The pagination bar at one page: the numbered pager and the previous/next controls have nothing
+// to draw and disappear, while the per-page control stays, as the way back out. v5 gates exactly
+// that way: `@if ((! $isSimple) && $paginator->hasPages())` wraps the whole <ol> of numbered
+// items, and the per-page select sits outside that gate, on `count($pageOptions) > 1` (v5.7.6,
+// packages/support/resources/views/components/pagination/index.blade.php :118 and :60). A bar
+// mounted on `total > 0` would draw a solitary "1" beside a previous and a next that could not go
+// anywhere.
 //
-// Both halves ship together per the positive-control doctrine: an assertion that
-// the pager is absent passes just as happily when the pager is broken, so the
-// two-page case asserts it IS drawn under the conditions that should produce it.
+// Both halves ship together: an assertion that the pager is absent passes just as happily when the
+// pager is broken, so the two-page case asserts it is drawn under the conditions that should
+// produce it.
 //
-// The scoping is JS-side rather than TASKS_CARD, because `:has-text()` is a
-// Playwright selector and querySelectorAll refuses it. Locating the card by a
-// seeded task title and returning -1 when no card matches keeps a page that
-// stopped rendering the tasks table failing loudly instead of counting zero.
+// The scoping is JS-side rather than TASKS_CARD, because `:has-text()` is a Playwright selector
+// and querySelectorAll refuses it. Locating the card by a seeded task title and returning -1 when
+// no card matches keeps a page that stopped rendering the tasks table failing loudly instead of
+// counting zero.
 function tasksCardCount(string $slot): string
 {
     return <<<JS
@@ -602,8 +585,8 @@ function tasksCardCount(string $slot): string
 }
 
 it('draws no numbered pager when every matching row fits one page, and keeps the per-page control as the way back', function () {
-    // 'all' is the natural staging: it is the one option that collapses any
-    // table to a single page by construction (ADR-0055 D2).
+    // 'all' is the natural staging: it is the one option that collapses any table to a single page
+    // by construction.
     $project = seedProjectWithTasks();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit?tasks%5Bper_page%5D=all")->inLightMode())

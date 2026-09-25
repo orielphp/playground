@@ -62,20 +62,8 @@ it('renders the actions envelope with its standalone action nodes', function () 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                // Four before ADR-0035; the notification-breadth and Part B
-                // demo sections added five more, and the ADR-0040 modal-breadth
-                // section added six (a slide-over, two content modals, an
-                // undismissable one with its footer action, and the chain step
-                // that cancels its parents). ADR-0041 added the multi-step modal,
-                // which is why this was 16 rather than 15: converting the chain
-                // removed four ROUTES and three controller methods, not a node.
-                // ADR-0065 added four: the sticky notice and its server-side
-                // dismissal, the window event, and the literally prefilled modal.
-                // ADR-0082 added three: the modal with pinned chrome, the one
-                // with neither a submit nor a close button, and the sticky row
-                // that leads the page.
-                // ADR-0083 added one: the click-through modal.
-                // ADR-0085 added one: the modal wearing author attributes.
+                // Every standalone demo action on the page. Grouped actions are asserted through
+                // their groups.
                 expect($actions)->toHaveCount(25);
 
                 expect($actions[1]['props'])
@@ -107,13 +95,8 @@ it('renders the actions envelope with its standalone action nodes', function () 
                 ]);
                 expect($actions[3]['props']['confirm'])->toBeTrue();
 
-                // The chain demo's plain trigger (ADR-0018 D6). It opens the
-                // first modal through a server effect, so it carries no modal
-                // chrome of its own on the page node. It sits behind the
-                // ADR-0035 notification, Part B, ADR-0040 modal-breadth and
-                // ADR-0065 effects sections now, ADR-0082's two chrome-tail
-                // modals sit ahead of it as well, and ADR-0085's bagged modal
-                // joined that row too.
+                // The chain demo's plain trigger. It opens the first modal through a server
+                // effect, so it carries no modal chrome of its own on the page node.
                 expect($actions[23]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
@@ -143,11 +126,10 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 expect($actions)->toHaveCount(24)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
-                        // The sticky row leads the page (ADR-0082), so its own
-                        // action is the first standalone one on it. Its label is
-                        // its own rather than a copy, because this page pins
-                        // several actions BY NAME and a duplicate makes those
-                        // selectors ambiguous.
+                        // The sticky row leads the page, so its own action is the first standalone
+                        // one on it. Its label is its own rather than a copy, because this page
+                        // pins several actions by name and a duplicate makes those selectors
+                        // ambiguous.
                         'Notify from anywhere',
                         'Send test notification',
                         'Send info notification',
@@ -272,7 +254,7 @@ it('auto-shares the flashed notification to Inertia after an action', function (
             ->where('oriel.notifications.0.status', 'success'));
 });
 
-// ---- ADR-0035: the notification breadth on the wire ----
+// ---- the notification breadth on the wire ----
 
 it('flashes a persistent notification carrying two action nodes', function () {
     $this->from(route('oriel-actions'))
@@ -282,13 +264,12 @@ it('flashes a persistent notification carrying two action nodes', function () {
             $payload = $notifications[0];
             $actions = $payload['actions'];
 
-            // N1a: persistence rides the duration field as the v5 sentinel.
+            // Persistence rides the duration field as the v5 sentinel.
             expect($payload['duration'])->toBe('persistent')
                 ->and($payload['status'])->toBe('warning');
 
-            // N3a: each action is a real Action node, so the confirming one
-            // carries the same hoisted modal chrome a row action would, and N3c
-            // stamps the toast's link default onto both.
+            // Each action is a real Action node, so the confirming one carries the same hoisted
+            // modal chrome a row action would, and the toast's link default is stamped onto both.
             expect($actions)->toHaveCount(2)
                 ->and($actions[0]['type'])->toBe('action')
                 ->and($actions[0]['props'])->toMatchArray([
@@ -329,9 +310,8 @@ it('flashes a persistent notification with an icon and an icon colour', function
 });
 
 it('flashes two notifications under one predictable id, in order', function () {
-    // N1b: the server stacks both, unchanged; the client is what collapses them
-    // onto one toast by replacing it in place. Keeping both on the wire is what
-    // lets the renderer own that decision.
+    // The server stacks both, unchanged; the client is what collapses them onto one toast by
+    // replacing it in place. Keeping both on the wire is what lets the renderer own that decision.
     $this->from(route('oriel-actions'))
         ->post(route('oriel-actions.notify-replace'))
         ->assertSessionHas('oriel::notifications', function (array $notifications): bool {
@@ -344,8 +324,7 @@ it('flashes two notifications under one predictable id, in order', function () {
 });
 
 it('keeps the shared bag on a partial reload scoped to the envelope', function () {
-    // ADR-0035 N2a in the app, not just the package: the flash survives to the
-    // scoped visit, which ADR-0021 D5 assumed and never tested. assertInertia
+    // The flash survives to the scoped visit, in the app as well as the package. assertInertia
     // cannot drive a partial, so this reads the JSON response directly.
     $this->from(route('oriel-actions'))->post(route('oriel-actions.notify'));
 
@@ -389,10 +368,9 @@ it('points the prefill demos at the failing endpoint', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
-                // The URL modes only. ADR-0065 D1 put literal data on this same
-                // key, so what this row is about -- which endpoint a FETCHING
-                // prefill points at -- is now the string-valued subset rather
-                // than every prefill on the page.
+                // The URL modes only. The same key also carries literal data, so what this row is
+                // about (which endpoint a fetching prefill points at) is the string-valued subset
+                // rather than every prefill on the page.
                 $prefills = array_values(array_filter(array_map(
                     fn (array $action): mixed => $action['props']['modal']['prefill'] ?? null,
                     $actions,

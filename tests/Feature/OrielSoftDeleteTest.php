@@ -6,9 +6,9 @@ use App\Models\Project;
 use App\Resources\ProjectResource;
 
 /**
- * ADR-0080 end to end through the real routes: the two single-record endpoints,
- * the three bulk ones, the resolution override that makes a trashed record
- * openable at all, and the per-record row-action visibility the table serializes.
+ * Soft delete end to end through the real routes: the two single-record endpoints, the three bulk
+ * ones, the resolution override that makes a trashed record openable at all, and the per-record
+ * row-action visibility the table serializes.
  */
 function trashedProject(string $name = 'Retired'): Project
 {
@@ -44,7 +44,7 @@ it('force deletes a trashed project, leaving no row at all', function () {
     expect(Project::query()->withTrashed()->find($project->id))->toBeNull();
 });
 
-// --- D2: the resolution override ----------------------------------------
+// --- The resolution override ---------------------------------------------
 
 it('opens a trashed project, which is the whole of what the resolution override buys', function () {
     $project = trashedProject('Mothballed');
@@ -97,18 +97,12 @@ it('names the trash-only actions on a live row and delete on a trashed one', fun
         ->and($rows['Mothballed']['_hiddenActions'])->toBe(['delete']);
 });
 
-// --- D3: the bulk twins and the processing report ------------------------
+// --- The bulk twins and the processing report ---------------------------
 //
-// EACH REQUEST BELOW USES THE VERB ITS ACTION DECLARES, not the verb its route
-// happens to accept, and that distinction is not pedantry: it is the whole
-// reason these twins shipped dead on 2026-09-14 and nobody noticed for two
-// days. `RestoreBulkAction` declares `put` and both delete twins declare
-// `delete`; the routes were registered as POST; these tests posted; so the one
-// layer that could have caught the mismatch was written in a way that could
-// not. Corrected 2026-09-16 along with the routes, and pinned structurally by
-// tests/Feature/OrielToolbarActionRoutesTest.php, which resolves each action's
-// OWN declared method and url through the router rather than trusting a test
-// to have picked the right one.
+// Each request below uses the verb its action declares, not the verb its route happens to accept:
+// a test that posts where the action puts cannot catch a route registered with the wrong verb.
+// tests/Feature/OrielToolbarActionRoutesTest.php pins that structurally, resolving each action's
+// own declared method and url through the router.
 
 it('restores a selection and reports how many it processed', function () {
     $first = trashedProject('One');

@@ -6,11 +6,10 @@ use App\Models\Project;
 use App\Models\Task;
 
 /**
- * ADR-0100 D1 in the browser: the resource page header row and the two widget
- * bands. The header is a LAYOUT change (a Flex that stacks below `sm` and is a
- * row from it), so rule 3(c) makes painted positions the property under test,
- * never presence: v5's header puts the actions beside the heading from `sm`
- * and under it on a phone (`panels/resources/css/components/header.css:2`).
+ * The resource page header row and the two widget bands. The header is a layout change (a Flex
+ * that stacks below `sm` and is a row from it), so painted positions are the property under test,
+ * never presence: v5's header puts the actions beside the heading from `sm` and under it on a
+ * phone (`panels/resources/css/components/header.css:2`).
  */
 function seedResourceHeaderDemo(): Project
 {
@@ -72,8 +71,7 @@ it('draws the list page Create action beside the heading from sm and under it on
         ->and($wide['action']['left'])->toBeGreaterThan($wide['h1']['right'])
         ->and(abs($wide['action']['right'] - $wide['header']['right']))->toBeLessThan(1.0);
 
-    // The table toolbar no longer carries it (the other half of the move):
-    // the header's is the only one on the page.
+    // The table toolbar does not carry it: the header's is the only one on the page.
     expect($page->script('[...document.querySelectorAll("a, button")].filter((el) => el.textContent.trim() === "New project").length'))->toBe(1);
 
     $page->resize(390, 844);
@@ -156,9 +154,8 @@ it('passes axe on the list and view headers in both modes', function () {
     }
 });
 
-// The docs visual ADR-0100 owed: the docs/15-pages.md recipe had never been rendered,
-// and as written it split the row in half and painted its button mid-page.
-// The dashboard carries the corrected recipe verbatim, so this pins the docs.
+// The docs/15-pages.md recipe, rendered: the dashboard carries it verbatim, so this pins the docs.
+// A wrong recipe splits the row in half and paints its button mid-page.
 it('draws the docs page-header recipe with its action at the row edge and the subheading under the heading', function () {
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())->resize(1280, 900);
     $page->assertSee('Everything your team is working on.');

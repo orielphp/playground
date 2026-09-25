@@ -3,29 +3,25 @@
 declare(strict_types=1);
 
 /**
- * ADR-0081, the shared field frame.
+ * The shared field frame.
  *
- * Two things are asserted here that neither the core suite nor the renderer's
- * unit suite can see.
+ * Two things are asserted here that neither the core suite nor the renderer's unit suite can see.
  *
- * The first is the ACCESSIBILITY ASSOCIATION, and it is the bundle's real
- * product. Before the frame no field adapter pointed `aria-describedby` at its
- * own helper text or error message, and axe never said so, because a missing
- * description association is not a violation rule — it survived a suite that
- * gates accessibility at serious level on every page in both modes. A presence
- * assertion on the helper text passes either way, so what is asserted is that
- * the id the control names RESOLVES to the element carrying the text.
+ * The first is the accessibility association. A control must point `aria-describedby` at its own
+ * helper text and error message, and axe cannot tell when it does not, because a missing
+ * description association is not a violation rule. A presence assertion on the helper text passes
+ * either way, so what is asserted is that the id the control names resolves to the element
+ * carrying the text.
  *
- * The second is that the hint icon is NAMED. An icon SVG is `aria-hidden`, so
- * an icon whose tooltip lives only in a `title` attribute announces nothing;
- * the name has to be real text in the accessibility tree.
+ * The second is that the hint icon is named. An icon SVG is `aria-hidden`, so an icon whose
+ * tooltip lives only in a `title` attribute announces nothing; the name has to be real text in the
+ * accessibility tree.
  */
 it('points a field at its own helper text, and the id resolves to that text', function () {
     $page = visit('/oriel-form');
 
-    // The positive control first, per the doctrine: the helper text IS painted,
-    // so the association assertions below are about wiring rather than about an
-    // element that never rendered.
+    // The positive control first: the helper text is painted, so the association assertions below
+    // are about wiring rather than about an element that never rendered.
     $page->assertSee('We will only use this to reply.');
 
     $resolved = $page->script(<<<'JS'
@@ -122,13 +118,10 @@ it('paints the declared extra-content positions where they were declared', funct
 });
 
 it('keeps a composite control named by its visible label, not by a copy of it', function () {
-    // The regression this pins is one the migration actually produced and the
-    // renderer's own suite caught: a radio group and the file upload's real
-    // input both name themselves with `aria-labelledby` against the field's
-    // label, and when the frame took the label over, that id briefly had
-    // nowhere to come from. Substituting `aria-label` reads the same to a
-    // screen reader and silently drops the programmatic link the visible label
-    // has to the control.
+    // A radio group and the file upload's real input both name themselves with `aria-labelledby`
+    // against the field's label, so that id must exist wherever the frame draws the label.
+    // Substituting `aria-label` reads the same to a screen reader and silently drops the
+    // programmatic link the visible label has to the control.
     $page = visit('/oriel-profile');
 
     $linked = $page->script(<<<'JS'

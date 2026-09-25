@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 /**
- * ADR-0100 D3 in the browser: a table fed by a records() closure over a
- * catalogue that stands in for a remote API. The reader's sort, search, filter
- * and page reach the closure through the ordinary state visits, and a selection
- * made across two pages resolves through resolveSelectedRecordsUsing().
+ * A table fed by a records() closure over a catalogue that stands in for a remote API. The
+ * reader's sort, search, filter and page reach the closure through the ordinary state visits, and
+ * a selection made across two pages resolves through resolveSelectedRecordsUsing().
  */
 // Scoped to the searchable table's card: the page also draws the shelf, a
 // records() array whose rows would otherwise join this list.
@@ -23,12 +22,10 @@ function catalogueTitles(mixed $page): array
     ));
 }
 
-// The maintainer's 2026-09-24 verdict on ADR-0103's member 3: a records()
-// array keeps its pager, and its summary counts the rows the one page draws.
-// The shelf holds six rows under a page size of five, which read "Showing 1
-// to 5 of 6" above all six before the renderer counted the page it drew. Its
-// titles are ones no other test here asserts by page text, so neither table
-// can answer the other's assertSee.
+// A records() array keeps its pager, and its summary counts the rows the one page draws. The shelf
+// holds six rows under a page size of five, so a summary counting the page size would read
+// "Showing 1 to 5 of 6" above all six. Its titles are ones no other test here asserts by page
+// text, so neither table can answer the other's assertSee.
 it('counts every row a records() array draws on its one page', function () {
     $page = withoutMotion(visit('/oriel-custom-data')->inLightMode())
         ->assertSee('Shelf in hand');

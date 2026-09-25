@@ -7,13 +7,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * ADR-0056 at the Feature layer: the two app-owned endpoints, and the half of the
- * hostile matrix (D6) that lives on the server.
+ * The markdown editor's two app-owned endpoints, and the half of the hostile matrix that lives on
+ * the server.
  *
- * The unit layer in ../oriel pins what MarkdownRenderer produces. What this file
- * pins is that the ENDPOINT actually routes through it, that the field's declared
- * constraints are enforced where a request can reach them, and — standing rule 9 —
- * that what the form SUBMITS is a markdown string that survives verbatim.
+ * The unit layer in ../oriel pins what MarkdownRenderer produces. What this file pins is that the
+ * endpoint actually routes through it, that the field's declared constraints are enforced where a
+ * request can reach them, and that what the form submits is a markdown string that survives
+ * verbatim.
  */
 beforeEach(function (): void {
     Storage::fake('public');
@@ -85,7 +85,7 @@ it('never returns executable markup from the preview endpoint', function (string
 })->with('hostile previews');
 
 // ---------------------------------------------------------------------------
-// STANDING RULE 9: what the client SUBMITS is a markdown string
+// What the client submits is a markdown string
 // ---------------------------------------------------------------------------
 
 it('stores the submitted markdown verbatim, as a string', function () {

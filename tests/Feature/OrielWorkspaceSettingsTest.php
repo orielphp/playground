@@ -7,8 +7,8 @@ use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Inertia\Testing\AssertableInertia;
 
-// ADR-0068: the non-navigating save, its authorization boundary, and the CSRF
-// posture rule 6 says neither Pest layer can prove on its own.
+// The non-navigating save, its authorization boundary, and the CSRF posture neither Pest layer can
+// prove on its own.
 
 /**
  * @return array{owner: User, other: User, setting: WorkspaceSetting}
@@ -59,7 +59,7 @@ it('renders the save endpoint and both triggers on the form node', function (): 
         });
 });
 
-// ---- D3: the authorization boundary ----
+// ---- the authorization boundary ----
 
 it('writes when the acting reader owns the record', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
@@ -120,7 +120,7 @@ it('applies the same check to the ordinary submit, not only to the save', functi
     expect($setting->fresh()->visibility)->toBe('team');
 });
 
-// ---- D1: the scope bound ----
+// ---- the scope bound ----
 
 it('refuses the whole write for a key naming no field, and writes nothing', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
@@ -158,7 +158,7 @@ it('answers with the server-decided value the page writes back', function (): vo
     expect($response->json('state.saved_at'))->toBe($setting->fresh()->updated_at?->format('H:i:s'));
 });
 
-// ---- ADR-0005: one validation authority for both transports ----
+// ---- one validation authority for both transports ----
 
 it('validates the save through the same FormRequest the submit uses', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
@@ -219,15 +219,14 @@ it('resolves the acting reader from the session, armed from a GET', function ():
 it('refuses to impersonate outside the local and testing environments', function (): void {
     ['owner' => $owner] = workspaceFixture();
 
-    // The allowlist, not a denylist: a staging or review box is not named
-    // `production` and would otherwise have carried an authentication bypass.
+    // The allowlist, not a denylist: a staging or review box is not named `production` and would
+    // otherwise have carried an authentication bypass.
     //
-    // The property asserted is the IMPERSONATION, read off what the page says the
-    // reader is, rather than off the status of a following write. Under an
-    // unlisted environment Laravel's CSRF middleware also stops pretending, so a
-    // tokenless write there answers 419 before authorization is ever consulted,
-    // and a test reading that status would pass for a reason unrelated to this
-    // gate (rule 11: assert the property that was observed).
+    // The property asserted is the impersonation, read off what the page says the reader is,
+    // rather than off the status of a following write. Under an unlisted environment Laravel's
+    // CSRF middleware also stops pretending, so a tokenless write there answers 419 before
+    // authorization is ever consulted, and a test reading that status would pass for a reason
+    // unrelated to this gate.
     app()->detectEnvironment(fn (): string => 'staging');
 
     $this->get("/oriel-workspace-settings?as={$owner->email}")
@@ -250,16 +249,16 @@ it('does impersonate under the testing environment, which is this gate\'s positi
 });
 
 /**
- * ---- Rule 6: the CSRF posture ----
+ * ---- the CSRF posture ----
  *
  * Laravel disables CSRF verification for the whole testing environment
- * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the
- * kernel in-process, so BOTH suites sit inside that exemption. The ADR-0033 cell
- * edit shipped green while 419ing on every real click for exactly this reason.
+ * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
+ * in-process, so both suites sit inside that exemption: an endpoint can ship green while 419ing on
+ * every real click.
  *
- * These two re-enable the middleware for one request. They prove the ENDPOINT's
- * requirement; the renderer's compliance is proven in its own suite, and only the
- * live verification recorded with this feature covers both at once.
+ * These two re-enable the middleware for one request. They prove the endpoint's requirement; the
+ * renderer's compliance is proven in its own suite, and only live verification covers both at
+ * once.
  */
 function workspaceEnforceCsrf(): void
 {
@@ -289,10 +288,9 @@ it('accepts the same save when it carries the header the renderer sends', functi
 
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 
-    // X-XSRF-TOKEN is what Inertia's HTTP client sets from the cookie, and the
-    // cookie holds the ENCRYPTED, prefixed session token, so that is what this
-    // reconstructs rather than taking the plain X-CSRF-TOKEN shortcut. The header
-    // the renderer really sends is the one worth proving.
+    // X-XSRF-TOKEN is what Inertia's HTTP client sets from the cookie, and the cookie holds the
+    // encrypted, prefixed session token, so that is what this reconstructs rather than taking the
+    // plain X-CSRF-TOKEN shortcut. The header the renderer really sends is the one worth proving.
     $this->startSession();
 
     $encrypter = app('encrypter');

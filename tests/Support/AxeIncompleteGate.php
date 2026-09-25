@@ -7,30 +7,24 @@ namespace Tests\Support;
 /**
  * The browser suite's needs-review gate.
  *
- * axe-core returns three result groups and this suite read one of them.
- * `assertNoAccessibilityIssues()` evaluates `((await window.axe.run()).violations)`
- * and never touches `result.incomplete`, so every finding axe classified as
- * needs-review was invisible at every severity, including critical. The
- * page-side recorder in `resources/views/app.blade.php` wraps `window.axe.run`
- * and posts the whole result to a collector; this class is the verdict.
+ * axe-core returns three result groups. `assertNoAccessibilityIssues()` evaluates `((await
+ * window.axe.run()).violations)` and never touches `result.incomplete`, so every finding axe
+ * classifies as needs-review would be invisible at every severity, including critical. The
+ * page-side recorder in `resources/views/app.blade.php` wraps `window.axe.run` and posts the whole
+ * result to a collector; this class is the verdict.
  *
- * The verdict lives here, in the suite, rather than in the page, because the
- * page is the wrong place to decide what fails a test. The page only reports.
+ * The verdict lives here, in the suite, rather than in the page, because the page is the wrong
+ * place to decide what fails a test. The page only reports.
  *
- * THE SEVERITY FLOOR mirrors the violation floor exactly: critical and serious
- * fail, moderate and minor do not. That is ADR-0009's 2026-07-15 amendment
- * applied to the other two thirds of what axe returns, and it is symmetry
- * rather than leniency — moderate VIOLATIONS already pass this suite today
- * (`page-has-heading-one` and `region` on `/oriel-projects`, measured
- * 2026-09-09). Moderate and minor needs-review findings are recorded in
- * `docs/axe-incomplete-ledger.md` instead of gated.
+ * THE SEVERITY FLOOR mirrors the violation floor exactly: critical and serious fail, moderate and
+ * minor do not. That is symmetry rather than leniency: moderate violations already pass this suite
+ * (`page-has-heading-one` and `region` on `/oriel-projects`). Moderate and minor needs-review
+ * findings are recorded in `docs/axe-incomplete-ledger.md` instead of gated.
  *
- * EXCEPTIONS ARE KEYED ON rule + messageKey + a node matcher, never on a rule
- * id alone. That is not fastidiousness: `aria-valid-attr-value` covers both the
- * `controlsWithinPopup` reason, which axe cannot decide by construction, and the
- * `noId` reason, which is a live dangling idref. A rule-keyed exception would
- * suppress both, and `noId` is exactly the mutant class whose invisibility
- * exposed this blindness in the first place.
+ * EXCEPTIONS ARE KEYED ON rule + messageKey + a node matcher, never on a rule id alone.
+ * `aria-valid-attr-value` covers both the `controlsWithinPopup` reason, which axe cannot decide by
+ * construction, and the `noId` reason, which is a live dangling idref. A rule-keyed exception
+ * would suppress both, and `noId` is a real defect class.
  */
 final class AxeIncompleteGate
 {
@@ -42,16 +36,15 @@ final class AxeIncompleteGate
     /**
      * The documented exceptions.
      *
-     * Every entry names the MECHANISM (why axe cannot decide), a FALSIFIER (what
-     * would make the finding a true positive and this entry indefensible), and
-     * where the DOM offers one, an EXPIRY that retires the entry by itself. An
-     * entry that matches nothing across a full run FAILS, via
-     * `deadExceptions()` — that is what keeps "self-expiring" a property rather
-     * than an aspiration.
+     * Every entry names the MECHANISM (why axe cannot decide), a FALSIFIER (what would make the
+     * finding a true positive and this entry indefensible), and where the DOM offers one, an
+     * EXPIRY that retires the entry by itself. An entry that matches nothing across a full run
+     * fails, via `deadExceptions()`, which is what keeps "self-expiring" a property rather than an
+     * aspiration.
      *
-     * `node` is a regular expression over the node's outer HTML, or null for
-     * "any node reaching this rule and reason". `modalOpen` requires that a
-     * dialog was actually in the DOM when the scan ran.
+     * `node` is a regular expression over the node's outer HTML, or null for "any node reaching
+     * this rule and reason". `modalOpen` requires that a dialog was actually in the DOM when the
+     * scan ran.
      *
      * @return list<array{
      *     id: string, rule: string, messageKey: string, node: ?string,
@@ -313,11 +306,10 @@ final class AxeIncompleteGate
     }
 
     /**
-     * Whether regenerating a ledger over `$scans` scans would REPLACE A WIDER
-     * RECORD WITH A NARROWER ONE. `storage/.../axe-gate.jsonl` holds the last
-     * run only, so regenerating after a single-mode pass rewrites a two-mode
-     * measurement as a one-mode one, halving every node-hit count while the
-     * finding SET stays identical — which is why the loss is invisible in the
+     * Whether regenerating a ledger over `$scans` scans would replace a wider record with a
+     * narrower one. `storage/.../axe-gate.jsonl` holds the last run only, so regenerating after a
+     * single-mode pass rewrites a two-mode measurement as a one-mode one, halving every node-hit
+     * count while the finding set stays identical, which is why the loss is invisible in the
      * diff's shape and has to be caught on the count.
      *
      * Equal is not narrower: a re-run of the same modes is the ordinary case.

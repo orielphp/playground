@@ -8,13 +8,12 @@ use App\Models\Task;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
-// ADR-0070: what a deferred region costs the first paint, measured on the real
-// application rather than asserted about.
+// What a deferred region costs the first paint, measured on the real application rather than
+// asserted about.
 //
-// This is the layer that can answer the question the feature IS. The core suite
-// proves a closure did not run; this proves the QUERIES inside it did not, on a
-// page whose regions do real database work, which is the only form of the claim
-// an author cares about.
+// The core suite proves a closure did not run; this proves the queries inside it did not, on a
+// page whose regions do real database work, which is the only form of the claim an author cares
+// about.
 
 function deferredInertiaVersion(): string
 {
@@ -45,9 +44,8 @@ function visitDeferredDashboard(array $extra = []): TestResponse
 it('runs none of a deferred region\'s queries on the first paint', function (): void {
     seedDeferredDashboard();
 
-    // ONE listener for the whole test, per the ADR-0039 measurement's own
-    // lesson: registering it per measurement leaves the first attached for the
-    // second and double-counts it.
+    // One listener for the whole test: registering it per measurement leaves the first attached
+    // for the second and double-counts it.
     $statements = [];
     DB::listen(function ($query) use (&$statements): void {
         $statements[] = $query->sql;

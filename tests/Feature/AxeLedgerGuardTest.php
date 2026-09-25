@@ -7,12 +7,10 @@ use Tests\Support\AxeIncompleteGate;
 /*
  * The refuse-to-narrow guard on `bin/build-axe-ledger.php`.
  *
- * `storage/framework/testing/axe-gate.jsonl` holds the LAST run only, so
- * regenerating the ledger after a single-mode pass rewrites a two-mode
- * measurement as a one-mode one. Every node-hit count halves while the finding
- * SET stays identical, so the loss is invisible in the diff's shape and has to
- * be caught on the scan count. Elected as the XS half of the twelfth election's
- * bimodal ledger item; the S half (accumulating across runs) stays filed.
+ * `storage/framework/testing/axe-gate.jsonl` holds the last run only, so regenerating the ledger
+ * after a single-mode pass would rewrite a two-mode measurement as a one-mode one. Every node-hit
+ * count halves while the finding set stays identical, so the loss is invisible in the diff's shape
+ * and has to be caught on the scan count. Accumulating across runs is not built.
  */
 
 function ledgerFixture(string $intro): string
@@ -63,11 +61,10 @@ it('permits a first write, because a ledger that does not exist yet cannot be na
 });
 
 /*
- * The vacuity guard. Every assertion above would also pass against a
- * `narrowsLedger()` that always returned false, if the committed ledger stopped
- * carrying a parsable count — the refusal would then be silently unreachable in
- * production while the unit tests stayed green on their own fixtures. This
- * asserts the guard is live against the REAL file the builder writes.
+ * The vacuity guard. Every assertion above would also pass against a `narrowsLedger()` that always
+ * returned false, if the committed ledger stopped carrying a parsable count: the refusal would
+ * then be silently unreachable in production while the unit tests stayed green on their own
+ * fixtures. This asserts the guard is live against the real file the builder writes.
  */
 it('is live against the committed ledger rather than only against its fixtures', function (): void {
     $committed = __DIR__.'/../../docs/axe-incomplete-ledger.md';

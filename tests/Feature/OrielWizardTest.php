@@ -5,10 +5,9 @@ declare(strict_types=1);
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0041 at the application layer. The envelope pins the wire shape, and the
- * precognitive requests pin the property the whole design rests on: a step's
- * gate runs that step's rules and nothing else, against one route and one
- * FormRequest.
+ * The wizard at the application layer. The envelope pins the wire shape, and the precognitive
+ * requests pin the property the whole design rests on: a step's gate runs that step's rules and
+ * nothing else, against one route and one FormRequest.
  */
 function wizardActionNodesIn(array $node): array
 {
@@ -192,8 +191,8 @@ it('puts the multi-step modal body in one wizard node on the actions page', func
 
                 expect($setup)->not->toBeNull()
                     ->and($setup['props']['action'])->toBe('/oriel-actions/setup')
-                    // Exactly one child, and it is the wizard: that is what lets
-                    // the renderer infer the body owns the modal footer (S1).
+                    // Exactly one child, and it is the wizard: that is what lets the renderer
+                    // infer the body owns the modal footer.
                     ->and($setup['children'])->toHaveCount(1)
                     ->and($setup['children'][0]['type'])->toBe('wizard')
                     ->and(array_column($setup['children'][0]['children'], 'key'))->toBe(['project', 'people', 'review']);

@@ -11,17 +11,6 @@ use Pest\Browser\Playwright\Playwright;
 use Tests\Support\AxeIncompleteGate;
 use Tests\TestCase;
 
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-|
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind different classes or traits.
-|
-*/
-
 // The browser suite's second mode. A page-level `->inDarkMode()` sets a per-page
 // `colorScheme` option that overrides this default, so tests that already choose
 // a theme keep it and every other test flips. That makes `ORIEL_AXE_MODE=dark`
@@ -39,20 +28,10 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-// Browser tests (ADR-0009 layer 4) run under RefreshDatabase, as of the
-// ADR-0035 amendment (DB5). They used to skip it, on the grounds that the Oriel
-// pages under test were DB free. That stopped being true when the app started
-// sharing its own unread-notifications count on every response: the count is
-// what paints the nav badge, so it has to be right on every visit, and the
-// pages that never touched a table now read one through the shared prop.
-//
-// The alternative was to swallow a QueryException in the share and report zero,
-// which would hide a real outage behind a silent badge. A test environment
-// without the application's own tables is the unrealistic half here, not the
-// app-wide count: every real deployment has them. Files that already opted in
-// (users, projects, notifications) keep working unchanged, which is also the
-// evidence that the old note about an in-memory database not surviving the
-// browser server was stale: the plugin's server shares this process.
+// Browser tests run under RefreshDatabase: the app shares its own unread-notifications count on
+// every response, so every page reads a table through the shared prop. Swallowing a QueryException
+// in the share and reporting zero would hide a real outage behind a silent badge; every real
+// deployment has the tables.
 //
 // Three accommodations for the browser plugin's in-process server, which shares
 // this test's app container and drives real HTTP requests:
@@ -69,7 +48,7 @@ pest()->extend(TestCase::class)
 //      the handler is bound directly.
 //   3. Inertia share flush: the plugin flushes Inertia's shared props before
 //      every request. Oriel auto-shares `oriel` once from its service provider
-//      boot (ADR-0007, zero host wiring), so the flush wipes it and it is never
+//      boot (zero host wiring), so the flush wipes it and it is never
 //      re-added, leaving the redirect GET with no notification. Drop the
 //      Inertia cleaner for the browser suite so the provider share survives.
 //      Production never flushes shared props, so this only restores the real
@@ -101,17 +80,15 @@ pest()->extend(TestCase::class)
         $dropInertiaCleaner();
     })
     ->use(RefreshDatabase::class)
-    // THE NEEDS-REVIEW GATE. The page-side recorder in `app.blade.php` posts
-    // every axe run to the collector; this is where the suite reads it back and
-    // decides. Keeping the verdict here rather than in the page is the point:
-    // the page reports, the suite judges. It also means no call site changes —
-    // all 228 `assertNoAccessibilityIssues()` calls, the hand-rolled scan inside
-    // `assertOpenOverlayAccessible()`, and every assertion written after today
-    // are gated by this without being edited.
+    // The needs-review gate. The page-side recorder in `app.blade.php` posts every axe run to the
+    // collector; this is where the suite reads it back and decides. Keeping the verdict here
+    // rather than in the page is the point: the page reports, the suite judges. It also means no
+    // call site changes: every `assertNoAccessibilityIssues()` call and the hand-rolled scan
+    // inside `assertOpenOverlayAccessible()` are gated by this without being edited.
     //
-    // Findings are attributed to the test that reached the state, because a
-    // needs-review finding on an open modal is only reproducible by whatever
-    // opened it. The marker closes each test's window.
+    // Findings are attributed to the test that reached the state, because a needs-review finding
+    // on an open modal is only reproducible by whatever opened it. The marker closes each test's
+    // window.
     ->afterEach(function (): void {
         $path = AxeGateRecorder::path();
 
@@ -141,31 +118,9 @@ pest()->extend(TestCase::class)
     })
     ->in('Browser');
 
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
 expect()->extend('toBeOne', function () {
     return $this->toBe(1);
 });
-
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
 
 /**
  * Zeroes CSS animation and transition durations on a browser page, so an axe
@@ -192,38 +147,33 @@ function withoutMotion($page)
 }
 
 /**
- * Axe over a page whose OPEN overlay has suppressed the rest of the document,
- * which `assertNoAccessibilityIssues()` cannot scan.
+ * Axe over a page whose open overlay has suppressed the rest of the document, which
+ * `assertNoAccessibilityIssues()` cannot scan.
  *
- * THE MECHANISM (measured 2026-09-08, reka-ui 2.10.1, axe-core 4.10.3).
- * `SelectContentImpl` calls the shared `useHideOthers(content)`, which delegates
- * to the `aria-hidden` package's `hideOthers()` — the variant that writes
- * `aria-hidden="true"` and nothing else, where its sibling `suppressOthers()`
- * would prefer `inert`. So every element outside the open listbox is hidden from
- * assistive tech while staying in the tab order, and axe's `aria-hidden-focus`
- * (serious) fails on whatever focusable chrome sits underneath: on `/oriel-form`
- * that is 17 nodes, the host nav anchors, the global-search input, the
- * appearance toggle and `<main>`. The failing check is `focusable-not-tabbable`,
- * and it fails rather than passing because axe's `isModalOpen()` heuristic looks
- * for `dialog, [role=dialog], [aria-modal=true]` and a listbox is none of them.
+ * THE MECHANISM (measured at reka-ui 2.10.1, axe-core 4.10.3). `SelectContentImpl` calls the
+ * shared `useHideOthers(content)`, which delegates to the `aria-hidden` package's `hideOthers()`,
+ * the variant that writes `aria-hidden="true"` and nothing else, where its sibling
+ * `suppressOthers()` would prefer `inert`. So every element outside the open listbox is hidden
+ * from assistive tech while staying in the tab order, and axe's `aria-hidden-focus` (serious)
+ * fails on whatever focusable chrome sits underneath: on `/oriel-form` that is 17 nodes, the host
+ * nav anchors, the global-search input, the appearance toggle and `<main>`. The failing check is
+ * `focusable-not-tabbable`, and it fails rather than passing because axe's `isModalOpen()`
+ * heuristic looks for `dialog, [role=dialog], [aria-modal=true]` and a listbox is none of them.
  *
- * WHY EXCLUDING IT IS HONEST RATHER THAN A CONCESSION. The finding is a false
- * positive here: `SelectContentImpl` calls `preventDefault()` on Tab
- * unconditionally, so no user reaches the suppressed region by keyboard, and the
- * region is `aria-hidden`, so no screen-reader rotor reaches it either. That is
- * measured, not assumed — the two assertions below re-measure it on every call,
- * so this helper fails loudly if the premise ever stops holding. axe's own
- * maintainers describe this as a recurring rule-heuristic gap across widget
- * libraries rather than an authoring bug (axe-core #1482, #3430, #4832), and the
- * upstream fix is pending as reka-ui #2922 / PR #2923.
+ * WHY EXCLUDING IT IS HONEST RATHER THAN A CONCESSION. The finding is a false positive here:
+ * `SelectContentImpl` calls `preventDefault()` on Tab unconditionally, so no user reaches the
+ * suppressed region by keyboard, and the region is `aria-hidden`, so no screen-reader rotor
+ * reaches it either. That is measured, not assumed: the two assertions below re-measure it on
+ * every call, so this helper fails loudly if the premise ever stops holding. axe's own maintainers
+ * describe this as a recurring rule-heuristic gap across widget libraries rather than an authoring
+ * bug (axe-core #1482, #3430, #4832), and the upstream fix is pending as reka-ui #2922 / PR #2923.
  *
- * THE EXCLUSION IS KEYED ON REKA'S OWN MARKER, not on the rule id, so its scope
- * is the defect's own footprint and cannot outlive it. `hideOthers()` stamps
- * `data-aria-hidden="true"` on exactly what it suppressed; `suppressOthers()`
- * stamps `data-inert-ed` instead. So when upstream lands, this exclusion matches
- * nothing, the whole page is scanned again, and no test here needs editing.
- * Every other rule stays enabled everywhere, and the suppressed region itself is
- * scanned by each surface's own closed-state test.
+ * THE EXCLUSION IS KEYED ON REKA'S OWN MARKER, not on the rule id, so its scope is the defect's
+ * own footprint and cannot outlive it. `hideOthers()` stamps `data-aria-hidden="true"` on exactly
+ * what it suppressed; `suppressOthers()` stamps `data-inert-ed` instead. So when upstream lands,
+ * this exclusion matches nothing, the whole page is scanned again, and no test here needs editing.
+ * Every other rule stays enabled everywhere, and the suppressed region itself is scanned by each
+ * surface's own closed-state test.
  *
  * @template T
  *
@@ -260,15 +210,13 @@ function assertOpenOverlayAccessible($page, string $overlay = '[role="listbox"]'
         .'then a true positive on this surface and must not be excluded.',
     );
 
-    // The scan itself: every rule, everywhere except the subtree reka
-    // suppressed. Mirrors assertNoAccessibilityIssues()'s own severity floor of
-    // critical plus serious (its default $level of 1).
+    // The scan itself: every rule, everywhere except the subtree reka suppressed. Mirrors
+    // assertNoAccessibilityIssues()'s own severity floor of critical plus serious (its default
+    // $level of 1).
     //
-    // This reads `violations` only, and that is no longer the whole gate. The
-    // page-side recorder wraps `window.axe.run`, so THIS call is recorded like
-    // any other and its needs-review findings are judged by the afterEach hook
-    // above against Tests\Support\AxeIncompleteGate. Until 2026-09-09 they were
-    // discarded here exactly as they were everywhere else.
+    // This reads `violations` only, and that is not the whole gate. The page-side recorder wraps
+    // `window.axe.run`, so this call is recorded like any other and its needs-review findings are
+    // judged by the afterEach hook above against Tests\Support\AxeIncompleteGate.
     $violations = $page->script(<<<'JS'
 async () => {
   const result = await window.axe.run({ exclude: [['[data-aria-hidden="true"]']] });
@@ -315,12 +263,9 @@ function envelopeTreeHasType(array $node, string $type): bool
 /**
  * The first node of `$type` whose `name` prop is `$name`.
  *
- * ADR-0076 is why this exists beside `findFirstNodeOfType()`. `Country::make()`
- * emits `type: "select"` rather than a node of its own, so "the first select on
- * the page" stopped being a unique description the moment a country field
- * appeared above another select — which is exactly how the contact form's topic
- * assertion started reading a list of 249 countries. A test that means one
- * field names it.
+ * `Country::make()` emits `type: "select"` rather than a node of its own, so "the first select on
+ * the page" is not a unique description once a country field sits above another select. A test
+ * that means one field names it.
  *
  * @param  array<string, mixed>  $node
  * @return array<string, mixed>|null

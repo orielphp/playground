@@ -32,8 +32,8 @@ it('reads the topic select options from config through a closure, at serializati
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
-                // Named rather than positional: ADR-0076's country field also
-                // emits `type: "select"` and sits above this one.
+                // Named rather than positional: the country field also emits `type: "select"` and
+                // sits above this one.
                 $select = findFirstNodeNamed($tree, 'select', 'topic');
 
                 expect($select['props']['options'])->toBe([
@@ -54,15 +54,13 @@ it('returns validation errors for an invalid submission', function () {
 });
 
 /*
- * ADR-0066, the storage-format contract at the boundary that owns it. Oriel sees
- * no submit at all, so a declared format is a contract the FormRequest enforces
- * with `date_format` (ADR-0005's validation authority, unchanged) — and these
- * three fields declare three DIFFERENT contracts on one page, which is the point.
+ * The storage-format contract at the boundary that owns it. Oriel sees no submit at all, so a
+ * declared format is a contract the FormRequest enforces with `date_format`, and these three
+ * fields declare three different contracts on one page, which is the point.
  *
- * A tolerant `date` rule used to sit on call_at. That is why nothing ever caught
- * the T-versus-space disagreement: a tolerant rule accepts either separator, so
- * the wrong one never failed. Each pair below is an accept beside the near-miss it
- * has to reject, because a rule that accepts everything passes both halves.
+ * A tolerant `date` rule accepts either separator, so the wrong one never fails. Each pair below
+ * is an accept beside the near-miss it has to reject, because a rule that accepts everything
+ * passes both halves.
  */
 describe('the storage format each picker declares', function (): void {
     /** @return array<string, mixed> */
@@ -82,8 +80,7 @@ describe('the storage format each picker declares', function (): void {
             ->post(route('oriel-form.store'), validContact(['call_at' => '2026-08-14 09:30']))
             ->assertSessionHasNoErrors();
 
-        // The pre-ADR-0066 string. It is not merely untidy: it is the value this
-        // field used to store, so the migration is real and this is its proof.
+        // The T-separated string, which this field's format refuses.
         $this->from(route('oriel-form'))
             ->post(route('oriel-form.store'), validContact(['call_at' => '2026-08-14 09:30:00']))
             ->assertSessionHasErrors('call_at');
@@ -193,15 +190,13 @@ it('validates a single live field precognitively', function () {
 });
 
 /*
- * ADR-0076: the value contract each of the three new fields declares, enforced
- * where ADR-0066 established that a value contract is enforced — in the
- * application's FormRequest, composed through ADR-0073.
+ * The value contract each of the three leaf fields declares, enforced in the application's
+ * FormRequest, composed from the schema.
  *
- * Every pair below is an ACCEPT beside the near-miss it must reject, because a
- * rule that accepts everything passes both halves and proves nothing. The
- * near-misses are chosen to be the exact shapes a broken field would submit: the
- * formatted display string for currency, a country NAME for country, and the
- * reader's spaced number for phone.
+ * Every pair below is an accept beside the near-miss it must reject, because a rule that accepts
+ * everything passes both halves and proves nothing. The near-misses are chosen to be the exact
+ * shapes a broken field would submit: the formatted display string for currency, a country name
+ * for country, and the reader's spaced number for phone.
  */
 describe('the value contract each ADR-0076 field declares', function (): void {
     it('accepts a decimal string in major units and rejects the FORMATTED display string', function (): void {
@@ -209,11 +204,10 @@ describe('the value contract each ADR-0076 field declares', function (): void {
             ->post(route('oriel-form.store'), validContact(['retainer' => '1234.50']))
             ->assertSessionHasNoErrors();
 
-        // THE DEFECT THIS FIELD EXISTS TO REFUSE. Filament v5's documented way
-        // to capture money is a mask, and its own docs say Alpine "will send the
-        // entire masked value to the server". This is what that looks like
-        // arriving, and `decimal:0,2` is what turns it into a 422 rather than a
-        // silent 1.
+        // What this field exists to refuse. Filament v5's documented way to capture money is a
+        // mask, and its own docs say Alpine "will send the entire masked value to the server".
+        // This is what that looks like arriving, and `decimal:0,2` is what turns it into a 422
+        // rather than a silent 1.
         $this->from(route('oriel-form'))
             ->post(route('oriel-form.store'), validContact(['retainer' => '$1,234.50']))
             ->assertSessionHasErrors('retainer');
@@ -289,18 +283,16 @@ describe('the value contract each ADR-0076 field declares', function (): void {
 });
 
 /*
- * The input-sugar four (ninth election verdict 3). The demo is a SUBTRACTION:
- * `email()` on the field replaced `inputType('email')`, and the `email` key
- * left ContactFormRequest::ownRules() with it, so the address format is now
- * declared once on the field and composed from there. These assert the rule
- * still lands at the boundary that enforces it, because the composition is the
- * only thing keeping it alive.
+ * The input sugar. `email()` on the field stands in for `inputType('email')` plus an `email` rule
+ * in ContactFormRequest::ownRules(), so the address format is declared once on the field and
+ * composed from there. These assert the rule still lands at the boundary that enforces it, because
+ * the composition is the only thing keeping it alive.
  */
 describe('the email sugar composed into the request', function (): void {
     it('rejects a malformed address on the composed rule alone', function (): void {
-        // The named mutation seam: drop the paired rule from TextInput::email()
-        // and this is the assertion that goes red. It is a 422 through the
-        // session-error path this page's other tests use.
+        // The mutation seam: drop the paired rule from TextInput::email() and this is the
+        // assertion that goes red. It is a 422 through the session-error path this page's other
+        // tests use.
         $this->from(route('oriel-form'))
             ->post(route('oriel-form.store'), validContact(['email' => 'not-an-address']))
             ->assertSessionHasErrors('email');
@@ -314,9 +306,8 @@ describe('the email sugar composed into the request', function (): void {
             ->post(route('oriel-form.store'), validContact(['email' => 'ada@example.com']))
             ->assertSessionHasNoErrors();
 
-        // And the two derived halves compose rather than replace each other:
-        // maxLength(120) is still enforced beside the new email rule, which is
-        // what the removed ownRules() key used to restate by hand.
+        // And the two derived halves compose rather than replace each other: maxLength(120) is
+        // still enforced beside the email rule.
         $this->from(route('oriel-form'))
             ->post(route('oriel-form.store'), validContact(['email' => str_repeat('a', 115).'@example.com']))
             ->assertSessionHasErrors('email');

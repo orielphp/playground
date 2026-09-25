@@ -7,14 +7,12 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0043 B1 end to end against a real record, the real StoreProjectRequest
- * (UpdateProjectRequest matches it), and the real envelope the Builder demo
- * puts on the wire.
+ * The Builder end to end against a real record, the real StoreProjectRequest (UpdateProjectRequest
+ * matches it), and the real envelope the Builder demo puts on the wire.
  *
- * The demo's whole point is TYPED blocks: Rule::forEach scopes each block's
- * rules to its own `type`, not to its position, so a heading's `text` rule
- * never reaches a paragraph and vice versa. Most of this file is that claim,
- * proven both ways.
+ * The demo's whole point is typed blocks: Rule::forEach scopes each block's rules to its own
+ * `type`, not to its position, so a heading's `text` rule never reaches a paragraph and vice
+ * versa. Most of this file is that claim, proven both ways.
  */
 function contentProject(array $content = []): Project
 {
@@ -97,14 +95,13 @@ it('carries the picker keys in translations alongside the shared item chrome', f
         $this->get(route('projects.create'))->assertOk(),
     ));
 
-    // reorderable(), collapsible(), and cloneable() are all on in the demo, so
-    // every optional chrome key is present; picker_label and unknown_block are
-    // the two a Builder adds on top of the shared item bag, and add_between is
-    // the third, riding addBetweenAction() since ADR-0096.
+    // reorderable(), collapsible(), and cloneable() are all on in the demo, so every optional
+    // chrome key is present; picker_label and unknown_block are the two a Builder adds on top of
+    // the shared item bag, and add_between is the third, riding addBetweenAction().
     //
-    // The COUNT is asserted beside the keys deliberately: it is what catches a
-    // key arriving that nobody named, which is how a gated chrome string ends up
-    // on a surface that never asked for it.
+    // The count is asserted beside the keys deliberately: it is what catches a key arriving that
+    // nobody named, which is how a gated chrome string ends up on a surface that never asked for
+    // it.
     expect($node['props']['translations'])->toHaveKeys([
         'remove', 'add_first', 'item_position', 'removed_item',
         'reorder', 'clone', 'collapse', 'expand',
@@ -133,9 +130,9 @@ it('reaches a per-block maxItems and a per-block columns to only the template th
 });
 
 it('carries the picker levers on the wire: the declared columns and the width they derive', function (): void {
-    // ADR-0063 V2. blockPickerColumns(2) rides as declared, and the width the
-    // menu needs to hold two tracks derives server-side (2 to md, v5's own
-    // table), so the client never has to know the coupling exists.
+    // blockPickerColumns(2) rides as declared, and the width the menu needs to hold two tracks
+    // derives server-side (2 to md, v5's own table), so the client never has to know the coupling
+    // exists.
     $node = builderNode(AssertableInertia::fromTestResponse(
         $this->get(route('projects.create'))->assertOk(),
     ));
@@ -175,13 +172,12 @@ it('expands a stored project as children, one builder-item per block, named at t
 });
 
 it('answers a heading missing text and a paragraph missing body with each error on its own item, never swapped', function (): void {
-    // This is the whole point of Rule::forEach: the closure keys its rules off
-    // the BLOCK'S OWN type, so a heading at index 0 only ever gets `data.text`
-    // and `data.level` rules, and a paragraph at index 1 only ever gets
-    // `data.body`. A flat wildcard rule (as ADR-0043's Repeater uses) could not
-    // express this, because it cannot see which item is which type; if the
-    // scoping broke, an empty heading `text` could just as easily surface as a
-    // `content.1.data.body` failure, which is exactly what this pins against.
+    // This is the whole point of Rule::forEach: the closure keys its rules off the block's own
+    // type, so a heading at index 0 only ever gets `data.text` and `data.level` rules, and a
+    // paragraph at index 1 only ever gets `data.body`. A flat wildcard rule could not express
+    // this, because it cannot see which item is which type; if the scoping broke, an empty heading
+    // `text` could just as easily surface as a `content.1.data.body` failure, which is what this
+    // pins against.
     $project = contentProject();
 
     $response = $this->putJson(route('projects.update', $project), [
@@ -312,13 +308,11 @@ it('leaves the content column untouched when the submit fails validation', funct
 });
 
 it('renders a stored unknown block type as a placeholder, verbatim data, no children, beside its declared neighbours', function (): void {
-    // BD5's positive control. A stored `type` this schema no longer declares
-    // must not sink the page: it becomes a builder-item carrying `unknown:
-    // true`, its original blockType, and its data verbatim under `itemData`,
-    // with no schema underneath it to edit. Asserting only "the unknown one is
-    // a placeholder" would pass just as happily if the whole request had
-    // errored, so the 200 and the declared neighbour surviving beside it are
-    // the actual claim.
+    // The unknown-type positive control. A stored `type` this schema no longer declares must not
+    // sink the page: it becomes a builder-item carrying `unknown: true`, its original blockType,
+    // and its data verbatim under `itemData`, with no schema underneath it to edit. Asserting only
+    // "the unknown one is a placeholder" would pass just as happily if the whole request had
+    // errored, so the 200 and the declared neighbour surviving beside it are the actual claim.
     $project = contentProject([
         ['type' => 'heading', 'data' => ['text' => 'Still a heading', 'level' => '3']],
         ['type' => 'marquee', 'data' => ['speed' => 'fast', 'text' => 'Scrolling news nobody installs any more']],

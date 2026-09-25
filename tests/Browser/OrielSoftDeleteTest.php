@@ -5,13 +5,12 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0080 in the browser: the per-record row actions a reader actually sees,
- * the trashed filter's three states, and a real restore round trip.
+ * The per-record row actions a reader actually sees, the trashed filter's three states, and a real
+ * restore round trip.
  *
- * The property under test throughout is WHICH BUTTONS A ROW DRAWS, because that
- * is the capability — the three actions are serialized once for the whole table
- * and the row decides. Every assertion carries its opposite on the other row,
- * since "Restore is absent" passes just as happily on a broken button.
+ * The property under test throughout is which buttons a row draws: the three actions are
+ * serialized once for the whole table and the row decides. Every assertion carries its opposite on
+ * the other row, since "Restore is absent" passes just as happily on a broken button.
  */
 function seedLiveAndTrashed(): void
 {
@@ -97,10 +96,9 @@ it('scans clean in dark mode with both row shapes on screen', function () {
 /**
  * A script that answers how many requests carried `$fragment` in their URL.
  *
- * Named apart from `requestsCarrying()` in OrielFilterSearchTest.php on purpose:
- * Pest loads every Browser file into one process, so two functions of one name
- * is a fatal redeclaration rather than an override (the reason bare
- * `artisan test` was broken until 2026-09-16).
+ * Named apart from `requestsCarrying()` in OrielFilterSearchTest.php on purpose: Pest loads every
+ * Browser file into one process, so two functions of one name is a fatal redeclaration rather than
+ * an override.
  */
 function softDeleteRequestsCarrying(string $fragment): string
 {
@@ -119,22 +117,20 @@ function softDeleteRequestsCarrying(string $fragment): string
 }
 
 /**
- * THE TRUTH ASSERTION for the toolbar-state repair, at the only layer that can
- * see it. Both Pest layers below the browser post the request themselves, so
- * neither runs the client code that builds the bulk url, and the defect this
- * pins was invisible to the whole suite until this test existed.
+ * The truth assertion for the toolbar state, at the only layer that can see it. Both Pest layers
+ * below the browser post the request themselves, so neither runs the client code that builds the
+ * bulk url.
  *
- * The staging is chosen to be the CORRUPTING one rather than a convenient one:
- * `?filter[trashed][value]=0` is a SINGLE query parameter, so there is no later
- * pair whose last-wins parse would repair the damage. Under the string splice
- * this replaced, the reader's filter reached the route as the string
- * "0?filter[trashed][value]=0", failed the dialect's whitelist, fell back to
- * the default live-only reading, resolved NOUGHT of the reader's two selected
- * rows, and `BulkProcessingReport` reported "Processed 0 records" as a SUCCESS,
- * because nought failed of nought attempted.
+ * The staging is chosen to be the corrupting one rather than a convenient one:
+ * `?filter[trashed][value]=0` is a single query parameter, so there is no later pair whose
+ * last-wins parse would repair a string splice. Spliced, the reader's filter would reach the route
+ * as the string "0?filter[trashed][value]=0", fail the dialect's whitelist, fall back to the
+ * default live-only reading, resolve none of the reader's two selected rows, and
+ * `BulkProcessingReport` would report "Processed 0 records" as a success, because nought failed of
+ * nought attempted.
  *
- * So the outcome assertions are the ones that matter and the request assertion
- * is the rule 9 corroboration, not the other way round.
+ * So the outcome assertions are the ones that matter and the request assertion corroborates them,
+ * not the other way round.
  */
 it('restores the selection through a bulk action with the reader filter state intact', function () {
     seedLiveAndTrashed();
@@ -155,11 +151,11 @@ it('restores the selection through a bulk action with the reader filter state in
         ->click('Restore selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
-        // The outcome. Two selected, two restored. The defect made this read
-        // "Processed 0 records" on a success-coloured toast.
+        // The outcome. Two selected, two restored, where a corrupted filter reads "Processed 0
+        // records" on a success-coloured toast.
         ->assertSee('Processed 2 records')
-        // Rule 9: the filter reached the route, and reached it UNCORRUPTED. The
-        // second assertion is the suppression, controlled by the first.
+        // The filter reached the route, and reached it uncorrupted. The second assertion is the
+        // suppression, controlled by the first.
         ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0'), 'yes')
         ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0?'), 'no')
         ->assertNoJavaScriptErrors();
@@ -170,24 +166,20 @@ it('restores the selection through a bulk action with the reader filter state in
 });
 
 /**
- * THE TRUTH ASSERTION for the toolbar-state repair, in the browser, on the
- * shape that actually produced the untruth.
+ * The truth assertion for the toolbar state, on the shape most likely to corrupt it.
  *
- * The staging is the corrupting one and every part of it is load bearing. The
- * endpoint states a parameter of its own (`?source=toolbar`) and the reader has
- * ONE filter parameter in force, so the splice this repair replaced produced
- * `...?source=toolbar?filter[trashed][value]=0` — a single `&`-free pair whose
- * value swallowed the rest of the string, with no later pair whose last-wins
- * parse would repair it. Both halves then arrived wrong at once: the handler
- * read `source` as "toolbar?filter[trashed][value]=0", and the filter fell out
- * of the dialect's whitelist and back to the default live-only reading, so the
- * reader's two trashed selections resolved to NOUGHT and the toast said so
- * under a success colour.
+ * The staging is the corrupting one and every part of it is load bearing. The endpoint states a
+ * parameter of its own (`?source=toolbar`) and the reader has one filter parameter in force, so a
+ * string splice would produce `...?source=toolbar?filter[trashed][value]=0`: a single `&`-free
+ * pair whose value swallows the rest of the string, with no later pair whose last-wins parse would
+ * repair it. Both halves would then arrive wrong at once: the handler would read `source` as
+ * "toolbar?filter[trashed][value]=0", and the filter would fall out of the dialect's whitelist and
+ * back to the default live-only reading, so the reader's two trashed selections would resolve to
+ * none under a success colour.
  *
- * So the assertions are the two values a reader can see, not the url: the
- * handler echoes `source` into the notification body, and the count is the
- * selection resolved through the filter. The url assertions ride behind them as
- * the rule 9 corroboration.
+ * So the assertions are the two values a reader can see, not the url: the handler echoes `source`
+ * into the notification body, and the count is the selection resolved through the filter. The url
+ * assertions ride behind them as corroboration.
  */
 it('keeps an endpoint parameter and the reader filter both intact on one bulk fire', function () {
     seedLiveAndTrashed();
@@ -203,12 +195,12 @@ it('keeps an endpoint parameter and the reader filter both intact on one bulk fi
         ->click('Archive selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
-        // The endpoint's own parameter survived as itself. Spliced, this read
-        // "from toolbar?filter[trashed][value]=0".
+        // The endpoint's own parameter survived as itself. Spliced, this would read "from
+        // toolbar?filter[trashed][value]=0".
         ->assertSee('archived from toolbar')
-        // And the reader's filter survived too, so the selection resolved
-        // against the trash the reader was looking at rather than the default
-        // live-only set. Spliced, this read "0 projects".
+        // And the reader's filter survived too, so the selection resolved against the trash the
+        // reader was looking at rather than the default live-only set. Spliced, this would read "0
+        // projects".
         ->assertSee('2 projects archived from toolbar')
         ->assertScript(softDeleteRequestsCarrying('source=toolbar&filter[trashed][value]=0'), 'yes')
         ->assertScript(softDeleteRequestsCarrying('source=toolbar?'), 'no')

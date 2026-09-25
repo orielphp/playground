@@ -99,9 +99,9 @@ function nodeOfType(array $node, string $type): ?array
 }
 
 /*
- * ADR-0077 D3. These assert the WIRE, which is the half a rendered-DOM
- * assertion cannot see: the server may produce identical markup either way, so
- * the claim that markup never crosses is only proven at the payload.
+ * These assert the wire, which is the half a rendered-DOM assertion cannot see: the server may
+ * produce identical markup either way, so the claim that markup never crosses is only proven at
+ * the payload.
  */
 
 it('puts an application-owned node type on the wire as data', function () {

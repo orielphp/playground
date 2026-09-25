@@ -5,20 +5,17 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0057 at the browser layer (ADR-0009 layer 4), where the editor is a real
- * ProseMirror instance and where an XSS would actually fire.
+ * The rich editor in a browser, where the editor is a real ProseMirror instance and where an XSS
+ * would actually fire.
  *
- * THE HOSTILE MATRIX'S OUTERMOST LAYER lives here, and it has one more surface
- * than ADR-0056's did. Markdown had a single place where reader text became
- * markup, the preview pane. Rich content has two: the VIEW page, where stored
- * markup renders to other readers, and the EDIT page, where the same stored
- * markup is loaded back into the editing surface. The second is easy to forget
- * and is exactly where the verbatim-storage decision could have bitten, because
- * the server sanitizer never touches the value on that path: what makes it inert
- * there is Tiptap's own schema dropping nodes it has no rule for.
+ * The hostile matrix's outermost layer lives here, and it has two surfaces where reader text
+ * becomes markup: the view page, where stored markup renders to other readers, and the edit page,
+ * where the same stored markup is loaded back into the editing surface. The second is easy to
+ * forget: the server sanitizer never touches the value on that path, and what makes it inert there
+ * is Tiptap's own schema dropping nodes it has no rule for.
  *
- * Both are asserted below, each with a `window.__xss` sentinel that a real
- * payload would have set, and each beside a positive control.
+ * Both are asserted below, each with a `window.__xss` sentinel that a real payload would have set,
+ * and each beside a positive control.
  */
 const RICH_SURFACE = '.oriel-rich-editor';
 
@@ -247,12 +244,10 @@ it('RENDERS A HOSTILE PAYLOAD INERT on the view page, and nothing executes', fun
     expect($inspection['found'])->toBeTrue()
         ->and($inspection['scripts'])->toBe(0)
         ->and($inspection['iframes'])->toBe(0)
-        // NOT zero, and this is where rich content differs from markdown. In
-        // ADR-0056 the same payload was escaped to TEXT, so no <img> element ever
-        // existed. Here the state IS markup, so the element survives with its
-        // handler stripped and its relative src left inert. Asserting zero would
-        // have been asserting the wrong property: what matters is that nothing on
-        // it can run, not that the tag is gone.
+        // Not zero, and this is where rich content differs from markdown, whose preview escapes
+        // the same payload to text. Here the state is markup, so the element survives with its
+        // handler stripped and its relative src left inert. What matters is that nothing on it can
+        // run, not that the tag is gone.
         ->and($inspection['images'])->toBe(1)
         ->and($inspection['handlers'])->toBe(0)
         ->and($inspection['unsafeHrefs'])->toBe(0)
@@ -343,16 +338,14 @@ it('LOADS A HOSTILE PAYLOAD BACK INTO THE EDITOR INERT, where no server sanitize
 });
 
 // ---------------------------------------------------------------------------
-// THE L1 FIDELITY PIN (2026-08-17 security audit)
+// The link fidelity pin
 // ---------------------------------------------------------------------------
 
 it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one it renders', function () {
-    // The audit's residual asymmetry: Tiptap's Link allow-list carried ftp, ftps,
-    // tel, callto, sms, cid and xmpp, and the display belt carries only http,
-    // https and mailto. So a stored `tel:` link survived an edit round trip here
-    // and then vanished on display — one stored value, two renderings. The editor
-    // is now narrowed to the display belt's three, which is a FIDELITY CHANGE on
-    // stored data, and this is what it looks like.
+    // The editor's Link allow-list is narrowed to the display belt's three schemes (http, https
+    // and mailto), so one stored value renders one way: a stored `tel:` link that survived an edit
+    // round trip and then vanished on display would be two renderings of one value. This is what
+    // that narrowing looks like on stored data.
     $project = seedRichProject(
         '<p>Call <a href="tel:+15551234567">the office</a> or read the '
         .'<a href="https://example.test/handbook">handbook</a>.</p>',
@@ -390,7 +383,7 @@ it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one
 });
 
 // ---------------------------------------------------------------------------
-// STANDING RULE 9: assert what the CLIENT submits
+// What the client submits
 // ---------------------------------------------------------------------------
 
 it('submits an HTML STRING, not a document, and the alignment travels as a class', function () {

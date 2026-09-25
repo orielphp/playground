@@ -12,9 +12,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * ADR-0035 N5 as built: the database-notifications reader, composed from a
- * Table, a ternary filter, a bulk action, and a toolbar action. These pins are
- * about the reader's behaviour and, above all, about its SCOPE.
+ * The database-notifications reader, composed from a Table, a ternary filter, a bulk action, and a
+ * toolbar action. These pins are about the reader's behaviour and, above all, about its scope.
  */
 
 /** The demo account the reader is scoped to, plus a second notifiable beside it. */
@@ -143,8 +142,7 @@ it('derives the unread count on the server, and it matches the rows', function (
     $props = notificationPageProps();
 
     expect($props['unreadCount'])->toBe(2)
-        // The app-level badge rides the app's OWN shared prop (DB5), not
-        // anything Oriel ships.
+        // The app-level badge rides the app's own shared prop, not anything Oriel ships.
         ->and($props['unreadNotifications'])->toBe(2);
 });
 
@@ -189,9 +187,9 @@ it('counts only the rows it actually changed, so a re-mark reports nothing', fun
     $this->post('/oriel-notifications/read', ['mode' => 'explicit', 'records' => [$key]]);
 
     $this->post('/oriel-notifications/read', ['mode' => 'explicit', 'records' => [$key]])
-        // The first POST's flash is still alive during the second (nothing
-        // consumed it, since the redirect was never followed), so the new one is
-        // appended rather than alone. Ordinary ADR-0007 channel behaviour.
+        // The first POST's flash is still alive during the second (nothing consumed it, since the
+        // redirect was never followed), so the new one is appended rather than alone. Ordinary
+        // flash-channel behaviour.
         ->assertSessionHas('oriel::notifications', function (array $flashed): bool {
             return end($flashed)['title'] === '0 notifications marked as read';
         });
@@ -279,9 +277,8 @@ it('searches the payload title through the dot-path arrow form', function () {
         ->toBe(['Nightly backup finished']);
 });
 
-// ORDERING COMPOSITION (ADR-0038 Q1 and Q2). The inbox says what it wants now:
-// unread first, newest within, stated over the relation Laravel hands it rather
-// than over a builder stripped bare with reorder() first.
+// Ordering composition. The inbox states what it wants: unread first, newest within, over the
+// relation Laravel hands it rather than over a builder stripped bare with reorder() first.
 
 /**
  * Four rows whose RECEIVED order deliberately disagrees with the inbox order:
@@ -314,10 +311,9 @@ it('orders unread first and newest within, over the relation own latest()', func
 
     $titles = array_column(notificationTable()['props']['rows'], 'data.title');
 
-    // Unread group first, newest inside it; then the read group, newest inside
-    // it. If the relation's ->latest() still owned the first ORDER BY slot, this
-    // would read ['Newest read', 'Newer unread', 'Older unread', 'Oldest read'],
-    // which is what the reorder() workaround existed to prevent.
+    // Unread group first, newest inside it; then the read group, newest inside it. If the
+    // relation's ->latest() owned the first ORDER BY slot, this would read ['Newest read', 'Newer
+    // unread', 'Older unread', 'Oldest read'].
     expect($titles)->toBe(['Newer unread', 'Older unread', 'Newest read', 'Oldest read']);
 });
 
@@ -337,14 +333,10 @@ it('keeps the declared secondary order under a clicked sort', function () {
 });
 
 it('orders the read rows by when they ARRIVED, which a tiebreaker could not reach', function () {
-    // THE PIN THAT CHANGED SIDES (ADR-0045). Under ADR-0038's composite order
-    // this asserted the limitation: a tiebreaker breaks a TIE, so created_at
-    // reached the unread rows (all null on read_at) and never the read ones (all
-    // distinct), which listed the read group by when it was READ. The fixture is
-    // deliberately unchanged, because it is the fixture that exposed the gap:
-    // two read rows with DISTINCT read_at, whose read order and arrival order
-    // disagree. nullsFirst() ranks on null-ness alone, so created_at desc now
-    // reaches every row and the expectation inverts.
+    // The fixture's two read rows have distinct read_at values whose read order and arrival order
+    // disagree. nullsFirst() ranks on null-ness alone, so created_at desc reaches every row, where
+    // a column/direction tiebreaker would only break the unread group's tie and list the read
+    // group by when it was read.
     $demo = notificationDemoUser();
 
     foreach (['Read last' => ['2026-07-24 09:00:00', '2026-07-26 12:00:00'], 'Read first' => ['2026-07-21 09:00:00', '2026-07-26 08:00:00']] as $title => [$createdAt, $readAt]) {
@@ -353,19 +345,17 @@ it('orders the read rows by when they ARRIVED, which a tiebreaker could not reac
             ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])->save();
     }
 
-    // By arrival, newest first. "Read last" was received LATER (2026-07-24) and
-    // read later; "Read first" arrived earlier and was read earlier. Under the
-    // old order this read ['Read first', 'Read last'].
+    // By arrival, newest first. "Read last" was received later (2026-07-24) and read later; "Read
+    // first" arrived earlier and was read earlier.
     expect(array_column(notificationTable()['props']['rows'], 'data.title'))
         ->toBe(['Read last', 'Read first']);
 });
 
 it('reaches the read group with the secondary, which is the whole of what nullsFirst bought', function () {
-    // The positive control for the pin above, and the sharpest statement of the
-    // difference: one fixture, both orders, asserted against each other. A table
-    // declaring the OLD composite pair still lists the read group by read time,
-    // because that behaviour was never a bug in the pair; it was the pair's
-    // ceiling. The inbox's own declaration clears it.
+    // The positive control for the pin above, and the sharpest statement of the difference: one
+    // fixture, both orders, asserted against each other. A table declaring the plain
+    // column/direction pair still lists the read group by read time, which is that pair's ceiling
+    // rather than a bug; the inbox's own declaration clears it.
     $demo = notificationDemoUser();
 
     foreach (['Arrived later, read later' => ['2026-07-24 09:00:00', '2026-07-26 12:00:00'], 'Arrived earlier, read earlier' => ['2026-07-21 09:00:00', '2026-07-26 08:00:00']] as $title => [$createdAt, $readAt]) {
@@ -394,17 +384,16 @@ it('reaches the read group with the secondary, which is the whole of what nullsF
 });
 
 it('applies no ordering to the mode=all resolution, and the same keys either way', function () {
-    // ADR-0045 O3 on the real scoped table. Ordering is absent from the
-    // resolution path rather than omitted from it by convention, so an
-    // expression default cannot change which rows a bulk action reaches.
+    // On the real scoped table. Ordering is absent from the resolution path rather than omitted
+    // from it by convention, so an expression default cannot change which rows a bulk action
+    // reaches.
     notificationOrderingFixture();
 
     $resolved = NotificationsTable::make();
 
-    // The BASE query's own ->latest() is still there, and correctly so: ADR-0038
-    // O1 says the table takes ownership only when it resolves an order, and
-    // resolution never resolves one. What must be absent is the TABLE's order,
-    // which is the thing that could have drifted between the two paths.
+    // The base query's own ->latest() is still there, and correctly so: the table takes ownership
+    // only when it resolves an order, and resolution never resolves one. What must be absent is
+    // the table's order, which is the thing that could drift between the two paths.
     $resolvedSql = $resolved->filteredQuery(new Request)?->toSql() ?? '';
 
     expect($resolvedSql)->toContain('order by "created_at" desc')
@@ -434,11 +423,11 @@ it('keeps the ordering through an active filter', function () {
 });
 
 it('cannot reach another notifiable row through the search either', function () {
-    // ---- THE SCOPING PIN FOR SEARCH (ADR-0038 Q4) ----
-    // The search appends an OR set across every searchable column. Ungrouped,
-    // it would OR past the relation's morph constraint, and one reader's search
-    // would surface another reader's notifications: the same leak as querying
-    // the table instead of the relation, arriving through a different door.
+    // ---- THE SCOPING PIN FOR SEARCH ----
+    // The search appends an OR set across every searchable column. Ungrouped, it would OR past the
+    // relation's morph constraint, and one reader's search would surface another reader's
+    // notifications: the same leak as querying the table instead of the relation, arriving through
+    // a different door.
     $demo = notificationDemoUser();
     $other = notificationOtherUser();
 
@@ -459,15 +448,14 @@ it('cannot reach another notifiable row through the search either', function () 
     // fixture missing.
     expect($other->notifications()->where('data->title', 'like', '%Backup%')->count())->toBe(1);
 
-    // And a term matching ONLY the other notifiable's row returns nothing here.
-    // An empty row list is OMITTED from the wire by canonical minimisation
-    // (ADR-0002), so absence of the key IS the empty page.
+    // And a term matching only the other notifiable's row returns nothing here. An empty row list
+    // is omitted from the wire by canonical minimisation, so absence of the key is the empty page.
     expect(notificationTable('/oriel-notifications?search=Mallory')['props']['rows'] ?? [])->toBe([]);
 });
 
 it('cannot reach another notifiable row through a mode=all search either', function () {
-    // The ADR-0022 twin of the pin above: the bulk route re-resolves the
-    // selection through filteredQuery(), which runs the same search applier.
+    // The bulk twin of the pin above: the bulk route re-resolves the selection through
+    // filteredQuery(), which runs the same search applier.
     $demo = notificationDemoUser();
     $other = notificationOtherUser();
 
@@ -491,12 +479,8 @@ it('renders the page with no users at all rather than failing on a missing notif
     expect(notificationPageProps()['unreadCount'])->toBe(0);
 });
 
-// SUPERSEDED 2026-07-26 by ADR-0034 L1. This pin previously asserted the row
-// had NO _url at all, on the DB4 reasoning that an Oriel payload carries no url
-// so a row has nowhere to go. Columns-layout mode gave the row an anchor, which
-// needed a destination, so the demo grew a read-only detail page and the row now
-// links to it. The half of DB4 that mattered is unchanged and is asserted below:
-// opening a notification does not mark it read.
+// Columns-layout mode gives the row an anchor, so the demo has a read-only detail page and the row
+// links to it. Opening a notification does not mark it read, which is asserted below.
 it('links the row to its own detail page, and opening one does not mark it read', function () {
     $demo = notificationDemoUser();
 
@@ -554,8 +538,8 @@ it('emits the columns-layout envelope: a container tree, not a flat column list'
         ->and($split['children'][1]['align'])->toBe('end')
         ->and($split['children'][1]['grow'])->toBeFalse();
 
-    // The row shape is still flat and keyed by column, containers or not: the
-    // tree describes layout, never the data (L2).
+    // The row shape is still flat and keyed by column, containers or not: the tree describes
+    // layout, never the data.
     expect(array_keys($props['rows'][0]))
         ->toBe(['_key', 'data.title', 'data.body', 'read_at', 'created_at', 'data.status', 'id', '_url']);
 });
@@ -590,9 +574,8 @@ it('stores exactly the payload the reader reads', function () {
 });
 
 it('returns to the expression default once the reader clears the sort', function () {
-    // The round trip rule 11 asks for, on the founding consumer: the expression
-    // order is what the table resolves whenever the request carries no sort,
-    // not something that only holds on a first render.
+    // The round trip, on the founding consumer: the expression order is what the table resolves
+    // whenever the request carries no sort, not something that only holds on a first render.
     notificationOrderingFixture();
 
     $titles = static fn (string $url): array => array_column(notificationTable($url)['props']['rows'], 'data.title');

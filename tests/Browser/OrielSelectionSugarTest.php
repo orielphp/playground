@@ -6,16 +6,16 @@ use App\Models\Project;
 use App\Models\User;
 
 /**
- * ADR-0009 layer 4 for ADR-0040 S1 and S2. Projects has selection with no bulk
- * action at all; users has the per-row predicate beside the mode=all machinery
- * it has to agree with. The T2 flags live in the notifications suite, whose
- * table declares them and whose helpers already seed a notifiable.
+ * Selection without a bulk action, and the per-row predicate. Projects has selection with no bulk
+ * action at all; users has the per-row predicate beside the mode=all machinery it has to agree
+ * with. The two selection flags live in the notifications suite, whose table declares them and
+ * whose helpers already seed a notifiable.
  */
 const SUGAR_SELECT_PAGE = '[data-slot="table-select-page"]';
 const SUGAR_SELECTION_COUNT = '[data-slot="table-selection-count"]';
 const SUGAR_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]';
 
-// S1: a checkbox column with no bulk action, dispatched by a plain action.
+// A checkbox column with no bulk action, dispatched by a plain action.
 
 it('selects and archives from a table that declares no bulk action', function () {
     Project::factory()->count(3)->create();
@@ -47,7 +47,7 @@ it('renders the selection column in dark mode without a contrast regression', fu
         ->assertNoJavaScriptErrors();
 });
 
-// S2: the row the predicate refuses, on the table that also owns mode=all.
+// The row the predicate refuses, on the table that also owns mode=all.
 
 it('draws no checkbox on the unselectable owner and one on every other row', function () {
     User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com', 'created_at' => now()]);

@@ -10,11 +10,11 @@ use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * ADR-0042 end to end against a real endpoint, real storage, and a real record.
+ * File uploads end to end against a real endpoint, real storage, and a real record.
  *
- * The SECURITY PINS are the point of this file. Three of them hold the whole
- * design up, and each fails loudly if the ordering in ProjectUploadController or
- * the rule in StoreProjectRequest is weakened.
+ * The security pins are the point of this file. Three of them hold the whole design up, and each
+ * fails loudly if the ordering in ProjectUploadController or the rule in StoreProjectRequest is
+ * weakened.
  */
 beforeEach(function (): void {
     Storage::fake('local');
@@ -189,8 +189,8 @@ it('sweeps an unclaimed upload and leaves a claimed one alone', function (): voi
 });
 
 /**
- * Walks a serialized envelope for one field node, because a form's fields sit
- * wherever the layout put them (ADR-0005: fields need not be direct children).
+ * Walks a serialized envelope for one field node, because a form's fields sit wherever the layout
+ * put them (fields need not be direct children).
  *
  * @param  array<string, mixed>  $node
  * @return array<string, mixed>

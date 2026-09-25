@@ -7,22 +7,18 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 
-// ADR-0009 layer 4 for the form-state repair (ADR-0048 amendment, 2026-09-24):
-// a reactive form's state belongs to that form alone.
+// A reactive form's state belongs to that form alone.
 //
-// Two shipped defects, one root, filed at ADR-0103 F8. (a) A request the form
-// did not send rebuilt the whole envelope from the forms' DEFAULTS, so a field
-// the reader's own choice had revealed disappeared while the control that
-// revealed it still showed the choice, and what the reader had typed into it was
-// replaced by its seed when it came back. (b) A re-evaluation handed the posting
-// form's state to EVERY reactive form on the page, so typing in one form hid a
-// field another form's reader had revealed.
+// Two properties. (a) A request the form did not send must not rebuild the envelope from the
+// forms' defaults, or a field the reader's own choice revealed disappears while the control that
+// revealed it still shows the choice, and what the reader typed into it is replaced by its seed
+// when it comes back. (b) A re-evaluation must not hand the posting form's state to every reactive
+// form on the page, or typing in one form hides a field another form's reader revealed.
 //
-// Rule 11: each test asserts the property the reader saw, the revealed field and
-// what was typed in it, and samples it every 40ms across the request, because a
-// fix that only re-asks after the rebuild would still flash the field away.
-// Rule 9: the fix is a change in the requests the client makes, so each test
-// also reads the re-evaluation's own body and partial.
+// Each test asserts the property the reader sees, the revealed field and what was typed in it, and
+// samples it every 40ms across the request, because a fix that only re-asks after the rebuild
+// would still flash the field away. The fix is a change in the requests the client makes, so each
+// test also reads the re-evaluation's own body and partial.
 
 const FSI_PROBE_JS = <<<'JS'
     window.__fsi = [];
@@ -106,9 +102,9 @@ function fsiSeedDeferLoading(): void
 }
 
 /**
- * Rule 9 for the rebuilds below. The reveal was the form's first request; the
- * rebuild it did not send was answered by exactly one more, the form asking for
- * itself alone, naming no field and carrying what the reader holds.
+ * For the rebuilds below. The reveal was the form's first request; the rebuild it did not send was
+ * answered by exactly one more, the form asking for itself alone, naming no field and carrying
+ * what the reader holds.
  */
 function fsiAssertTheFormAskedForItselfOnce(mixed $page): void
 {
@@ -270,8 +266,7 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
 
     $page->assertSee('VAT number')->assertDontSee('Full name');
 
-    // Rule 9: the assignment form's re-evaluation named that form and asked for
-    // that form alone.
+    // The assignment form's re-evaluation named that form and asked for that form alone.
     $assign = array_values(array_filter(
         fsiReevaluations($page),
         static fn (array $request): bool => str_contains((string) $request['body'], 'assignable_type'),
@@ -283,7 +278,7 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
 });
 
 // ---------------------------------------------------------------------------
-// Several forms round-tripping at once never feed each other (review finding 1)
+// Several forms round-tripping at once never feed each other
 // ---------------------------------------------------------------------------
 
 it('settles in a bounded number of round trips when a rebuild finds several forms diverged', function () {
@@ -293,11 +288,10 @@ it('settles in a bounded number of round trips when a rebuild finds several form
 
     $page = withoutMotion(visit('/oriel-reactive')->inLightMode())->assertSee('When a rule outlives its field');
 
-    // Two forms the reader moves away from their seeds, then a refused submit in
-    // a third: its redirect rebuilds the page, and both diverged forms ask for
-    // themselves. Each one's post goes to another path, which Inertia answers by
-    // cancelling every async request in flight, so two forms re-asking on each
-    // other's responses cancelled each other without end (hundreds a second).
+    // Two forms the reader moves away from their seeds, then a refused submit in a third: its
+    // redirect rebuilds the page, and both diverged forms ask for themselves. Each one's post goes
+    // to another path, which Inertia answers by cancelling every async request in flight, so two
+    // forms re-asking on each other's responses would cancel each other without end.
     $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
     $page->fill(fsiInput($page, 'Description'), 'Consulting');
     $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');

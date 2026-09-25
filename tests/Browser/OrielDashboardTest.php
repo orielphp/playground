@@ -5,12 +5,11 @@ declare(strict_types=1);
 use App\Models\Project;
 use App\Models\Task;
 
-// ADR-0009 layer 4 for ADR-0059: the dashboard demo. Three things are under
-// test here that nothing below this layer can reach: the poll as a REQUEST ON A
-// TIMER with its stop conditions (rule 9 — the server renders an identical page
-// whether the client polled or not), the chart's data at the accessible
-// fallback (a canvas has no assertable content at all), and the composition
-// itself, which is a Page holding a Grid and no widget container anywhere.
+// The dashboard demo. Three things are under test here that nothing below this layer can reach:
+// the poll as a request on a timer with its stop conditions (the server renders an identical page
+// whether the client polled or not), the chart's data at the accessible fallback (a canvas has no
+// assertable content at all), and the composition itself, which is a Page holding a Grid and no
+// widget container anywhere.
 
 function seedDashboard(): Project
 {
@@ -19,10 +18,8 @@ function seedDashboard(): Project
         'status' => 'active',
         'budget' => 120000,
         'is_featured' => true,
-        // TODAY, not a few days ago: on the first days of a month `subDays(3)`
-        // lands in LAST month, and the chart assertion below counts one project
-        // per month. Found red on 2026-09-03 with an unrelated change staged, and
-        // attributed to the session-start commit before anything was touched.
+        // Today, not a few days ago: on the first days of a month `subDays(3)` lands in last
+        // month, and the chart assertion below counts one project per month.
         'created_at' => now(),
     ]);
 
@@ -109,8 +106,8 @@ it('links a stat value rather than its card, so nothing nests two controls', fun
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 
-    // ADR-0059: the anchor is on the value. A card-wide anchor would swallow
-    // any action the tile also carried.
+    // The anchor is on the value. A card-wide anchor would swallow any action the tile also
+    // carried.
     $shape = $page->script(<<<'JS'
         (function () {
             var value = document.querySelector('[data-slot="stat-value"]');
@@ -161,12 +158,10 @@ it('names the chart canvas and carries the same numbers in a real table', functi
     expect($canvas['role'])->toBe('img')
         ->and($canvas['label'])->toBe('Projects created. The last six months, by month created.');
 
-    // The long description, which is where a canvas's data becomes assertable
-    // at all. Two projects were seeded, one this month and one last, so the
-    // series is a real reading of the database rather than a fixture echo.
-    // Scoped to the FIRST chart: the page renders a second one in the opted-in
-    // posture (the 2026-08-11 amendment), and an unscoped query would read both
-    // series as one.
+    // The long description, which is where a canvas's data becomes assertable at all. Two projects
+    // were seeded, one this month and one last, so the series is a real reading of the database
+    // rather than a fixture echo. Scoped to the first chart: the page renders a second one in the
+    // opted-in posture, and an unscoped query would read both series as one.
     $cells = $page->script(
         "Array.from(document.querySelectorAll('[data-slot=\"chart\"]')[0].querySelectorAll('[data-slot=\"chart-table\"] tbody tr td')).map(function (e) { return e.textContent.trim(); })"
     );
@@ -177,9 +172,9 @@ it('names the chart canvas and carries the same numbers in a real table', functi
         ->and($cells[4])->toBe('1');
 });
 
-// ADR-0059 amendment (2026-08-11): the data table is VISUALLY opt-in. The page
-// renders one chart in each posture, so the suppression assertion and its
-// positive control sit on the same render rather than in different runs.
+// The data table is visually opt-in. The page renders one chart in each posture, so the
+// suppression assertion and its positive control sit on the same render rather than in different
+// runs.
 it('leaves the default chart with no visible disclosure while keeping its numbers in the document', function () {
     seedDashboard();
 
@@ -216,8 +211,8 @@ it('leaves the default chart with no visible disclosure while keeping its number
         ->and($posture['cells'])->toHaveCount(6)
         ->and(array_sum(array_map('intval', $posture['cells'])))->toBe(2);
 
-    // sr-only is a clip, not a display:none, so it occupies no row: the visible
-    // geometry is what changed, and geometry is what is asserted (rule 3(c)).
+    // sr-only is a clip, not a display:none, so it occupies no row: the visible geometry is what
+    // changed, and geometry is what is asserted.
     expect($posture['painted'])->toBeLessThanOrEqual(1);
 });
 
@@ -226,8 +221,8 @@ it('opens the opted-in chart\'s data table on demand and leaves it out of the wa
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 
-    // The second chart called ->dataTable(), so it renders the ADR-0059
-    // disclosure. Closed by default: an affordance, not a second chart.
+    // The second chart called ->dataTable(), so it renders the disclosure. Closed by default: an
+    // affordance, not a second chart.
     $opened = $page->script(<<<'JS'
         (function () {
             var chart = document.querySelectorAll('[data-slot="chart"]')[1];
@@ -241,8 +236,7 @@ it('opens the opted-in chart\'s data table on demand and leaves it out of the wa
         ->and($opened['open'])->toBeFalse()
         ->and($opened['summary'])->toBe('View as data table');
 
-    // Exactly one summary exists on the page, which is itself the amendment:
-    // the default chart above contributes none.
+    // Exactly one summary exists on the page: the default chart above contributes none.
     expect($page->script('document.querySelectorAll("summary").length'))->toBe(1);
 
     $page->click('[data-slot="chart-table"] summary');
@@ -266,7 +260,7 @@ it('opens the opted-in chart\'s data table on demand and leaves it out of the wa
 });
 
 // ---------------------------------------------------------------------------
-// The poll: a request on a timer, and its stop conditions (rule 9)
+// The poll: a request on a timer, and its stop conditions
 // ---------------------------------------------------------------------------
 
 it('reloads only its own region on the declared interval, and nothing wider', function () {
@@ -367,15 +361,13 @@ it('recounts the polled stat against the database rather than replaying the firs
 });
 
 // ---------------------------------------------------------------------------
-// The canvas actually paints (rule 3(c), one level past a layout flag)
+// The canvas actually paints (one level past a layout flag)
 // ---------------------------------------------------------------------------
 
-// Both of these pin defects the rule-3 visual pass found on work whose whole
-// test suite was already green. A canvas that is present, correctly named,
-// axe-clean and sitting beside a data table full of the right numbers can still
-// be BLANK, because presence never implied paint: the first draw ran from an
-// immediate watcher, before the template ref existed, so it returned early and
-// nothing triggered it again.
+// A canvas that is present, correctly named, axe-clean and sitting beside a data table full of the
+// right numbers can still be blank, because presence never implies paint: a first draw from an
+// immediate watcher runs before the template ref exists, returns early, and nothing triggers it
+// again.
 
 it('paints the chart canvas rather than leaving it at its default size', function () {
     seedDashboard();
@@ -444,10 +436,10 @@ it('paints the stat sparkline into its own box', function () {
 });
 
 it('repaints the chart when the reader flips the theme', function () {
-    // The second visual-pass defect: a canvas holds PAINTED LITERALS, since the
-    // colour was resolved out of the cascade at draw time and no CSS custom
-    // property reaches inside a canvas. So a chart drawn in light mode kept its
-    // light-mode colours in dark, and every assertion above stayed green.
+    // A canvas holds painted literals, since the colour is resolved out of the cascade at draw
+    // time and no CSS custom property reaches inside a canvas. So a chart drawn in light mode
+    // keeps its light-mode colours in dark unless it repaints, and every assertion above stays
+    // green.
     seedDashboard();
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())
@@ -485,8 +477,8 @@ it('repaints the chart when the reader flips the theme', function () {
 
     $dark = $page->script($sample);
 
-    // The property the reader actually described: the painted pixel, not the
-    // class on the root element, which was correct the whole time.
+    // The property the reader describes: the painted pixel, not the class on the root element,
+    // which is correct either way.
     expect($dark)->not->toBe($light);
 
     // A positive control on the sample itself: something was actually painted
@@ -535,9 +527,9 @@ it('keeps the dashboard inside the viewport at 390 and stacks its tiles', functi
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())->resize(390, 844);
 
-    // Rule 3(c): resolved geometry, not the presence of a grid class. A bare
-    // columns(3) means three tracks from lg up and ONE below, so a stats row
-    // stacks on a phone rather than crushing three cards into 390px.
+    // Resolved geometry, not the presence of a grid class. A bare columns(3) means three tracks
+    // from lg up and one below, so a stats row stacks on a phone rather than crushing three cards
+    // into 390px.
     $tracks = $page->script(
         "getComputedStyle(document.querySelector('[data-slot=\"stat\"]').closest('.grid')).gridTemplateColumns.split(' ').length"
     );
@@ -575,8 +567,8 @@ it('keeps the chart canvas inside its declared box', function () {
     expect($box)->toBe(224);
 });
 
-// ADR-0082: the chart's collapse and its empty state. Both assert GEOMETRY or a
-// resolved state rather than presence, per rule 3(c).
+// The chart's collapse and its empty state. Both assert geometry or a resolved state rather than
+// presence.
 it('folds a collapsible chart away and names the control from its heading', function () {
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 
@@ -592,8 +584,8 @@ it('folds a collapsible chart away and names the control from its heading', func
         .' })()',
     );
 
-    // The heading IS the control's accessible name (ADR-0028 L5), which a chart
-    // satisfies by construction: its heading is the canvas's only name too.
+    // The heading is the control's accessible name, which a chart satisfies by construction: its
+    // heading is the canvas's only name too.
     expect($before['name'])->toContain('Tasks completed')
         ->and($before['expanded'])->toBe('true')
         ->and($before['height'])->toBeGreaterThan(0);

@@ -4,19 +4,17 @@ use App\Models\SavedView;
 use App\Models\User;
 
 /**
- * ADR-0069, the client half.
+ * Saved views, the client half.
  *
- * Rule 9 shapes this file. Applying a view is a NAVIGATION, so the URL is the
- * behaviour under test and the DOM is the consequence; saving one is a WRITE, so
- * the request body is the behaviour and the refreshed list is the consequence.
+ * Applying a view is a navigation, so the URL is the behaviour under test and the DOM is the
+ * consequence; saving one is a write, so the request body is the behaviour and the refreshed list
+ * is the consequence.
  *
- * Rule 6 is why this file is not the whole story. Both Pest layers run inside
- * Laravel's CSRF exemption, so nothing here can prove a token is really sent on
- * the save. That is pinned by the live verification recorded with the feature.
+ * Both Pest layers run inside Laravel's CSRF exemption, so nothing here can prove a token is
+ * really sent on the save; that is verified live.
  *
- * The probe globals are prefixed `__sv` deliberately: probe names have collided
- * across this suite before, and a collision makes one test read another's
- * captures.
+ * The probe globals are prefixed `__sv` deliberately: a probe-name collision makes one test read
+ * another's captures.
  */
 const SV_TRIGGER = '[data-slot="table-saved-views-trigger"]';
 
@@ -57,8 +55,8 @@ function seedSavedViews(): array
             ]),
             'legacy' => $make([
                 'label' => 'Legacy scoring view',
-                // `score` is not a column here at all: the schema drift a stored
-                // view cannot prevent, and what the D2 contract answers for.
+                // `score` is not a column here at all: the schema drift a stored view cannot
+                // prevent, and what the drift contract answers for.
                 'parameters' => ['sort' => '-score'],
             ]),
             'shared' => SavedView::create([
@@ -136,11 +134,10 @@ it('lists the reader views with their scope badges', function (): void {
 });
 
 it('paints the menu wide enough that no view name is clipped', function (): void {
-    // Rule 3(c), and the lesson a memory of this project already records: a track
-    // count and a max-width both passed once on an unusable picker. The vendored
-    // DropdownMenuContent sizes to the TRIGGER, and at that width these labels
-    // really did render as "Te…" and "U…". So the assertion is the painted
-    // relation a reader experiences, not the presence of a menu.
+    // A track count and a max-width can both pass on an unusable picker. The vendored
+    // DropdownMenuContent sizes to the trigger, and at that width these labels render as "Te…"
+    // and "U…". So the assertion is the painted relation a reader experiences, not the presence
+    // of a menu.
     seedSavedViews();
 
     $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
@@ -177,7 +174,7 @@ it('does not make the page scroll sideways at a narrow viewport', function (): v
     expect($measured['scroll'])->toBe($measured['client']);
 });
 
-// ---- Applying a view IS a navigation (rule 9) ----
+// ---- Applying a view is a navigation ----
 
 it('applies a view by naming it in the URL, and narrows the result set', function (): void {
     ['views' => $views] = seedSavedViews();
@@ -223,7 +220,7 @@ it('keeps the reader edit and marks the view modified', function (): void {
         ->assertQueryStringHas('sort', '-name');
 });
 
-// ---- D3: the column payload ----
+// ---- the column payload ----
 
 it('applies a view column layout, visibly', function (): void {
     ['views' => $views] = seedSavedViews();
@@ -248,7 +245,7 @@ it('applies a view column layout, visibly', function (): void {
     expect($registered)->toBeLessThan($email);
 });
 
-// ---- D2: the drift contract's surface ----
+// ---- the drift contract's surface ----
 
 it('tells the reader which parts of a view no longer apply', function (): void {
     ['views' => $views] = seedSavedViews();
@@ -279,7 +276,7 @@ it('reports a view that no longer exists rather than silently showing something 
         ->assertSee('99999');
 });
 
-// ---- Saving is a WRITE: assert the request (rule 9) ----
+// ---- Saving is a write: assert the request ----
 
 it('sends the name with the table live query string riding along', function (): void {
     seedSavedViews();
@@ -297,8 +294,8 @@ it('sends the name with the table live query string riding along', function (): 
 
     expect($save)->not->toBeNull()
         ->and($save['method'])->toBe('POST')
-        // The ADR-0022 ride-along: the reader's live sort is on the URL, which is
-        // how the server captures the state they were actually looking at.
+        // The ride-along: the reader's live sort is on the URL, which is how the server captures
+        // the state they were actually looking at.
         ->and($save['url'])->toContain('sort=-name')
         ->and($save['body'])->toContain('My admins');
 
@@ -343,9 +340,9 @@ it('passes accessibility with the picker closed, in both modes', function (): vo
 });
 
 it('passes accessibility with the picker OPEN and the drift notice showing, in both modes', function (): void {
-    // The states a reader actually reaches, not just the default render. The
-    // picker is a non-modal DropdownMenu for exactly this reason (ADR-0015): a
-    // modal one aria-hides the toolbar behind it and cannot pass.
+    // The states a reader actually reaches, not just the default render. The picker is a non-modal
+    // DropdownMenu for exactly this reason: a modal one aria-hides the toolbar behind it and
+    // cannot pass.
     ['views' => $views] = seedSavedViews();
 
     foreach (['inLightMode', 'inDarkMode'] as $mode) {
@@ -358,16 +355,14 @@ it('passes accessibility with the picker OPEN and the drift notice showing, in b
 });
 
 // The falsifier for the needs-review gate's `controlsWithinPopup` exception
-// (Tests\Support\AxeIncompleteGate). That entry excuses axe declining to resolve
-// `aria-controls` under `aria-haspopup`, and it is only defensible while the
-// SIBLING reason on the same rule still bites. This asserts the sibling: every
-// idref the open picker renders must resolve to an element that exists.
+// (Tests\Support\AxeIncompleteGate). That entry excuses axe declining to resolve `aria-controls`
+// under `aria-haspopup`, and it is only defensible while the sibling reason on the same rule still
+// bites. This asserts the sibling: every idref the open picker renders must resolve to an element
+// that exists.
 //
-// It is a regression test as much as a falsifier. The picker shipped with
-// reka's MenuGroup pointing `aria-labelledby` at an id no element carried,
-// because the label sat outside the group, and that is a CRITICAL
-// `aria-valid-attr-value` which no run ever reported: a dangling idref is
-// needs-review, not a violation, and the gate could not read needs-review.
+// It is a regression test as much as a falsifier: reka's MenuGroup pointing `aria-labelledby` at
+// an id no element carries is a critical `aria-valid-attr-value` that a violations-only gate never
+// reports, because a dangling idref is needs-review, not a violation.
 it('resolves every idref the open picker renders (the dangling-idref regression)', function (): void {
     ['views' => $views] = seedSavedViews();
 

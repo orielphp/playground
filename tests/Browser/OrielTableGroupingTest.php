@@ -7,21 +7,20 @@ use App\Models\Task;
 use App\Models\User;
 
 /**
- * ADR-0058 layer 4: record grouping end to end.
+ * Record grouping end to end.
  *
- * The projects table declares two groups and NO defaultGroup(), so it opens
- * ungrouped and grouping is something the reader turns on. That is deliberate:
- * every assertion below that grouping is absent has the reader turning it on
- * beside it, which is the positive control the doctrine asks for.
+ * The projects table declares two groups and no defaultGroup(), so it opens ungrouped and grouping
+ * is something the reader turns on. That is deliberate: every assertion below that grouping is
+ * absent has the reader turning it on beside it, which is the positive control.
  */
 function groupingSeedProjects(): void
 {
     $ada = User::factory()->create(['name' => 'Ada Lovelace']);
     $grace = User::factory()->create(['name' => 'Grace Hopper']);
 
-    // Interleaved on purpose: contiguity in the rendered table can only come
-    // from the group clause reaching the database, never from insertion order.
-    // Budgets fixed, so a per-group total (ADR-0097 D3) is a known number.
+    // Interleaved on purpose: contiguity in the rendered table can only come from the group clause
+    // reaching the database, never from insertion order. Budgets fixed, so a per-group total is a
+    // known number.
     Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'owner_id' => $ada->id, 'budget' => 1000]);
     Project::factory()->create(['name' => 'Renderer audit', 'status' => 'planned', 'owner_id' => $grace->id, 'budget' => 500]);
     Project::factory()->create(['name' => 'Fixture sweep', 'status' => 'active', 'owner_id' => $grace->id, 'budget' => 2000]);
@@ -94,7 +93,7 @@ const GROUPING_TITLES = <<<'JS'
 JS;
 
 // ---------------------------------------------------------------------------
-// The selector, and the query-string state it writes (rule 9)
+// The selector, and the query-string state it writes
 // ---------------------------------------------------------------------------
 
 it('opens ungrouped, and grouping appears only once the reader asks for it', function () {
@@ -121,13 +120,12 @@ it('opens ungrouped, and grouping appears only once the reader asks for it', fun
 });
 
 it('writes the group parameter in the dialect sort already speaks, and resets to page 1', function () {
-    // Rule 9: the behaviour is something the CLIENT does, so the assertion is on
-    // the request and the URL it wrote, not only on the DOM the server returned.
+    // The behaviour is something the client does, so the assertion is on the request and the URL
+    // it wrote, not only on the DOM the server returned.
     //
-    // The page reset is a DIVERGENCE worth pinning. v5 declares
-    // updatedTableGroupColumn() while its property is $tableGrouping, so the
-    // Livewire hook never fires and a reader who regroups keeps whatever page
-    // number they were on while every row beneath them changes.
+    // The page reset is a divergence worth pinning. v5 declares updatedTableGroupColumn() while
+    // its property is $tableGrouping, so the Livewire hook never fires and a reader who regroups
+    // keeps whatever page number they were on while every row beneath them changes.
     groupingSeedProjects();
 
     $page = withoutMotion(visit('/oriel-projects?sort=-name&page=2&per_page=5')->inLightMode());
@@ -166,9 +164,8 @@ it('writes the leading minus for a descending group, and reorders the groups by 
 });
 
 it('groups through a RELATION path, which the roadmap filed as the unreachable branch', function () {
-    // The D3 verdict, observable: owner.name compiles to the correlated subquery
-    // ADR-0055 D1 already built, so the groups come back ordered by the related
-    // value with the ownerless project in its own group.
+    // owner.name compiles to the relation-path correlated subquery, so the groups come back
+    // ordered by the related value with the ownerless project in its own group.
     groupingSeedProjects();
 
     $page = withoutMotion(visit('/oriel-projects?group=owner.name')->inLightMode());
@@ -185,13 +182,11 @@ it('groups through a RELATION path, which the roadmap filed as the unreachable b
 });
 
 it('says so when a run carries over from the previous page', function () {
-    // The D2 verdict, rendered. A group splits at the page boundary exactly as
-    // v5's does, and the run that carries over is MARKED, where v5 re-emits an
-    // identical header and leaves a continued group indistinguishable from one
-    // that starts there.
+    // A group splits at the page boundary exactly as v5's does, and the run that carries over is
+    // marked, where v5 re-emits an identical header and leaves a continued group indistinguishable
+    // from one that starts there.
     //
-    // Twelve active projects against a ten-row page, so the split is forced
-    // rather than hoped for.
+    // Twelve active projects against a ten-row page, so the split is forced rather than hoped for.
     for ($i = 1; $i <= 12; $i++) {
         Project::factory()->create(['name' => sprintf('Active %02d', $i), 'status' => 'active']);
     }
@@ -216,7 +211,7 @@ it('says so when a run carries over from the previous page', function () {
 });
 
 // ---------------------------------------------------------------------------
-// The fold (rule 9: it is client state, so it must fire NOTHING)
+// The fold (client state, so it must fire nothing)
 // ---------------------------------------------------------------------------
 
 it('folds a group with no request at all, and says so through aria-expanded', function () {
@@ -239,8 +234,8 @@ it('folds a group with no request at all, and says so through aria-expanded', fu
     // stayed, so the fold is per group rather than global.
     expect($rowsAfter)->toBe($rowsBefore - 3);
 
-    // D5's whole point: the fold is client state, so it costs nothing. A
-    // request here would mean the state had leaked to the server.
+    // The fold is client state, so it costs nothing. A request here would mean the state had
+    // leaked to the server.
     expect($page->script(GROUPING_ALL_REQUESTS))->toBe($before);
     expect($page->script('window.location.search'))->not->toContain('collapse');
 
@@ -282,8 +277,8 @@ it('sorts WITHIN a group rather than across the table', function () {
     $names = $page->script(<<<'JS'
     (function () {
         return Array.from(document.querySelectorAll('[data-slot="table-body"] tr'))
-            // Record rows only: the group headers and, since ADR-0097 D3, the
-            // per-group summary rows share the body.
+            // Record rows only: the group headers and the per-group summary rows
+            // share the body.
             .filter(function (tr) { return tr.getAttribute('data-slot') === 'table-row'; })
             .map(function (tr) { return tr.querySelector('td:nth-child(2)').textContent.trim(); });
     })()
@@ -295,9 +290,8 @@ it('sorts WITHIN a group rather than across the table', function () {
 });
 
 it('selects its whole group across every page from the group checkbox, as v5 does', function () {
-    // ADR-0098 D3, BREAKING against ADR-0058's page-scoped checkbox: the heading's
-    // checkbox covers the WHOLE group, v5's default. Twelve active projects
-    // against a ten-row page, so two of the group sit on page 2.
+    // The heading's checkbox covers the whole group, v5's default. Twelve active projects against
+    // a ten-row page, so two of the group sit on page 2.
     for ($i = 1; $i <= 12; $i++) {
         Project::factory()->create(['name' => sprintf('Active %02d', $i), 'status' => 'active']);
     }
@@ -322,8 +316,7 @@ it('selects its whole group across every page from the group checkbox, as v5 doe
 
     expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(2);
 
-    // Rule 9: the request carries every key of the group, and the server counts
-    // twelve from it.
+    // The request carries every key of the group, and the server counts twelve from it.
     $page->click('Archive selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertSee('12 projects archived from toolbar');
@@ -338,9 +331,9 @@ it('selects its whole group across every page from the group checkbox, as v5 doe
     $page->assertNoJavaScriptErrors();
 });
 
-// ADR-0097 D3: v5's per-group summary row, drawn in the BODY after each run's
-// last record, beside the table's own footer. Where it paints is the claim, so
-// the row order, its cell's column and its total are measured, in both modes.
+// v5's per-group summary row, drawn in the body after each run's last record, beside the table's
+// own footer. Where it paints is the claim, so the row order, its cell's column and its total are
+// measured, in both modes.
 it('draws each group its own summary row, after its run and under its column', function () {
     groupingSeedProjects();
 
@@ -425,11 +418,10 @@ it('keeps a folded group\'s summary row in view', function () {
 });
 
 it('stands grouping down while reordering, and gives it back afterwards', function () {
-    // The legality cell, on the one table that can do both. Declaring the pair is
-    // LEGAL and they take turns, which is v5's own rule
-    // (Concerns\CanGroupRecords::getTableGrouping() returns null while
-    // reordering, and $areGroupingSettingsVisible carries a (! $isReordering)
-    // term). Refusing the pair at construction would forbid a table v5 supports.
+    // The legality cell, on the one table that can do both. Declaring the pair is legal and they
+    // take turns, which is v5's own rule (Concerns\CanGroupRecords::getTableGrouping() returns
+    // null while reordering, and $areGroupingSettingsVisible carries a (! $isReordering) term).
+    // Refusing the pair at construction would forbid a table v5 supports.
     $project = groupingSeedTasks();
 
     // ON: grouped, headers rendered, and the closure-derived titles readable.
@@ -437,8 +429,8 @@ it('stands grouping down while reordering, and gives it back afterwards', functi
 
     expect($grouped->script(GROUPING_TITLES))->toBe(['Outstanding', 'Completed']);
 
-    // The parameter namespaced under the relation manager's own identity, with
-    // no plumbing asked for (ADR-0037 T1).
+    // The parameter is namespaced under the relation manager's own identity, with no plumbing
+    // asked for.
     expect($grouped->script('window.location.search'))->toContain('tasks');
 
     // REORDERING: the same URL plus the mode. Grouping is stood down on the

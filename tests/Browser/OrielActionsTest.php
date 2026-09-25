@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4. The notify and confirm scenarios are the integration
-// regression net for the toaster fix (a fresh remount must still toast) and
-// for the ADR-0008 action semantics (confirm gate, no effect on dismiss).
+// The notify and confirm scenarios are the integration net for the toaster (a fresh remount must
+// still toast) and for the action semantics (confirm gate, no effect on dismiss).
 it('renders the three actions with the correct color surfaces', function () {
     $page = visit('/oriel-actions')->inLightMode();
 
@@ -19,10 +18,9 @@ it('renders the three actions with the correct color surfaces', function () {
 it('shows an info toast when the success-colored action is fired', function () {
     $page = visit('/oriel-actions');
 
-    // The fuller name is ADR-0082's doing and is correct: the action carries a
-    // badge, a badge rides inside the trigger, and a count is information a
-    // screen reader wants, so it joins the button's accessible name. The
-    // selector says the whole name rather than reaching past it.
+    // The action carries a badge, a badge rides inside the trigger, and a count is information a
+    // screen reader wants, so it joins the button's accessible name. The selector says the whole
+    // name rather than reaching past it.
     $page->click('Send info notification new')
         ->assertVisible('[data-sonner-toast][data-type="info"]')
         ->assertSee('Heads up')
@@ -39,18 +37,15 @@ it('shows a success toast when the plain action is fired', function () {
         ->assertSee('This is a demo notification raised by an action.')
         ->assertNoJavaScriptErrors();
 
-    // ADR-0010 amendment: the success toast is a solid fill driven by the
-    // --success token (not vue-sonner rich-colors, which measured ~2.2:1 in
-    // light mode). Read the actually rendered surface and text colours and
-    // compute the real WCAG ratio in-browser (canvas-normalised so it works
-    // whether the browser reports the computed colour as rgb() or oklch()).
-    // `green` pins that the fill is the status token, not a neutral popover
-    // surface that would pass the ratio gate by accident.
-    // Both the title (toast root colour) and the description must clear AA on
-    // the fill. The description is checked separately because vue-sonner
-    // hardcodes a fixed gray for it; oriel.css forces it to inherit the fill's
-    // foreground, and this assertion pins that the inherit actually wins the
-    // cascade (a regression there would drop the body text to ~2:1).
+    // The success toast is a solid fill driven by the --success token (not vue-sonner rich-colors,
+    // which measure ~2.2:1 in light mode). Read the actually rendered surface and text colours and
+    // compute the real WCAG ratio in-browser (canvas-normalised so it works whether the browser
+    // reports the computed colour as rgb() or oklch()). `green` pins that the fill is the status
+    // token, not a neutral popover surface that would pass the ratio gate by accident.
+    // Both the title (toast root colour) and the description must clear AA on the fill. The
+    // description is checked separately because vue-sonner hardcodes a fixed gray for it;
+    // oriel.css forces it to inherit the fill's foreground, and this assertion pins that the
+    // inherit actually wins the cascade (a regression there would drop the body text to ~2:1).
     $surface = $page->script(<<<'JS'
         (() => {
             const el = document.querySelector('[data-sonner-toast][data-type="success"]');
@@ -127,18 +122,15 @@ it('completes the confirm flow with the keyboard only', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0050 D3: "Danger zone" is a submenu entry, so "Reset demo data" is behind
-// it and no separator is drawn. Both inverted assertions passed on the old
-// section reading, which is what makes them worth keeping rather than deleting.
+// "Danger zone" is a submenu entry, so "Reset demo data" is behind it and no separator is drawn.
 it('opens the standalone page-level action group, with its danger items behind a submenu (ADR-0050 D3)', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->click('More actions')
         ->assertSee('Send test notification')
         ->assertSee('Danger zone')
-        // Scoped to the menu: the page also carries a standalone "Reset demo data"
-        // button (the ADR-0017 visible() demo), so a page-wide assertion here
-        // would be reading the wrong element entirely.
+        // Scoped to the menu: the page also carries a standalone "Reset demo data" button (the
+        // visible() demo), so a page-wide assertion here would read the wrong element.
         ->assertDontSeeIn('[data-slot="dropdown-menu-content"]', 'Reset demo data')
         ->assertNotPresent('[data-slot="dropdown-menu-separator"]')
         ->assertNoAccessibilityIssues()
@@ -149,15 +141,12 @@ it('opens the standalone page-level action group, with its danger items behind a
 });
 
 it('advances the effects chain through a flashed, SERVER-COMPUTED second step', function () {
-    // ADR-0018 D6 + amendment A1: finishing a step flashes an open-modal effect
-    // that presents the next; the client closes the current one on success (no
-    // closeModal effect), so each step nets one open modal and the chain advances.
+    // Finishing a step flashes an open-modal effect that presents the next; the client closes the
+    // current one on success, so each step nets one open modal and the chain advances.
     //
-    // Rewritten for ADR-0041 S2. The fixed three-step version of this chain became
-    // Action::steps(), and what survives is the capability a wizard cannot
-    // express: step two's heading, schema, and submit label are BUILT from what
-    // step one submitted. The solo branch is pinned here; the team branch is
-    // pinned in the wizard suite, so both halves of the branch are covered.
+    // This is the capability a wizard cannot express: step two's heading, schema, and submit label
+    // are built from what step one submitted. The solo branch is pinned here; the team branch is
+    // pinned in the wizard suite.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->click('Start a chain that picks its own second step')
@@ -188,7 +177,7 @@ it('renders the actions page in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0035: the notification breadth, in a real browser ----
+// ---- the notification breadth, in a real browser ----
 
 it('keeps a persistent toast up while a timed one leaves', function () {
     // The one property a persistent toast has that no presence assertion covers:
@@ -219,8 +208,7 @@ it('renders a registered icon on a notification that names one', function () {
 });
 
 it('replaces the toast in place when a predictable id repeats', function () {
-    // ADR-0035 N1b, the behaviour change. Two sends under one id in one request:
-    // one toast, showing the second payload. Before this the second was dropped.
+    // Two sends under one id in one request: one toast, showing the second payload.
     $page = visit('/oriel-actions')->inLightMode();
 
     $page->click('Notify twice under one id')
@@ -250,20 +238,20 @@ it('confirms then dispatches from an action inside a toast, and dismisses it', f
     $page->click('Notify with actions')
         ->assertSee('Project archived')
         ->click('[data-sonner-toast] [data-description] button >> nth=1')
-        // The hoisted ADR-0015 confirmation, inherited for free because an
-        // in-toast action is a full Action node (N3a).
+        // The hoisted confirmation, inherited for free because an in-toast action is a full Action
+        // node.
         ->assertSee('Undo the archive?')
         ->click('[data-slot="alert-dialog-action"]')
-        // The handler flashes its own notification, and the action's toast closed
-        // on dispatch, so exactly one toast is on screen (N3b).
+        // The handler flashes its own notification, and the action's toast closed on dispatch, so
+        // exactly one toast is on screen.
         ->assertSee('Test notification sent')
         ->assertDontSee('Project archived')
         ->assertNoJavaScriptErrors();
 });
 
 it('passes axe with a persistent action-bearing toast open, in both modes', function () {
-    // Settled, per the ADR-0009 amendment: the toast is opened under
-    // withoutMotion and asserted after it has arrived, never mid-transition.
+    // The toast is opened under withoutMotion and asserted after it has arrived, never
+    // mid-transition.
     withoutMotion(visit('/oriel-actions')->inLightMode())
         ->click('Notify with actions')
         ->assertVisible('[data-sonner-toast] [data-description] button >> nth=0')
@@ -278,10 +266,9 @@ it('passes axe with a persistent action-bearing toast open, in both modes', func
 });
 
 it('keeps the toast action out of the tab order, inside the polite live region', function () {
-    // ADR-0035 N4b: the ARIA reality decides. vue-sonner keeps its container at
-    // tabIndex -1 and reachable by its hotkey, so an in-toast action is announced
-    // but never tabbed to, which is why it must not be the only route to an
-    // operation. Asserted rather than assumed, because it is a documented
+    // The ARIA reality decides. vue-sonner keeps its container at tabIndex -1 and reachable by its
+    // hotkey, so an in-toast action is announced but never tabbed to, which is why it must not be
+    // the only route to an operation. Asserted rather than assumed, because it is a documented
     // limitation of the affordance.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
@@ -302,15 +289,15 @@ it('keeps the toast action out of the tab order, inside the polite live region',
         ->and($aria[2])->toContain('Notifications');
 });
 
-// ---- ADR-0035 Part B: the non-visit failure treatments ----
+// ---- the non-visit failure treatments ----
 
 it('says the session expired when a modal prefill comes back 401', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->click('Open a modal whose prefill expires')
-        // Both surfaces speak: the modal shows its fetch-error state, because the
-        // form genuinely has no values, and the toast says which failure it was.
-        // Before Part B this looked exactly like a broken endpoint.
+        // Both surfaces speak: the modal shows its fetch-error state, because the form genuinely
+        // has no values, and the toast says which failure it was, so this does not look like a
+        // broken endpoint.
         ->assertSee('This form could not be loaded.')
         ->assertVisible('[data-sonner-toast][data-type="error"]')
         ->assertSee('Your session has expired')
@@ -327,7 +314,7 @@ it('says to wait when a modal prefill comes back 429', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0040 M1, M2, M3: the modal breadth.
+// The modal breadth.
 
 it('opens a slide-over, traps focus in it, and closes it', function () {
     withoutMotion(visit('/oriel-actions')->inLightMode())
@@ -379,18 +366,17 @@ it('refuses Escape when the action turned that dismissal off, and shows its extr
     withoutMotion(visit('/oriel-actions')->inLightMode())
         ->click('Open an undismissable modal')
         ->assertVisible('[data-slot="dialog-content"]')
-        // ADR-0040 M3: an extra footer action sits beside the submit button.
+        // An extra footer action sits beside the submit button.
         ->assertSee('Save as draft')
         ->keys('[data-slot="dialog-content"]', 'Escape')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertNoJavaScriptErrors();
 });
 
-// Recorded gap: the click-away half of ADR-0040 M1 is pinned at the renderer
-// unit layer (guardClickAway) rather than here. A centred dialog covers the
-// centre of its own overlay, so Playwright's actionability model cannot aim an
-// outside click at it, and forcing one past the interception would be testing
-// the harness rather than the flag.
+// The click-away half is pinned at the renderer unit layer (guardClickAway) rather than here. A
+// centred dialog covers the centre of its own overlay, so Playwright's actionability model cannot
+// aim an outside click at it, and forcing one past the interception would test the harness rather
+// than the flag.
 
 it('still dismisses a modal that did not turn its dismissals off', function () {
     // The positive control for the refusal above: the same gestures on an
@@ -405,14 +391,13 @@ it('still dismisses a modal that did not turn its dismissals off', function () {
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0065: the two effect members that are not about modals, and the prefill
-// mode that is not about fetching.
+// The two effect members that are not about modals, and the prefill mode that is not about
+// fetching.
 // ---------------------------------------------------------------------------
 
 it('closes a notification the server sent, by the id the server named', function () {
-    // THE OBSERVED PROPERTY (rule 11): the toast the reader can see goes away.
-    // Asserting the effect arrived would pass on a client that received it and
-    // dismissed nothing.
+    // The observed property: the toast the reader can see goes away. Asserting the effect arrived
+    // would pass on a client that received it and dismissed nothing.
     $page = visit('/oriel-actions')->inLightMode();
 
     $page->click('Send the sticky notice')
@@ -438,9 +423,9 @@ it('leaves the sticky notice up when nothing closes it', function () {
 });
 
 it('can show the same notice again after the server closed it', function () {
-    // THE INTERPLAY PIN, at the layer a reader would meet it. Closing dismisses
-    // AND forgets: the ADR-0035 N1b map skips an identical repeat, so a close that
-    // only dismissed would make this notice unshowable for the life of the page.
+    // The interplay pin, at the layer a reader would meet it. Closing dismisses and forgets: the
+    // toast map skips an identical repeat, so a close that only dismissed would make this notice
+    // unshowable for the life of the page.
     $page = visit('/oriel-actions')->inLightMode();
 
     $page->click('Send the sticky notice')->assertSee('Export in progress');
@@ -451,10 +436,10 @@ it('can show the same notice again after the server closed it', function () {
 });
 
 it('dispatches a window event the page can listen for, exactly once', function () {
-    // The effect whose whole job is to leave Oriel, so the assertion is the DOM
-    // event a host listener actually receives. Counting rather than checking
-    // presence is the rule-9 idempotence pin: an effect consumed twice fires this
-    // listener twice, which nothing about the DOM would otherwise reveal.
+    // The effect whose whole job is to leave Oriel, so the assertion is the DOM event a host
+    // listener actually receives. Counting rather than checking presence is the idempotence pin:
+    // an effect consumed twice fires this listener twice, which nothing about the DOM would
+    // otherwise reveal.
     $page = visit('/oriel-actions')->inLightMode();
 
     $page->script(<<<'JS'
@@ -477,9 +462,9 @@ it('dispatches a window event the page can listen for, exactly once', function (
 });
 
 it('opens a literally prefilled modal with NO prefill request', function () {
-    // Rule 9. A form showing the right values proves nothing on its own: a
-    // fetching prefill produces the identical DOM a beat later. What separates the
-    // two is whether anything was asked of the server, so that is what is asserted.
+    // A form showing the right values proves nothing on its own: a fetching prefill produces the
+    // identical DOM a beat later. What separates the two is whether anything was asked of the
+    // server, so that is what is asserted.
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
     $page->script(<<<'JS'
@@ -527,25 +512,21 @@ it('passes axe with the sticky notice open, in both modes', function (string $mo
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
 
-// ---- ADR-0071: toaster placement ----
+// ---- toaster placement ----
 //
-// Rule 3(c) territory. Placement is a layout flag, and presence passes on a
-// toaster stuck in the wrong corner, so every assertion here reads PAINTED
-// geometry off the toaster's own rect against the viewport — never the
-// data-x-position / data-y-position attributes, which are the mapping the
-// renderer's unit suite already pins and which a broken stylesheet would leave
-// perfectly correct.
+// Placement is a layout flag, and presence passes on a toaster stuck in the wrong corner, so every
+// assertion here reads painted geometry off the toaster's own rect against the viewport, never the
+// data-x-position / data-y-position attributes, which the renderer's unit suite already pins and
+// which a broken stylesheet would leave perfectly correct.
 /**
- * Waits for the toaster to SETTLE before any centred-placement measurement.
+ * Waits for the toaster to settle before any centred-placement measurement.
  *
- * A toast is `position: absolute` inside its list, so the list has no height of
- * its own and vue-sonner publishes the front toast's measured height as
- * `--front-toast-height`. The centring rule in oriel.css reads that property,
- * which means it is exact from the moment vue-sonner has measured and a
- * no-op for the frame before. That frame is inside the toast's own entry
- * animation, so it is not a state a reader rests on -- but it IS a state an
- * assertion fired on `assertVisible` alone can race, which is how a first draft
- * measured 73px off while the resting position was pixel-exact.
+ * A toast is `position: absolute` inside its list, so the list has no height of its own and
+ * vue-sonner publishes the front toast's measured height as `--front-toast-height`. The centring
+ * rule in oriel.css reads that property, which means it is exact from the moment vue-sonner has
+ * measured and a no-op for the frame before. That frame is inside the toast's own entry animation,
+ * so it is not a state a reader rests on, but an assertion fired on `assertVisible` alone can race
+ * it and measure 73px off.
  */
 function settledToaster(object $page): void
 {
@@ -595,14 +576,11 @@ it('paints the toast in the top-right corner by default, which is v5s own defaul
 });
 
 it('paints the toast at the bottom-left when the host places it there', function () {
-    // withoutMotion and settledToaster, because this test SCANS: a toast reads
-    // `opacity: 0` and sits 73px low on the frame `assertVisible` returns on,
-    // and a contrast scan taken there measures the entry animation rather than
-    // the state a reader rests on -- every colour blends toward the page behind
-    // it, so text and background converge and axe reports a ratio near 1. The
-    // two centred scans below already carry this discipline; this one was
-    // added without it and failed in CI on its first run while passing on a
-    // faster machine.
+    // withoutMotion and settledToaster, because this test scans: a toast reads `opacity: 0` and
+    // sits 73px low on the frame `assertVisible` returns on, and a contrast scan taken there
+    // measures the entry animation rather than the state a reader rests on. Every colour blends
+    // toward the page behind it, so text and background converge and axe reports a ratio near 1,
+    // or not, depending on the machine's timing.
     $page = withoutMotion(visit('/oriel-actions?alignment=start&verticalAlignment=end')->inLightMode());
 
     $page->click('Send test notification')
@@ -637,11 +615,9 @@ it('paints the toast vertically centred, the one v5 case vue-sonner has no posit
     $box = toasterBox($page);
     $centre = (int) (($box['top'] + $box['bottom']) / 2);
 
-    // Within 4px of the middle, not within a tenth of it. The loose tolerance
-    // this started with passed on a draft that centred the LIST's top edge
-    // rather than the toast, leaving the toast hanging half its own height low
-    // -- so the tolerance was the difference between measuring centring and
-    // measuring "roughly the middle third".
+    // Within 4px of the middle, not within a tenth of it. A loose tolerance passes on a draft that
+    // centres the list's top edge rather than the toast, leaving the toast hanging half its own
+    // height low.
     expect(abs($centre - (int) ($box['vh'] / 2)))->toBeLessThanOrEqual(4);
 
     $page->assertNoAccessibilityIssues()
@@ -680,9 +656,8 @@ it('ignores a placement a reader invents, falling back to the host default', fun
     expect($box['top'])->toBeLessThan((int) ($box['vh'] / 2));
 });
 
-// ADR-0082, the trigger chrome. Rule 9 governs the shortcut: what keyBindings()
-// changes is that a KEY PRESS makes the same request a click makes, so the
-// assertion is the resulting notification (which only the request produces)
+// The trigger chrome. What keyBindings() changes is that a key press makes the same request a
+// click makes, so the assertion is the resulting notification (which only the request produces)
 // rather than the presence of a prop.
 it('fires an action from its keyboard shortcut, draws its badge, and outlines it in its own colour', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
@@ -733,9 +708,8 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
     $page->assertSee('Heads up')->assertNoJavaScriptErrors();
 });
 
-// ADR-0082's modal chrome tail. Every assertion is GEOMETRY or an absence with
-// its positive control, per rule 3(c): a sticky class that never pins and a
-// close button that was never drawn both pass a presence check.
+// The modal chrome tail. Every assertion is geometry or an absence with its positive control: a
+// sticky class that never pins and a close button that was never drawn both pass a presence check.
 it('pins the modal heading and footer while the body scrolls', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode())
         ->click('Open a modal with pinned chrome')
@@ -810,11 +784,10 @@ it('draws a modal with neither a submit nor a close button, and Escape still lea
     $page->assertNoJavaScriptErrors();
 });
 
-// The 2026-09-18 decision sitting: modalClickThrough(). Every assertion is a
-// BEHAVIOUR with its positive control on an ordinary modal, because each thing
-// this flag takes away is invisible to a presence check: an overlay that never
-// painted, a scroll lock that never engaged and an aria-hidden that was never
-// written all look identical to a selector that finds nothing.
+// modalClickThrough(). Every assertion is a behaviour with its positive control on an ordinary
+// modal, because each thing this flag takes away is invisible to a presence check: an overlay that
+// never painted, a scroll lock that never engaged and an aria-hidden that was never written all
+// look identical to a selector that finds nothing.
 const CLICK_THROUGH_PROBE_JS = <<<'JS'
     (function () {
         var panel = document.querySelector('[data-slot="dialog-content"]');
@@ -901,10 +874,9 @@ it('is accessible with a click-through modal open, in both modes', function () {
     }
 });
 
-// ADR-0082: sticky() on the Flex composition that replaced v5's Actions node.
-// The assertion is the PAINTED position across a scroll, not the class: a
-// sticky class on an element whose container has no room to scroll pins
-// nothing, and reads as present either way.
+// sticky() on the Flex composition that stands in for v5's Actions node. The assertion is the
+// painted position across a scroll, not the class: a sticky class on an element whose container
+// has no room to scroll pins nothing, and reads as present either way.
 it('keeps a sticky action row in view while the page scrolls past it', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
@@ -936,11 +908,10 @@ it('keeps a sticky action row in view while the page scrolls past it', function 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ADR-0082: a badge rides INSIDE the trigger, so it joins the button's
-// accessible name, which is correct (a count is information a screen reader
-// wants) and is also why the label and the badge must not run together. They
-// did: Vue strips whitespace containing a newline between elements, so the name
-// computed as one word.
+// A badge rides inside the trigger, so it joins the button's accessible name, which is correct (a
+// count is information a screen reader wants) and is also why the label and the badge must not run
+// together: Vue strips whitespace containing a newline between elements, so the name would compute
+// as one word.
 it('separates a trigger badge from its label in the accessible name', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 

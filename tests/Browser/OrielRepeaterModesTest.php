@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0009 layer 4 for ADR-0064: the two repeater modes on the project edit
-// form. simple() is the state-shape mode, so rule 9 makes its SUBMITTED BODY
-// the thing under test — a flat list of scalars, with the index-stable error
-// mapping proven against a failing middle row. table() is presentation only,
-// so its pins are the inverse: the body must NOT move, the markup must be a
-// real table, and the geometry at 390 must scroll in its own box rather than
-// the page.
+// The two repeater modes on the project edit form. simple() is the state-shape mode, so its
+// submitted body is the thing under test: a flat list of scalars, with the index-stable error
+// mapping proven against a failing middle row. table() is presentation only, so its pins are the
+// inverse: the body must not move, the markup must be a real table, and the geometry at 390 must
+// scroll in its own box rather than the page.
 //
-// The page holds three repeaters, so every locator anchors on the field's own
-// data-oriel-repeater attribute (Playwright strict locators refuse a selector
-// resolving to three elements). Every const and function
-// here is prefixed: Pest browser files share one global namespace, and
-// OrielRepeaterTest already owns the bare names (the seedThreeBrowserUsers precedent).
+// The page holds three repeaters, so every locator anchors on the field's own data-oriel-repeater
+// attribute (Playwright strict locators refuse a selector resolving to three elements). Every
+// const and function here is prefixed: Pest browser files share one global namespace, and
+// OrielRepeaterTest already owns the bare names.
 
 const MODES_SIMPLE = '[data-oriel-repeater="attendee_emails"]';
 
@@ -25,9 +22,8 @@ const MODES_TABLE = '[data-oriel-repeater="budget_lines"]';
 const MODES_ITEM = '[data-slot="oriel-repeater-item"]';
 
 /**
- * Records the body of every form POST the client makes (rule 9), on its own
- * window keys so it can never fight OrielRepeaterTest's probe. Idempotent per
- * the ADR-0039 precedent: script() may run more than once, and re-wrapping an
+ * Records the body of every form POST the client makes, on its own window keys so it can never
+ * fight OrielRepeaterTest's probe. Idempotent: script() may run more than once, and re-wrapping an
  * already-wrapped send recurses until the stack gives out.
  */
 const MODES_PAYLOADS_JS = <<<'JS'
@@ -85,8 +81,8 @@ function modesRowCellsJs(int $row): string
 }
 
 /**
- * The horizontal geometry rule 3(c) demands at 390: the page must never scroll
- * sideways, and any overflow belongs to the table's own wrapper.
+ * The horizontal geometry at 390: the page must never scroll sideways, and any overflow belongs to
+ * the table's own wrapper.
  */
 const MODES_GEOMETRY_JS = <<<'JS'
     (function () {
@@ -133,7 +129,7 @@ function modesSubmittedBody($page, string $key): array
     return $decoded;
 }
 
-// ---- simple(): the flat submitted body (rule 9) ----
+// ---- simple(): the flat submitted body ----
 
 it('submits a simple repeater as a FLAT list of scalars, in painted order', function () {
     $project = seedModesProject();
@@ -156,9 +152,9 @@ it('submits a simple repeater as a FLAT list of scalars, in painted order', func
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    // THE MODE'S WHOLE POINT: bare scalars at the raw request body — a LIST,
-    // no keyed rows, no field-name wrapper anywhere (the shape v5's internal
-    // Livewire wrap would produce if it ever escaped).
+    // The mode's whole point: bare scalars at the raw request body, a list, with no keyed rows and
+    // no field-name wrapper anywhere (the shape v5's internal Livewire wrap would produce if it
+    // ever escaped).
     $submitted = modesSubmittedBody($page, 'attendee_emails');
 
     expect($submitted['attendee_emails'])->toBe([
@@ -194,8 +190,8 @@ it('routes a failing MIDDLE value to its own row, and keeps it there across a re
     // The erroring state is its own axe target.
     $page->assertNoAccessibilityIssues();
 
-    // Move the failing row to the top: the message must travel WITH it, which
-    // is the ADR-0043 N2 contract on the bare key (`attendee_emails.1`).
+    // Move the failing row to the top: the message must travel with it, on the bare key
+    // (`attendee_emails.1`).
     $page->click(MODES_SIMPLE.' >> '.MODES_ITEM.' >> nth=1 >> [aria-label="Reorder item 2"]')
         ->keys(MODES_SIMPLE.' >> '.MODES_ITEM.' >> nth=1 >> [data-oriel-repeater-grip]', ['ArrowUp']);
 
@@ -256,10 +252,9 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
         ->and($head[2]['width'])->toBe('11rem')
         ->and($head[3]['width'])->toBe('8rem');
 
-    // MEASURED paint, not class presence: a static text-start beside the bound
-    // text-end resolved by stylesheet order and painted the Amount heading
-    // start-aligned while the class sat in the DOM — the visual pass caught it,
-    // so the pin is the computed value (the ADR-0063 track-width lesson).
+    // Measured paint, not class presence: a static text-start beside the bound text-end resolves
+    // by stylesheet order and can paint the Amount heading start-aligned while the class sits in
+    // the DOM, so the pin is the computed value.
     expect($head[1]['align'])->toBe('start')
         ->and($head[3]['align'])->toBe('end');
 
@@ -270,17 +265,13 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
 
     expect($amountCellAlign)->toBe('end');
 
-    // verticalAlignment() has no assertion here because the demo no longer sets
-    // it: the visual pass found `center` wrong on a table whose every cell holds
-    // a one-line control (see ProjectResource). The prop's own geometry is pinned
-    // at the renderer instead, where a fixture can give a column an unequal
-    // height without a demo having to fake one — `repeater.test.ts` asserts the
-    // class per cell, exactly one `align-*` per cell, and that the header keeps
-    // none of it. The COMPUTED paint was verified live in the visual pass
-    // (top/middle/middle, the centred controls measured 14px off the top-aligned
-    // one), which is what found the demo wrong. What is asserted here is the
-    // DEFAULT: every cell paints top, the positive control for the omitted
-    // `start` — and it is a computed value, not a class.
+    // verticalAlignment() has no assertion here because the demo does not set it: `center` is
+    // wrong on a table whose every cell holds a one-line control (see ProjectResource). The prop's
+    // own geometry is pinned at the renderer, where a fixture can give a column an unequal height
+    // without a demo having to fake one: `repeater.test.ts` asserts the class per cell, exactly
+    // one `align-*` per cell, and that the header keeps none of it. What is asserted here is the
+    // default: every cell paints top, the positive control for the omitted `start`, as a computed
+    // value rather than a class.
     $cellVerticalAligns = $page->script(
         'Array.from(document.querySelectorAll(\'[data-slot="oriel-repeater-table"] tbody tr\')[0]'
         .'.querySelectorAll(\'[data-slot="oriel-repeater-cell"]\')).map(td => getComputedStyle(td).verticalAlign)'
@@ -288,8 +279,8 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
 
     expect(array_unique($cellVerticalAligns))->toBe(['top']);
 
-    // The asterisk is DERIVED from the item field's own required prop
-    // (ADR-0064 D2): only Item declares required(), so only Item carries it.
+    // The asterisk is derived from the item field's own required prop: only Item declares
+    // required(), so only Item carries it.
     expect($head[1]['text'])->toContain('*')
         ->and($head[2]['text'])->not->toContain('*')
         ->and($head[3]['text'])->not->toContain('*');
@@ -309,8 +300,8 @@ it('empties exactly the conditional cell while its heading stays', function () {
         ->click('[role="option"] >> text="Note"')
         ->assertMissing(MODES_TABLE.' >> [placeholder="1200"] >> nth=1');
 
-    // Row 0 keeps THREE cells — the empty one holds its column — and row 1
-    // keeps its amount: the condition resolved per row, not per field.
+    // Row 0 keeps three cells (the empty one holds its column) and row 1 keeps its amount: the
+    // condition resolved per row, not per field.
     expect($page->script(modesRowCellsJs(0)))->toBe([true, true, false])
         ->and($page->script(modesRowCellsJs(1)))->toBe([true, true, true])
         ->and($page->script(MODES_TABLE_HEAD_JS))->toHaveCount(5);
@@ -329,19 +320,18 @@ it('scrolls the squeezed table in its OWN box at 390, never the page', function 
 
     $geometry = $page->script(MODES_GEOMETRY_JS);
 
-    // MEASURED, not presence (rule 3(c)): the page itself has no horizontal
-    // overflow, the wrapper's overflow-x is a scroll context, and the table
-    // genuinely overflows INTO it at this width, so the scroll is real.
+    // Measured, not presence: the page itself has no horizontal overflow, the wrapper's overflow-x
+    // is a scroll context, and the table genuinely overflows into it at this width, so the scroll
+    // is real.
     expect($geometry['pageOverflow'])->toBe(0)
         ->and($geometry['wrapOverflowX'])->toBe('auto')
         ->and($geometry['wrapScroll'])->toBeGreaterThan($geometry['wrapClient']);
 
-    // Two regressions this pass caught, pinned as paint. Without the table's
-    // min-width floor the un-widthed column's inputs crushed to 38px while the
-    // declared widths held; without [contain:layout] on the wrap, Chromium
-    // propagated the table's layout overflow to the ROOT scroller through the
-    // clip, and the page grew a scrollbar over nothing paintable (asserted by
-    // pageOverflow above). A readable input is the reader-visible property.
+    // Two properties, pinned as paint. Without the table's min-width floor the un-widthed column's
+    // inputs crush to 38px while the declared widths hold; without [contain:layout] on the wrap,
+    // Chromium propagates the table's layout overflow to the root scroller through the clip, and
+    // the page grows a scrollbar over nothing paintable (asserted by pageOverflow above). A
+    // readable input is the reader-visible property.
     expect($geometry['itemInputWidth'])->toBeGreaterThan(150);
 });
 
