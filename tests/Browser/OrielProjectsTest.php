@@ -291,6 +291,35 @@ it('renders the truncated-preload owner label with zero option fetches (ADR-0031
         ->assertNoJavaScriptErrors();
 });
 
+// The assertion above runs before the 1000ms debounce could fire, so it cannot see
+// a search for the label; this one waits it out.
+it('never searches for the label a prefilled select shows, and still searches what is typed (ADR-0031 D5)', function () {
+    seedTwoProjects();
+    User::factory()->count(6)->create();
+    $owner = User::factory()->create(['name' => 'Amara Okafor']);
+
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+    $project->update(['owner_id' => $owner->id]);
+
+    $labelSearches = <<<'JS'
+    String(window.performance.getEntriesByType('resource').filter(function (e) {
+        var url = decodeURIComponent(e.name);
+        return url.indexOf('/options/owner_id') !== -1 && url.indexOf('search=Amara') !== -1;
+    }).length)
+    JS;
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+        ->assertValue('[data-oriel-select="owner_id"] input', 'Amara Okafor');
+
+    $page->wait(2.5);
+    $page->assertScript($labelSearches, '0');
+
+    $page->fill('[data-oriel-select="owner_id"] input', 'Amara')
+        ->assertVisible('[data-oriel-select-option="'.$owner->id.'"]')
+        ->assertScript($labelSearches, '1')
+        ->assertNoJavaScriptErrors();
+});
+
 it('searches owners through the resource options route, picks a result, and saves it (ADR-0031 D1/D2)', function () {
     seedTwoProjects();
     User::factory()->count(6)->create();
