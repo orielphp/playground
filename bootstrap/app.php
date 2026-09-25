@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SlowSubmits::class,
             // Before HandleInertiaRequests, so the viewer it resolves is the one
-            // the shared `auth.user` prop reports (ADR-0068 D5).
+            // the shared `auth.user` prop reports.
             ActingAsDemoUser::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,

@@ -4,7 +4,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Reset demo data visibility (ADR-0017 D3 demo)
+    | Reset demo data visibility
     |--------------------------------------------------------------------------
     |
     | Drives the actions page's "Reset demo data" button through a closure
@@ -17,7 +17,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Contact form topics (ADR-0017 D2 demo)
+    | Contact form topics
     |--------------------------------------------------------------------------
     |
     | Drives the contact form's topic Select through a closure passed to
