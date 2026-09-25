@@ -6,9 +6,9 @@ use App\Models\Project;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0098 through the real page and route: the groupsOnly() report, the
- * selectGroupsOnly() table whose group checkbox carries the whole group, and
- * the archive endpoint resolving what that checkbox posted.
+ * The groupsOnly() report, the selectGroupsOnly() table whose group checkbox carries the whole
+ * group, and the archive endpoint resolving what that checkbox posted, through the real page and
+ * route.
  */
 function groupReportSeed(): void
 {

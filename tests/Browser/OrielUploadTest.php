@@ -6,25 +6,21 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 
-// ADR-0042 in a real browser against a real endpoint and real storage.
+// File uploads in a real browser against a real endpoint and real storage.
 //
-// WHAT THIS LAYER CANNOT DO, verified rather than assumed. The Pest browser
-// plugin exposes Playwright's setInputFiles as attach(), and it exists — but
-// this harness drives a NON-LOCAL Playwright client, which refuses a local path
-// outright: "localPaths are not allowed when the client is not local". So
-// choosing a real file cannot be driven here at all, and the two tests that
-// would are skipped rather than rewritten into something weaker that passes.
+// This layer cannot choose a real file. The Pest browser plugin exposes Playwright's setInputFiles
+// as attach(), but this harness drives a non-local Playwright client, which refuses a local path
+// outright: "localPaths are not allowed when the client is not local". So the two tests that would
+// are skipped rather than rewritten into something weaker that passes.
 //
-// What still holds the feature up: the endpoint, the pre-storage refusals, the
-// persistence and the claim are Feature-tested against a real request
-// (ProjectUploadTest); the request the CLIENT makes, its progress, its cancel
-// and its failure classification are renderer unit tests over a stubbed
-// XMLHttpRequest, so Inertia's own client runs; and the stored-value render,
-// the remove path, keyboard reach and axe are driven here, below.
+// What still holds the feature up: the endpoint, the pre-storage refusals, the persistence and the
+// claim are Feature-tested against a real request (ProjectUploadTest); the request the client
+// makes, its progress, its cancel and its failure classification are renderer unit tests over a
+// stubbed XMLHttpRequest, so Inertia's own client runs; and the stored-value render, the remove
+// path, keyboard reach and axe are driven here, below.
 //
-// CSRF is the separate rule 6 gap: both Pest layers sit inside
-// PreventRequestForgery's testing exemption, so the upload endpoint's token
-// handling is verified live and the gap is recorded with the feature.
+// CSRF is a separate gap: both Pest layers sit inside PreventRequestForgery's testing exemption,
+// so the upload endpoint's token handling is verified live.
 
 const BRIEF = __DIR__.'/fixtures/brief.pdf';
 
@@ -72,9 +68,9 @@ it('renders a stored file on the edit form without fetching anything', function 
     Storage::disk('public')->put('project-briefs/brief.pdf', 'bytes');
     $project = Project::factory()->create(['name' => 'Has a brief', 'brief_path' => 'project-briefs/brief.pdf']);
 
-    // Rule 9: the DOM would look the same whether the filename came off the wire
-    // or off a fetch, so the assertion is that NO request was made for it. The
-    // upload endpoint is the only thing this page would call.
+    // The DOM would look the same whether the filename came off the wire or off a fetch, so the
+    // assertion is that no request was made for it. The upload endpoint is the only thing this
+    // page would call.
     withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
         ->assertSee('brief.pdf')
         ->assertScript(
@@ -103,17 +99,13 @@ it('removes a file from the field without asking the server to delete it', funct
 
 it('keeps the file input reachable by keyboard, not only by drop', function () {
     withoutMotion(visit('/oriel-projects/create')->inLightMode())
-        // The drop zone is a label around a real input. The input must be a real
-        // control in the tab order: sr-only, never display:none, never
-        // tabindex=-1, because drag and drop is the accelerator and this is the
-        // control.
-        // SCOPED TO THE UPLOAD FIELD, which the bare `input[type=file]` selector
-        // was not. ADR-0056 put a second file input on this page — the markdown
-        // editor's attachment picker, which is deliberately sr-only and
-        // tabindex=-1 because its keyboard path is the toolbar button that opens
-        // it, not the input itself. An unscoped querySelector found that one
-        // first and read this assertion against the wrong control. What is
-        // asserted is unchanged; only which input it means is now stated.
+        // The drop zone is a label around a real input. The input must be a real control in the
+        // tab order: sr-only, never display:none, never tabindex=-1, because drag and drop is the
+        // accelerator and this is the control.
+        // Scoped to the upload field: the page has a second file input, the markdown editor's
+        // attachment picker, which is deliberately sr-only and tabindex=-1 because its keyboard
+        // path is the toolbar button that opens it. An unscoped querySelector finds that one
+        // first.
         ->assertScript(
             "(() => { const i = document.querySelector('[data-slot=\"oriel-file-drop\"] input[type=file]'); return i !== null && i.tabIndex >= 0 && getComputedStyle(i).display !== 'none'; })()",
             true,

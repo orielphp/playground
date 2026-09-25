@@ -7,12 +7,11 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0043 end to end against a real record, a real FormRequest, and the real
- * envelope.
+ * The Repeater end to end against a real record, a real FormRequest, and the real envelope.
  *
- * The demo deliberately writes the SAME JSON column the view page reads
- * read-only through RepeatableEntry, so these pins cover one shape in both
- * directions rather than a form-only invention.
+ * The demo deliberately writes the same JSON column the view page reads read-only through
+ * RepeatableEntry, so these pins cover one shape in both directions rather than a form-only
+ * invention.
  */
 function checklistProject(array $items = []): Project
 {
@@ -22,9 +21,8 @@ function checklistProject(array $items = []): Project
 }
 
 /**
- * The checklist repeater node out of the edit page's envelope. Named, since
- * ADR-0064 put two more repeaters (the simple and table mode demos) on the
- * same form and this helper's walk used to keep the LAST one it saw.
+ * The checklist repeater node out of the edit page's envelope. Named, because the same form holds
+ * two more repeaters (the simple and table mode demos).
  */
 function repeaterNode(AssertableInertia $page, string $name = 'checklist_items'): array
 {
@@ -73,7 +71,7 @@ it('sends the record rows as expanded items plus one blank template', function (
         ->and($node['children'])->toHaveCount(2)
         ->and($node['slots']['template'])->toHaveCount(1);
 
-    // N1 on the wire: item fields are named by index, the template by wildcard.
+    // On the wire: item fields are named by index, the template by wildcard.
     expect($node['children'][0]['children'][0]['props']['name'])->toBe('checklist_items.0.label')
         ->and($node['children'][0]['children'][0]['props']['default'])->toBe('Kick-off')
         ->and($node['children'][1]['children'][0]['props']['name'])->toBe('checklist_items.1.label')
@@ -133,14 +131,12 @@ it('persists the submitted array onto the record it came from', function (): voi
 });
 
 /**
- * ADR-0063, closing ADR-0062's D5 gap. A KeyValue inside a repeater item is a
- * combination neither Oriel nor Filament v5 exercised anywhere: v5 nests it in no
- * test, no demo page and no doc, so what these pins assert is the contract rather
- * than a mirror of one.
+ * A KeyValue inside a repeater item: v5 nests it in no test, no demo page and no doc, so what
+ * these pins assert is the contract rather than a mirror of one.
  *
- * The interesting part is the DEPTH of the state: the map's own keys sit two
- * levels below the repeater's name (`checklist_items.0.meta.colour`), where every
- * other field inside an item is one.
+ * The interesting part is the depth of the state: the map's own keys sit two levels below the
+ * repeater's name (`checklist_items.0.meta.colour`), where every other field inside an item is
+ * one.
  */
 it('round-trips an object-valued field inside an item, through fill, validate and persist', function (): void {
     $project = checklistProject([

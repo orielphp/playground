@@ -7,14 +7,13 @@ use App\Models\Team;
 use App\Models\User;
 
 /**
- * ADR-0052 layer 4: the host-mounted global search palette against the real
- * endpoint, at the level neither the core suite nor the renderer suite reaches.
+ * The host-mounted global search palette against the real endpoint, at the level neither the core
+ * suite nor the renderer suite reaches.
  *
- * Rule 9 is why the request assertions are here rather than only the DOM ones.
- * Debouncing is something the CLIENT does: a server-side test proves the
- * endpoint answers `?search=` correctly and says nothing at all about whether
- * one settled term produced one request or five. Both transports are counted,
- * because the non-visit seam rides fetch and an XHR-only filter would miss it.
+ * Debouncing is something the client does: a server-side test proves the endpoint answers
+ * `?search=` correctly and says nothing at all about whether one settled term produced one request
+ * or five. Both transports are counted, because the non-visit seam rides fetch and an XHR-only
+ * filter would miss it.
  */
 const SEARCH_INPUT = '[data-slot="global-search-input"]';
 const SEARCH_RESULTS = '[data-slot="global-search-results"]';
@@ -22,8 +21,8 @@ const SEARCH_RESULT = '[data-slot="global-search-result"]';
 const SEARCH_GROUP_LABEL = '[data-slot="global-search-group-label"]';
 
 /**
- * Two resources with genuinely different result shapes, plus the archived
- * project the D3 scoping boundary turns on.
+ * Two resources with genuinely different result shapes, plus the archived project the scoping
+ * boundary turns on.
  */
 function seedGlobalSearchDemo(): void
 {
@@ -61,8 +60,8 @@ it('fires ONE request for a settled term, not one per keystroke', function () {
         ->type(SEARCH_INPUT, 'Novaline')
         ->waitForText('Novaline Reyes');
 
-    // Rule 9: five characters typed, one request. A DOM-only assertion passes
-    // identically on a palette that fetched five times.
+    // Five characters typed, one request. A DOM-only assertion passes identically on a palette
+    // that fetched five times.
     expect($page->script(searchRequestsCarrying('/oriel/search?search=')))->toBe(1);
 
     $page->assertNoJavaScriptErrors();
@@ -209,15 +208,14 @@ it('is axe-clean on the loading state, both modes', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- ADR-0071: the field suffix ----
+// ---- the field suffix ----
 it('draws the derived shortcut hint inside the field, without letting it cover the text a reader types', function () {
     $page = visit('/oriel-check')->inLightMode();
 
     $page->assertVisible('[data-slot="global-search-suffix"]');
 
-    // Geometry, not presence (rule 3c). A hint painted OVER the input's text
-    // area passes an existence assertion and is unusable, and one painted
-    // outside the field passes it too.
+    // Geometry, not presence. A hint painted over the input's text area passes an existence
+    // assertion and is unusable, and one painted outside the field passes it too.
     $box = json_decode((string) $page->script(<<<'JS'
         (() => {
             const input = document.querySelector('[data-slot="global-search-input"]');
@@ -264,17 +262,15 @@ it('draws the hint legibly in dark mode too', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0078: actions on a result -------------------------------------
+// ---- actions on a result -----------------------------------------------
 
 const SEARCH_ACTION = '[data-slot="global-search-result-action"]';
 const SEARCH_ACTION_CONTROL = '[data-slot="global-search-result-action-control"]';
 
 /**
- * Layer 4 for the grid popup. What the unit tests cannot reach is the thing
- * that made this an M rather than an S: whether the roles a real browser
- * computes let an anchor sit inside a result at all. ADR-0072 D1b measured a
- * `nested-interactive` violation on every option with the listbox popup, so
- * these are the tests that say the grid one does not have it.
+ * The grid popup. What the unit tests cannot reach is whether the roles a real browser computes
+ * let an anchor sit inside a result at all. A listbox popup raises `nested-interactive` on every
+ * option that holds an anchor, so these are the tests that say the grid one does not.
  */
 it('draws a grid popup whose result rows carry their own action cells', function () {
     seedGlobalSearchDemo();
@@ -363,10 +359,8 @@ it('leaves the caret alone until a row is active, which is the whole absorbabili
         ->type(SEARCH_INPUT, 'Novaline')
         ->waitForText('Novaline Reyes');
 
-    // No row active: left/right are text editing and the caret moves. This is
-    // the parity row's inherited falsifier, asserted with real key presses
-    // because a programmatic instrument answers a different question
-    // (the ADR-0033 amendment's lesson, item 4 of the ninth election).
+    // No row active: left/right are text editing and the caret moves. Asserted with real key
+    // presses, because a programmatic instrument answers a different question.
     $page->keys(SEARCH_INPUT, ['ArrowLeft'])->keys(SEARCH_INPUT, ['ArrowLeft']);
 
     $moved = $page->script('(function(){var i=document.querySelector(\''.SEARCH_INPUT.'\');return JSON.stringify({start:i.selectionStart,len:i.value.length});})()');
@@ -392,8 +386,8 @@ it('lands on the navigating action\'s own url, which is not the result\'s', func
         ->type(SEARCH_INPUT, 'Novaline')
         ->waitForText('Novaline Rollout');
 
-    // Rule 9: the anchor's href is asserted as a url rather than by navigating,
-    // and it must differ from the row's own link, or the action is a duplicate.
+    // The anchor's href is asserted as a url rather than by navigating, and it must differ from
+    // the row's own link, or the action is a duplicate.
     $urls = $page->script(<<<'JS'
     (function () {
         var row = document.querySelector('[data-slot="global-search-result-action"]').closest('[data-slot="global-search-result"]');
@@ -417,14 +411,13 @@ it('archives through the non-visit seam on a real click, and the record is gone 
         ->type(SEARCH_INPUT, 'Novaline')
         ->waitForText('Novaline Rollout');
 
-    // A REAL click, not a script call. Rule 6: this is the mutating half, and
-    // the ADR-0033 amendment recorded a write that passed both Pest layers and
-    // 419'd on every live click, so the live click is the only instrument that
-    // answers whether CSRF is carried.
+    // A real click, not a script call. This is the mutating half, and a write can pass both Pest
+    // layers and 419 on every live click, so the live click is the only instrument that answers
+    // whether CSRF is carried.
     $page->click('button'.SEARCH_ACTION_CONTROL)->waitForText('Project archived');
 
-    // Rule 9: the request itself, over both transports, asserted as a POST to
-    // the archive route rather than inferred from the toast.
+    // The request itself, over both transports, asserted as a POST to the archive route rather
+    // than inferred from the toast.
     expect($page->script(<<<'JS'
     (function () {
         return window.performance.getEntriesByType('resource').filter(function (e) {
@@ -447,11 +440,9 @@ it('archives through the non-visit seam on a real click, and the record is gone 
 it('is axe-clean with the grid popup open on results, both modes, with no exclusions', function () {
     seedGlobalSearchDemo();
 
-    // The measurement that moved this row from S to M, now asserted the other
-    // way round. ADR-0072 D1b put ONE anchor inside a role="option" and raised
-    // `nested-interactive` at serious on every option; the grid popup carries
-    // two real controls per row and is scanned by the ORDINARY helper, so it is
-    // not joining the Select-scoped `[data-aria-hidden="true"]` exclusion.
+    // One anchor inside a role="option" raises `nested-interactive` at serious on every option.
+    // The grid popup carries two real controls per row and is scanned by the ordinary helper, so
+    // it does not join the Select-scoped `[data-aria-hidden="true"]` exclusion.
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->type(SEARCH_INPUT, 'Novaline')
         ->waitForText('Novaline Rollout')

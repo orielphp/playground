@@ -3,34 +3,30 @@
 declare(strict_types=1);
 
 /**
- * THE ADR-0048 D1 MEASUREMENT, kept in the ADR-0039 R6 mould.
+ * The reactive round-trip measurement.
  *
- * It began as a spike run BEFORE the checkpoint, so the mechanism was elected on
- * evidence rather than adjectives, and it stays because the numbers are only
- * trustworthy while the way they were reached is still runnable. It asserts a
- * DIRECTION rather than a number, for ADR-0039's reason: a number would pin the
- * demo's seed data rather than the mechanism. The figures themselves are reported
- * in the ADR.
+ * It stays because the numbers the mechanism was chosen on are only trustworthy while the way they
+ * were reached is still runnable. It asserts a direction rather than a number, because a number
+ * would pin the demo's seed data rather than the mechanism.
  *
  * What is measured, and why each number is the honest one for the question:
  *
  * (A) One schema re-evaluation = one `only: ['envelope']` Inertia partial on the
  *     largest form the playground has (the ProjectResource edit page: 10 top
- *     level fields plus a Repeater and a Builder). That request is EXACTLY the
+ *     level fields plus a Repeater and a Builder). That request is exactly the
  *     work a state round trip would do, because rebuilding the form subtree with
- *     state in hand is rebuilding the form. Queries and response bytes use the
- *     ADR-0039 R6 idiom verbatim (one DB::listen for the whole test, reset per
- *     measurement; bytes are strlen of the real response body, not json_encode
- *     of an in-memory structure).
+ *     state in hand is rebuilding the form. Queries and response bytes use one
+ *     DB::listen for the whole test, reset per measurement; bytes are strlen of
+ *     the real response body, not json_encode of an in-memory structure.
  *
  * (B) The initial-envelope delta = the serialized size of a condition object
  *     carried as a prop, times the number of conditions a form would carry.
  *     Zero requests per keystroke is a property of the design rather than a
  *     measurement, so what is measured here is the only cost B actually has.
  *
- * The request payload for (A) is the form's own state. It is measured off the
- * envelope's real field defaults rather than invented, so it is the size of the
- * state THIS form would post rather than a guess at a typical one.
+ * The request payload for (A) is the form's own state. It is measured off the envelope's real
+ * field defaults rather than invented, so it is the size of the state this form would post rather
+ * than a guess at a typical one.
  */
 
 use App\Http\Middleware\HandleInertiaRequests;
@@ -122,22 +118,18 @@ it('measures the ADR-0048 D1 candidates', function () {
         $conditionBytes, 4, $conditionBytes * 4,
     ));
 
-    // Every region this measurement ASKS for has to come back, or the "full
-    // visit" it compares against is not the full visit. Found 2026-08-17 by the
-    // depth-coverage sweep: this test requested `regions.project-labels` while
-    // ProjectLabelsRelationManager::getQueryStringIdentifier() returns `labels`,
-    // so Inertia filtered the key out and the labels region was never resolved.
-    // The cheaper-than assertions below still passed, because two regions is
-    // already more than none — which is exactly how a measurement understates
-    // its own subject and stays green. Assert the keys resolve, not just that
-    // one number is smaller than another.
+    // Every region this measurement asks for has to come back, or the "full visit" it compares
+    // against is not the full visit: a region key Inertia filters out (a name that is not the
+    // relation manager's getQueryStringIdentifier()) is never resolved, and the cheaper-than
+    // assertions below still pass. Assert the keys resolve, not just that one number is smaller
+    // than another.
     foreach (['tasks', 'collaborators', 'labels'] as $region) {
         expect($full['body']['props']['regions'] ?? [])->toHaveKey($region);
     }
 
-    // The claim the election rested on: a re-evaluation is strictly cheaper than the
-    // full visit it replaces, in both queries and bytes. If that ever reverses, the
-    // mechanism's justification has moved and this fails rather than going quiet.
+    // The claim the mechanism rests on: a re-evaluation is strictly cheaper than the full visit it
+    // replaces, in both queries and bytes. If that ever reverses, the mechanism's justification
+    // has moved and this fails rather than going quiet.
     expect($envelopeOnly['queries'])->toBeLessThan($full['queries'])
         ->and($envelopeOnly['bytes'])->toBeLessThan($full['bytes'])
         // And the payload it posts is smaller than the schema it gets back, which is

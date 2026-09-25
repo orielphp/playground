@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4 for ADR-0105: v5's slider over a real noUiSlider in a real
-// browser. What the reader sees is read off the resolved paint and the geometry
-// (rule 3c: `vertical` and the pips change layout), what the client sends is read
-// off the request (rule 9), and every name off the accessibility attributes.
+// v5's slider over a real noUiSlider in a real browser. What the reader sees is read off the
+// resolved paint and the geometry (`vertical` and the pips change layout), what the client sends
+// is read off the request, and every name off the accessibility attributes.
 
 const SLD_PROBE_JS = <<<'JS'
     window.__sld = [];
@@ -77,8 +76,8 @@ it('draws every slider with a name per handle, and passes axe', function (string
 
     $handles = sldHandles($page);
 
-    // D3, past v5: a range's two handles are told apart by position, where v5
-    // names both with the one label.
+    // Past v5: a range's two handles are told apart by position, where v5 names both with the one
+    // label.
     expect(array_column($handles, 'name'))->toBe([
         'Nightly budget 1 of 2',
         'Nightly budget 2 of 2',
@@ -172,9 +171,8 @@ it('holds a disabled slider out of the tab order and says so', function () {
         ->and(sldHandles($page)[4]['disabled'])->toBeNull();
 });
 
-// Rule 3(c): the track, the thumb, the tooltips and the pips are placed by
-// transforms and absolute positions, which presence and axe pass whatever they
-// paint, so each is measured.
+// The track, the thumb, the tooltips and the pips are placed by transforms and absolute positions,
+// which presence and axe pass whatever they paint, so each is measured.
 it('lays the thumb on the track, the tooltip above it, the pips below, and the vertical track upright', function () {
     $page = sldReady(withoutMotion(visit('/oriel-slider')->inLightMode()));
 

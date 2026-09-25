@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0009 layer 4 for ADR-0043 B1. The Repeater shipped with no browser layer
-// and three defects reached the maintainer through the gap; this field gets its
-// browser layer on day one, and it opens with the two pins that cost the most
-// last time: an error landing on the right item after a reorder, and every
-// surviving item staying visually clean when the one that failed is removed.
+// The Builder's browser layer. It opens with the two pins a compound field most needs: an error
+// landing on the right item after a reorder, and every surviving item staying visually clean when
+// the one that failed is removed.
 //
-// The surface is the project edit form's "Page content" section, a Builder over
-// the `content` JSON column with three block types (heading, paragraph, quote).
+// The surface is the project edit form's "Page content" section, a Builder over the `content` JSON
+// column with three block types (heading, paragraph, quote).
 
 const BUILDER = '[data-slot="oriel-builder"]';
 
@@ -22,7 +20,7 @@ const BLOCK_GRIP = '[data-oriel-builder-grip]';
 const PICKER = '[data-slot="oriel-builder-picker"]';
 
 const ADD_BLOCK = '[data-slot="oriel-builder-add"]';
-/** ADR-0096: one per GAP, so on a two-block builder there is exactly one. */
+/** One per gap, so on a two-block builder there is exactly one. */
 const ADD_BETWEEN = '[data-slot="oriel-builder-add-between"]';
 
 /** Field-level errors: everything the Builder draws that is not inside a block. */
@@ -45,14 +43,13 @@ const BLOCKS_JS = <<<'JS'
 JS;
 
 /**
- * What every part of every block is PAINTED, against the page's own neutral
- * reference, plus the invalid markers the DOM carries.
+ * What every part of every block is painted, against the page's own neutral reference, plus the
+ * invalid markers the DOM carries.
  *
- * The reference is a field label OUTSIDE the Builder, so the assertion needs no
- * hard-coded token and holds in both modes without knowing either palette. This
- * is the shape ADR-0043 amendment 2 arrived at: every one of `aria-invalid`,
- * `data-invalid` and the class list was CORRECT while the rows were painted red,
- * so only the computed colour catches that defect class (rule 11).
+ * The reference is a field label outside the Builder, so the assertion needs no hard-coded token
+ * and holds in both modes without knowing either palette. `aria-invalid`, `data-invalid` and the
+ * class list can all be correct while the rows are painted red, so only the computed colour
+ * catches that defect class.
  */
 const BLOCK_PAINT_JS = <<<'JS'
     (function () {
@@ -89,7 +86,7 @@ const BLOCK_PAINT_JS = <<<'JS'
     })()
 JS;
 
-/** Records every form POST body, so the submitted shape is asserted rather than inferred (rule 9). */
+/** Records every form POST body, so the submitted shape is asserted rather than inferred. */
 const RECORD_BUILDER_PAYLOADS_JS = <<<'JS'
     window.__orielBodies = [];
 
@@ -169,15 +166,14 @@ it('adds two different block types through the picker, and submits them in paint
         ->and($submitted[2]['data']['quote'])->toBe('A quotable line')
         ->and($submitted[3]['data']['text'])->toBe('Delta heading');
 
-    // A LIST, never a map keyed by anything the client invented (ADR-0043
-    // rejected N2 d for exactly this reason, and order is semantic here).
+    // A list, never a map keyed by anything the client invented: order is semantic here.
     expect(array_keys($submitted))->toBe([0, 1, 2, 3]);
 
     expect(array_column($project->fresh()->content, 'type'))
         ->toBe(['heading', 'paragraph', 'quote', 'heading']);
 });
 
-// ---- ADR-0096: the between-item pickers ----
+// ---- the between-item pickers ----
 
 it('inserts a chosen block into the gap it was chosen from', function () {
     $project = seedContentProject();
@@ -223,10 +219,10 @@ it('inserts a chosen block into the gap it was chosen from', function () {
 });
 
 it('paints the trigger in the gap, not inside the block above it', function () {
-    // RULE 3(c). Presence, count and the accessible name all passed on a build
-    // that rendered this control as the last thing INSIDE the block above, where
-    // it read as "add something to this block" rather than "insert a block here".
-    // Only painted position tells those two apart, so that is what is asserted.
+    // Presence, count and the accessible name all pass on a build that renders this control as the
+    // last thing inside the block above, where it reads as "add something to this block" rather
+    // than "insert a block here". Only painted position tells those two apart, so that is what is
+    // asserted.
     $project = seedContentProject();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())->resize(1440, 900);
@@ -297,9 +293,8 @@ it('adds a block of a chosen type by keyboard alone', function () {
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
-    // The menu content is PORTALLED, which is the ADR-0015 gotcha: a keyboard
-    // path over a portalled menu is its own surface and cannot be inferred from
-    // the pointer one working.
+    // The menu content is portalled: a keyboard path over a portalled menu is its own surface and
+    // cannot be inferred from the pointer one working.
     $page->keys(ADD_BLOCK, ['Enter'])
         ->assertVisible(PICKER)
         ->keys(PICKER, ['ArrowDown'])
@@ -393,7 +388,7 @@ it('marks only the block that failed, and paints every other one the page neutra
         ->and($paint['blocks'][0]['invalid'])->not->toContain('true');
 });
 
-// ---- The defect class amendment 2 killed, pinned here on day one ----
+// ---- clean surviving blocks after a removal ----
 
 it('paints every surviving block clean after the block that failed is removed, in light mode', function () {
     assertSurvivorsClean('light');
@@ -410,11 +405,10 @@ function assertSurvivorsClean(string $mode): void
     $visit = visit("/oriel-projects/{$project->id}/edit");
     $page = withoutMotion($mode === 'dark' ? $visit->inDarkMode() : $visit->inLightMode());
 
-    // Fail on the paragraph, then remove the paragraph. The field then legitimately
-    // carries a notice of its own, and the surviving heading must not inherit its
-    // treatment: a Builder is, like the Repeater, a Field that ENCLOSES other
-    // independent Fields, so `color` would otherwise cascade into blocks that
-    // never failed (ADR-0043 amendment 2).
+    // Fail on the paragraph, then remove the paragraph. The field then legitimately carries a
+    // notice of its own, and the surviving heading must not inherit its treatment: a Builder is,
+    // like the Repeater, a Field that encloses other independent Fields, so `color` would
+    // otherwise cascade into blocks that never failed.
     $page->fill(BLOCK.' >> nth=1 >> textarea', '')
         ->click('form >> text="Save changes"')
         ->assertScript('document.querySelectorAll(\''.BLOCK.' [data-slot="field-error"]\').length', 1)
@@ -433,8 +427,8 @@ function assertSurvivorsClean(string $mode): void
         expect($colour)->toBe($paint['neutral']);
     }
 
-    // And the DOM markers agree, which they always did: this is the half that
-    // was never wrong, asserted beside the half that was.
+    // And the DOM markers agree: the half that is easy to get right, asserted beside the half that
+    // is not.
     expect($paint['blocks'][0]['aria'])->not->toContain('true')
         ->and($paint['blocks'][0]['invalid'])->not->toContain('true');
 }
@@ -465,7 +459,7 @@ it('keeps a genuine failure marked when the reader removes a CLEAN block', funct
     expect($page->script(BUILDER_FIELD_ERROR_JS))->toBe([]);
 });
 
-// ---- Tolerance for a stored type the schema no longer declares (BD5) ----
+// ---- Tolerance for a stored type the schema no longer declares ----
 
 it('names a stored block whose type it no longer declares, and keeps the ones it does', function () {
     $project = Project::factory()->create([
@@ -496,7 +490,7 @@ it('names a stored block whose type it no longer declares, and keeps the ones it
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- Collapse, and the geometry it changes (rule 3(c)) ----
+// ---- Collapse, and the geometry it changes ----
 
 it('drops the header divider and its padding when a block is collapsed', function () {
     $project = seedContentProject();
@@ -520,9 +514,8 @@ it('drops the header divider and its padding when a block is collapsed', functio
 
     $after = $page->script($geometry);
 
-    // Presence passes on a collapsed block sitting flush against its own bottom
-    // edge with a rule dividing nothing, which is the ADR-0032 precedent rule
-    // 3(c) exists for.
+    // Presence passes on a collapsed block sitting flush against its own bottom edge with a rule
+    // dividing nothing.
     expect($after['borderBottom'])->toBe('0px')
         ->and($after['paddingBottom'])->toBe('0px');
 
@@ -602,17 +595,14 @@ it('keeps the builder inside its column at a narrow width', function () {
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ---- The picker levers (ADR-0063 V2) ----
+// ---- The picker levers ----
 
 /**
- * The painted geometry of the open picker. Rule 3(c) in its strictest reading,
- * because this exact surface is where a geometry assertion has already been the
- * WRONG geometry once: the first build of these levers passed a resolved
- * track-count and max-width assertion while the painted menu was ~128px wide,
- * its label wrapped to three lines inside the first track, and its entries
- * overlapped. So what is asserted now is the width a TRACK actually paints,
- * the width the PANEL actually paints, and the label sitting full-width above
- * the grid rather than inside it.
+ * The painted geometry of the open picker. A resolved track-count and max-width assertion can pass
+ * while the painted menu is ~128px wide, its label wrapped to three lines inside the first track,
+ * and its entries overlapping. So what is asserted is the width a track actually paints, the width
+ * the panel actually paints, and the label sitting full-width above the grid rather than inside
+ * it.
  */
 const PICKER_GEOMETRY_JS = <<<'JS'
     (function () {
@@ -645,8 +635,8 @@ function assertPickerPaintsUsableTracks(string $mode): void
 
     $geometry = $page->script(PICKER_GEOMETRY_JS);
 
-    // The panel paints the DERIVED width: blockPickerColumns(2) derives md
-    // (28rem = 448px), v5's own coupling. The shed build painted ~128px here.
+    // The panel paints the derived width: blockPickerColumns(2) derives md (28rem = 448px), v5's
+    // own coupling.
     expect($geometry['panelWidth'])->toBeGreaterThan(440.0, "[{$mode}] panel width")
         ->and($geometry['panelWidth'])->toBeLessThan(456.0, "[{$mode}] panel width");
 
@@ -663,7 +653,7 @@ function assertPickerPaintsUsableTracks(string $mode): void
         expect($width)->toBeGreaterThan(150.0, "[{$mode}] track {$position} usable width");
     }
 
-    // The label spans the menu ABOVE the grid — never a wrapping cell in it.
+    // The label spans the menu above the grid, never a wrapping cell in it.
     expect($geometry['labelWidth'])->toBeGreaterThan($expectedTrack * 1.5, "[{$mode}] label spans the menu");
     expect($geometry['labelTop'])->toBeLessThan($geometry['firstItemTop'], "[{$mode}] label above the entries");
 

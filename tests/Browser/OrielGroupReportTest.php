@@ -5,9 +5,8 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0098 end to end: the groupsOnly() report and the selectGroupsOnly() table
- * on /oriel-group-report. The page holds two tables, so every selector is scoped
- * to its card by the card's heading.
+ * The groupsOnly() report and the selectGroupsOnly() table on /oriel-group-report. The page holds
+ * two tables, so every selector is scoped to its card by the card's heading.
  */
 const GROUP_REPORT_CARD = '[data-slot="card"]:has-text("Budget by group")';
 const GROUP_SELECTION_CARD = '[data-slot="card"]:has-text("Archive whole groups")';
@@ -103,12 +102,10 @@ it('gives the projects back, paginated and sortable, when the reader turns group
 
     $page = withoutMotion(visit('/oriel-group-report')->inLightMode());
 
-    // Rule 9: the client writes the explicit empty value, namespaced to this
-    // table, and the server reads it as "off" despite Laravel turning it into
-    // null on the way in (fixed with this record).
-    // Pest's assertQueryStringHas() parses a bracketed key into a nested array
-    // and cannot name it, so the settled URL is read directly once the ungrouped
-    // rows have painted.
+    // The client writes the explicit empty value, namespaced to this table, and the server reads
+    // it as "off" although Laravel turns it into null on the way in.
+    // Pest's assertQueryStringHas() parses a bracketed key into a nested array and cannot name it,
+    // so the settled URL is read directly once the ungrouped rows have painted.
     $page->click(GROUP_REPORT_CARD.' >> [data-slot="table-group-key"]')
         ->click('[role="option"] >> text="No grouping"')
         ->assertSeeIn(GROUP_REPORT_CARD, 'Active 01');

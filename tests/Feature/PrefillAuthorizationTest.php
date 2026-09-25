@@ -5,18 +5,15 @@ declare(strict_types=1);
 use App\Models\User;
 
 /**
- * The 2026-08-17 security audit, finding M2: a content-negotiated prefill is a
- * SECOND authorization surface on one url.
+ * A content-negotiated prefill is a second authorization surface on one url.
  *
- * `GET /oriel-users/{user}` serves two things. Sent as an ordinary visit it is
- * the record detail page; sent with `Accept: application/json` it is the edit
- * modal's prefill, and it reads the record's fields out. The audit found this
- * demo serving the read to any caller, because the only authorization anyone
- * thinks about on an Edit action is the write.
+ * `GET /oriel-users/{user}` serves two things. Sent as an ordinary visit it is the record detail
+ * page; sent with `Accept: application/json` it is the edit modal's prefill, and it reads the
+ * record's fields out. The only authorization anyone thinks about on an Edit action is the write,
+ * so the read needs its own guard.
  *
- * These tests pin the guard from both sides, per the doctrine that a suppression
- * assertion needs a positive control: the refusal AND the ordinary prefill that
- * must keep working, plus the detail page, which the guard must not touch.
+ * These tests pin the guard from both sides: the refusal and the ordinary prefill that must keep
+ * working, plus the detail page, which the guard must not touch.
  */
 it('refuses the prefill read for the record the demo treats as privileged', function (): void {
     $owner = User::factory()->create([
@@ -56,9 +53,8 @@ it('leaves the detail page alone: the guard is on the READ branch, not the route
         'role' => 'admin',
     ]);
 
-    // The same url as the refused prefill, asked for as HTML. A guard placed on
-    // the route rather than the branch would have taken this with it, which is
-    // the mistake the finding warns against in the other direction.
+    // The same url as the refused prefill, asked for as HTML. A guard placed on the route rather
+    // than the branch would take this with it.
     $this->get("/oriel-users/{$owner->id}")->assertOk();
 });
 

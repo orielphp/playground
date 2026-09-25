@@ -5,21 +5,18 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0085 in the browser: the author attribute bag on all five of the landing
- * points that shipped, painted rather than serialized.
+ * The author attribute bag on all five of its landing points, painted rather than serialized.
  *
- * What only a browser can see here is the ELEMENT the bag reaches. The core
- * suite proves the key leaves PHP and the renderer's unit suite proves it lands
- * on the component's root, but neither can say that the modal's card and the
- * modal's backdrop are two different boxes on the page — that is a portalled
- * DOM that only exists once a dialog is open. Every reach assertion below
- * therefore carries its opposite on the sibling element, because "the window
- * bag is present" passes just as happily on a bag that landed on everything.
+ * What only a browser can see here is the element the bag reaches. The core suite proves the key
+ * leaves PHP and the renderer's unit suite proves it lands on the component's root, but neither
+ * can say that the modal's card and the modal's backdrop are two different boxes on the page: that
+ * is a portalled DOM that only exists once a dialog is open. Every reach assertion below therefore
+ * carries its opposite on the sibling element, because "the window bag is present" passes just as
+ * happily on a bag that landed on everything.
  *
- * The keys are all `data-`, which is the ordinary use. The channel is RAW and
- * would carry an `onclick` identically; that property is asserted in core's
- * `ExtraAttributesTest`, where it belongs, rather than by painting an event
- * handler onto a demo page.
+ * The keys are all `data-`, which is the ordinary use. The channel is raw and would carry an
+ * `onclick` identically; that property is asserted in core's `ExtraAttributesTest`, where it
+ * belongs, rather than by painting an event handler onto a demo page.
  */
 it('puts an author bag on a field wrapper and not on its control', function () {
     $page = visit('/oriel-form')->inLightMode();
@@ -33,8 +30,8 @@ it('puts an author bag on a field wrapper and not on its control', function () {
                 wrapperIsTheFrame: wrapper?.getAttribute('data-slot') ?? null,
                 demoKey: wrapper?.getAttribute('data-demo-field') ?? null,
                 // The control inside it is the sibling control: extraInputAttributes()
-                // is a separate v5 setter that ADR-0085 files rather than builds,
-                // so a bag reaching the input would be a silent widening.
+                // is a separate v5 setter Oriel does not build, so a bag reaching
+                // the input would be a silent widening.
                 controlCarriesIt: wrapper?.querySelector('input')?.hasAttribute('data-demo-field') ?? null,
             };
         })()
@@ -91,9 +88,9 @@ it('puts three separate bags on the trigger, the modal card and the backdrop', f
     $page->click('Open a modal wearing author attributes')
         ->assertVisible('[data-testid="bagged-window"]');
 
-    // The three-way separation, which is the whole point of keeping three bags.
-    // Each element is asserted to carry ITS key and NOT its siblings', so a bag
-    // that merged onto one element fails here rather than passing quietly.
+    // The three-way separation, which is the whole point of keeping three bags. Each element is
+    // asserted to carry its key and not its siblings', so a bag that merged onto one element fails
+    // here rather than passing quietly.
     $open = $page->script(<<<'JS'
         (() => {
             const win = document.querySelector('[data-testid="bagged-window"]');

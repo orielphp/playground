@@ -6,12 +6,11 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * The three table completions end to end: the header region (ADR-0044 H1), the
- * selection reconciliation (ADR-0026 D4 as executed), and the repeatable's
- * table presentation (ADR-0036 amendment 2026-07-29).
+ * The three table completions end to end: the header region, the selection reconciliation, and the
+ * repeatable's table presentation.
  *
- * Helpers carry a `completions` prefix because Pest loads test files
- * independently and a helper defined in a sibling file is not available here.
+ * Helpers carry a `completions` prefix because Pest loads test files independently and a helper
+ * defined in a sibling file is not available here.
  */
 
 /**
@@ -34,9 +33,8 @@ function completionsFindNodes(array $node, string $type): array
 }
 
 /**
- * Every node of a type a screen serves, envelope and regions alike (ADR-0039:
- * a region's content travels in the sibling `regions` prop, so an
- * envelope-only search never sees a relation manager's table).
+ * Every node of a type a screen serves, envelope and regions alike (a region's content travels in
+ * the sibling `regions` prop, so an envelope-only search never sees a relation manager's table).
  *
  * @return list<array<string, mixed>>
  */
@@ -74,7 +72,7 @@ function completionsProject(): Project
     ]);
 }
 
-// ADR-0044 H1: the header region on the wire.
+// The header region on the wire.
 
 it('serves the header region on the users table, with both action shapes', function () {
     $table = completionsPageNodes('/oriel-users', 'table')[0];
@@ -103,11 +101,10 @@ it('keeps the two action slots distinct on the wire', function () {
 });
 
 it('omits the header region entirely from a table that declares none', function () {
-    // The positive control for the two assertions above: the same wire shape,
-    // on a table that asked for nothing, carries none of it. The edit page
-    // also carries the ADR-0047 collaborators/tags tables now, and both of
-    // those DO declare a headerActions() attach action, so this scopes to the
-    // one table on the page that still declares none: tasks.
+    // The positive control for the two assertions above: the same wire shape, on a table that
+    // asked for nothing, carries none of it. The edit page's collaborators and labels tables both
+    // declare a headerActions() attach action, so this scopes to the one table on the page that
+    // declares none: tasks.
     $project = completionsProject();
 
     $tasksTable = collect(completionsPageNodes("/oriel-projects/{$project->id}/edit", 'table'))
@@ -118,7 +115,7 @@ it('omits the header region entirely from a table that declares none', function 
         ->and($tasksTable['props'])->not->toHaveKey('headerActions');
 });
 
-// ADR-0026 D4: the survivors, on the one bulk handler Oriel owns.
+// The survivors, on the one bulk handler Oriel owns.
 
 it('empties the selection after a bulk delete, which is the phantom-key case itself', function () {
     $project = completionsProject();
@@ -132,9 +129,8 @@ it('empties the selection after a bulk delete, which is the phantom-key case its
         'records' => [(string) $goA->id, (string) $goB->id],
     ])->assertRedirect();
 
-    // Present and EMPTY, not absent. Absent reads as "leave the selection
-    // alone", which after deleting the whole of it is exactly wrong, and is the
-    // state the banner used to keep reporting.
+    // Present and empty, not absent. Absent reads as "leave the selection alone", which after
+    // deleting the whole of it is exactly wrong.
     expect(session('oriel.selection.tasks'))->toBe(['mode' => 'explicit', 'records' => []])
         // The key is the TABLE's, so a second table on the same page cannot
         // read it.
@@ -152,10 +148,9 @@ it('puts the survivors on the relation table\'s own node, inside its region', fu
         'records' => [(string) $go->id],
     ])->assertRedirect();
 
-    // The render that follows the redirect. The relation table lives in a
-    // region (ADR-0039), so this is the region case too: the survivors need no
-    // channel of their own, because they ride the table node the region already
-    // carries.
+    // The render that follows the redirect. The relation table lives in a region, so this is the
+    // region case too: the survivors need no channel of their own, because they ride the table
+    // node the region already carries.
     $tables = completionsPageNodes("/oriel-projects/{$project->id}/edit", 'table');
     $relation = array_values(array_filter(
         $tables,
@@ -252,18 +247,16 @@ it('flashes nothing on a handler that never reconciles, which is the short-circu
     expect(session('oriel.selection.users'))->toBeNull();
 });
 
-// ADR-0036 amendment: the repeatable's table presentation.
+// The repeatable's table presentation.
 
 it('serves the checklist as a headed table on the view page', function () {
     $project = completionsProject();
 
     $repeatables = completionsPageNodes("/oriel-projects/{$project->id}", 'repeatable-entry');
 
-    // ADR-0049 added two more repeatables over the same items, demonstrating the
-    // grid()/contained() item layouts beside the table() one that replaces them,
-    // so the headed table is no longer the only one on the page. Selecting it by
-    // the presence of tableColumns rather than by position keeps this test about
-    // the table rendering rather than about demo ordering.
+    // The page's two other repeatables over the same items demonstrate the grid()/contained() item
+    // layouts beside the table() one, so selecting it by the presence of tableColumns rather than
+    // by position keeps this test about the table rendering rather than about demo ordering.
     $table = collect($repeatables)->firstWhere(fn (array $node): bool => isset($node['props']['tableColumns']));
 
     expect($repeatables)->toHaveCount(3)
@@ -279,9 +272,8 @@ it('serves the checklist as a headed table on the view page', function () {
 });
 
 it('keeps every checklist cell labelled, now that the labels are no longer suppressed', function () {
-    // The narrow rendering has no heading row, so the child labels are what
-    // name each cell there. Suppressing them, which is what this demo did
-    // before table(), would leave the stacked rows unreadable.
+    // The narrow rendering has no heading row, so the child labels are what name each cell there;
+    // suppressing them would leave the stacked rows unreadable.
     $project = completionsProject();
 
     $repeatable = completionsPageNodes("/oriel-projects/{$project->id}", 'repeatable-entry')[0];

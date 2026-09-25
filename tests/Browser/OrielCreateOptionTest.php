@@ -6,27 +6,25 @@ use App\Models\Team;
 use App\Models\User;
 
 /**
- * ADR-0046 at the browser layer. The flagship is modal-in-modal: the user edit
- * modal holds a Team select whose create form opens a SECOND dialog over it, and
- * a success has to pop exactly one level, leave the parent open and dirty, and
- * show the new team selected by name.
+ * The create-option flow in a browser. The flagship is modal-in-modal: the user edit modal holds a
+ * Team select whose create form opens a second dialog over it, and a success has to pop exactly
+ * one level, leave the parent open and dirty, and show the new team selected by name.
  *
- * The selectors: the edit modal is the first dialog, the create modal the
- * second, so `[data-slot="dialog-content"] >> nth=1` is the create dialog while
- * both are open, and its disappearance beside the survival of nth=0 is the
- * one-level pop.
+ * The selectors: the edit modal is the first dialog, the create modal the second, so
+ * `[data-slot="dialog-content"] >> nth=1` is the create dialog while both are open, and its
+ * disappearance beside the survival of nth=0 is the one-level pop.
  */
 const EDIT_DIALOG = '[data-slot="dialog-content"] >> nth=0';
 const CREATE_DIALOG = '[data-slot="dialog-content"] >> nth=1';
 const TEAM_SELECT = '[data-oriel-select="team_id"]';
 
 /**
- * Records the body of every POST the client makes, so the correlation token is
- * asserted on the REQUEST rather than inferred from the result (rule 9): a
- * server that routed the pair by field name would paint an identical DOM.
+ * Records the body of every POST the client makes, so the correlation token is asserted on the
+ * request rather than inferred from the result: a server that routed the pair by field name would
+ * paint an identical DOM.
  *
- * Idempotent per the ADR-0039 precedent: re-wrapping an already-wrapped send
- * captures the wrapper as the original and recurses until the stack gives out.
+ * Idempotent: re-wrapping an already-wrapped send captures the wrapper as the original and
+ * recurses until the stack gives out.
  */
 const RECORD_BODIES_JS = <<<'JS'
     window.__orielBodies = [];
@@ -137,8 +135,8 @@ it('shows the NEW team selected in the parent, with the parent still dirty', fun
         ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability')
         ->click(CREATE_DIALOG.' >> button[type="submit"]')
         ->assertVisible(EDIT_DIALOG)
-        // Rule 11: the property the reader describes is the VISIBLE selected
-        // label, so this asserts what the select displays, not its state.
+        // The property the reader describes is the visible selected label, so this asserts what
+        // the select displays, not its state.
         ->assertSeeIn(TEAM_SELECT, 'Reliability')
         // ...and the value typed before the nested create survived it.
         ->assertValue(EDIT_DIALOG.' >> input >> nth=0', 'Carol Edited')
@@ -208,11 +206,10 @@ it('gates accessibility on the stacked modals, settled, in dark mode', function 
 });
 
 it('leaves the geometry of a select with no create form unchanged', function () {
-    // Rule 3(c): the affordance ships inside a flex row that is present either
-    // way, so the claim "the control's width is unchanged without a button" is
-    // asserted as computed geometry rather than assumed. The Role select on the
-    // same modal declares no create form and is the control case; the Team
-    // select beside it is the positive control.
+    // The affordance ships inside a flex row that is present either way, so the claim "the
+    // control's width is unchanged without a button" is asserted as computed geometry rather than
+    // assumed. The Role select on the same modal declares no create form and is the control case;
+    // the Team select beside it is the positive control.
     seedCarolWithTeams();
 
     withoutMotion(visit('/oriel-users'))
@@ -263,17 +260,16 @@ it('creates a person from the page-level project form and selects it there', fun
         ->fill('[data-slot="dialog-content"] input >> nth=1', 'amara@example.com')
         ->click('[data-slot="dialog-content"] button[type="submit"]')
         ->assertMissing('[data-slot="dialog-content"]')
-        // The async, searchable select shows the created label with no options
-        // reload: the pair IS the display contract (ADR-0031 D5).
+        // The async, searchable select shows the created label with no options reload: the pair is
+        // the display contract.
         ->assertValue('[data-oriel-select="owner_id"] input', 'Amara Okafor')
         ->assertNoJavaScriptErrors();
 
     expect(User::query()->where('email', 'amara@example.com')->exists())->toBeTrue();
 });
 
-// ADR-0061 V3. Rule 3(c): a declared width is GEOMETRY, so this measures the
-// resolved box rather than asserting a class is present. The submit label is the
-// reader-facing half and is read off the button's own text.
+// A declared width is geometry, so this measures the resolved box rather than asserting a class is
+// present. The submit label is the reader-facing half and is read off the button's own text.
 it('paints the option modal at the declared width and labels its submit button (ADR-0061 V3)', function () {
     User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
 
@@ -283,8 +279,8 @@ it('paints the option modal at the declared width and labels its submit button (
         // The declared submit label replaces the localized "Create" default.
         ->assertSeeIn('[data-slot="dialog-content"] button[type="submit"]', 'Add person');
 
-    // 2xl resolves to a 42rem cap. Measured against the twin below rather than
-    // against a literal, because the point is that the declaration MOVED it.
+    // 2xl resolves to a 42rem cap. Measured against the twin below rather than against a literal,
+    // because the point is that the declaration moved it.
     $ownerWidth = (int) $page->script(<<<'JS'
     Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
     JS);
@@ -320,9 +316,9 @@ it('creates a team from inside a wizard step and gates that step on it', functio
         ->click('[data-slot="dialog-content"] button[type="submit"]')
         ->assertMissing('[data-slot="dialog-content"]')
         ->assertSeeIn(TEAM_SELECT, 'Reliability')
-        // The step still gates through ONE scoped Precognition round trip, and
-        // the created field is inside that scope rather than beside it (rule 9:
-        // the scope is a property of the request the client builds).
+        // The step still gates through one scoped Precognition round trip, and the created field
+        // is inside that scope rather than beside it: the scope is a property of the request the
+        // client builds.
         ->fill('[placeholder="Apollo"]', 'Apollo')
         ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
         ->click('Continue')
@@ -334,16 +330,13 @@ it('creates a team from inside a wizard step and gates that step on it', functio
 });
 
 // ---------------------------------------------------------------------------
-// PART 0b, carried from the ADR-0046 session, which shipped the token routing
-// with no browser-layer proof that the pair reaches the RIGHT select.
+// The pair reaches the right select.
 //
-// The staging is the whole point, and it took two attempts to get right in the
-// earlier session: a wrong-candidate mutation needs at least two candidates. So
-// two create-option selects on one page BOTH hold outstanding tokens when the
-// pair arrives. A token is minted per open and released only on the next open or
-// on unmount, so dismissing the first modal without submitting LEAVES its token
-// registered, which is exactly the state that makes "consume the first pending
-// handler" indistinguishable from "consume the token's handler" unless the pair
+// The staging is the whole point: a wrong-candidate mutation needs at least two candidates. So two
+// create-option selects on one page both hold outstanding tokens when the pair arrives. A token is
+// minted per open and released only on the next open or on unmount, so dismissing the first modal
+// without submitting leaves its token registered, which is exactly the state that makes "consume
+// the first pending handler" indistinguishable from "consume the token's handler" unless the pair
 // is checked against the select that asked.
 // ---------------------------------------------------------------------------
 
@@ -372,12 +365,12 @@ it('routes a created option to the select that asked, not to the one still waiti
         ->click('[data-slot="dialog-content"] button[type="submit"]')
         ->assertMissing('[data-slot="dialog-content"]');
 
-    // THE ASSERTION. The pair lands on the reviewer, and the owner select, which
-    // is still holding an older token, is untouched. Both halves are needed: the
-    // first alone passes on a broken router that happens to pick correctly, and
-    // the second alone passes on a router that delivers nowhere at all.
-    // A searchable select displays through its INPUT's value, not its text, which
-    // is the same handle the single-select case above asserts on.
+    // The assertion. The pair lands on the reviewer, and the owner select, which is still holding
+    // an older token, is untouched. Both halves are needed: the first alone passes on a broken
+    // router that happens to pick correctly, and the second alone passes on a router that delivers
+    // nowhere at all.
+    // A searchable select displays through its input's value, not its text, which is the same
+    // handle the single-select case above asserts on.
     $page->assertValue(REVIEWER_SELECT.' input', 'Rhea Reviewer')
         ->assertValue(OWNER_SELECT.' input', '')
         ->assertNoJavaScriptErrors();
@@ -386,19 +379,17 @@ it('routes a created option to the select that asked, not to the one still waiti
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0053 D2: the EDIT path at the browser layer.
+// The edit path.
 //
-// The staging is the two-select page the create routing pin already uses, rather
-// than a new degenerate one: both selects hold outstanding tokens when the pair
-// arrives, so "consume the token's handler" and "consume the first pending
-// handler" are distinguishable. The mutation check named for this session lands
-// here.
+// The staging is the two-select page the create routing pin already uses: both selects hold
+// outstanding tokens when the pair arrives, so "consume the token's handler" and "consume the
+// first pending handler" are distinguishable.
 // ---------------------------------------------------------------------------
 
 it('opens the edit modal FILLED, from a GET the client makes on open', function () {
-    // Rule 9: the fill is a request, so the request is what proves the mechanism.
-    // The filled input proves the response was applied; the recorded URL proves it
-    // was read fresh from the option's own route rather than replayed from state.
+    // The fill is a request, so the request is what proves the mechanism. The filled input proves
+    // the response was applied; the recorded URL proves it was read fresh from the option's own
+    // route rather than replayed from state.
     $team = Team::create(['name' => 'Platform']);
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
 
@@ -427,9 +418,9 @@ it('opens the edit modal FILLED, from a GET the client makes on open', function 
         ->assertVisible(CREATE_DIALOG)
         ->assertSee('Rename team')
         ->assertValue(CREATE_DIALOG.' >> input >> nth=0', 'Platform')
-        // Rule 9: the fill is a REQUEST, and this is the request. The url carries
-        // the selected value substituted into {key}, so the values are read fresh
-        // from the option's own route rather than replayed out of client state.
+        // The fill is a request, and this is the request. The url carries the selected value
+        // substituted into {key}, so the values are read fresh from the option's own route rather
+        // than replayed out of client state.
         ->assertScript(
             'window.__orielRequests.some(function (r) { return /^GET \\/oriel-teams\\/\\d+$/.test(r); })',
             true,
@@ -450,9 +441,9 @@ it('replaces the label in place and keeps the selection, then saves the same tea
         ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability engineering')
         ->click(CREATE_DIALOG.' >> button[type="submit"]')
         ->assertMissing(CREATE_DIALOG)
-        // Rule 11: the property the reader describes is the VISIBLE label of the
-        // selection, and it is a REPLACEMENT rather than an addition, so the old
-        // label is gone rather than sitting beside the new one.
+        // The property the reader describes is the visible label of the selection, and it is a
+        // replacement rather than an addition, so the old label is gone rather than sitting beside
+        // the new one.
         ->assertSeeIn(TEAM_SELECT, 'Reliability engineering')
         ->assertDontSeeIn(TEAM_SELECT, 'Platform')
         ->click('Save changes')
@@ -505,10 +496,9 @@ it('renders no edit affordance while nothing is selected, and one once something
 });
 
 it('routes an EDITED option to the select that asked, not to the one still waiting', function () {
-    // THE ROUTING PIN for the edit path, and the mutation target named in advance.
-    // Two selects over the same relation, both holding outstanding tokens, and the
-    // two people share a label prefix so a router matching by label rather than by
-    // value+token lands somewhere visible.
+    // The routing pin for the edit path. Two selects over the same relation, both holding
+    // outstanding tokens, and the two people share a label prefix so a router matching by label
+    // rather than by value+token lands somewhere visible.
     User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
     User::factory()->create(['name' => 'Ada Byron', 'email' => 'byron@example.com']);
 
@@ -569,9 +559,9 @@ it('gates accessibility on the edit modal, settled, in both modes', function () 
 });
 
 it('leaves the control room for two affordances without overflowing at 390', function () {
-    // Rule 3(c): the row now holds up to TWO buttons beside the control, so the
-    // claim that a narrow viewport still fits is computed geometry rather than an
-    // assumption, and the control keeps a usable width rather than collapsing.
+    // The row holds up to two buttons beside the control, so the claim that a narrow viewport
+    // still fits is computed geometry rather than an assumption, and the control keeps a usable
+    // width rather than collapsing.
     $team = Team::create(['name' => 'Platform']);
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
 
@@ -593,19 +583,17 @@ it('leaves the control room for two affordances without overflowing at 390', fun
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0093: "Create & create another" ----
+// ---- "Create & create another" ----
 
 const LABEL_SELECT = '[data-oriel-select="label_ids"]';
 const LABEL_DIALOG = '[data-slot="dialog-content"]';
 
 it('creates twice inside one modal, with a DIFFERENT token on each POST', function () {
-    // The assertion that carries this member, and the only one a green DOM
-    // cannot fake. A token is consumed on arrival, so before ADR-0093 the second
-    // create re-sent the first token, was short-circuited before even the dev
-    // warning about an unclaimed one, and was dropped in silence — the first
-    // create painted identically either way.
-    // The contact form, whose own submit persists nothing: the create-option
-    // POST is the only write on the page, which is what this member is about.
+    // The assertion a green DOM cannot fake. A token is consumed on arrival, so a second create
+    // must mint its own: one that re-sent the first token would be dropped in silence, and the
+    // first create paints identically either way.
+    // The contact form, whose own submit persists nothing: the create-option POST is the only
+    // write on the page.
     $page = withoutMotion(visit('/oriel-form'));
     $page->script(RECORD_BODIES_JS);
 
@@ -620,8 +608,8 @@ it('creates twice inside one modal, with a DIFFERENT token on each POST', functi
         ->fill(LABEL_DIALOG.' >> input >> nth=0', 'Blocked')
         ->click(LABEL_DIALOG.' >> button[type="submit"] >> nth=0')
         ->assertMissing(LABEL_DIALOG)
-        // TWO posts, carrying TWO DIFFERENT tokens. Same token twice is exactly
-        // what the shipped defect looked like.
+        // Two posts, carrying two different tokens. The same token twice is what a dropped second
+        // create looks like.
         ->assertScript(
             '(function () { var t = window.__orielBodies.map(function (b) { var m = /_oriel_option_token[=:\\"]+([A-Za-z0-9_-]+)/.exec(decodeURIComponent(b)); return m && m[1]; }).filter(Boolean); return t.length >= 2 && t[0] !== t[1]; })()',
             true,

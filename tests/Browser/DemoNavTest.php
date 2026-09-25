@@ -1,8 +1,7 @@
 <?php
 
-// The shared demo nav (N1, ADR-0020): navigation between pages, the active-link
-// state, the consolidated appearance toggle, and accessibility with the nav
-// present in both modes.
+// The shared demo nav: navigation between pages, the active-link state, the consolidated
+// appearance toggle, and accessibility with the nav present in both modes.
 
 const NAV = '[aria-label="Demo pages"]';
 
@@ -29,12 +28,9 @@ it('navigates to the Profile page and marks it active', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// THE REPORTED DEFECT: oriel-reactive (and, on the same audit, oriel-wizard)
-// had a registered route and nothing on any page ever linked to it, so the
-// nav was the ONLY possible way in and it was absent. The property observed
-// was "I cannot reach this page from the nav", so the regression asserts
-// reachability FROM THE NAV specifically, not merely that the route responds
-// (routes/web.php already proved that).
+// A page with a route and no link from any other page is unreachable, so the nav is the only way
+// in. The regression asserts reachability from the nav specifically, not merely that the route
+// responds (routes/web.php already proves that).
 it('reaches the Reactive page from the top-bar nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->click(NAV.' >> text=Reactive')
@@ -51,10 +47,7 @@ it('reaches the Wizard page from the top-bar nav', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// The same defect, found the second time by AUDITING every registered GET route
-// against the nav rather than by noticing a page was missing (2026-08-08).
-// Filters shipped with ADR-0051 and Query builder with ADR-0054's renderer
-// half; neither was linked from anywhere, so the nav was again the only way in.
+// The same property for the Filters and Query builder pages.
 it('reaches the Filters page from the top-bar nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->click(NAV.' >> text=Filters')
@@ -91,14 +84,12 @@ it('passes accessibility with the nav present in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// Part 0f (2026-07-26). Seven demo links plus the appearance toggle measure
-// 696px in one non-wrapping row, so at 390px the nav overflowed the viewport
-// and handed EVERY demo page a horizontal scrollbar, which polluted every
-// narrow-width visual pass. Rule 3(c): this is a layout flag, so the assertion
-// is computed geometry (the document's own scroll extent), never the presence
-// of a wrap class, which passes just as happily on a nav that still overflows.
-// The 1280 case is the positive control: it proves the probe can observe an
-// overflow-free document rather than always reporting one.
+// Seven demo links plus the appearance toggle measure 696px in one non-wrapping row, so at 390px
+// the nav would overflow the viewport and hand every demo page a horizontal scrollbar. This is a
+// layout flag, so the assertion is computed geometry (the document's own scroll extent), never the
+// presence of a wrap class, which passes just as happily on a nav that still overflows. The 1280
+// case is the positive control: it proves the probe can observe an overflow-free document rather
+// than always reporting one.
 function documentScrollExtent(): string
 {
     return '(() => { const d = document.documentElement;'

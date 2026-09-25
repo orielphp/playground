@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0009 layer 4 for ADR-0103: a layout deferred inside a page form.
+// A layout deferred inside a page form.
 //
-// Rule 9 governs: the pre-arrival decision is about which requests the client
-// makes, so the load-bearing assertions are made at the request. Above all,
-// the submit that is NOT sent while the budget section is withheld, then the
-// one that is, carrying the budget. The DOM is read for what the reader sees in
-// between: the held button, the placeholder's geometry, the notes each
-// condition draws, and the error beside the arrived field.
+// The pre-arrival decision is about which requests the client makes, so the load-bearing
+// assertions are made at the request. Above all, the submit that is not sent while the budget
+// section is withheld, then the one that is, carrying the budget. The DOM is read for what the
+// reader sees in between: the held button, the placeholder's geometry, the notes each condition
+// draws, and the error beside the arrived field.
 //
-// The CSRF-bearing submit cannot be proven by either Pest layer (rule 6); it is
-// clicked live on the Yerd site and recorded in ADR-0103.
+// The CSRF-bearing submit cannot be proven by either Pest layer, so it is clicked live on the Yerd
+// site.
 
 function seedDeferredFormBrowserDemo(): Project
 {
@@ -22,12 +21,11 @@ function seedDeferredFormBrowserDemo(): Project
 }
 
 /**
- * Records every XHR the page sends (method, URL, loaded set, body) and can HOLD
- * the section's follow-up in the browser (`window.__dfHold = true`, then
- * `window.__dfRelease()`). The follow-up is the form's re-evaluation naming no
- * field, so it is told apart from a live change's by `"updated":null`. A held
- * request the router cancels is never sent and its abort is reported to Inertia
- * by hand, the ADR-0099 probe's rule. Patched on the prototype so it survives
+ * Records every XHR the page sends (method, URL, loaded set, body) and can hold the section's
+ * follow-up in the browser (`window.__dfHold = true`, then `window.__dfRelease()`). The follow-up
+ * is the form's re-evaluation naming no field, so it is told apart from a live change's by
+ * `"updated":null`. A held request the router cancels is never sent and its abort is reported to
+ * Inertia by hand, as recordDeferLoadingRequests() does. Patched on the prototype so it survives
  * the client-side navigation from the check page.
  */
 const DFF_PROBE_JS = <<<'JS'
@@ -155,7 +153,7 @@ it('holds a submit pressed before the budget section arrives, and sends it carry
     $page->fill(deferredFormInput($page, 'Project name'), 'Wire protocol v3');
     $page->click('button[type="submit"] >> text=Save project');
 
-    // RULE 9, the suppression: no submit leaves while the section is withheld.
+    // The suppression: no submit leaves while the section is withheld.
     expect(deferredFormSubmits($page))->toBe([])
         ->and($page->script(DFF_SUBMIT_DISABLED_JS))->toBeTrue()
         // The follow-up the hold waits on is the form's re-evaluation, naming
@@ -208,15 +206,13 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     $page->click('button[type="submit"] >> text=Save project');
     $page->assertSee('The budget field is required.');
 
-    // The redirect after the 422 is a full response, and it withholds the
-    // section (ADR-0099 D3). Since the ADR-0048 amendment of 2026-09-24 the
-    // section arrives in the form's own answer, which never touches the page's
-    // envelope, so this redirect's envelope is deep-equal to the first paint's
-    // and Inertia keeps the old object: the form sees no rebuild, keeps the
-    // section its follow-up answered, and does not fetch it a second time.
-    // Rule 11: what the reader sees is the message beside the field they
-    // cleared, still cleared, never the form's notice for errors nothing on the
-    // page can draw (ADR-0074).
+    // The redirect after the 422 is a full response, and it withholds the section. The section
+    // arrives in the form's own answer, which never touches the page's envelope, so this
+    // redirect's envelope is deep-equal to the first paint's and Inertia keeps the old object: the
+    // form sees no rebuild, keeps the section its follow-up answered, and does not fetch it a
+    // second time.
+    // What the reader sees is the message beside the field they cleared, still cleared, never the
+    // form's notice for errors nothing on the page can draw.
     $budget = deferredFormInput($page, 'Budget');
 
     expect($page->script('document.querySelector(\''.$budget.'\').getAttribute("aria-invalid")'))->toBe('true')
@@ -291,7 +287,7 @@ it('keeps a condition that reads the withheld budget answering from the record\'
     $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Planned"');
     $page->wait(0.5);
 
-    // Rule 11: the observed property is the note the reader sees.
+    // The observed property is the note the reader sees.
     expect($page->script('document.querySelectorAll("[data-oriel-withheld]").length'))->toBe(1)
         ->and(collect(deferredFormRequests($page))->filter(fn (array $r): bool => str_contains((string) $r['body'], '"updated":"status"'))->count())->toBe(1);
 

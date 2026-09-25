@@ -5,15 +5,12 @@ declare(strict_types=1);
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0102: the page's re-evaluation endpoint reaching an action's modal, at the
- * browser layer, on /oriel-reactive.
+ * The page's re-evaluation endpoint reaching an action's modal, on /oriel-reactive.
  *
- * Rule 6 binds this file as it binds OrielReactiveTest.php: the round trip is a
- * CSRF-bearing POST, and both Pest layers run inside Laravel's testing exemption,
- * so the accepted request was verified live against the .test site and recorded
- * in the ADR. Rule 9 binds it too: the modal's round trip is something the CLIENT
- * does, so its URL, payload and the prop it asks for are asserted, not only the
- * fields that come back.
+ * The round trip is a CSRF-bearing POST, and both Pest layers run inside Laravel's testing
+ * exemption, so the accepted request is verified live against the .test site. The modal's round
+ * trip is something the client does, so its URL, payload and the prop it asks for are asserted,
+ * not only the fields that come back.
  */
 const MODAL_REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 
@@ -90,8 +87,8 @@ it('reveals a modal field from its own state and writes the server\'s answer int
     expect(modalLabels($page))->toBe(['Delivery method', 'Arrives in', 'Express fee'])
         ->and($page->script('document.querySelector(\'[role="dialog"] input\').value'))->toBe('1 working day');
 
-    // Rule 9: the page's endpoint, the modal's own state naming its action, and
-    // the action scope as the ONLY thing asked for.
+    // The page's endpoint, the modal's own state naming its action, and the action scope as the
+    // only thing asked for.
     $reactive = collect(modalCalls($page))->filter(fn (array $call): bool => str_contains($call['url'], MODAL_REACTIVE_PATH))->values();
 
     expect($reactive)->toHaveCount(1)
@@ -187,9 +184,8 @@ it('keeps each side\'s round trip out of the other under a click-through modal',
         ->assertSee('Company name')
         ->assertSee('VAT number');
 
-    // And the page form's round trip, made through the modal it leaves usable,
-    // never reaches the modal. Since the ADR-0048 amendment of 2026-09-24 it asks
-    // for its own form alone, so it rebuilds neither the modal nor the envelope.
+    // And the page form's round trip, made through the modal it leaves usable, never reaches the
+    // modal: it asks for its own form alone, so it rebuilds neither the modal nor the envelope.
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="Individual"');
     $page->assertSee('Full name')

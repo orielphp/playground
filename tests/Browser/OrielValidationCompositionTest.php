@@ -3,21 +3,18 @@
 declare(strict_types=1);
 
 /**
- * ADR-0073 at the layer a reader actually stands in.
+ * Validation composition at the layer a reader actually stands in.
  *
- * The feature layer already proves which KEYS a composed FormRequest refuses
- * (tests/Feature/OrielValidationCompositionTest.php). What only a browser can say
- * is where those refusals are DRAWN, and that is the whole reason the rules are
- * scoped: the forms contract is that "a form may never hide a validation
- * failure", so a `required` that fired on a field with nothing on screen would be
- * a message no reader could act on.
+ * The feature layer proves which keys a composed FormRequest refuses
+ * (tests/Feature/OrielValidationCompositionTest.php). What only a browser can say is where those
+ * refusals are drawn, and that is the whole reason the rules are scoped: the forms contract is
+ * that "a form may never hide a validation failure", so a `required` that fired on a field with
+ * nothing on screen would be a message no reader could act on.
  *
- * The two halves are asserted together and neither is enough alone. Row zero
- * charges by the hour and carries the message; row one charges a fixed price and
- * has no Hours field AT ALL, so it can carry neither the field nor a message
- * about it — which is the positive-control pairing the project doctrine asks for,
- * since "no message on row one" would pass just as happily on rules that never
- * ran anywhere.
+ * The two halves are asserted together and neither is enough alone. Row zero charges by the hour
+ * and carries the message; row one charges a fixed price and has no Hours field at all, so it can
+ * carry neither the field nor a message about it. That is the positive-control pairing, since "no
+ * message on row one" would pass just as happily on rules that never ran anywhere.
  */
 
 /** Every row of the `lines` repeater: its labels verbatim, its inputs, its own messages. */
@@ -38,14 +35,13 @@ const COMPOSITION_ROWS_JS = <<<'JS'
 JS;
 
 /**
- * The page staged for the submit under test: the company branch chosen, two lines,
- * the first charged by the hour with its Hours box left empty, the second at a
- * fixed price, and Company name never filled in.
+ * The page staged for the submit under test: the company branch chosen, two lines, the first
+ * charged by the hour with its Hours box left empty, the second at a fixed price, and Company name
+ * never filled in.
  *
- * Each choice waits on the REVEALED FIELD rather than on the select's own
- * displayed text, which is satisfied the instant the option is picked and returns
- * before the reactive round trip has been applied (the flake this file's sibling
- * records).
+ * Each choice waits on the revealed field rather than on the select's own displayed text, which is
+ * satisfied the instant the option is picked and returns before the reactive round trip has been
+ * applied.
  */
 function compositionStagedPage(bool $light = true): object
 {
@@ -96,8 +92,8 @@ it('draws the row message under the row that shows the field, and leaves its sib
 });
 
 it('marks the row field required with the asterisk its rule comes from', function () {
-    // ADR-0073 makes one declaration do both jobs, so the asterisk and the rule
-    // cannot disagree: the marker below and the message above have one source.
+    // One declaration does both jobs, so the asterisk and the rule cannot disagree: the marker
+    // below and the message above have one source.
     $page = compositionStagedPage();
 
     $rows = json_decode((string) $page->script(COMPOSITION_ROWS_JS), true);
@@ -152,11 +148,10 @@ it('is accessible on the settled 422 in dark mode', function () {
 });
 
 it('keeps the page as the browser location across a live round trip, so a refused submit has somewhere to return to', function () {
-    // ADR-0048 amendment (2026-09-03): the reactive visit used to make the
-    // POST-only `_oriel/reactive` endpoint the location, and every later request
-    // carried it as Referer, so a FAILED submit GET-followed a POST-only route and
-    // rendered a 405 where the messages belonged. Rule 9: the LOCATION is what the
-    // client does, so it is what is asserted, after the round trip has applied.
+    // The reactive visit must not make the POST-only `_oriel/reactive` endpoint the location:
+    // every later request would carry it as Referer, and a failed submit would GET-follow a
+    // POST-only route and render a 405 where the messages belong. The location is what the client
+    // does, so it is what is asserted, after the round trip has applied.
     $page = withoutMotion(visit('/oriel-reactive'));
 
     $page->click('[data-oriel-select="type"]')

@@ -7,20 +7,18 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * ADR-0057 at the Feature layer: the one app-owned endpoint, and the half of the
- * hostile matrix that lives on the server.
+ * The rich editor's one app-owned endpoint, and the half of the hostile matrix that lives on the
+ * server.
  *
- * The unit layer in ../oriel pins what RichContentRenderer produces. What this
- * file pins is that the DISPLAY PATH actually routes through it, that the field's
- * declared constraints are enforced where a request can reach them, and, standing
- * rule 9, that what the form SUBMITS is an HTML string that survives verbatim.
+ * The unit layer in ../oriel pins what RichContentRenderer produces. What this file pins is that
+ * the display path actually routes through it, that the field's declared constraints are enforced
+ * where a request can reach them, and that what the form submits is an HTML string that survives
+ * verbatim.
  *
- * The verbatim half matters more here than it did for markdown, and it is worth
- * being blunt about why. Markdown is inert until something converts it. This state
- * already IS markup, so the column genuinely holds live HTML, and the only thing
- * standing between it and a reader is the render path. That is the trade ADR-0057
- * D2 made deliberately, and these tests are what make it checkable rather than
- * merely asserted.
+ * The verbatim half matters more here than it did for markdown. Markdown is inert until something
+ * converts it. This state already is markup, so the column genuinely holds live HTML, and the only
+ * thing standing between it and a reader is the render path. That is a deliberate trade, and these
+ * tests are what make it checkable rather than merely asserted.
  */
 beforeEach(function (): void {
     Storage::fake('public');
@@ -79,7 +77,7 @@ it('carries no toolbar on the wire, because the demo leaves it at the v5 default
 });
 
 // ---------------------------------------------------------------------------
-// STANDING RULE 9: what the client SUBMITS is an HTML string
+// What the client submits is an HTML string
 // ---------------------------------------------------------------------------
 
 it('stores the submitted HTML verbatim, as a string', function () {
@@ -107,9 +105,8 @@ it('ROUND-TRIPS A HOSTILE PAYLOAD, storing it unexecuted and unmangled', functio
 
     $project = Project::query()->where('name', 'Hostile rich')->sole();
 
-    // Stored as-is, which is the D2 posture: sanitizing on the way in is lossy
-    // and irreversible, and it would put the security decision somewhere an
-    // import or a migration could bypass.
+    // Stored as-is: sanitizing on the way in is lossy and irreversible, and it would put the
+    // security decision somewhere an import or a migration could bypass.
     expect($project->body)->toBe($payload);
 })->with('hostile rich payloads');
 
@@ -165,8 +162,8 @@ it('renders the cell under the markup key rather than as a value', function () {
         ->assertInertia(function ($page) {
             $json = json_encode($page->toArray()['props']['envelope']);
 
-            // The ADR-0053 bounding pattern: a cell carrying `html` is markup and
-            // the renderer treats it as such. There is no `value` beside it.
+            // A cell carrying `html` is markup and the renderer treats it as such. There is no
+            // `value` beside it.
             expect($json)->toContain('{"html":"<p>Hello<\/p>"}');
         });
 });

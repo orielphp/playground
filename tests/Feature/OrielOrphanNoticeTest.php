@@ -3,18 +3,15 @@
 declare(strict_types=1);
 
 /**
- * ADR-0074 at the boundary that owns it: the RAW RESPONSE.
+ * The orphan notice at the boundary that owns it: the raw response.
  *
- * The notice itself is renderer-drawn state, and standing rule 9's reason
- * applies in the other direction here from usual. A message drawn NOWHERE looks,
- * in the DOM, exactly like a 422 onto the visible fields alone, which is how
- * ADR-0073 D8's browser layer stayed green under a mutant that produced this
- * state. So the keys are asserted at the response, where they are observable,
- * and the notice is asserted in the browser suite, where it is.
+ * The notice itself is renderer-drawn state. A message drawn nowhere looks, in the DOM, exactly
+ * like a 422 onto the visible fields alone, so the keys are asserted at the response, where they
+ * are observable, and the notice is asserted in the browser suite, where it is.
  */
 
 // ---------------------------------------------------------------------------
-// Part 0c: the defect that made this session's repro a live one.
+// Each form is answered against its own schema.
 // ---------------------------------------------------------------------------
 
 it('answers the saved order form against its OWN schema, not the account form', function (): void {
@@ -26,17 +23,16 @@ it('answers the saved order form against its OWN schema, not the account form', 
         ],
     ]);
 
-    // THE REGRESSION. This same body posted to `oriel-reactive.store` was
-    // refused 422 with `type` — the account form's required select, which this
-    // form has no field for, so nothing on the page could draw the message.
+    // This same body posted to `oriel-reactive.store` must not be refused 422 with `type`: that is
+    // the account form's required select, which this form has no field for, so nothing on the page
+    // could draw the message.
     $response->assertStatus(302);
     expect($response->headers->get('location'))->toContain('/oriel-reactive');
 });
 
 it('still refuses the saved order form on a rule its own schema declares', function (): void {
-    // The positive control for the pass above: the route is not simply accepting
-    // everything now. `kind` is a Select with a static option list, so the
-    // composed rules derive an `in` over it (ADR-0073 D7).
+    // The positive control for the pass above: the route is not simply accepting everything.
+    // `kind` is a Select with a static option list, so the composed rules derive an `in` over it.
     $response = $this->postJson('/oriel-reactive/order', [
         'reference' => 'ORD-1024',
         'saved_lines' => [['description' => 'Advisory retainer', 'kind' => 'not-a-kind']],
@@ -44,7 +40,7 @@ it('still refuses the saved order form on a rule its own schema declares', funct
 
     $response->assertStatus(422);
     expect(array_keys($response->json('errors')))->toContain('saved_lines.0.kind');
-    // ...and NOT the account form's key, which is what used to come back.
+    // ...and not the account form's key.
     expect(array_keys($response->json('errors')))->not->toContain('type');
 });
 

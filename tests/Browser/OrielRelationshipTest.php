@@ -5,15 +5,14 @@ declare(strict_types=1);
 use App\Models\Project;
 use App\Models\Task;
 
-// ADR-0067, layer 4, rule 9. The server renders a relationship repeater and a
-// plain one identically, so the DOM cannot tell them apart and only the
-// SUBMITTED BODY can: the assertion surface here is the raw request, recorded by
-// the same idempotent XHR probe the other repeater suites use.
+// The server renders a relationship repeater and a plain one identically, so the DOM cannot tell
+// them apart and only the submitted body can: the assertion surface here is the raw request,
+// recorded by the same idempotent XHR probe the other repeater suites use.
 //
-// The constant carries a REL_ prefix because a Pest browser test's file-scope
-// constants share one global namespace across the whole suite, and a generic
-// name collides silently — the first definition wins, so the test installs
-// another file's probe and reads a window variable nothing wrote (ADR-0066).
+// The constant carries a REL_ prefix because a Pest browser test's file-scope constants share one
+// global namespace across the whole suite, and a generic name collides silently: the first
+// definition wins, so the test installs another file's probe and reads a window variable nothing
+// wrote.
 
 const REL_RECORD_BODIES_JS = <<<'JS'
     window.__orielBodies = [];
@@ -75,8 +74,8 @@ it('submits each existing row with its own record key, and a new row with none',
 
     $body = relSubmittedBody($page, 'tasks');
 
-    // THE IDENTITY AT THE RAW BODY: the two seeded rows claim their own tasks,
-    // the added row claims nothing, and absence is what marks it a create.
+    // The identity at the raw body: the two seeded rows claim their own tasks, the added row
+    // claims nothing, and absence is what marks it a create.
     expect($body['decoded']['tasks'][0]['__key'])->toBe($a->id)
         ->and($body['decoded']['tasks'][1]['__key'])->toBe($b->id)
         ->and($body['decoded']['tasks'][2])->not->toHaveKey('__key');
@@ -88,9 +87,9 @@ it('submits each existing row with its own record key, and a new row with none',
 });
 
 it('submits nothing extra from a repeater that is not relationship-backed', function () {
-    // THE POSITIVE CONTROL for the suppression above, on a different page: a
-    // plain repeater's body must be exactly what it always was, so "no key" on
-    // the added row means absent rather than the feature being inert.
+    // The positive control for the suppression above, on a different page: a plain repeater's body
+    // carries no key, so "no key" on the added row means absent rather than the feature being
+    // inert.
     $project = Project::factory()->create([
         'name' => 'Plain repeater',
         'checklist' => ['items' => [['label' => 'Solo', 'state' => 'Todo']]],

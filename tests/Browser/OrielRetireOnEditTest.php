@@ -2,18 +2,15 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4 for ADR-0043 amendment 4, and the first test in this suite
-// whose subject is a WINDOW rather than a state.
+// A test whose subject is a window rather than a state.
 //
-// The reported defect: after a failed submit, correct the offending values (the
-// invalid styling clears as you type), then save. The corrected fields flashed
-// their invalid outline again for the duration of the request and cleared when
-// the response landed. Every assertion in this suite ran after a response, so
-// every one of them passed on the live defect.
+// After a failed submit, the reader corrects the offending values (the invalid styling clears as
+// they type), then saves. The corrected fields must not flash their invalid outline again for the
+// duration of the request. An assertion that runs after the response passes whether or not they
+// did.
 //
-// Rule 11 makes the transient itself the property under test, which means the
-// test has to observe the round trip from the inside. Two mechanisms make that
-// possible and neither is a sleep:
+// The transient itself is the property under test, which means the test has to observe the round
+// trip from the inside. Two mechanisms make that possible and neither is a sleep:
 //
 //   - The delay. `?slow=1200` arms App\Http\Middleware\SlowSubmits for the
 //     session, so the POST the form makes takes 1.2s. The middleware is armed on
@@ -21,14 +18,13 @@ declare(strict_types=1);
 //     from the current URL, so the query string cannot be carried onto the POST.
 //   - The sampler. A 40ms interval records which controls carry `aria-invalid`
 //     and whether the submit is still disabled, and the assertions run over the
-//     RECORDING rather than racing the window. A vacuous pass is impossible: the
+//     recording rather than racing the window. A vacuous pass is impossible: the
 //     first assertion is that samples were taken while the request was in
 //     flight, so a window that closed too early fails rather than passes.
 //
-// Coverage is a plain field, a repeater item's field and a builder block's
-// field in ONE submit, because the fix lives in the one place every field
-// adapter's writes pass through (useOrielField). Three kinds through one seam is
-// what proves the seam is shared.
+// Coverage is a plain field, a repeater item's field and a builder block's field in one submit,
+// because the fix lives in the one place every field adapter's writes pass through
+// (useOrielField). Three kinds through one seam is what proves the seam is shared.
 
 /**
  * Samples, every 40ms, which of the form's controls are painted invalid and
@@ -86,14 +82,10 @@ it('does not re-mark a corrected field while the submit that clears it is in fli
     $page->click('form >> text="Create"')
         ->assertSee('The name field is required.');
 
-    // This file rendered two real pages and scanned neither, which is how it
-    // came to be one of the two zero-scan files the tenth election's bundle 1
-    // found while counting the gate's reach. The scan target is chosen rather
-    // than incidental: this is the 422 error state with a plain field, a
-    // repeater item's field and a builder block's field all marked at once, and
-    // no other test in this suite reaches that state. It is settled (the
-    // response has landed) and motion is already off, so there is no transient
-    // to race.
+    // The scan target is chosen rather than incidental: this is the 422 error state with a plain
+    // field, a repeater item's field and a builder block's field all marked at once, and no other
+    // test in this suite reaches that state. It is settled (the response has landed) and motion is
+    // already off, so there is no transient to race.
     $page->assertNoAccessibilityIssues();
 
     // Correct everything except the block's Level, which is the positive
@@ -106,9 +98,8 @@ it('does not re-mark a corrected field while the submit that clears it is in fli
         ->click('[role="option"] >> text="Todo"')
         ->fill('[data-slot="oriel-builder-item"] [data-slot="input"]', 'A heading');
 
-    // Before the submit, only the uncorrected control is marked. This is the
-    // clear-on-edit contract itself, and under the mechanism this replaced it
-    // held here and then broke one moment later.
+    // Before the submit, only the uncorrected control is marked. This is the clear-on-edit
+    // contract itself; the window below is where it must also hold.
     expect($page->script('Array.from(document.querySelectorAll(\'form [aria-invalid]\')).length'))->toBe(1);
 
     $page->script(SAMPLE_INVALID_JS);
@@ -126,10 +117,9 @@ it('does not re-mark a corrected field while the submit that clears it is in fli
     // before the first sample, would leave nothing to be wrong about.
     expect($inFlight->count())->toBeGreaterThanOrEqual(10);
 
-    // THE DEFECT. Every sample taken while the request was in flight shows the
-    // uncorrected Level and nothing else: no corrected field is re-marked, and
-    // the positive control proves the sampler can see a marking when there is
-    // one to see.
+    // The property. Every sample taken while the request was in flight shows the uncorrected Level
+    // and nothing else: no corrected field is re-marked, and the positive control proves the
+    // sampler can see a marking when there is one to see.
     expect($inFlight->pluck('marked')->unique()->values()->all())->toBe([['Level']]);
 
     $page->assertNoJavaScriptErrors();

@@ -3,19 +3,17 @@
 declare(strict_types=1);
 
 /**
- * ADR-0060, the field tuner breadth.
+ * The field tuner breadth.
  *
- * The load-bearing test here is the select-all scoping, and it is asserted at
- * the SUBMITTED BODY rather than at the DOM (rule 9). Select-all over every
- * option and select-all over the filtered subset produce checkboxes that look
- * the same to a presence assertion and to axe; they differ only in what the
- * client posts. That is why this is the bundle's elected mutation seam.
+ * The load-bearing test here is the select-all scoping, and it is asserted at the submitted body
+ * rather than at the DOM. Select-all over every option and select-all over the filtered subset
+ * produce checkboxes that look the same to a presence assertion and to axe; they differ only in
+ * what the client posts.
  */
 
 /**
- * Captures every request body the page sends, across BOTH transports: an
- * Inertia submit rides XHR, and Precognition rides fetch, so probing one alone
- * would silently miss the other (the ADR-0048 precedent).
+ * Captures every request body the page sends, across both transports: an Inertia submit rides XHR,
+ * and Precognition rides fetch, so probing one alone would silently miss the other.
  */
 function captureSubmittedBodies(mixed $page): void
 {
@@ -48,12 +46,11 @@ function captureSubmittedBodies(mixed $page): void
 }
 
 /**
- * The interests array as the LAST submit actually sent it.
+ * The interests array as the last submit actually sent it.
  *
- * Read off the CAPTURED REQUEST rather than off a saved record, which is rule 9
- * and is also what makes this test independent of whether the rest of the form
- * validates: the client's payload is the behaviour under test, and it is sent
- * either way.
+ * Read off the captured request rather than off a saved record, which also makes this test
+ * independent of whether the rest of the form validates: the client's payload is the behaviour
+ * under test, and it is sent either way.
  */
 function submittedInterests(mixed $page): array
 {

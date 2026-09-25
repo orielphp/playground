@@ -9,24 +9,21 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ADR-0047 at the browser layer: attach, detach and bulk detach over a real
- * pivot table, plus the pivot column and the pivot edit.
+ * Attach, detach and bulk detach over a real pivot table, plus the pivot column and the pivot
+ * edit.
  *
- * SCOPING. The project's Edit page now carries THREE tables (tasks,
- * collaborators, labels), each in its own Section and its own ADR-0039 region,
- * so every selector here is scoped to a card by its heading. An unscoped
- * `[data-slot="table-body"]` would match whichever table rendered first, which
- * is exactly the collision ADR-0037 T1 exists to prevent in the URL and which
- * the DOM has no equivalent guard for.
+ * The project's Edit page carries three tables (tasks, collaborators, labels), each in its own
+ * Section and its own region, so every selector here is scoped to a card by its heading. An
+ * unscoped `[data-slot="table-body"]` would match whichever table rendered first; the URL has a
+ * guard against that collision and the DOM has none.
  */
 const COLLABORATORS = '[data-slot="card"]:has-text("Collaborators")';
 const LABELS_CARD = '[data-slot="card"]:has-text("Labels")';
 
 /**
- * Records the body of every write the client makes, over BOTH transports.
- * Precognition rides fetch and Inertia rides XHR, so a probe on one alone
- * silently misses half the requests. Lifted from the ADR-0046 browser suite,
- * idempotent for the ADR-0039 reason.
+ * Records the body of every write the client makes, over both transports. Precognition rides fetch
+ * and Inertia rides XHR, so a probe on one alone silently misses half the requests. Idempotent,
+ * like every probe here.
  */
 const RECORD_ATTACH_BODIES_JS = <<<'JS'
     window.__orielBodies = [];
@@ -98,9 +95,8 @@ function collaboratorProject(): Project
     return $project;
 }
 
-// THE RULE 9 PIN. Attaching is something the CLIENT does, and a server that
-// ignored the pivot field entirely would paint the same table for a role the
-// author never picked, so the assertion is on the REQUEST.
+// Attaching is something the client does, and a server that ignored the pivot field entirely would
+// paint the same table for a role the author never picked, so the assertion is on the request.
 
 it('posts the picked record id AND the pivot role in the attach body', function () {
     $project = collaboratorProject();
@@ -141,9 +137,8 @@ it('posts the picked record id AND the pivot role in the attach body', function 
     expect($project->fresh()->collaborators()->whereKey($olive->id)->first()?->pivot->role)->toBe('viewer');
 });
 
-// ADR-0061 V4 rule-9 evidence. Which picker fetches and which does not is a
-// CLIENT behaviour, and the painted option list looks identical either way, so
-// the request count is the only thing that can tell the two levers apart.
+// Which picker fetches and which does not is a client behaviour, and the painted option list looks
+// identical either way, so the request count is the only thing that can tell the two levers apart.
 it('opens the preloaded labels picker with options and no request, where the un-preloaded one opens empty (ADR-0061 V4)', function () {
     $project = collaboratorProject();
 
@@ -166,9 +161,9 @@ it('opens the preloaded labels picker with options and no request, where the un-
     $page->assertScript($count('labels'), '0')
         ->assertScript($count('collaborators'), '0');
 
-    // The PRELOADED picker: its options rode the modal, so opening it and reading
-    // a real option costs nothing. The positive control is the option itself —
-    // "fired no request" and "failed to open" are one reading without it.
+    // The preloaded picker: its options rode the modal, so opening it and reading a real option
+    // costs nothing. The positive control is the option itself: "fired no request" and "failed to
+    // open" are one reading without it.
     $page->click(LABELS_CARD.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
         ->click('[data-oriel-select="recordId"] input')
@@ -176,10 +171,9 @@ it('opens the preloaded labels picker with options and no request, where the un-
         ->assertScript($count('labels'), '0')
         ->assertNoJavaScriptErrors();
 
-    // THE CONTRAST, on the same page: the un-preloaded collaborators picker opens
-    // with no options at all and asks for nothing either, because it waits for a
-    // term. Its list only exists once one is typed — which is the pre-V4 shape,
-    // kept, and the reason preloadRecordSelect() is worth having.
+    // The contrast, on the same page: the un-preloaded collaborators picker opens with no options
+    // at all and asks for nothing either, because it waits for a term. Its list only exists once
+    // one is typed, which is the reason preloadRecordSelect() is worth having.
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
 
     $page->click(COLLABORATORS.' >> text="Attach"')
@@ -201,8 +195,8 @@ it('shows the attached collaborator with the pivot role in its own column', func
 
     $page = visit("/oriel-projects/{$project->id}/edit");
 
-    // Seeded: Ada is an editor. The value comes off the hydrated pivot, which
-    // is the whole D3 mechanism, and it renders as a badge like any column.
+    // Seeded: Ada is an editor. The value comes off the hydrated pivot, and it renders as a badge
+    // like any column.
     $page->assertSee('Ada Lovelace')
         ->assertVisible(COLLABORATORS.' >> text="editor"');
 });
@@ -235,9 +229,8 @@ it('has no accessibility violations with the attach modal open', function () {
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
 
-    // The OPEN, SETTLED modal is its own axe target: a default-only page scan
-    // never sees the picker, and withoutMotion is what keeps the scan off a
-    // transition (the ADR-0009 amendment).
+    // The open, settled modal is its own axe target: a default-only page scan never sees the
+    // picker, and withoutMotion keeps the scan off a transition.
     $page->click(COLLABORATORS.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertNoAccessibilityIssues();
@@ -272,11 +265,10 @@ it('bulk detaches the selected collaborators', function () {
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
 
-    // TWO rows ticked individually rather than the whole page, because this
-    // table declares maxSelectableRecords(2) (ADR-0071's amendment) and three
-    // collaborators are attached: select-all-on-page is refused at the cap, and
-    // that refusal has its own test below. What this one pins is unchanged —
-    // that a bulk detach removes the pivots it claimed and no records.
+    // Two rows ticked individually rather than the whole page, because this table declares
+    // maxSelectableRecords(2) and three collaborators are attached: select-all-on-page is refused
+    // at the cap, and that refusal has its own test below. What this one pins is that a bulk
+    // detach removes the pivots it claimed and no records.
     $page->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=0')
         ->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=1')
         ->click(COLLABORATORS.' >> [data-slot="table-bulk-actions"]')
@@ -309,7 +301,7 @@ it('edits the pivot role through the row action, writing the pivot and not the u
         ->and($ada->fresh()->name)->toBe('Ada Lovelace');
 });
 
-// The MorphToMany half (D7), on the same page.
+// The MorphToMany half, on the same page.
 
 it('attaches a label over a morph pivot and shows its note', function () {
     $project = collaboratorProject();
@@ -342,8 +334,7 @@ it('renders three relation tables on one page without their state colliding', fu
 
     $page = visit("/oriel-projects/{$project->id}/edit");
 
-    // ADR-0037 T1 at three tables rather than two, which is what this demo adds
-    // to the shipped pin: each carries its own identity, so no two share a key.
+    // Table identity at three tables: each carries its own identity, so no two share a key.
     $page->assertSee('Tasks')
         ->assertSee('Collaborators')
         ->assertSee('Labels')
@@ -359,12 +350,12 @@ it('renders the collaborators table in dark mode', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- ADR-0071: modifyUngroupedRecordActionsUsing() ----
+// ---- modifyUngroupedRecordActionsUsing() ----
 //
-// The labels relation manager gives every UNGROUPED row action the same house
-// style through the modifier. What is asserted is the rendered VARIANT, because
-// that is the visible thing the modifier changed; asserting that the closure
-// ran would pass on a closure whose effect never reached the DOM.
+// The labels relation manager gives every ungrouped row action the same house style through the
+// modifier. What is asserted is the rendered variant, because that is the visible thing the
+// modifier changed; asserting that the closure ran would pass on a closure whose effect never
+// reached the DOM.
 it('applies a house style to every ungrouped row action, and reaches the grouped ones through neither', function () {
     $project = collaboratorProject();
 
@@ -404,13 +395,11 @@ it('applies a house style to every ungrouped row action, and reaches the grouped
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0071's three table-level members, built by that record's amendment and
-// dogfooded on the two pivot tables this file already drives.
+// Three table-level members, dogfooded on the two pivot tables this file already drives.
 //
-// The POSITION assertions are rule 3(c) territory: the property under test is
-// painted position, so they read a left edge and a cell index rather than a
-// presence. Presence passed on the old renderer too — it just put the cell at
-// the other end of the row.
+// The position assertions read a left edge and a cell index rather than a presence, because the
+// property under test is painted position: presence passes on a renderer that puts the cell at the
+// other end of the row.
 // ---------------------------------------------------------------------------
 
 /**
@@ -506,9 +495,9 @@ it('paints the labels row actions AHEAD of the data cells and behind the checkbo
 
     expect($cells)->not->toBeNull();
 
-    // before-columns, spelled out: the checkbox leads, the actions follow it,
-    // and the data cells come last. The checkbox NOT moving is half the
-    // decision — it is why after-cells is refused rather than shipped.
+    // before-columns, spelled out: the checkbox leads, the actions follow it, and the data cells
+    // come last. The checkbox not moving is half the decision, and it is why after-cells is
+    // refused rather than shipped.
     expect($cells[0]['hasCheckbox'])->toBeTrue()
         ->and($cells[1]['slot'])->toBe('table-row-actions')
         ->and($cells[2]['text'])->toBe('Backend');
@@ -588,11 +577,10 @@ const COLLABORATORS_THIRD_BOX_CLICK_JS = <<<'JS'
 JS;
 
 it('posts a selection no larger than the cap, which is the property the client is responsible for', function () {
-    // RULE 9. What the cap does is refuse a CLICK, and a server that resolved a
-    // capped selection correctly would paint an identical table either way, so
-    // the property under test is the BODY the client sends. A cap enforced only
-    // by disabling a checkbox would still let a stale or scripted selection post
-    // three keys, and the DOM would look the same.
+    // What the cap does is refuse a click, and a server that resolved a capped selection correctly
+    // would paint an identical table either way, so the property under test is the body the client
+    // sends. A cap enforced only by disabling a checkbox would still let a stale or scripted
+    // selection post three keys, and the DOM would look the same.
     $project = collaboratorProject();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
@@ -632,11 +620,10 @@ it('posts a selection no larger than the cap, which is the property the client i
 });
 
 it('submits a row action from its NEW leading cell, carrying the same row key it always did', function () {
-    // SUBMIT NEUTRALITY. Moving a control is chrome, and chrome must not change
-    // what the control sends: the row action's url carries {key}, substituted per
-    // row, and a relocated cell that lost its row context would post against the
-    // wrong record or against none. Rule 9 again, because the server paints the
-    // same table either way.
+    // Submit neutrality. Moving a control is chrome, and chrome must not change what the control
+    // sends: the row action's url carries {key}, substituted per row, and a relocated cell that
+    // lost its row context would post against the wrong record or against none. The server paints
+    // the same table either way.
     $project = collaboratorProject();
     $label = $project->labels()->firstOrFail();
 
@@ -660,15 +647,13 @@ it('submits a row action from its NEW leading cell, carrying the same row key it
 });
 
 /**
- * ADR-0071 amendment 2's `recordActionsAlignment()`, and rule 3(c) makes this a
- * GEOMETRY assertion rather than a class one. A class assertion passes on a
- * table whose buttons did not move, which is exactly the failure ADR-0071
- * measured when `text-align` on the cell turned out to be inert against the flex
- * row inside it.
+ * `recordActionsAlignment()`, asserted as geometry rather than a class: a class assertion passes
+ * on a table whose buttons did not move, which is what `text-align` on the cell does against the
+ * flex row inside it.
  *
- * The measurement is the buttons' own centre against their CELL's centre, not
- * against the viewport: the cell's width is the thing that varies between
- * tables, and centring is a claim about the cell.
+ * The measurement is the buttons' own centre against their cell's centre, not against the
+ * viewport: the cell's width is the thing that varies between tables, and centring is a claim
+ * about the cell.
  */
 const ACTIONS_GEOMETRY_JS = <<<'JS'
     (function () {
@@ -730,9 +715,9 @@ it('centres the row actions inside their cell, measured rather than asserted by 
     // measurement rather than as prose.
     expect($geometry['trackWidth'])->toBeGreaterThan($geometry['contentWidth'] + 20);
 
-    // Centred: the slack is split evenly. Tolerance of 2px absorbs sub-pixel
-    // rounding and nothing else — an end-aligned row would put the whole slack
-    // on the left, and a start-aligned one the whole of it on the right.
+    // Centred: the slack is split evenly. Tolerance of 2px absorbs sub-pixel rounding and nothing
+    // else: an end-aligned row would put the whole slack on the left, and a start-aligned one the
+    // whole of it on the right.
     expect(abs($geometry['leftGap'] - $geometry['rightGap']))->toBeLessThanOrEqual(2);
 
     // And each gap is a real share of the slack rather than zero, which is the
@@ -743,26 +728,20 @@ it('centres the row actions inside their cell, measured rather than asserted by 
 });
 
 /**
- * The trailing actions cell's SHRINK (the tenth election's bundle 3), and its
- * gate. ADR-0071 shrank the leading cell alone and left the trailing one
- * deliberately, and the shrink's own filing assumed `recordActionsAlignment()`
- * would be the escape hatch for a consumer the repaint reached. Measuring that
- * assumption killed it: a shrunk cell has NO free track, so every `justify-*`
- * value inside it paints identically, and shrinking the trailing branch
- * unconditionally would make the setter inert on the one position that is the
- * default. So the width is gated on whether the author declared an alignment
- * at all, and this test asserts BOTH halves of that gate.
+ * The trailing actions cell's shrink, and its gate. A shrunk cell has no free track, so every
+ * `justify-*` value inside it paints identically, and shrinking the trailing branch
+ * unconditionally would make `recordActionsAlignment()` inert on the one position that is the
+ * default. So the width is gated on whether the author declared an alignment at all, and this test
+ * asserts both halves of that gate.
  *
- * The two halves are each other's positive control, which is why they are one
- * test rather than two. They sit on the SAME page, in the same mode, through
- * the same rendering path, and differ in exactly one input: Collaborators
- * declares `recordActionsAlignment(Alignment::Center)` and Tasks declares
- * nothing. A mutant that shrinks unconditionally fails the tracked half; a
- * mutant that shrinks nothing fails the shrunk half. Neither can pass both.
+ * The two halves are each other's positive control, which is why they are one test rather than
+ * two. They sit on the same page, in the same mode, through the same rendering path, and differ in
+ * exactly one input: Collaborators declares `recordActionsAlignment(Alignment::Center)` and Tasks
+ * declares nothing. A mutant that shrinks unconditionally fails the tracked half; a mutant that
+ * shrinks nothing fails the shrunk half. Neither can pass both.
  *
- * Measured against the BUTTONS, never the flex row, for the reason the test
- * above records: the row fills the cell's content box for every alignment
- * alike, so a row measurement cannot fail.
+ * Measured against the buttons, never the flex row, for the reason the test above records: the row
+ * fills the cell's content box for every alignment alike, so a row measurement cannot fail.
  */
 const ACTIONS_WIDTH_GATE_JS = <<<'JS'
     (function () {
@@ -828,10 +807,9 @@ it('shrinks a trailing actions cell that declared no alignment, and keeps the tr
     // CELL rather than to the table it sits in.
     expect($geometry['shrunk']['tableWidth'])->toBe($geometry['tracked']['tableWidth']);
 
-    // THE SHRINK. Tasks declares no alignment, so its actions cell is worth
-    // only the buttons it holds: once its own padding is taken out there is
-    // essentially nothing left over. Before this shipped the same cell measured
-    // 195px for 103px of buttons, spending 84px on nothing.
+    // The shrink. Tasks declares no alignment, so its actions cell is worth only the buttons it
+    // holds: once its own padding is taken out there is essentially nothing left over. Unshrunk,
+    // the same cell measures 195px for 103px of buttons.
     expect($geometry['shrunk']['slack'])->toBeLessThanOrEqual(4);
 
     // THE GATE, and it is the half a naive shrink breaks. Collaborators asked

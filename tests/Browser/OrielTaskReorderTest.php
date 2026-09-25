@@ -6,27 +6,24 @@ use App\Models\Project;
 use App\Models\Task;
 
 /**
- * ADR-0055 D4/D5/D6: record reordering in a browser, both input paths.
+ * Record reordering in a browser, both input paths.
  *
- * WHAT IS ASSERTED IS THE REQUEST, not the resulting rows (rule 9). The server
- * re-serializes the same table either way, so a DOM assertion passes just as
- * happily against a feature that moved rows client side and never posted
- * anything, which is exactly how ADR-0039's mutation A left eighteen browser
- * tests green on a broken feature.
+ * What is asserted is the request, not the resulting rows. The server re-serializes the same table
+ * either way, so a DOM assertion passes just as happily against a feature that moved rows client
+ * side and never posted anything.
  *
- * AND THE DATABASE, for posture seven. The property that distinguishes a
- * permutation from v5's 1..N renumbering is what happens to rows the reader
- * never saw, and no amount of looking at the visible order can see it.
+ * And the database, for the permute: what distinguishes a permutation from v5's 1..N renumbering
+ * is what happens to rows the reader never saw, and no amount of looking at the visible order can
+ * see it.
  */
 
 /** The Tasks section on the project edit page. */
 const REORDER_TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
 
 /**
- * Records the body and URL of every non-visit request. Both transports, because
- * Precognition rides fetch while Inertia's client rides XHR, and a probe on one
- * is blind to the other. Idempotent per the ADR-0039 precedent: re-wrapping an
- * already-wrapped send captures the wrapper as the original and recurses.
+ * Records the body and URL of every non-visit request. Both transports, because Precognition rides
+ * fetch while Inertia's client rides XHR, and a probe on one is blind to the other. Idempotent:
+ * re-wrapping an already-wrapped send captures the wrapper as the original and recurses.
  */
 const REORDER_PROBE_JS = <<<'JS'
     window.__orielReorder = [];
@@ -182,7 +179,7 @@ it('offers a reorder toggle, and switching it on swaps the checkbox column for t
         ->assertMissing(REORDER_TASKS_CARD.' >> [data-slot="table-select-row"]')
         ->assertNoJavaScriptErrors();
 
-    // The mode lives in the URL, namespaced under this table (ADR-0037).
+    // The mode lives in the URL, namespaced under this table.
     expect($page->script('window.location.search'))->toContain('tasks%5Breordering%5D=1');
 });
 
@@ -199,11 +196,10 @@ it('suppresses the header sort control while the mode is on, and gives it back w
 });
 
 it('hides the selection-carrying controls while reordering, and gives them back after', function () {
-    // The D5 matrix cell: the selection is PRESERVED across the mode toggle, but
-    // a reorder is not an operation on the selection, so every control that acts
-    // on one goes away while the mode is on. Shipped with its positive control,
-    // because "the bulk menu is absent" passes just as happily on a bulk menu
-    // that is merely broken.
+    // The selection is preserved across the mode toggle, but a reorder is not an operation on the
+    // selection, so every control that acts on one goes away while the mode is on. Shipped with
+    // its positive control, because "the bulk menu is absent" passes just as happily on a bulk
+    // menu that is merely broken.
     $project = reorderSeedTasks();
 
     // OFF: select a row, and the bulk-actions menu appears.
@@ -223,7 +219,7 @@ it('hides the selection-carrying controls while reordering, and gives them back 
 });
 
 // ---------------------------------------------------------------------------
-// The two input paths (rule 9: assert the request)
+// The two input paths (assert the request)
 // ---------------------------------------------------------------------------
 
 it('posts the full ordered key list when a POINTER moves a row, and persists it', function () {
@@ -261,10 +257,9 @@ it('posts the full ordered key list when a POINTER moves a row, and persists it'
 });
 
 it('posts the same claim from a KEYBOARD-ONLY reorder, with no pointer involved at all', function () {
-    // THE ACCESSIBILITY FLOOR, and the whole reason D6 made it a requirement: v5
-    // has no keyboard, switch-control or screen-reader path to reordering a
-    // record at all. Everything here is keys on the grip, exactly as the ADR-0025
-    // column reorder is driven.
+    // The accessibility floor: v5 has no keyboard, switch-control or screen-reader path to
+    // reordering a record at all. Everything here is keys on the grip, exactly as the column
+    // reorder is driven.
     $project = reorderSeedTasks();
 
     $page = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
@@ -328,14 +323,13 @@ it('announces each phase into a live region that existed before the text did', f
 });
 
 // ---------------------------------------------------------------------------
-// Posture seven, and the refusal
+// The permute, and the refusal
 // ---------------------------------------------------------------------------
 
 it('leaves the positions of rows an active filter hid exactly where they were', function () {
-    // POSTURE SEVEN'S OBSERVABLE PROPERTY, asserted on the DATABASE. The reader
-    // filters to the two done tasks (02 and 04, holding 20 and 40) and moves one.
-    // v5 would renumber those two to 1 and 2, landing on top of positions that
-    // Task 01 and Task 03 already occupy.
+    // The permute's observable property, asserted on the database. The reader filters to the two
+    // done tasks (02 and 04, holding 20 and 40) and moves one. v5 would renumber those two to 1
+    // and 2, landing on top of positions that Task 01 and Task 03 already occupy.
     $project = reorderSeedTasks();
 
     $page = withoutMotion(visit(reorderModeUrl($project, '&tasks%5Bfilter%5D%5Bdone%5D%5Bvalue%5D=1'))->inLightMode());
@@ -412,10 +406,9 @@ it('passes axe in every drag state, in both modes', function () {
         // 1. IDLE: the mode is on and nothing is lifted.
         $page->assertNoAccessibilityIssues();
 
-        // 2. LIFTING: a row is grabbed and the keyboard owns it. This is the
-        // state that caught a real defect: a bg-muted lift indicator took the
-        // destructive row action's contrast to 4.17:1, so the indicator became an
-        // outline, which changes no computed contrast at all.
+        // 2. LIFTING: a row is grabbed and the keyboard owns it. A bg-muted lift indicator takes
+        // the destructive row action's contrast to 4.17:1, so the indicator is an outline, which
+        // changes no computed contrast at all.
         $page->keys($handle, 'Space')->assertSee('Grabbed');
         $page->assertNoAccessibilityIssues();
 
@@ -432,9 +425,8 @@ it('passes axe in every drag state, in both modes', function () {
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0071's reorderRecordsTriggerAction() (built by that record's amendment).
-// The toggle's own chrome, per state, and the aria-pressed Oriel keeps and
-// Filament's icon button has nowhere in its rendering chain.
+// reorderRecordsTriggerAction(). The toggle's own chrome, per state, and the aria-pressed Oriel
+// keeps and Filament's icon button has nowhere in its rendering chain.
 // ---------------------------------------------------------------------------
 
 it('draws the authors label and icon per state, and keeps the pressed state through the swap', function () {
@@ -454,10 +446,8 @@ it('draws the authors label and icon per state, and keeps the pressed state thro
 
     $page->click($toggle);
 
-    // Active: BOTH halves swapped together, and the pressed state came with
-    // them. A label that flipped while the icon stayed would say the state
-    // twice and disagree with itself, which is the defect this member closes on
-    // the default pair as well.
+    // Active: both halves swapped together, and the pressed state came with them. A label that
+    // flipped while the icon stayed would say the state twice and disagree with itself.
     $page->assertSeeIn($toggle, 'Save this order')
         ->assertAttribute($toggle, 'aria-pressed', 'true')
         ->assertNoJavaScriptErrors();

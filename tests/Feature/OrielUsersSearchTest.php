@@ -4,19 +4,17 @@ use App\Models\Team;
 use App\Models\User;
 
 /**
- * ADR-0051, the playground demo half: the users table (App\Resources\UserResource)
- * carries per-column search on name and email, an individual-only column (role),
- * and a table-level extra target with no column (team.name). This asserts the
- * SERVER's resolved rows for a given query string, per the rule 9 doctrine
- * (../oriel-playground/CLAUDE.md): the behaviour under test is what the server
- * does with `column_search[...]`/`search`, not only what the DOM shows.
+ * The table search, playground half: the users table (App\Resources\UserResource) carries
+ * per-column search on name and email, an individual-only column (role), and a table-level extra
+ * target with no column (team.name). This asserts the server's resolved rows for a given query
+ * string: the behaviour under test is what the server does with `column_search[...]`/`search`, not
+ * only what the DOM shows.
  *
- * Reuses usersTableProps()/tableProps()/findNode() from OrielUsersTest.php: Pest
- * runs this suite in one process (`artisan test`, no --parallel), so a top-level
- * function declared in one Feature test file is already in scope for every other
- * one loaded in the same run. Redeclaring any of them here would be the redeclare
- * gotcha that has already bitten this repo once; this file deliberately declares
- * no seeding helper with a name any existing Feature test already uses.
+ * Reuses usersTableProps()/tableProps()/findNode() from OrielUsersTest.php: Pest runs this suite
+ * in one process (`artisan test`, no --parallel), so a top-level function declared in one Feature
+ * test file is already in scope for every other one loaded in the same run. Redeclaring any of
+ * them here would be a fatal redeclare; this file declares no seeding helper with a name any
+ * existing Feature test already uses.
  */
 it('narrows the rows to a column_search[name] term', function () {
     User::factory()->create(['name' => 'Alice Amaro', 'email' => 'alice@example.com']);

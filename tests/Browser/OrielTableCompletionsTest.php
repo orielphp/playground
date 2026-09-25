@@ -6,23 +6,19 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 
-// ADR-0009 layer 4 for the three table completions: the header region
-// (ADR-0044 H1), the selection reconciliation (ADR-0026 D4), and the
-// repeatable's table presentation (ADR-0036 amendment 2026-07-29).
+// The three table completions: the header region, the selection reconciliation, and the
+// repeatable's table presentation.
 //
-// The reconciliation pins are the reason this file exists. Rule 11 makes the
-// PAINTED count the property under test, because the defect was reported as a
-// banner that kept counting rows the reader could no longer see, and rule 9
-// makes the follow-up action the proof that the surviving set is real: the
-// phantom's failure mode was precisely a SECOND bulk action posting keys the
-// server had to throw away.
+// The reconciliation pins are the reason this file exists. The painted count is the property under
+// test: a banner that kept counting rows the reader could no longer see is the failure to catch. A
+// follow-up action is the proof that the surviving set is real, because a stale set's failure mode
+// is a second bulk action posting keys the server has to throw away.
 
 const COMPLETIONS_SELECT_PAGE = '[data-slot="table-select-page"]';
 
-// The project EDIT page carries three selectable tables since ADR-0047, so the
-// one test that visits it scopes its selection selectors to the Tasks card. The
-// bare constant above stays, because every other test here is on /oriel-users,
-// which has exactly one table.
+// The project edit page carries three selectable tables, so the one test that visits it scopes its
+// selection selectors to the Tasks card. The bare constant above stays, because every other test
+// here is on /oriel-users, which has exactly one table.
 const COMPLETIONS_TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
 
 const COMPLETIONS_TASKS_SELECT_PAGE = COMPLETIONS_TASKS_CARD.' >> [data-slot="table-select-page"]';
@@ -79,9 +75,8 @@ it('draws the header region above the table, and its actions fire', function () 
     $page->assertSeeIn(COMPLETIONS_HEADER, 'Workspace members')
         ->assertSeeIn(COMPLETIONS_HEADER, 'Everyone who can sign in, with their role and status.');
 
-    // Rule 3(c): the claim is PLACEMENT, so the assertion is painted geometry.
-    // A region that renders below the table would satisfy every presence check
-    // above and be the wrong feature.
+    // The claim is placement, so the assertion is painted geometry. A region that renders below
+    // the table would satisfy every presence check above and be the wrong feature.
     $geometry = $page->script(<<<'JS'
         (() => {
         const header = document.querySelector('[data-slot="table-header-region"]').getBoundingClientRect();
@@ -110,10 +105,9 @@ it('draws the header region above the table, and its actions fire', function () 
 });
 
 it('floats the header actions beside the heading when wide, and stacks them under it when narrow', function () {
-    // Rule 3(c): headerActionsPosition changes LAYOUT, so the assertion is
-    // painted geometry rather than the wire value. Adaptive is the default and
-    // the only position the playground demos; its whole meaning is the
-    // difference between these two widths, and a presence check cannot see it.
+    // headerActionsPosition changes layout, so the assertion is painted geometry rather than the
+    // wire value. Adaptive is the default and the only position the playground demos; its whole
+    // meaning is the difference between these two widths, and a presence check cannot see it.
     completionsSeedUsers();
 
     $wide = withoutMotion(visit('/oriel-users')->inLightMode());
@@ -185,18 +179,17 @@ it('drops every phantom key after a bulk delete, and the banner stops counting t
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast]');
 
-    // RULE 11: the visible number. Before reconciliation the banner kept
-    // reporting eight selected rows that no longer existed anywhere.
+    // The visible number: the banner must not report eight selected rows that no longer exist
+    // anywhere.
     $page->assertMissing(COMPLETIONS_SELECTION_BANNER)
         ->assertDontSee('Task 01')
         ->assertNoJavaScriptErrors();
 });
 
 it('leaves a surviving selection that a SECOND bulk action can actually act on', function () {
-    // The phantom's failure mode was a follow-up action posting dead keys, so
-    // the proof that the surviving set is real is a follow-up action. Rule 9:
-    // the server-derived count in the toast is what the client's payload
-    // produced, not something the DOM could fake.
+    // A stale set's failure mode is a follow-up action posting dead keys, so the proof that the
+    // surviving set is real is a follow-up action. The server-derived count in the toast is what
+    // the client's payload produced, not something the DOM could fake.
     completionsSeedUsers();
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
@@ -226,9 +219,8 @@ it('leaves a surviving selection that a SECOND bulk action can actually act on',
 });
 
 it('empties the banner when the action moves every selected row out of the filter', function () {
-    // The D4 wrinkle, painted. Filtered to members, change all three to admins,
-    // and the rows leave the table: a selection still counting them would be
-    // counting rows the reader cannot see.
+    // Filtered to members, change all three to admins, and the rows leave the table: a selection
+    // still counting them would be counting rows the reader cannot see.
     completionsSeedUsers();
 
     $page = withoutMotion(visit('/oriel-users?filter%5Brole%5D%5Bvalues%5D%5B%5D=member')->inLightMode());
@@ -262,10 +254,9 @@ it('renders the checklist as a headed table on the view page', function () {
         ->assertSee('Draft the brief')
         ->assertSee('Ship it');
 
-    // Rule 3(c): the flag changes LAYOUT, so the assertion is computed
-    // geometry. At desktop width the three rows sit in a grid whose tracks are
-    // the declared columns, and every row starts at the same x as the heading
-    // above it. Presence passes on a stack of divs; alignment does not.
+    // The flag changes layout, so the assertion is computed geometry. At desktop width the three
+    // rows sit in a grid whose tracks are the declared columns, and every row starts at the same x
+    // as the heading above it. Presence passes on a stack of divs; alignment does not.
     $geometry = $page->script(<<<'JS'
         (() => {
         const table = document.querySelector('[data-slot="repeatable-entry-table"]');
@@ -298,9 +289,8 @@ it('renders the checklist as a headed table on the view page', function () {
 });
 
 it('stacks the checklist rows at a narrow width, with every cell still labelled', function () {
-    // The other half of the layout flag, and the reason the child labels are no
-    // longer suppressed: below the breakpoint there is no heading row, so the
-    // labels are what make the rows readable at all.
+    // The other half of the layout flag: below the breakpoint there is no heading row, so the
+    // child labels are not suppressed and are what make the rows readable.
     $project = completionsProjectWithTasks();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()->on()->mobile());

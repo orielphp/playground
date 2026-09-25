@@ -16,13 +16,12 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0047: attach/detach and pivot data over the two demos this playground
- * ships, CollaboratorsRelationManager (BelongsToMany, pivot `role`) and
- * ProjectLabelsRelationManager (MorphToMany, pivot `note`), plus a duplicates
- * regime declared inline for the tags relationship.
+ * Attach/detach and pivot data over the two demos this playground ships,
+ * CollaboratorsRelationManager (BelongsToMany, pivot `role`) and ProjectLabelsRelationManager
+ * (MorphToMany, pivot `note`), plus a duplicates regime declared inline for the tags relationship.
  *
- * Helpers carry a collab prefix because Pest loads test files independently
- * and a helper defined in a sibling file is not available here.
+ * Helpers carry a collab prefix because Pest loads test files independently and a helper defined
+ * in a sibling file is not available here.
  */
 function collabSeedProject(): Project
 {
@@ -78,20 +77,8 @@ it('fails validation on an invalid role', function () {
     expect($project->collaborators()->count())->toBe(0);
 });
 
-// CORE DEFECT, verified live and NOT fixed here (instructions: report, don't
-// patch ../oriel). RelationManager::routes() registers `GET /{child}` (show)
-// inside its own group, then calls relationshipRoutes(), which registers the
-// LITERAL `GET /attachable` (and `/associatable`) afterwards. Laravel resolves
-// an ambiguous method+URI match in REGISTRATION order, so `GET .../attachable`
-// is matched by the earlier `{child}` wildcard first (child = "attachable"),
-// never reaches PickableController, and 404s as an unresolvable child key.
-// Confirmed with Route::getRoutes()->match() against a real request: the
-// resolved route for both `oriel-projects/{id}/collaborators/attachable` and
-// the already-shipped `oriel-projects/{id}/tasks/associatable` is `*.show`,
-// not `*.attachable`/`*.associatable`. This is general to every relation
-// manager's picker endpoint, not specific to this demo. The two tests below
-// assert the INTENDED behaviour and are skipped with this same note rather
-// than weakened, so the gap stays visible instead of silently passing.
+// The picker's literal `/attachable` segment must reach PickableController rather than match the
+// bare `GET /{child}` show route as a child key.
 
 it('lists an unattached user in the picker and excludes an already-attached one', function () {
     $project = collabSeedProject();
@@ -151,8 +138,7 @@ it('escapes LIKE metacharacters in the picker search (ADR-0061 V4)', function ()
     $project = collabSeedProject();
     User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
 
-    // The adjacent defect V4 fixed: the picker interpolated the term raw, so a
-    // reader searching for % matched every attachable record.
+    // A % in the term matches literally, not every attachable record.
     expect($this->getJson("/oriel-projects/{$project->id}/collaborators/attachable?search=%25")->assertOk()->json())
         ->toBe([]);
 });
@@ -321,11 +307,8 @@ it('lists a label attached to a Task in the project picker, the morph-type prope
         ->and($labels)->toContain('Gamma');
 });
 
-// The morph-type property proven at the level that IS reachable: the picker's
-// own logic (attachableOptions()), the same seam core's own RelationManagerTest
-// drives directly. This is what stays green while the HTTP route above is
-// skipped, so the underlying capability is not left entirely unverified by the
-// core defect.
+// The morph-type property at the picker's own logic (attachableOptions()), the same seam core's
+// own RelationManagerTest drives directly.
 
 it('excludes a project-attached label from attachableOptions() while keeping a task-attached one', function () {
     $project = collabSeedProject();
@@ -394,8 +377,8 @@ it('cannot detach a label pivot row belonging to a different project', function 
 });
 
 // ---------------------------------------------------------------------------
-// Duplicates regime (ADR-0047 D4): a small subclass declared for this file
-// alone, managing the SAME `tags` relationship with $allowsDuplicates = true.
+// Duplicates regime: a small subclass declared for this file alone, managing the same `tags`
+// relationship with $allowsDuplicates = true.
 // ---------------------------------------------------------------------------
 
 /**

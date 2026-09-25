@@ -1,12 +1,11 @@
 <?php
 
-// ADR-0049: the display long tail. Five behaviours the unit layers cannot reach,
-// each of them a property of the RENDERED page rather than of the wire.
+// The display long tail. Five behaviours the unit layers cannot reach, each of them a property of
+// the rendered page rather than of the wire.
 //
-// Rule 3(c) governs the stacked-image and grid assertions: both are layout, so
-// they are asserted as computed geometry (painted positions, resolved track
-// counts) and never as presence. Presence passes on a stack that paints its
-// three avatars in a column.
+// The stacked-image and grid assertions are layout, so they are asserted as computed geometry
+// (painted positions, resolved track counts) and never as presence. Presence passes on a stack
+// that paints its three avatars in a column.
 
 use App\Models\Project;
 use App\Models\User;
@@ -21,9 +20,8 @@ function tunersProject(): Project
         'name' => 'Wire protocol v2',
         'budget' => 125_000,
         'metadata' => ['region' => 'eu-west', 'source' => 'seed', 'retainer_cents' => 450_000],
-        // A plain array: the model's cast encodes it. json_encode() here would
-        // double-encode and the repeatables would render empty, which is exactly
-        // what the first draft of this file did.
+        // A plain array: the model's cast encodes it. json_encode() here would double-encode and
+        // the repeatables would render empty.
         'checklist' => [
             'meta' => ['Owner' => 'Ada'],
             'items' => [
@@ -41,7 +39,7 @@ function tunersProject(): Project
     return $project;
 }
 
-// ---- D3: the styled tooltip, on hover AND on focus ----
+// ---- the styled tooltip, on hover and on focus ----
 
 it('opens the column tooltip on hover and on keyboard focus', function () {
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
@@ -52,12 +50,12 @@ it('opens the column tooltip on hover and on keyboard focus', function () {
     // tooltip that was simply always open.
     $page->assertMissing('[role="tooltip"]');
 
-    // HOVER. v5 gets this far too; the next assertion is the one it fails.
+    // Hover. v5 gets this far too; the next assertion is the one it fails.
     $page->hover('[data-slot="table-cell-tooltip"]')
         ->assertVisible('[role="tooltip"]');
 
-    // FOCUS, which is the recorded divergence: v5's trigger carries no tabindex,
-    // so a keyboard user can never reach it at all.
+    // Focus, which is the recorded divergence: v5's trigger carries no tabindex, so a keyboard
+    // user can never reach it at all.
     $reopened = withoutMotion(visit('/oriel-users')->inLightMode())
         ->assertMissing('[role="tooltip"]')
         ->script('(() => { const t = document.querySelector(\'[data-slot="table-cell-tooltip"]\'); t.focus(); return document.activeElement === t; })()');
@@ -99,7 +97,7 @@ it('passes accessibility with a tooltip open and settled, in both modes', functi
     }
 });
 
-// ---- D3: copyable, asserted as the CLIENT behaviour (rule 9) ----
+// ---- copyable, asserted as the client behaviour ----
 
 it('writes the full cell value to the clipboard, not the truncated display text', function () {
     // The email is 40+ characters and the column limits the DISPLAY to 30, so
@@ -112,10 +110,9 @@ it('writes the full cell value to the clipboard, not the truncated display text'
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
 
-    // The clipboard needs a secure context, which the test server is not, so the
-    // real writeText cannot succeed here (rule 6, recorded with the feature).
-    // Stubbing the API is what makes the CLIENT'S CALL observable, which is the
-    // property under test; the browser's own permission model is not.
+    // The clipboard needs a secure context, which the test server is not, so the real writeText
+    // cannot succeed here. Stubbing the API is what makes the client's call observable, which is
+    // the property under test; the browser's own permission model is not.
     $page->script(
         '(() => { window.__copied = [];'
         .' Object.defineProperty(navigator, "clipboard", { configurable: true, value:'
@@ -147,8 +144,8 @@ it('confirms a copy with a toast the reader can actually see', function () {
 });
 
 it('reports rather than silently no-ops when the clipboard refuses', function () {
-    // The positive control for the confirmation above, and the rule-6 half that
-    // IS testable: an unavailable clipboard must say so.
+    // The positive control for the confirmation above, and the half that is testable here: an
+    // unavailable clipboard must say so.
     User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
@@ -164,20 +161,16 @@ it('reports rather than silently no-ops when the clipboard refuses', function ()
         ->assertNoJavaScriptErrors();
 });
 
-// ---- D1: since() stays fresh, which is the whole point of the elected locus ----
+// ---- since() stays fresh ----
 
 it('hands the phrase to the client, which words it differently from Carbon', function () {
-    // THE freshness proof, and it turned out to be free. The wire carries
-    // Carbon's "1 day ago" (pinned at the wire layer in Feature/OrielUsersTest).
-    // The DOM shows "yesterday", because Intl.RelativeTimeFormat with
-    // numeric:"auto" words the same instant differently. So a single string
-    // comparison proves the client took over: option (a), the server-only string
-    // this decision rejected, would leave Carbon's exact wording in the DOM
+    // The freshness proof. The wire carries Carbon's "1 day ago" (pinned at the wire layer in
+    // Feature/OrielUsersTest). The DOM shows "yesterday", because Intl.RelativeTimeFormat with
+    // numeric:"auto" words the same instant differently. So a single string comparison proves the
+    // client took over: a server-only string would leave Carbon's exact wording in the DOM
     // forever, and this assertion is precisely what fails on it.
     //
-    // The divergence in wording is a consequence of the elected locus, recorded
-    // in ADR-0049 D1 rather than discovered here: the first paint is v5-identical
-    // and only the live phrase is Intl's.
+    // The first paint is v5-identical and only the live phrase is Intl's.
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
@@ -191,17 +184,17 @@ it('hands the phrase to the client, which words it differently from Carbon', fun
 });
 
 it('keeps the phrase following the clock rather than freezing at mount', function () {
-    // The assertion above proves the client took over ONCE. This proves it keeps
-    // going, which is the other half of D1: a client that computed the phrase at
-    // mount and then stopped would pass the test above and still go stale.
-    // The client clock is advanced rather than waited out, because the property is
-    // that the phrase FOLLOWS the clock, not that real seconds elapse.
+    // The assertion above proves the client took over once. This proves it keeps going: a client
+    // that computed the phrase at mount and then stopped would pass the test above and still go
+    // stale.
+    // The client clock is advanced rather than waited out, because the property is that the phrase
+    // follows the clock, not that real seconds elapse.
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subMinutes(3)]);
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode());
 
-    // The Registered column, addressed positionally: the LAST cell is the
-    // row-actions cell and reads empty, which is what the first draft measured.
+    // The Registered column, addressed positionally: the last cell is the row-actions cell and
+    // reads empty.
     $cell = 'tbody tr:first-child td:nth-child(6)';
     $page->assertVisible($cell);
 
@@ -222,7 +215,7 @@ it('keeps the phrase following the clock rather than freezing at mount', functio
         ->and($moved['after'])->toContain('hours ago');
 });
 
-// ---- D5: the stacked geometry, MEASURED (rule 3(c)) ----
+// ---- the stacked geometry, measured ----
 
 it('paints the stacked avatars overlapping in a row, with the overflow count', function () {
     tunersProject();
@@ -287,7 +280,7 @@ it('names every stacked avatar from its own collaborator', function () {
         ->and(array_unique($alts))->toHaveCount(3);
 });
 
-// ---- D8: the repeatable item layouts, MEASURED ----
+// ---- the repeatable item layouts, measured ----
 
 it('lays contained items out in a two-track grid and the uncontained one in a single column', function () {
     $project = tunersProject();
@@ -328,13 +321,13 @@ it('draws contained items with their own resolved padding and border', function 
         .' return { padding: parseFloat(cs.paddingTop), border: parseFloat(cs.borderTopWidth) }; })()'
     );
 
-    // contained() is a LAYOUT flag, so it is resolved padding and a resolved
-    // border width rather than a class name (rule 3(c)).
+    // contained() is a layout flag, so it is resolved padding and a resolved border width rather
+    // than a class name.
     expect($boxes['padding'])->toBeGreaterThan(0)
         ->and($boxes['border'])->toBeGreaterThan(0);
 });
 
-// ---- D4: the leaf fields round-trip through a real form ----
+// ---- the leaf fields round-trip through a real form ----
 
 it('round-trips all four leaf fields through a real submit', function () {
     $page = withoutMotion(visit('/oriel-form')->inLightMode());
@@ -354,16 +347,14 @@ it('round-trips all four leaf fields through a real submit', function () {
     expect($noBox['boxes'])->toBe(0)
         ->and($noBox['value'])->toBe('playground-form');
 
-    // The submit carries every one of them, which is the rule-9 assertion: what
-    // the CLIENT sends, not what the server rendered.
-    // Selected by PLACEHOLDER, as every other form test here does: the visible
-    // inputs carry no `name` attribute, because Inertia submits from JS state
-    // rather than through a native form post. Only the Hidden has one, which is
-    // the one place a name is load-bearing.
+    // The submit carries every one of them, which is the assertion that matters: what the client
+    // sends, not what the server rendered.
+    // Selected by placeholder, as every other form test here does: the visible inputs carry no
+    // `name` attribute, because Inertia submits from JS state rather than through a native form
+    // post. Only the Hidden has one, the one place a name is load-bearing.
     //
-    // fill(), not type(): a datetime-local and a time input take a whole
-    // formatted value, and keystroke-by-keystroke typing into their segmented UI
-    // does not produce one.
+    // fill(), not type(): a datetime-local and a time input take a whole formatted value, and
+    // keystroke-by-keystroke typing into their segmented UI does not produce one.
     $page->fill('[placeholder="Ada Lovelace"]', 'Ada Lovelace')
         ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
         ->fill('[placeholder="How can we help?"]', 'Checking the leaf fields.')
@@ -372,9 +363,8 @@ it('round-trips all four leaf fields through a real submit', function () {
         ->click('[data-slot="select-trigger"]')
         ->click('Sales');
 
-    // The state the CLIENT holds for all four, before the submit: this is the
-    // rule-9 half, since the server would render the page identically whether or
-    // not the pickers had bound their values.
+    // The state the client holds for all four, before the submit: the server would render the page
+    // identically whether or not the pickers had bound their values.
     $state = $page->script(
         '(() => ({'
         .' datetime: document.querySelector(\'input[type="datetime-local"]\').value,'
@@ -384,10 +374,9 @@ it('round-trips all four leaf fields through a real submit', function () {
     );
 
     expect($state['datetime'])->toBe('2026-08-01T14:30')
-        // The field owns the stored format and this is where that is observable.
-        // ADR-0066 moved it: this TimePicker declares seconds(false), so the
-        // stored string is `H:i` and no :00 is invented for a unit the reader
-        // cannot set. It used to read 09:15:00.
+        // The field owns the stored format and this is where that is observable: this TimePicker
+        // declares seconds(false), so the stored string is `H:i` and no :00 is invented for a unit
+        // the reader cannot set.
         ->and($state['time'])->toBe('09:15')
         ->and($state['colour'])->toBe('#2563eb')
         ->and($state['hidden'])->toBe('playground-form');
@@ -410,7 +399,7 @@ it('passes accessibility on the form with all four leaf fields, in both modes', 
     }
 });
 
-// ---- D2: money() renders its OWN currency, per column ----
+// ---- money() renders its own currency, per column ----
 
 it('renders each money column in its own currency', function () {
     // The staging is the point. A money() that ignored its currency argument and
@@ -437,18 +426,16 @@ it('renders each money column in its own currency', function () {
         ->and($money['retainer'])->toContain('4,500');
 });
 
-// ---- The regression the visual review found ----
+// ---- a coloured badge stays readable ----
 
 it('keeps a coloured badge readable, its text never the colour of its own pill', function () {
-    // THE PROPERTY THAT WAS OBSERVED (rule 11): an `admin` badge painted as a
-    // solid green pill with no readable text. The text was in the DOM the whole
-    // time, so a presence assertion passed, and axe reported the pair as
-    // INCOMPLETE rather than as a violation because it could not resolve the
-    // background, so the accessibility gate passed too. Only a rendered-colour
-    // comparison catches it.
+    // The observed property: an `admin` badge painted as a solid green pill with no readable text.
+    // The text is in the DOM either way, so a presence assertion passes, and axe reports the pair
+    // as incomplete rather than as a violation because it cannot resolve the background, so the
+    // accessibility gate passes too. Only a rendered-colour comparison catches it.
     //
-    // The cause was the cell's own text-success being merged OVER the vendored
-    // badge's text-success-foreground once OrielBadge began accepting a class.
+    // The cause to guard against is the cell's own text-success being merged over the vendored
+    // badge's text-success-foreground, since OrielBadge accepts a class.
     User::factory()->admin()->create(['name' => 'Ada Lovelace']);
     User::factory()->create(['name' => 'Bea Member']);
 

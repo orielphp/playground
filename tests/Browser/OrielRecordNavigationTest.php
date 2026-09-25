@@ -5,21 +5,18 @@ declare(strict_types=1);
 use App\Models\Project;
 
 /**
- * ADR-0075 layer 4: record-to-record navigation inside the table's filtered,
- * ordered set.
+ * Record-to-record navigation inside the table's filtered, ordered set.
  *
- * Rule 9 governs most of this file. The behaviour under test is what the CLIENT
- * asks for — which record the row link carries the set to, and which record Next
- * actually visits — so the assertions read the URL the browser requested, not
- * only the text the server happened to render. A server that derived neighbours
- * from the UNFILTERED query would paint an identical-looking pair of buttons and
- * land the reader somewhere else, which is exactly the mutation named for this
- * record.
+ * The behaviour under test is what the client asks for (which record the row link carries the set
+ * to, and which record Next actually visits), so the assertions read the URL the browser
+ * requested, not only the text the server happened to render. A server that derived neighbours
+ * from the unfiltered query would paint an identical-looking pair of buttons and land the reader
+ * somewhere else.
  *
- * The names interleave the two statuses on purpose. By name order the set is
- * Alpha(active), Bravo(archived-by-`planned`), Charlie(active), Delta(planned),
- * Echo(active), so filtering to `active` leaves an EXCLUDED record sitting
- * between two included ones. Next from Alpha must reach Charlie.
+ * The names interleave the two statuses on purpose. By name order the set is Alpha(active),
+ * Bravo(archived-by-`planned`), Charlie(active), Delta(planned), Echo(active), so filtering to
+ * `active` leaves an excluded record sitting between two included ones. Next from Alpha must reach
+ * Charlie.
  */
 function seedInterleavedProjects(): void
 {
@@ -48,10 +45,9 @@ function navActiveSetQuery(): string
 it('carries the table\'s own state on a row link so the record page can resolve the set', function () {
     seedInterleavedProjects();
 
-    // The CLIENT-side half of rule 9: the anchor the reader clicks has to carry
-    // the set, or the record page has nothing to resolve. Read off the href
-    // rather than off the resulting page, because a record page renders the same
-    // form either way.
+    // The anchor the reader clicks has to carry the set, or the record page has nothing to
+    // resolve. Read off the href rather than off the resulting page, because a record page renders
+    // the same form either way.
     $href = visit('/oriel-projects?'.navActiveSetQuery())
         ->inLightMode()
         ->script('document.querySelector(\'[data-slot="table-body"] tr:first-child a[href*="/oriel-projects/"]\')?.getAttribute("href") ?? ""');
@@ -75,8 +71,7 @@ it('navigates to the next record IN the filtered set and skips the excluded neig
         ->assertSee('1 of 3');
 
     $page->click('[data-record-nav="next"]')
-        // Charlie, NOT Bravo. Bravo is the name-adjacent record the filter
-        // excludes, and this is the assertion the D4 mutation turns red.
+        // Charlie, not Bravo. Bravo is the name-adjacent record the filter excludes.
         ->assertPathIs("/oriel-projects/{$charlie}/edit")
         ->assertPathIsNot("/oriel-projects/{$bravo}/edit")
         ->assertValue('[placeholder="Project name"]', 'Charlie rollout')
@@ -170,9 +165,8 @@ it('re-derives the neighbours in the new order after a RE-SORT', function () {
 
     $charlie = navProjectId('Charlie rollout');
 
-    // Ascending: Alpha, Charlie, Echo. Descending: Echo, Charlie, Alpha. The
-    // same record, the same set, both neighbours swapped — which is what a
-    // stored offset could not express at all.
+    // Ascending: Alpha, Charlie, Echo. Descending: Echo, Charlie, Alpha. The same record, the same
+    // set, both neighbours swapped, which a stored offset could not express at all.
     visit("/oriel-projects/{$charlie}/edit?".navActiveSetQuery())
         ->inLightMode()
         ->click('[data-record-nav="previous"]')
@@ -207,13 +201,10 @@ it('says so, and offers no neighbour, when the record has left the set', functio
         ->assertDontSee('no longer in the list you came from');
 });
 
-// The nav-by-saved-view interplay is pinned SERVER side instead, in
-// ../oriel/tests/RecordNavigationTest.php, and that is the more precise place
-// for it: `?view=` expands inside tableState() (ADR-0069 D1), which is upstream
-// of everything this file can observe, and the projects table declares no views
-// (they live on the users resource, which is index-only and has no record page).
-// Pinning it here would have needed a seeded view whose only purpose was the
-// test.
+// The nav-by-saved-view interplay is pinned server side, in
+// ../oriel/tests/RecordNavigationTest.php: `?view=` expands inside tableState(), which is upstream
+// of everything this file can observe, and the projects table declares no views (they live on the
+// users resource, which is index-only and has no record page).
 
 it('is axe-clean in both modes, at both an edge and in the middle of the set', function () {
     seedInterleavedProjects();

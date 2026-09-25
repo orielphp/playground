@@ -3,37 +3,31 @@
 declare(strict_types=1);
 
 /**
- * THE VALIDATION-COMPOSITION CHECKPOINT MEASUREMENT (seventh election item 4),
- * in the ADR-0048 D1 spike's mould: run BEFORE the checkpoint so the two forks it
- * puts to the maintainer carry measured prices rather than estimates.
+ * The validation-composition measurement, kept so the numbers the composition was priced on stay
+ * runnable.
  *
  * Five timings per form, each the honest number for one question:
  *
- * (W) the WILDCARD rules walk: every named field once, an item template once
- *     under its `*` name (`lines.*.hours`). Zero state needed. This is what fork
- *     (b) or a wildcard-keyed (c) pays on every rules() call.
- * (X) the CONCRETE expansion: the item schema cloned and bound once PER ROW of
+ * (W) the wildcard rules walk: every named field once, an item template once
+ *     under its `*` name (`lines.*.hours`). Zero state needed.
+ * (X) the concrete expansion: the item schema cloned and bound once per row of
  *     the submitted payload (`lines.0.hours`, `lines.1.hours`, ...), which is
- *     exactly what serialization already does per row. Fork 2's "expansion pass".
- * (E) the SHIPPED SEAM, since ADR-0073: `Form::getValidationRules($request)`,
- *     which pushes the posted body as the form's state, walks every component,
- *     evaluates each visible()/hidden() condition with `$get` in hand, and
- *     returns the rules — an `exclude` for every field the SERVER computes as
- *     hidden. This row used to be a reflection walk standing in for a seam that
- *     did not exist; it now measures the real one, so the number is the price the
- *     application actually pays per rules() call.
- * (F) the FULL re-evaluation: (E)'s state work plus serializing the whole form,
- *     which is the ADR-0048 number this is compared against.
- * (V) Laravel validating the same payload against the application's FormRequest
- *     rules: the denominator, the cost the submit already pays. Since ADR-0073
- *     those rules are the COMPOSED ones, so (V) now also carries the per-row
- *     `Rule::forEach` compilation Laravel does at validator construction, which
- *     is why it is larger than the pre-composition figure recorded in the ADR.
+ *     exactly what serialization already does per row.
+ * (E) the shipped seam: `Form::getValidationRules($request)`, which pushes the
+ *     posted body as the form's state, walks every component, evaluates each
+ *     visible()/hidden() condition with `$get` in hand, and returns the rules,
+ *     with an `exclude` for every field the server computes as hidden. This is
+ *     the price the application actually pays per rules() call.
+ * (F) the full re-evaluation: (E)'s state work plus serializing the whole form,
+ *     the reactive round trip's number this is compared against.
+ * (V) Laravel validating the same payload against the application's composed
+ *     FormRequest rules: the denominator, the cost the submit already pays,
+ *     including the per-row `Rule::forEach` compilation Laravel does at
+ *     validator construction.
  *
- * Reflection still reaches the item owners' private `itemFor` for rows (W) and
- * (X), which are hand-rolled approximations kept for comparison. Numbers go to
- * STDERR; the assertions pin only the directions the record's reasoning depends
- * on.
+ * Reflection still reaches the item owners' private `itemFor` for rows (W) and (X), which are
+ * hand-rolled approximations kept for comparison. Numbers go to STDERR; the assertions pin only
+ * the directions the reasoning depends on.
  */
 
 use App\Http\Requests\ReactiveAccountRequest;
@@ -149,9 +143,9 @@ function spikeConcreteRules(Form $form, array $payload): array
 }
 
 /**
- * (E) The shipped seam. The posted body goes in as the request, and the rules come
- * back with an `exclude` on every key the SERVER decided was hidden — per row for
- * an item field, through the wildcard the validator expands.
+ * (E) The shipped seam. The posted body goes in as the request, and the rules come back with an
+ * `exclude` on every key the server decided was hidden, per row for an item field, through the
+ * wildcard the validator expands.
  *
  * @return array<string, mixed>
  */
@@ -217,8 +211,8 @@ function spikeTime(Closure $work, int $iterations = 60): array
 
 function spikeReactiveForm(): Form
 {
-    // The page's own factory since ADR-0073, which is also what the FormRequest
-    // calls: no reflection, and no risk of pricing a form the app does not use.
+    // The page's own factory, which is also what the FormRequest calls: no reflection, and no risk
+    // of pricing a form the app does not use.
     return OrielReactivePage::accountForm();
 }
 
@@ -323,9 +317,9 @@ it('measures the validation-composition checkpoint prices', function () {
             // fixed-price rows' hours hidden, or it is not measuring the thing.
             expect($ex['hidden'])->toContain('full_name')
                 ->and($ex['hidden'])->not->toContain('company_name')
-                // Rows past the repeater's maxItems(6) compile to nothing (ADR-0073 D3:
-                // the owner's own max: rule reports the flood), so at 50 posted rows only
-                // rows 1, 3 and 5 can be hidden.
+                // Rows past the repeater's maxItems(6) compile to nothing (the owner's own max:
+                // rule reports the flood), so at 50 posted rows only rows 1, 3 and 5 can be
+                // hidden.
                 ->and(array_filter($ex['hidden'], static fn (string $k): bool => str_starts_with($k, 'lines.')))->toHaveCount(intdiv(min($rows, 6), 2));
         }
 

@@ -7,18 +7,15 @@ use App\Models\Task;
 use App\Models\User;
 use App\Models\WorkspaceSetting;
 
-// ADR-0009 layer 4 for ADR-0070: deferred regions.
+// Deferred regions.
 //
-// Standing rule 9 governs this whole file. What a deferred region does is decide
-// WHICH REQUESTS THE CLIENT MAKES AND WHEN, and the server renders a page whose
-// settled DOM is identical either way once everything has arrived — so a DOM
-// assertion alone cannot tell a deferred region from an eager one. Every claim
-// here is therefore made at the request, with the DOM used only to say what the
-// reader saw while those requests were in flight.
+// A deferred region decides which requests the client makes and when, and the server renders a
+// page whose settled DOM is identical either way once everything has arrived, so a DOM assertion
+// alone cannot tell a deferred region from an eager one. Every claim here is therefore made at the
+// request, with the DOM used only to say what the reader saw while those requests were in flight.
 //
-// The server half (that a deferred region's QUERIES do not run on the first
-// paint) is pinned in tests/Feature/OrielDeferredRegionTest.php. This is the
-// client half.
+// The server half (that a deferred region's queries do not run on the first paint) is pinned in
+// tests/Feature/OrielDeferredRegionTest.php. This is the client half.
 
 function seedDeferredRegionDemo(): Project
 {
@@ -39,10 +36,9 @@ function seedDeferredRegionDemo(): Project
     Task::factory()->count(3)->create(['project_id' => $project->id, 'done' => true]);
     Task::factory()->count(2)->create(['project_id' => $project->id, 'done' => false]);
 
-    // The ADR-0068 save demo the interplay page reuses verbatim reads the lowest
-    // workspace row, so its region needs one to exist. Seeded with the same
-    // owner the workspace suite uses, because the page is visited as that owner
-    // and D3's boundary refuses anyone else.
+    // The save demo the interplay page reuses verbatim reads the lowest workspace row, so its
+    // region needs one to exist. Seeded with the same owner the workspace suite uses, because the
+    // page is visited as that owner and the write boundary refuses anyone else.
     $owner = User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
 
     WorkspaceSetting::create([
@@ -57,22 +53,20 @@ function seedDeferredRegionDemo(): Project
 }
 
 /**
- * Records every Inertia partial-reload header the page sends, from BEFORE the
- * page under test is visited.
+ * Records every Inertia partial-reload header the page sends, from before the page under test is
+ * visited.
  *
- * Deliberately its own name and its own window key rather than reusing the
- * dashboard suite's probe: Pest loads browser test files independently, so a
- * second copy of a same-named helper is a redeclare, and a shared window key
- * would let one file's recording leak into the other's assertions.
+ * Its own name and its own window key rather than the dashboard suite's probe: Pest loads browser
+ * test files independently, so a second copy of a same-named helper is a redeclare, and a shared
+ * window key would let one file's recording leak into the other's assertions.
  *
- * Patched onto the PROTOTYPE, which is what lets it survive the client-side
- * navigation the tests below rely on: the probe is installed on a page that
- * defers nothing, and then the reader navigates to one that does, so the
- * deferred request itself is captured. Installing it after visiting the target
- * would miss the very request under test, which is the whole point.
+ * Patched onto the prototype, which is what lets it survive the client-side navigation the tests
+ * below rely on: the probe is installed on a page that defers nothing, and then the reader
+ * navigates to one that does, so the deferred request itself is captured. Installing it after
+ * visiting the target would miss the very request under test.
  *
- * Idempotent, because script() may be evaluated more than once and re-wrapping
- * an already-wrapped setter recurses until the stack gives out.
+ * Idempotent, because script() may be evaluated more than once and re-wrapping an already-wrapped
+ * setter recurses until the stack gives out.
  */
 function recordDeferredPartials(): string
 {
@@ -169,13 +163,10 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
     $samples = $page->script('window.__orielSkeletonSamples');
     $painted = array_values(array_filter($samples, fn (mixed $s): bool => is_array($s)));
 
-    // Assert FIRST that the window was actually observed, because otherwise
-    // every assertion below passes vacuously on a window that closed before the
-    // first sample. Now that the sampler is scoped to the live region, an empty
-    // list means exactly that, where before it could not: the unscoped selector
-    // also matched the below-the-fold breakdown skeleton, which is present for
-    // the whole run, so this guard was satisfied by an element the assertions
-    // below were never about.
+    // Assert first that the window was actually observed, because otherwise every assertion below
+    // passes vacuously on a window that closed before the first sample. The sampler is scoped to
+    // the live region: an unscoped selector would also match the below-the-fold breakdown
+    // skeleton, which is present for the whole run.
     expect($painted)->not->toBeEmpty();
 
     // The accessible layer is the assertable surface: the bars say nothing, so
@@ -185,14 +176,12 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
         ->and(trim((string) $painted[0]['text']))->toBe('Loading…')
         ->and($painted[0]['bars'])->toBe(2);
 
-    // And it is gone once the content is there, which is the ADR-0039 R3
-    // guarantee: whatever the loading state wraps, an arrived region is a bare
-    // fragment again.
+    // And it is gone once the content is there: whatever the loading state wraps, an arrived
+    // region is a bare fragment again.
     //
-    // ONE skeleton survives, and it is the point rather than an exception: the
-    // visible-triggered region below the fold has not been looked at, so it is
-    // still waiting. Asserting zero here would have been asserting that the
-    // other half of the feature does not work.
+    // One skeleton survives, and it is the point rather than an exception: the visible-triggered
+    // region below the fold has not been looked at, so it is still waiting. Asserting zero here
+    // would assert that the other half of the feature does not work.
     $remaining = $page->script(
         "Array.from(document.querySelectorAll('[data-slot=\"region-skeleton\"]')).map(function (e) { return e.closest('[data-slot=\"section\"]')?.innerText.split('\\n')[0] ?? ''; })"
     );
@@ -238,7 +227,7 @@ it('does NOT ask for a visible-deferred region until it comes into view, then as
 });
 
 // ---------------------------------------------------------------------------
-// D4b: the poll composes on top of the defer, and inherits every stop
+// The poll composes on top of the defer, and inherits every stop
 // ---------------------------------------------------------------------------
 
 it('begins polling only after the deferred region has resolved, and polls only itself', function () {
@@ -264,18 +253,17 @@ it('begins polling only after the deferred region has resolved, and polls only i
 });
 
 // ---------------------------------------------------------------------------
-// D5: the interplay cells
+// The interplay cells
 // ---------------------------------------------------------------------------
 
 it('applies a saved view to a table inside a deferred region, on the region\'s own request', function () {
     seedDeferredRegionDemo();
 
-    // A table inside a region MUST declare queryStringIdentifier() equal to the
-    // region name (ADR-0039 R2), and that identifier namespaces every state
-    // parameter the table reads — `view` included. So a view applied to a table
-    // in a region is addressed `?<region>[view]=`, never the bare `?view=` the
-    // members table uses. Both spellings are correct; this is the region one,
-    // and it is pinned because a reader sharing a link needs it to be true.
+    // A table inside a region must declare queryStringIdentifier() equal to the region name, and
+    // that identifier namespaces every state parameter the table reads, `view` included. So a view
+    // applied to a table in a region is addressed `?<region>[view]=`, never the bare `?view=` the
+    // members table uses. Both spellings are correct; this is the region one, and it is pinned
+    // because a reader sharing a link needs it to be true.
     $page = withoutMotion(visit('/oriel-deferred?roster[view]=by-name')->inLightMode())
         ->assertSee('Deferred regions');
 
@@ -299,9 +287,9 @@ it('applies a saved view to a table inside a deferred region, on the region\'s o
 it('runs a reactive form that arrived inside a deferred region', function () {
     seedDeferredRegionDemo();
 
-    // The ADR-0048 first-render seed is built when the form serializes, which
-    // for a deferred region is the SECOND request. Nothing in the seed depends
-    // on which request that is, and this is where that stops being an argument.
+    // The first-render seed is built when the form serializes, which for a deferred region is the
+    // second request. Nothing in the seed depends on which request that is, and this is where that
+    // stops being an argument.
     $page = withoutMotion(visit('/oriel-deferred')->inLightMode())->assertSee('Deferred regions');
 
     $page->assertSee('Billing');
@@ -330,24 +318,23 @@ it('saves without navigating from a form inside a deferred region', function () 
 
     $page->click('[data-slot="switch"]');
 
-    // ADR-0068's contract, unchanged by arriving late: the write happens and the
-    // page does not navigate. The URL is the assertion because a navigation is
-    // exactly what this form promises not to do.
+    // The non-navigating save's contract, unchanged by arriving late: the write happens and the
+    // page does not navigate. The URL is the assertion because a navigation is exactly what this
+    // form promises not to do.
     $page->assertSee('Email notifications');
 
     expect($page->script('window.location.href'))->toBe($url);
 });
 
 // ---------------------------------------------------------------------------
-// Accessibility: EVERY state, not just the one a settled page happens to show
+// Accessibility: every state, not just the one a settled page happens to show
 // ---------------------------------------------------------------------------
 //
-// The ADR-0009 gate scans the open, settled state of a widget. A deferred region
-// has FOUR states and three of them are transient or conditional, so a
-// default-only scan would see exactly one of them. Each is scanned in both modes
-// deliberately: the skeleton is the one surface whose entire content is a
-// muted-on-muted shimmer, which is precisely the contrast shape a light-only
-// scan misses.
+// The axe gate scans the open, settled state of a widget. A deferred region has four states and
+// three of them are transient or conditional, so a default-only scan would see exactly one of
+// them. Each is scanned in both modes deliberately: the skeleton is the one surface whose entire
+// content is a muted-on-muted shimmer, which is precisely the contrast shape a light-only scan
+// misses.
 
 it('passes accessibility while a region is still loading, in both modes', function (string $mode) {
     seedDeferredRegionDemo();
@@ -398,16 +385,15 @@ it('passes accessibility on the interplay page, where three regions arrive at on
 })->with(['inLightMode', 'inDarkMode']);
 
 // ---------------------------------------------------------------------------
-// The FAILURE state (D2/D4a), and it needs no test-only affordance to reach
+// The failure state, and it needs no test-only affordance to reach
 // ---------------------------------------------------------------------------
 
 it('paints a contained, announced, retryable error when a load-deferred region throws', function (string $mode) {
-    // Deliberately seeds NOTHING. The save region reads the lowest workspace row
-    // with firstOrFail(), so with no row it throws — a real failure on the real
-    // page, rather than a query-string switch added to production code to
-    // manufacture one. That matters beyond tidiness: an affordance that makes a
-    // region fail on demand is a denial-of-service primitive if its gate is ever
-    // wrong, which is the reasoning `SlowSubmits` already carries.
+    // Deliberately seeds nothing. The save region reads the lowest workspace row with
+    // firstOrFail(), so with no row it throws: a real failure on the real page, rather than a
+    // query-string switch added to production code to manufacture one. An affordance that makes a
+    // region fail on demand is a denial-of-service primitive if its gate is ever wrong, which is
+    // the reasoning `SlowSubmits` already carries.
     $page = withoutMotion(visit('/oriel-deferred')->{$mode}())->assertSee('Deferred regions');
 
     // The failing region is the fastest to answer here, because it throws the
@@ -415,16 +401,13 @@ it('paints a contained, announced, retryable error when a load-deferred region t
     // the page that does not depend on the other two.
     $page->assertSee('This section could not be loaded.');
 
-    // CONTAINED is the claim, and it is asserted STRUCTURALLY rather than by
-    // waiting for a sibling's text. Three regions resolve in parallel against an
-    // in-process test server and they do not finish together, so a sibling's
-    // content is a racy signal for a claim that is really about scope: exactly
-    // ONE region failed, and the page around it is still standing.
+    // Contained is the claim, and it is asserted structurally rather than by waiting for a
+    // sibling's text. Three regions resolve in parallel against an in-process test server and they
+    // do not finish together, so a sibling's content is a racy signal for a claim that is really
+    // about scope: exactly one region failed, and the page around it is still standing.
     //
-    // That the siblings do render on this page is proven four times over
-    // elsewhere in this file (the view, reactive, save and accessibility tests
-    // each render all three), so asserting it a fifth time here bought nothing
-    // and cost a flake.
+    // That the siblings do render on this page is proven elsewhere in this file (the view,
+    // reactive, save and accessibility tests each render all three).
     expect($page->script('document.querySelectorAll(\'[data-slot="region-error"]\').length'))->toBe(1);
 
     $page->assertSee('Deferred regions')->assertSee('A reactive form');

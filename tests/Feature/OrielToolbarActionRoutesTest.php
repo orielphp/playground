@@ -9,28 +9,20 @@ use Illuminate\Routing\Route;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Every toolbar action's declared METHOD and URL must resolve to the route the
- * author meant.
+ * Every toolbar action's declared method and URL must resolve to the route the author meant.
  *
- * This guard exists because all three of ADR-0080's bulk twins were dead from
- * the day they shipped and nothing noticed for two days. `RestoreBulkAction`
- * declares `put` and both delete twins declare `delete` (their `instantiate()`
- * bodies), and `routes/web.php` registered all three as POST. The failure was
- * silent in the worst available way: the PUT did not 405, it fell through to
- * the resource's own `PUT /oriel-projects/{record}` route with `{record}` bound
- * to the literal string "bulk-restore", so a reader clicking Restore selected
- * got a ModelNotFoundException out of the EDIT page.
+ * An action declaring `put` against a route registered as POST does not 405: it falls through to
+ * the resource's own `PUT /oriel-projects/{record}` route with `{record}` bound to the literal
+ * string "bulk-restore", so a reader clicking Restore selected gets a ModelNotFoundException out
+ * of the edit page.
  *
- * Every existing layer was blind to it, and the reasons are worth naming
- * because they are why this file is a FEATURE test rather than another browser
- * one. The Feature tests post to each route directly with the verb the route
- * declares, so they never read the action's. The Browser suite never clicked
- * these three at all. And the action's own serialization is correct in
- * isolation: `method` and `action` are each exactly what the author asked for.
- * The untruth is only visible where the two meet, which is the router.
+ * This is a feature test because the other layers are blind to it. The Feature tests post to each
+ * route directly with the verb the route declares, so they never read the action's. The action's
+ * own serialization is correct in isolation: `method` and `action` are each exactly what the
+ * author asked for. The untruth is only visible where the two meet, which is the router.
  *
- * It walks the SERIALIZED envelope rather than a hand-written list, so an
- * action added later is covered without anybody remembering this file.
+ * It walks the serialized envelope rather than a hand-written list, so an action added later is
+ * covered without anybody remembering this file.
  */
 
 /**
@@ -114,13 +106,11 @@ it('resolves every toolbar action to the route the author meant', function (Clos
 
         expect($route)->not->toBeNull("{$where} reaches no route at all");
 
-        // Reaching A route is not enough, because the defect this was written
-        // for reached one: it reached the resource's parameterised `{record}`
-        // route with the action's own operation name bound as a model key. So
-        // the LAST segment the author wrote must survive as a literal. A
-        // parameter earlier in the path is ordinary and legal — a
-        // parent-scoped relation-manager endpoint has one — but an operation
-        // name swallowed as a key is always the bug.
+        // Reaching a route is not enough: a PUT that falls through to the resource's parameterised
+        // `{record}` route reaches one, with the action's own operation name bound as a model key.
+        // So the last segment the author wrote must survive as a literal. A parameter earlier in
+        // the path is ordinary and legal (a parent-scoped relation-manager endpoint has one), but
+        // an operation name swallowed as a key is always the bug.
         $wrote = basename(parse_url($request['url'], PHP_URL_PATH) ?: '');
         $reached = basename($route->uri());
 

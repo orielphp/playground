@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4 for the ADR-0028 layout wave. Covers the profile grid's
-// computed column count at a desktop and a narrow viewport (the elected L6
-// verification approach: the browser layer asserts real resolved tracks, so a
-// class-table typo or a Tailwind generation break reds here), the full-width
-// fieldset span, and the users page's collapsible section: toggle, aria, the
-// client-only state surviving a table sort's partial reload, and axe over the
-// collapsed AND expanded settled states in both color modes.
+// The layout vocabulary. Covers the profile grid's computed column count at a desktop and a narrow
+// viewport (real resolved tracks, so a class-table typo or a Tailwind generation break reds here),
+// the full-width fieldset span, and the users page's collapsible section: toggle, aria, the
+// client-only state surviving a table sort's partial reload, and axe over the collapsed and
+// expanded settled states in both color modes.
 
 const SECTION_TRIGGER = '[data-slot="card-title"] h2 button';
 
@@ -33,10 +31,8 @@ it('stacks the profile grid at a narrow width', function () {
 });
 
 it('spans a full-width field across the whole grid', function () {
-    // The profile's fieldset moved into a Tab when ADR-0032 regrouped the form,
-    // so the full-span assertion now rides the skills field inside the Expertise
-    // tab, which stays mounted (unmountOnHide is off) and so has resolved styles
-    // even while another tab is active.
+    // The full-span assertion rides the skills field inside the Expertise tab, which stays mounted
+    // (unmountOnHide is off) and so has resolved styles even while another tab is active.
     $page = visit('/oriel-profile')->resize(1280, 900);
 
     $gridColumn = $page->script(
@@ -103,11 +99,10 @@ it('renders the profile layout dark without regressions', function () {
 });
 
 /*
- * ADR-0032. The centrepiece is the hidden-tab error contract (T2): an invalid
- * submit whose only failure sits in a tab the user is not looking at must
- * activate that tab, mark its trigger, and show the field's error. Alongside it:
- * tab keyboard navigation per the APG pattern, the URL and localStorage
- * persistence surfaces, the flex row's reflow, and the reordered grid.
+ * Tabs. The centrepiece is the hidden-tab error contract: an invalid submit whose only failure
+ * sits in a tab the user is not looking at must activate that tab, mark its trigger, and show the
+ * field's error. Alongside it: tab keyboard navigation per the APG pattern, the URL and
+ * localStorage persistence surfaces, the flex row's reflow, and the reordered grid.
  */
 
 const TAB_EXPERTISE = '[data-oriel-tab-trigger="expertise"]';
@@ -194,7 +189,7 @@ it('reproduces the active tab from the URL and writes it without a history entry
     $page->click(TAB_EXPERTISE)
         ->assertQueryStringHas('tab', 'expertise');
 
-    // A direct visit to the parameter opens that tab (T3).
+    // A direct visit to the parameter opens that tab.
     withoutMotion(visit('/oriel-profile?tab=preferences'))
         ->assertAttribute('[data-oriel-tab-trigger="preferences"]', 'aria-selected', 'true')
         ->assertNoJavaScriptErrors();
@@ -272,10 +267,8 @@ it('renders the reordered date fields in an order that differs from the markup',
         .' left: Math.round(item.getBoundingClientRect().left) })); })()'
     );
 
-    // Three fields as of ADR-0088, which added `deadline` at order 3. The
-    // inversion this test exists for is reminder (DOM 0, order 2) against
-    // birthday (DOM 2, order 1), and it is unchanged: birthday still paints
-    // to the LEFT of the field declared before it.
+    // The inversion this test exists for is reminder (DOM 0, order 2) against birthday (DOM 2,
+    // order 1): birthday paints to the left of the field declared before it.
     expect($positions[0]['order'])->toBe('2')
         ->and($positions[1]['order'])->toBe('3')
         ->and($positions[2]['order'])->toBe('1')
@@ -293,16 +286,14 @@ it('passes accessibility over the tabbed profile in dark mode', function () {
 });
 
 /*
- * Stabilisation of two ADR-0032 layout defects. Both passed presence checks and
- * axe while looking wrong, so every assertion below is on computed geometry:
- * what the box actually resolves to, not what is in the DOM.
+ * Two layout properties that pass presence checks and axe while looking wrong, so every assertion
+ * below is on computed geometry: what the box actually resolves to, not what is in the DOM.
  *
- * Tabs: `scrollable` makes the list a horizontal scroller, and CSS Overflow §3
- * promotes the untouched y axis to `auto` along with it, so the vendored
- * trigger's 1px underline overhang became a full-height scrollbar beside a list
- * that fits. Section: the vendored card hands its bottom padding to a footer
- * through a :has() presence selector, which a v-show footer satisfied while
- * collapsed and contributing no height.
+ * Tabs: `scrollable` makes the list a horizontal scroller, and CSS Overflow §3 promotes the
+ * untouched y axis to `auto` along with it, so the vendored trigger's 1px underline overhang can
+ * become a full-height scrollbar beside a list that fits. Section: the vendored card hands its
+ * bottom padding to a footer through a :has() presence selector, which a v-show footer satisfies
+ * while collapsed and contributing no height.
  */
 
 const TAB_LIST = '[data-slot="tabs-list"]';
@@ -337,9 +328,8 @@ function sectionBoxes(): string
 }
 
 it('leaves the tab list unscrollable on its vertical axis when the tabs fit', function () {
-    // The reported bug, measured: the list fits horizontally, yet the y axis
-    // scrolls by the trigger underline's 1px, which is what paints a full-height
-    // scrollbar down the side of a 32px strip.
+    // The list fits horizontally, so the y axis must not scroll by the trigger underline's 1px,
+    // which would paint a full-height scrollbar down the side of a 32px strip.
     $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(1280, 900);
 
     $scroll = $page->script(tabListScroll());
@@ -371,9 +361,9 @@ it('still scrolls the tab list horizontally when it genuinely overflows', functi
 });
 
 it('reaches every tab with the arrow keys while the list is overflowing', function () {
-    // The ADR-0032 keyboard contract has to survive the scroll treatment: with
-    // the chrome hidden, the arrow keys are the accessible way across, so the
-    // last tab must both activate AND be scrolled inside the list's box.
+    // The keyboard contract has to survive the scroll treatment: with the chrome hidden, the arrow
+    // keys are the accessible way across, so the last tab must both activate and be scrolled
+    // inside the list's box.
     $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(280, 844);
 
     $page->keys(TAB_DATES, ['ArrowRight'])

@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4 for ADR-0041. Covers walking the steps forward and back, the
-// gate refusing an invalid step, the submit-time reveal of an earlier step, the
-// multi-step modal end to end, the surviving effects chain, and axe in both modes
-// including mid-wizard rather than only on the first step.
+// Covers walking the steps forward and back, the gate refusing an invalid step, the submit-time
+// reveal of an earlier step, the multi-step modal end to end, the surviving effects chain, and axe
+// in both modes including mid-wizard rather than only on the first step.
 
 it('renders the first step, its progress list, and the read-only stepper', function () {
     $page = visit('/oriel-wizard');
@@ -18,9 +17,9 @@ it('renders the first step, its progress list, and the read-only stepper', funct
         ->assertMissing('form [data-slot="wizard-previous"]')
         ->assertVisible('form [data-slot="wizard-next"]')
         ->assertSee('Continue')
-        // The stepper below is the same node outside a form (W3). Its label is
-        // its progress list's accessible name rather than visible text, exactly
-        // as the gated wizard's is, so the assertion is on a step it draws.
+        // The stepper below is the same node outside a form. Its label is its progress list's
+        // accessible name rather than visible text, exactly as the gated wizard's is, so the
+        // assertion is on a step it draws.
         ->assertSee('A read-only stepper')
         ->assertVisible('[data-oriel-wizard-step="ship-something"]')
         ->assertNoAccessibilityIssues()
@@ -106,9 +105,8 @@ it('persists on a valid submit through the one route the steps validated against
 });
 
 it('scans mid-wizard rather than only on the first step, in both modes', function () {
-    // A first-step-only scan never sees the Back control, the completed markers,
-    // or a compound field's chip row, which is the state an author actually
-    // reaches (the ADR-0009 non-default-state rule).
+    // A first-step-only scan never sees the Back control, the completed markers, or a compound
+    // field's chip row, which is the state an author actually reaches.
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
 
@@ -133,7 +131,7 @@ it('scans an erroring step in dark mode, where the marker and the error text sit
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0041 S1: the multi-step modal ----
+// ---- the multi-step modal ----
 
 it('walks the multi-step modal end to end', function () {
     $page = withoutMotion(visit('/oriel-actions'));
@@ -186,14 +184,13 @@ it('still runs the effects chain, which picks its own second step', function () 
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0043 I1 at the browser layer ----
+// ---- a repeater inside a gated step ----
 //
-// A repeater's rule keys are three segments deep (`tasks.*.name`), and the
-// ADR-0041 rule of thumb sends `name` plus `name.*`, which is two. So a step
-// holding a repeater gates on nothing unless the repeater contributes its
-// template's own field names as patterns. Core pins the request; these pin what
-// the reader experiences when it is wrong: a Next that lets an invalid row past
-// and a final submit that fails on a step already left behind.
+// A repeater's rule keys are three segments deep (`tasks.*.name`), and the `name` plus `name.*`
+// rule of thumb is two. So a step holding a repeater gates on nothing unless the repeater
+// contributes its template's own field names as patterns. Core pins the request; these pin what
+// the reader experiences when it is wrong: a Next that lets an invalid row past and a final submit
+// that fails on a step already left behind.
 
 it('gates a step on a repeater row inside it, not just on the fields beside it', function () {
     $page = withoutMotion(visit('/oriel-wizard'));
@@ -233,9 +230,8 @@ it('reveals the step holding a repeater when the final submit names one of its r
         ->click('form [data-slot="wizard-next"]')
         ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
 
-    // Go back and break the row, then return to the last step and submit. The
-    // concealed-errors contract (ADR-0032 T2) has to reveal People, which it
-    // reaches through the repeater's own collected name.
+    // Go back and break the row, then return to the last step and submit. The concealed-errors
+    // contract has to reveal People, which it reaches through the repeater's own collected name.
     $page->click('[data-oriel-wizard-step="people"]')
         ->fill('[placeholder="Name the task"]', 'no')
         ->click('[data-oriel-wizard-step="review"]')
@@ -248,7 +244,7 @@ it('reveals the step holding a repeater when the final submit names one of its r
         ->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0087: the wizard's own label setters ----
+// ---- the wizard's own label setters ----
 
 it('lets the wizard\'s own word beat the modal\'s on the last step', function () {
     $page = withoutMotion(visit('/oriel-wizard'));
@@ -302,7 +298,7 @@ it('scans the labelled wizard modal in both modes, on both of its steps', functi
     }
 });
 
-// ---- ADR-0090: the two closers ----
+// ---- the two closers ----
 
 it('draws no step strip under hiddenHeader while every panel keeps a name', function () {
     foreach (['light', 'dark'] as $mode) {
@@ -326,13 +322,12 @@ it('draws no step strip under hiddenHeader while every panel keeps a name', func
     }
 });
 
-// ---- ADR-0094: the step's own hidden label ----
+// ---- the step's own hidden label ----
 
 it('takes a step label out of the picture and leaves it in the name', function () {
-    // THE GEOMETRY IS THE CLAIM, NOT THE CLASS (rule 3c). `sr-only` clips an
-    // element to a 1px box and leaves it in the accessible tree, so what
-    // separates a hidden label from a dropped one is that the painted box is
-    // tiny while the text is still there. The unflagged third step of the same
+    // The geometry is the claim, not the class. `sr-only` clips an element to a 1px box and leaves
+    // it in the accessible tree, so what separates a hidden label from a dropped one is that the
+    // painted box is tiny while the text is still there. The unflagged third step of the same
     // wizard is the positive control: same strip, same markup, a painted label.
     $measure = <<<'JS'
         (function () {
@@ -368,9 +363,8 @@ it('takes a step label out of the picture and leaves it in the name', function (
         expect($read['hidden']['width'])->not->toBeNull()
             ->and($read['hidden']['width'])->toBeLessThan(4)
             ->and($read['shown']['width'])->toBeGreaterThan(20)
-            // The NAME survives, which is the whole of why the refusal this
-            // replaces was wrong: the panel still resolves through the button,
-            // and the button still contains the word.
+            // The name survives: the panel still resolves through the button, and the button still
+            // contains the word.
             ->and($read['hidden']['panelLabelledBy'])->toBe($read['hidden']['stepId']);
 
         $page->assertNoAccessibilityIssues()
@@ -379,9 +373,8 @@ it('takes a step label out of the picture and leaves it in the name', function (
 });
 
 it('draws a first-step cancel in a modal wizard that never named the word', function () {
-    // ADR-0090, BREAKING. "Start the setup" sets no cancelLabel anywhere, so
-    // under the opt-in default it drew nothing. The word is the node's own
-    // chrome.
+    // "Start the setup" sets no cancelLabel anywhere, and the cancel is still drawn: the word is
+    // the node's own chrome.
     $page = withoutMotion(visit('/oriel-actions'));
 
     $page->click('Start the setup')

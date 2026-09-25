@@ -6,15 +6,13 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 
-// ADR-0009 layer 4 for ADR-0099: deferred loading without a region.
+// Deferred loading without a region.
 //
-// Rule 9 governs the whole file. A deferred node decides WHICH REQUESTS THE
-// CLIENT MAKES AND WHEN, and once everything has arrived the settled DOM is the
-// same as an eager page's, so every load-bearing claim is made at the request:
-// the partial each follow-up names, the loaded set it carries, and how many
-// there are. The DOM is used for what the reader sees while those requests are
-// in flight, which is the loader window, held open by SlowSubmits' `slow_load`
-// arm (ADR-0099's verification plan: "an instrument that can hold a GET").
+// A deferred node decides which requests the client makes and when, and once everything has
+// arrived the settled DOM is the same as an eager page's, so every load-bearing claim is made at
+// the request: the partial each follow-up names, the loaded set it carries, and how many there
+// are. The DOM is used for what the reader sees while those requests are in flight, which is the
+// loader window, held open by SlowSubmits' `slow_load` arm.
 //
 // The server half (no rows and no table SQL on the first paint) is pinned in
 // tests/Feature/OrielDeferLoadingTest.php.
@@ -228,8 +226,8 @@ it('paints the chrome and its own loading body while the records are withheld, t
         expect($sample['busy'])->toBeTrue()
             ->and($sample['skeletons'])->toBeGreaterThan(0)
             ->and($sample['rows'])->toBe(0)
-            // Rule 11: the falsehood an ignoring renderer would draw is the
-            // property under test, and it never shows.
+            // The falsehood an ignoring renderer would draw is the property under test, and it
+            // never shows.
             ->and($sample['empty'])->toBeFalse();
     }
 
@@ -239,8 +237,8 @@ it('paints the chrome and its own loading body while the records are withheld, t
     expect($last['busy'])->toBeFalse()
         ->and($last['live'])->toBe('')
         ->and($last['headTop'])->toBe($withheld[0]['headTop'])
-        // Measured, the skeleton body is five rows under the header (ADR-0070's
-        // ruler precedent: the jump on arrival is recorded, not hidden).
+        // Measured, the skeleton body is five rows under the header: the jump on arrival is
+        // recorded, not hidden.
         ->and($withheld[0]['bodyHeight'])->toBeGreaterThan(100);
 });
 
@@ -330,7 +328,7 @@ it('fetches a deferred tab when it is chosen', function () {
 });
 
 // ---------------------------------------------------------------------------
-// The interplay cells (ADR-0099)
+// The interplay cells
 // ---------------------------------------------------------------------------
 
 it('lets a sort pressed before the records arrive fill the table, and the stale follow-up never reverts it', function () {
@@ -453,8 +451,7 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
         static fn (array $request): bool => $request['method'] === 'POST' && str_contains($request['url'], '_oriel/reactive'),
     ));
 
-    // Since the ADR-0048 amendment of 2026-09-24 the form asks for itself alone,
-    // so the table is not rebuilt by it at all.
+    // The form asks for itself alone, so the table is not rebuilt by it at all.
     expect($reactive)->toHaveCount(1)
         ->and($reactive[0]['only'])->toBe('formScope')
         ->and((string) $reactive[0]['loaded'])->toContain('projects')
@@ -497,11 +494,10 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
     $page->script('window.__dlHold = true');
     $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
 
-    // Both follow-ups are held. The reactive post goes to another path, so
-    // Inertia cancels every async request in flight, and both are owed. Since
-    // the ADR-0048 amendment of 2026-09-24 the post asks for the form alone, so
-    // the form's answer lands while the tables are still waiting: filling them
-    // is the re-asked follow-ups' job, not the form's.
+    // Both follow-ups are held. The reactive post goes to another path, so Inertia cancels every
+    // async request in flight, and both are owed. The post asks for the form alone, so the form's
+    // answer lands while the tables are still waiting: filling them is the re-asked follow-ups'
+    // job, not the form's.
     $page->click('[data-oriel-select="scope"]')
         ->click('[role="option"] >> text="Featured only"')
         ->assertSee('Why featured only?')
@@ -589,12 +585,10 @@ it('keeps a sort on the address bar when a region poll sent before it lands afte
         ->and($page->script('location.search'))->toContain('sort=budget');
 });
 
-// ADR-0100's filed sibling of the test above: a tick sent before a state visit
-// IN ITS OWN REGION. preserveUrl keeps the address bar, but the tick's response
-// is still the older page, and nothing supersedes a poll, so it lands after the
-// newer visit and puts the older rows back. The state visit here is a page
-// change, the feed table's one state control; a sort goes through the same
-// navigate() and the same `only`.
+// A tick sent before a state visit in its own region. preserveUrl keeps the address bar, but the
+// tick's response is still the older page, and nothing supersedes a poll, so it would land after
+// the newer visit and put the older rows back. The state visit here is a page change, the feed
+// table's one state control; a sort goes through the same navigate() and the same `only`.
 it('keeps the newer page\'s rows when a region poll sent before a page change in that region lands after it', function () {
     seedDeferLoadingBrowserDemo();
 
@@ -631,8 +625,8 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
         ->not->toContain('Feed task 8')
         ->and($page->script('location.search'))->toContain('feed%5Bpage%5D=2');
 
-    // Rule 9, the request: the page change cancelled the held tick, so it was
-    // never sent, where the address-bar test above sends its tick on purpose.
+    // The request: the page change cancelled the held tick, so it was never sent, where the
+    // address-bar test above sends its tick on purpose.
     expect($held()[0]['aborted'] ?? false)->toBeTrue()
         ->and($held()[0]['sent'] ?? false)->toBeFalse();
 

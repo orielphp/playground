@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0037: the relation manager end to end. The load-bearing test in this file
- * is the parent-scoping pin; everything else is the surface around it.
+ * The relation manager end to end. The load-bearing test in this file is the parent-scoping pin;
+ * everything else is the surface around it.
  *
- * Helpers carry a task prefix because Pest loads test files independently and a
- * helper defined in a sibling file is not available here.
+ * Helpers carry a task prefix because Pest loads test files independently and a helper defined in
+ * a sibling file is not available here.
  */
 
 /**
@@ -36,14 +36,9 @@ function taskFindNodes(array $node, string $type): array
 }
 
 /**
- * Every table node a screen serves, in order: the envelope's own, then each
- * region's.
- *
- * Widened for ADR-0039, and only the LOCATOR was widened. A region's content
- * travels in the sibling `regions` prop rather than inside the envelope, so a
- * search of the envelope alone stopped finding the relation table the moment it
- * became a region. Every assertion below is unchanged; what a table's node
- * contains, and what each of these tests claims about it, is exactly what it was.
+ * Every table node a screen serves, in order: the envelope's own, then each region's. A region's
+ * content travels in the sibling `regions` prop rather than inside the envelope, so a search of
+ * the envelope alone would miss a relation table in a region.
  *
  * @return list<array<string, mixed>> The table nodes on a screen, in order.
  */
@@ -87,9 +82,8 @@ function taskSeedProject(int $tasks = 3): Project
     return $project;
 }
 
-// THE SECURITY PIN (ADR-0037 R1). A task belonging to another project must be
-// unreachable through this project's endpoints, and indistinguishable from one
-// that does not exist.
+// The security pin. A task belonging to another project must be unreachable through this project's
+// endpoints, and indistinguishable from one that does not exist.
 
 it('404s a task belonging to a different project', function () {
     $ours = taskSeedProject(1);
@@ -130,9 +124,9 @@ it('ignores a project id in the payload rather than reparenting', function () {
 });
 
 it('formats the due date rather than emitting the raw datetime', function () {
-    // The rule 3 visual pass caught ->date()->formatStateUsing() silently
-    // discarding the date formatter (ADR-0024 D1: one slot, last write wins),
-    // so the column rendered "2026-08-16 00:00:00". Pinned here.
+    // ->date() must survive a ->formatStateUsing() on the same column: with one slot and last
+    // write wins, the date formatter would be discarded and the cell would render "2026-08-16
+    // 00:00:00".
     $project = taskSeedProject(0);
 
     Task::factory()->create(['project_id' => $project->id, 'title' => 'Dated', 'due_date' => '2026-08-16']);
@@ -140,18 +134,12 @@ it('formats the due date rather than emitting the raw datetime', function () {
 
     $rows = taskPageTables("/oriel-projects/{$project->id}/edit")[0]['props']['rows'];
 
-    // Keyed by title rather than read positionally: the property under test is
-    // the FORMATTING, and the row order is this table's own concern (it now
-    // declares a fallback-chain default sort, ADR-0045). A positional assertion
-    // here would fail on an ordering change that has nothing to do with dates.
-    //
-    // The key ORDER is sorted away before comparing, because `toBe()` on an
-    // associative array is assertSame, which compares key order too — so the
-    // "keyed by title" mitigation above was vacuous and the test was positional
-    // in fact while claiming not to be. It stayed green only while the wall
-    // clock sat before the hardcoded due date: this table sorts on
-    // `coalesce(due_date, created_at)` ascending, so an undated row sorts by
-    // the moment it was created, and on 2026-08-17 the dated row overtook it.
+    // Keyed by title rather than read positionally: the property under test is the formatting, and
+    // the row order is this table's own concern (it declares a fallback-chain default sort). The
+    // key order is sorted away before comparing, because `toBe()` on an associative array is
+    // assertSame, which compares key order too; this table sorts on `coalesce(due_date,
+    // created_at)` ascending, so an undated row sorts by the moment it was created and the order
+    // moves with the wall clock.
     $formatted = array_column($rows, 'due_date', 'title');
     ksort($formatted);
 
@@ -171,17 +159,16 @@ it('scopes the relation table to the parent project', function () {
     expect($titles)->toBe(['Visible here']);
 });
 
-// The T1 tie-in on a real screen.
+// Table identity on a real screen.
 
 it('carries both tables on the edit envelope with distinct identities', function () {
     $project = taskSeedProject();
 
     $tables = taskPageTables("/oriel-projects/{$project->id}/edit");
 
-    // The edit page carries THREE relation tables (tasks, and the ADR-0047
-    // collaborators/tags demos), because the projects table itself lives on
-    // the index. Each one's own identity is what lets all three coexist with
-    // any other table state on the URL.
+    // The edit page carries three relation tables (tasks, collaborators and labels), because the
+    // projects table itself lives on the index. Each one's own identity is what lets all three
+    // coexist with any other table state on the URL.
     $identifiers = array_column(array_column($tables, 'props'), 'queryStringIdentifier');
 
     expect($tables)->toHaveCount(3)
@@ -232,7 +219,7 @@ it('filters the relation table from its own namespace', function () {
     expect(array_column($tables[0]['props']['rows'], 'title'))->toBe(['Done one']);
 });
 
-// The mutation set (R2).
+// The mutation set.
 
 it('creates a task through the modal endpoint and flashes', function () {
     $project = taskSeedProject(0);
@@ -328,7 +315,7 @@ it('refuses a body that smuggles both modes together', function () {
     expect($project->tasks()->count())->toBe(2);
 });
 
-// R4: read-only on the view page, with its positive control.
+// Read-only on the view page, with its positive control.
 
 it('renders the relation table read-only on the view page', function () {
     $project = taskSeedProject();
@@ -342,8 +329,8 @@ it('renders the relation table read-only on the view page', function () {
     // The suppression...
     expect($view)->not->toHaveKey('recordActions')
         ->and($view)->not->toHaveKey('toolbarActions')
-        // ...beside its positive control, so "absent" cannot pass merely
-        // because the actions are broken (the suppression doctrine).
+        // ...beside its positive control, so "absent" cannot pass merely because the actions are
+        // broken.
         ->and($edit['recordActions'])->not->toBeEmpty()
         ->and($edit['toolbarActions'])->not->toBeEmpty()
         // Read-only leaves reading alone: same rows, same identity.
@@ -352,7 +339,7 @@ it('renders the relation table read-only on the view page', function () {
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0039: the tasks relation manager as a region.
+// The tasks relation manager as a region.
 // ---------------------------------------------------------------------------
 
 it('serves the relation table in the regions prop, with only a placeholder in the envelope', function () {
@@ -366,9 +353,8 @@ it('serves the relation table in the regions prop, with only a placeholder in th
             $props = $page->toArray()['props'];
         });
 
-    // The envelope carries the placeholders and NOT the tables — one per
-    // relation manager placed on this page (tasks, plus the ADR-0047
-    // collaborators/tags demos)...
+    // The envelope carries the placeholders and not the tables, one per relation manager placed on
+    // this page (tasks, collaborators and labels)...
     $placeholders = taskFindNodes($props['envelope']['schema'], 'region');
 
     expect($placeholders)->toHaveCount(3)
@@ -403,12 +389,12 @@ it('returns the region and NOT the rest of the page on a scoped partial', functi
     expect($props)->toHaveKey('regions')
         ->and($props['regions'])->toHaveKey('tasks');
 
-    // ...and the rest did not. THE assertion of this record: the envelope prop
-    // is absent, so its closure never ran and content() never rebuilt the form.
+    // ...and the rest did not. The envelope prop is absent, so its closure never ran and content()
+    // never rebuilt the form.
     expect($props)->not->toHaveKey('envelope')
         ->and($props)->not->toHaveKey('title');
 
-    // The shared bag still arrives, because it rides always() (ADR-0035 N2a).
+    // The shared bag still arrives, because it rides always().
     expect($props)->toHaveKey('oriel');
 });
 
@@ -441,8 +427,8 @@ it('reads the region against its own namespaced state on a scoped partial', func
 });
 
 it('answers an inline task edit with a refresh effect for its own region', function () {
-    // The ADR-0039 R5 consumer. The edit returns one cell, so the Completed
-    // summary would be stale; the effect reloads the region that owns it.
+    // The refresh effect's consumer. The edit returns one cell, so the Completed summary would be
+    // stale; the effect reloads the region that owns it.
     $project = taskSeedProject(0);
     $task = Task::factory()->create(['project_id' => $project->id, 'done' => false]);
 
@@ -458,8 +444,8 @@ it('answers an inline task edit with a refresh effect for its own region', funct
 });
 
 it('404s an inline edit of a task belonging to a different project', function () {
-    // The ADR-0037 R1 security posture, extended to the new endpoint: parent
-    // scoping is checked before the body is read at all.
+    // The parent-scoping security posture, extended to the new endpoint: parent scoping is checked
+    // before the body is read at all.
     $project = taskSeedProject(0);
     $other = Project::factory()->create();
     $stranger = Task::factory()->create(['project_id' => $other->id, 'done' => false]);
@@ -501,24 +487,16 @@ it('keeps the view page read-only, with no cell endpoint on the wire at all', fu
 });
 
 /**
- * THE MEASUREMENT (ADR-0039 R6). One nested pagination, before and after.
+ * The measurement. One nested pagination, region-scoped against envelope-wide.
  *
- * "Before" is the pre-region cost, reproduced exactly rather than approximated.
- * Until this record the table lived INSIDE the envelope, so a pagination click
- * fetched one prop containing the parent form and the table together; asking for
- * `envelope` AND `regions.tasks` in one partial rebuilds precisely that set of
- * work and precisely that payload. "After" is the region-scoped visit the same
- * click now makes.
+ * "Before" asks for `envelope` and `regions.tasks` in one partial, which rebuilds the parent form
+ * and the table together, the cost of a table that lived inside the envelope. "After" is the
+ * region-scoped visit a pagination click makes. Measuring `only: ['envelope']` alone would flatter
+ * the result: with the table in a region, that request does not build the table at all, so it is
+ * neither shape.
  *
- * Measuring `only: ['envelope']` alone would flatter the result rather than
- * measure it: with the table already moved out to a region, that request no
- * longer builds the table at all, so it is not the old behaviour, it is a third
- * thing that does less than either.
- *
- * It asserts a direction, not a number, because a number would pin the demo's
- * seed data rather than the mechanism. The numbers themselves are reported in
- * the session record; the guard here is that the saving does not silently
- * reverse.
+ * It asserts a direction, not a number, because a number would pin the demo's seed data rather
+ * than the mechanism. The guard is that the saving does not silently reverse.
  */
 it('costs strictly less to page the region than to reload the envelope', function () {
     $project = taskSeedProject(0);
@@ -531,9 +509,9 @@ it('costs strictly less to page the region than to reload the envelope', functio
         ]);
     }
 
-    // ONE listener for the whole test. Registering it per measurement would leave
-    // the first listener attached for the second, double-counting it and turning
-    // a saving into an apparent regression.
+    // One listener for the whole test. Registering it per measurement would leave the first
+    // listener attached for the second, double-counting it and turning a saving into an apparent
+    // regression.
     $queries = 0;
     DB::listen(function () use (&$queries): void {
         $queries++;
@@ -555,7 +533,7 @@ it('costs strictly less to page the region than to reload the envelope', functio
     $before = $measure('envelope,regions.tasks');
     $after = $measure('regions.tasks');
 
-    // Reported in the session record; asserted only as a direction here.
+    // Reported, and asserted only as a direction here.
     fwrite(STDERR, sprintf(
         "\n[ADR-0039 MEASUREMENT] nested pagination: queries %d -> %d, payload bytes %d -> %d\n",
         $before['queries'],
@@ -568,9 +546,9 @@ it('costs strictly less to page the region than to reload the envelope', functio
         ->and($after['bytes'])->toBeLessThan($before['bytes']);
 });
 
-// ORDERING (ADR-0045). This table's two demos of the vocabulary: a fallback
-// chain as the declared default, and a per-column override on the Due header.
-// The property under test is ROW ORDER (rule 11), read off the rendered rows.
+// Ordering. This table's two demos of the vocabulary: a fallback chain as the declared default,
+// and a per-column override on the Due header. The property under test is row order, read off the
+// rendered rows.
 
 /** @return list<string> The task titles, in the order the table produced them. */
 function taskTitles(Project $project, string $query = ''): array
@@ -615,9 +593,9 @@ it('orders the tasks by the fallback chain, so an undated task sits by its age',
 });
 
 it('sends the undated task last when the reader sorts BY due date, either way', function () {
-    // The per-column override. An undated task is not "earliest" and not
-    // "latest", it is unscheduled, so it goes last whichever way the dates run.
-    // The table is namespaced (ADR-0037), so its sort rides tasks[sort].
+    // The per-column override. An undated task is not "earliest" and not "latest", it is
+    // unscheduled, so it goes last whichever way the dates run. The table is namespaced, so its
+    // sort rides tasks[sort].
     $project = taskOrderingFixture();
 
     expect(taskTitles($project, '?tasks%5Bsort%5D=due_date'))
@@ -628,9 +606,8 @@ it('sends the undated task last when the reader sorts BY due date, either way', 
 });
 
 it('returns to the declared chain once the reader clears the sort', function () {
-    // The round trip rule 11 asks for: the default is not a first-render
-    // accident, it is what the table resolves whenever the request carries no
-    // sort of its own.
+    // The round trip: the default is not a first-render accident, it is what the table resolves
+    // whenever the request carries no sort of its own.
     $project = taskOrderingFixture();
 
     $default = taskTitles($project);
@@ -647,9 +624,9 @@ it('reports the clicked column on the wire, not the expression behind it', funct
     expect($props['sort'])->toBe(['column' => 'due_date', 'direction' => 'desc']);
 });
 
-// ADR-0055 D2: "All" on the tasks table. Twelve tasks against a default page of
-// five, so the page size is what decides the row count and a request that
-// silently fell back to the default would return five rather than twelve.
+// "All" on the tasks table. Twelve tasks against a default page of five, so the page size is what
+// decides the row count and a request that silently fell back to the default would return five
+// rather than twelve.
 it('serves every task on one page when the reader chooses all', function () {
     $project = taskSeedProject(12);
 
@@ -665,10 +642,9 @@ it('serves every task on one page when the reader chooses all', function () {
 });
 
 it('keeps all namespaced to the table that offered it', function () {
-    // The ADR-0037 T1 bracket namespacing, exercised on the new option: an
-    // UNNAMESPACED ?per_page=all must not reach the tasks table, whose state
-    // lives under tasks[...]. Without the namespace the parameter is simply not
-    // this table's, so it pages normally.
+    // The bracket namespacing, exercised on the new option: an unnamespaced ?per_page=all must not
+    // reach the tasks table, whose state lives under tasks[...]. Without the namespace the
+    // parameter is simply not this table's, so it pages normally.
     $project = taskSeedProject(12);
 
     $props = taskPageTables("/oriel-projects/{$project->id}/edit?per_page=all")[0]['props'];

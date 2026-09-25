@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4: the check page is static, so this pins its content and the
-// full badge palette, proves it renders dark tokens under inDarkMode(), and
-// gates the palette on axe-serious in both modes (ADR-0009 amendment / ADR-0010).
+// The check page is static, so this pins its content and the full badge palette, proves it renders
+// dark tokens under inDarkMode(), and gates the palette on axe-serious in both modes.
 it('renders the check page with both version lines and the full badge palette', function () {
     $page = visit('/oriel-check')->inLightMode();
 
@@ -38,20 +37,17 @@ it('renders the check page with dark tokens in dark mode', function () {
 });
 
 /**
- * ADR-0077 D4, and the browser layer is not a nicety here: the playground
- * serves a BUILT bundle, so `process.env.NODE_ENV` is "production" and this is
- * the only layer that exercises the production branch end to end. The renderer's
- * unit tests reach it by stubbing the environment, which proves the branch and
- * not the build.
+ * The playground serves a built bundle, so `process.env.NODE_ENV` is "production" and this is the
+ * only layer that exercises the production branch end to end. The renderer's unit tests reach it
+ * by stubbing the environment, which proves the branch and not the build.
  */
 it('tells a reader that a node could not be displayed, without naming its type', function () {
     $page = visit('/oriel-check')->inLightMode();
 
     $page->assertVisible('[data-slot="oriel-unrenderable-node"]')
         ->assertSee('could not be displayed')
-        // The elected half of D4. The type is a developer's identifier, so it
-        // stays out of the page a reader is looking at; the console still
-        // carries it in both modes.
+        // The type is a developer's identifier, so it stays out of the page a reader is looking
+        // at; the console still carries it in both modes.
         ->assertDontSee('playground:deliberately-unregistered')
         // The dev-only fallback must NOT be what shipped here. Without this the
         // assertions above would pass just as happily on a development build,
@@ -59,8 +55,8 @@ it('tells a reader that a node could not be displayed, without naming its type',
         ->assertMissing('[data-oriel-unknown-type]')
         ->assertNoAccessibilityIssues();
 
-    // role=alert, as the ADR-0074 family uses, because a node can sit anywhere
-    // in the tree and the notice has to announce wherever it lands.
+    // role=alert, as the other orphan notices use, because a node can sit anywhere in the tree and
+    // the notice has to announce wherever it lands.
     expect($page->script('document.querySelector(\'[data-slot="oriel-unrenderable-node"]\').getAttribute("role")'))
         ->toBe('alert');
 });
@@ -76,15 +72,12 @@ it('draws the unrenderable notice legibly in dark mode too', function () {
 });
 
 /**
- * ADR-0077 D3, and the browser layer earns its place here for the same reason
- * it does above: the playground serves a BUILT bundle, so this is the only
- * layer where the application's own registry, the application's own components
- * and the production renderer meet.
+ * The playground serves a built bundle, so this is the only layer where the application's own
+ * registry, the application's own components and the production renderer meet.
  *
- * The registered pair and the UNregistered sibling share one page deliberately.
- * Each is the other's positive control: the notice proves the fallback still
- * fires while its neighbours render, and the neighbours prove the notice is not
- * simply what this page does to everything.
+ * The registered pair and the unregistered sibling share one page deliberately. Each is the
+ * other's positive control: the notice proves the fallback still fires while its neighbours
+ * render, and the neighbours prove the notice is not simply what this page does to everything.
  */
 it('renders an application-owned node type from the application own registry', function () {
     $page = visit('/oriel-check')->inLightMode();
@@ -116,11 +109,10 @@ it('renders markup in an application prop as text, never as markup', function ()
     expect($page->script('document.querySelectorAll(\'[data-slot="playground-callout"] img\').length'))
         ->toBe(0);
 
-    // Rule 9's other half, read off the payload the client was actually given
-    // rather than off the DOM the server could have produced either way.
-    // Inertia v3 emits it as the text of a <script data-page> element
-    // (vendor/inertiajs/inertia-laravel/src/View/Components/App.php:29), so
-    // this is the literal wire, before the renderer has touched it.
+    // Read off the payload the client was actually given rather than off the DOM the server could
+    // have produced either way. Inertia v3 emits it as the text of a <script data-page> element
+    // (vendor/inertiajs/inertia-laravel/src/View/Components/App.php:29), so this is the literal
+    // wire, before the renderer has touched it.
     $callout = $page->script(<<<'JS'
         (() => {
             const payload = JSON.parse(document.querySelector('script[data-page]').textContent);

@@ -5,14 +5,11 @@ use App\Models\Task;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * ADR-0055 D4: the app-owned reorder endpoint, its refusals, and posture seven's
- * observable property, asserted against the DATABASE rather than against the
- * order a page happened to render.
+ * The app-owned reorder endpoint, its refusals, and the permute's observable property, asserted
+ * against the database rather than against the order a page happened to render.
  *
- * What this layer CANNOT prove is recorded rather than glossed: it runs inside
- * Laravel's CSRF testing exemption, so a token failure is invisible here and in
- * the browser suite alike. Standing rule 6 is why V3 also carries a live
- * verification against the running app.
+ * This layer runs inside Laravel's CSRF testing exemption, so a token failure is invisible here
+ * and in the browser suite alike; the token is verified live against the running app.
  */
 function reorderSeedProject(int $tasks = 4, string $name = 'Apollo'): Project
 {
@@ -61,9 +58,9 @@ it('permutes the held positions rather than renumbering them', function () {
 });
 
 it('leaves the positions of rows the filter excluded exactly where they were', function () {
-    // POSTURE SEVEN'S OBSERVABLE PROPERTY, and the reason the seed uses tens: had
-    // it been 1..N, a permutation and v5's 1..N renumbering would be
-    // indistinguishable and this assertion would pass on either.
+    // The permute's observable property, and the reason the seed uses tens: had it been 1..N, a
+    // permutation and v5's 1..N renumbering would be indistinguishable and this assertion would
+    // pass on either.
     $project = reorderSeedProject();
 
     // The reader filtered to the two done tasks (02 and 04, at 20 and 40) and
@@ -185,14 +182,11 @@ function reorderFindNodes(array $node, string $type): array
 }
 
 /**
- * The reorder prop of the tasks table on a rendered page, or null when the table
- * carries none.
+ * The reorder prop of the tasks table on a rendered page, or null when the table carries none.
  *
- * It walks the REGIONS as well as the envelope, because the tasks table has been
- * a region since ADR-0039 and its node never travels inside the envelope. An
- * assertion that searched the envelope alone would report "no reorder prop" for
- * a table that carries one, which is the same trap the sibling file's locator
- * was widened for.
+ * It walks the regions as well as the envelope, because the tasks table is a region and its node
+ * never travels inside the envelope. An assertion that searched the envelope alone would report
+ * "no reorder prop" for a table that carries one.
  *
  * @return array<string, mixed>|null
  */
@@ -229,10 +223,9 @@ it('offers the endpoint on the edit page and withholds it from the read-only vie
     // control beside it.
     $project = reorderSeedProject();
 
-    // The two icon keys arrive because this table dogfoods
-    // reorderRecordsTriggerAction() (ADR-0071's amendment). They are asserted
-    // here rather than tolerated: this is a whole-block comparison on purpose,
-    // so a key appearing without anyone deciding to add it fails.
+    // The two icon keys arrive because this table dogfoods reorderRecordsTriggerAction(). This is
+    // a whole-block comparison on purpose, so a key appearing without anyone deciding to add it
+    // fails.
     expect(reorderPropOn("/oriel-projects/{$project->id}/edit"))->toBe([
         'url' => "/oriel-projects/{$project->id}/tasks/reorder",
         'method' => 'patch',

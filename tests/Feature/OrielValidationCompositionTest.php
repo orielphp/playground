@@ -10,19 +10,16 @@ use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0073 at the boundary that owns it: the RAW RESPONSE.
+ * Validation composition at the boundary that owns it: the raw response.
  *
- * Standing rule 9 asks for the request the client makes when the client is doing
- * the work. Here the server is, and the observable property is the 422 it sends
- * back, so these assertions read the response body's own error keys rather than a
- * rendered page. That is also the only honest way to say "and NOT this key": a
- * DOM cannot show the absence of a message for a field that is not on the page at
- * all, which is exactly the case under test.
+ * The server is doing the work here, and the observable property is the 422 it sends back, so
+ * these assertions read the response body's own error keys rather than a rendered page. That is
+ * also the only honest way to say "and not this key": a DOM cannot show the absence of a message
+ * for a field that is not on the page at all, which is exactly the case under test.
  *
- * Every suppression assertion below ships beside its positive control (project
- * doctrine): `lines.1.hours` is absent while `lines.0.hours` and `lines.2.hours`
- * are present in the same response, so "absent" cannot pass on rules that simply
- * never ran.
+ * Every suppression assertion below ships beside its positive control: `lines.1.hours` is absent
+ * while `lines.0.hours` and `lines.2.hours` are present in the same response, so "absent" cannot
+ * pass on rules that simply never ran.
  */
 
 /** @return array<string, mixed> */
@@ -36,7 +33,7 @@ function compositionAccountPayload(array $overrides = []): array
 }
 
 // ---------------------------------------------------------------------------
-// THE PER-ROW SCOPING, which is the case ADR-0073 exists for.
+// THE PER-ROW SCOPING.
 // ---------------------------------------------------------------------------
 
 it('answers exactly the rows whose hours field is on screen, and no others', function (): void {
@@ -48,8 +45,8 @@ it('answers exactly the rows whose hours field is on screen, and no others', fun
         'lines' => [
             // Charged by the hour with nothing in the box: `required` fires.
             ['kind' => 'hours', 'hours' => ''],
-            // A FIXED price row. Its hours field does not exist, so neither does
-            // any rule about it — not `required`, not `numeric`, nothing.
+            // A fixed price row. Its hours field does not exist, so neither does any rule about
+            // it: not `required`, not `numeric`, nothing.
             ['kind' => 'fixed', 'hours' => ''],
             // Charged by the hour with a non-number: the same field's OTHER rule
             // fires, one row after the row that has no rules at all.
@@ -133,12 +130,9 @@ it('still accepts and reports the whole valid submit through the real route', fu
 });
 
 it('answers a FAILED submit at the page itself, not wherever the client last visited', function (): void {
-    // The 405 this session walked into, reproduced at the property that was
-    // observed: an invalid submit whose Referer is the page's POST-only reactive
-    // endpoint (which every live() choice makes the browser's location) used to
-    // redirect THERE, and the browser's GET of it is a MethodNotAllowed rendered
-    // as Inertia's error modal instead of the messages. The success path had this
-    // pinned since ADR-0048; the failure path had nothing.
+    // An invalid submit whose Referer is the page's POST-only reactive endpoint (which a live()
+    // choice could make the browser's location) must not redirect there: the browser's GET of it
+    // would be a MethodNotAllowed rendered as Inertia's error modal instead of the messages.
     $referer = url('/oriel-reactive/'.Page::REACTIVE_SEGMENT);
 
     $response = $this->withHeaders(['referer' => $referer])
@@ -177,10 +171,9 @@ function compositionFieldNames(array $node): array
 }
 
 it('comes back in the SHAPE the reader submitted so every message has a field', function (): void {
-    // The other half of the "a form may never hide a validation failure" contract,
-    // and the property that was actually broken: the page a failed submit lands on
-    // is a FRESH render, so with no state it resolves every condition against
-    // nothing — the company branch collapses and an hours row loses the box the
+    // The other half of the "a form may never hide a validation failure" contract: the page a
+    // failed submit lands on is a fresh render, so with no state it would resolve every condition
+    // against nothing, the company branch would collapse and an hours row would lose the box the
     // 422 is about. Seeding from the refused body is what puts them back.
     $this->post('/oriel-reactive/submit', [
         'type' => 'company',
@@ -212,9 +205,8 @@ it('renders the ordinary shape when no submit was refused', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// PRECOGNITION. The same composed rules, one key at a time — which is where a
-// per-row scoped rule either works or silently does not, because the pattern
-// names a CONCRETE row.
+// PRECOGNITION. The same composed rules, one key at a time, which is where a per-row scoped rule
+// either works or silently does not, because the pattern names a concrete row.
 // ---------------------------------------------------------------------------
 
 it('validates one row of the repeater precognitively, per row', function (): void {
@@ -228,10 +220,10 @@ it('validates one row of the repeater precognitively, per row', function (): voi
         ->assertStatus(422)
         ->assertInvalid('lines.0.hours');
 
-    // The SAME pattern against a fixed-price row: there is no rule at that key to
-    // fail, so the round trip comes back clean. Note that `company_name` is empty
-    // in both bodies and never fails either, because it is out of scope — which is
-    // what makes this a scoping assertion and not a lucky pass.
+    // The same pattern against a fixed-price row: there is no rule at that key to fail, so the
+    // round trip comes back clean. `company_name` is empty in both bodies and never fails either,
+    // because it is out of scope, which is what makes this a scoping assertion and not a lucky
+    // pass.
     $this->postJson('/oriel-reactive/submit', [
         'type' => 'company',
         'lines' => [['kind' => 'fixed', 'hours' => '']],
@@ -241,9 +233,8 @@ it('validates one row of the repeater precognitively, per row', function (): voi
 });
 
 // ---------------------------------------------------------------------------
-// THE BUILDER, whose rules depend on each block's own type. The discriminator
-// itself is derived (Builder::itemRules()), which is the one rule the previous
-// FormRequest wrote out by hand.
+// THE BUILDER, whose rules depend on each block's own type. The discriminator itself is derived
+// (Builder::itemRules()).
 // ---------------------------------------------------------------------------
 
 it('refuses an undeclared block type at the block that carries it', function (): void {

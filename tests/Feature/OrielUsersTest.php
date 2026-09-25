@@ -82,21 +82,19 @@ it('renders the users page from a live envelope with a table node', function () 
     expect($props['id'])->toBe('users')
         ->and($props)->toHaveKey('reorderableColumns', true)
         ->and($props['columns'])->toBe([
-            // individuallySearchable rides name and email now (ADR-0051 D1):
-            // both carry their own column_search input alongside the shared
-            // global term.
-            // ADR-0082: width() and disabledClick() ride name. The click opt-out
-            // is what moves the row anchor off this column and onto `role`, which
-            // the browser suite asserts against its own positive control.
+            // individuallySearchable rides name and email: both carry their own column_search
+            // input alongside the shared global term.
+            // width() and disabledClick() ride name. The click opt-out is what moves the row
+            // anchor off this column and onto `role`, which the browser suite asserts against its
+            // own positive control.
             ['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true, 'individuallySearchable' => true, 'width' => '14rem', 'disabledClick' => true, 'weight' => 'semibold'],
             ['key' => 'email', 'label' => 'Email', 'searchable' => true, 'individuallySearchable' => true, 'limit' => 30, 'icon' => 'mail', 'iconColor' => 'gray', 'copyable' => true, 'copyMessage' => 'Email address copied'],
-            // role is individually searchable but NOT globally so (ADR-0051 D1):
-            // no `searchable` key, since isGlobal: false, but individuallySearchable
-            // is still true.
+            // role is individually searchable but not globally so: no `searchable` key, since
+            // isGlobal: false, but individuallySearchable is still true.
             ['key' => 'role', 'label' => 'Role', 'individuallySearchable' => true, 'toggleable' => true, 'badge' => true],
             ['key' => 'subscribed', 'label' => 'Subscribed', 'type' => 'icon', 'toggleable' => true, 'toggledHiddenByDefault' => true],
             ['key' => 'avatar', 'label' => 'Avatar', 'type' => 'image', 'fixed' => true, 'circular' => true],
-            // ADR-0082: the heading's own tooltip beside the value's dateTooltip.
+            // The heading's own tooltip beside the value's dateTooltip.
             ['key' => 'created_at', 'label' => 'Registered', 'sortable' => true, 'headerTooltip' => 'When the account was first created'],
         ]);
 });
@@ -114,10 +112,9 @@ it('serializes the ADR-0024 display columns with structured cells', function () 
 
     $row = $props['rows'][0];
 
-    // Per-record decoration rides the structured cell (ADR-0024 D2): role is a
-    // colored badge value, subscribed a boolean icon, avatar an image whose alt
-    // is the record's name and whose source is the hermetic data URI. A plain
-    // text column stays scalar so existing behaviour is unchanged.
+    // Per-record decoration rides the structured cell: role is a colored badge value, subscribed a
+    // boolean icon, avatar an image whose alt is the record's name and whose source is the
+    // hermetic data URI. A plain text column stays scalar.
     expect($row['role'])->toBe(['value' => 'admin', 'color' => 'success'])
         ->and($row['subscribed'])->toBe(['icon' => 'circle-check', 'color' => 'success', 'label' => 'Yes'])
         ->and($row['avatar']['alt'])->toBe('Ada Lovelace')
@@ -202,12 +199,10 @@ it('formats created_at with since(), carrying the instant beside the phrase (ADR
     $moment = now()->subDay();
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => $moment]);
 
-    // This column carried a hand-rolled formatStateUsing(diffForHumans()) until
-    // ADR-0049, and the replacement is not merely shorter. The phrase is still
-    // Carbon's exact wording, so the first paint is unchanged, but the cell is
-    // now STRUCTURED and carries the instant too, which is the only reason the
-    // renderer can keep the phrase true as the tab ages. Asserting the phrase
-    // alone would pass on a cell that had lost the instant.
+    // The phrase is Carbon's exact wording, so the first paint matches v5, but the cell is
+    // structured and carries the instant too, which is the only reason the renderer can keep the
+    // phrase true as the tab ages. Asserting the phrase alone would pass on a cell that had lost
+    // the instant.
     $cell = usersTableProps()['rows'][0]['created_at'];
 
     expect($cell['value'])->toBe('1 day ago')
@@ -275,7 +270,7 @@ it('exposes the four declared filters with their per-type wire shapes (ADR-0030 
 
     $filters = usersTableProps()['filters'];
 
-    // The multiple() role select keeps the ADR-0012 shape plus the flag.
+    // The multiple() role select keeps the filter shape plus the flag.
     expect($filters[0])->toBe([
         'name' => 'role',
         'label' => 'Role',
@@ -301,11 +296,9 @@ it('exposes the four declared filters with their per-type wire shapes (ADR-0030 
             'type' => 'base',
             'toggle' => true,
         ])
-        // The relationship select is searchable (ADR-0031 D7), so the popover
-        // renders the combobox — and since ADR-0061 V5 it is LAZY by default,
-        // v5's own default, so NO options ride the node and the resource's own
-        // options route travels instead. This assertion is the BREAKING change,
-        // read off the wire.
+        // The relationship select is searchable, so the popover renders the combobox, and it is
+        // lazy by default, v5's own default: no options ride the node and the resource's own
+        // options route travels instead.
         ->and($filters[3])->toBe([
             'name' => 'team',
             'label' => 'Team',
@@ -367,16 +360,12 @@ it('applies a multiple role filter as whereIn and drops unknown members (securit
     User::factory()->create(['name' => 'Bob']);
     User::factory()->create(['name' => 'Cara', 'role' => 'editor']);
 
-    // Both declared members apply; the undeclared editor value is dropped from
-    // the comma list while the valid remainder still narrows.
+    // Both declared members apply; the undeclared editor value is dropped from the list while the
+    // valid remainder still narrows.
     //
-    // The sequence is Bob before Ada because these three rows are created in one
-    // test and share a created_at, so the table's `defaultSort('created_at',
-    // 'desc')` ties on every one of them and the ADR-0053 key tiebreaker decides
-    // them, descending with the sort. It read the other way round until the
-    // tiebreaker shipped, on nothing more than the order sqlite happened to
-    // return: this expectation used to be resting on exactly the instability that
-    // feature exists to remove.
+    // The sequence is Bob before Ada because these three rows are created in one test and share a
+    // created_at, so the table's `defaultSort('created_at', 'desc')` ties on every one of them and
+    // the key tiebreaker decides them, descending with the sort.
     expect(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=member')['rows'], 'name'))->toBe(['Bob', 'Ada'])
         ->and(array_column(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['rows'], 'name'))->toBe(['Ada'])
         ->and(usersTableProps('?filter[role][values][]=admin&filter[role][values][]=editor')['filters'][0]['value'])->toBe(['values' => ['admin']]);
@@ -408,12 +397,10 @@ it('applies the relationship filter as whereHas on the team key (ADR-0030 D4)', 
     User::factory()->create(['name' => 'Cara']);
 
     expect(array_column(usersTableProps('?filter[team][value]='.$platform->id)['rows'], 'name'))->toBe(['Ada'])
-        // A CONSEQUENCE OF ADR-0061 V5's breaking default, recorded here rather
-        // than absorbed. This filter is lazy now, so it has no complete declared
-        // whitelist and its value applies as a bound parameter — the ADR-0031 D7
-        // posture an optionsUrl filter has always had. An unknown key therefore
-        // matches nothing through whereHas instead of being silently ignored, so
-        // a stale filter value shows an empty table rather than every record.
+        // This filter is lazy, so it has no complete declared whitelist and its value applies as a
+        // bound parameter, the posture an optionsUrl filter has. An unknown key therefore matches
+        // nothing through whereHas instead of being silently ignored, so a stale filter value
+        // shows an empty table rather than every record.
         ->and(usersTableProps('?filter[team][value]=999')['pagination']['total'])->toBe(0)
         // The eager twin keeps the whitelist, because its options really are
         // complete: there an unknown key is still dropped and every row remains.
@@ -440,8 +427,8 @@ it('groups every row action into a kebab now that the row itself navigates (ADR-
 
     $actions = usersTableProps()['recordActions'];
 
-    // The inline "View" action is gone: row click supersedes it (recordUrl()
-    // above). Only the kebab group remains.
+    // No inline "View" action: row click does that job (recordUrl() above). Only the kebab group
+    // remains.
     expect($actions)->toHaveCount(1)
         ->and($actions[0]['type'])->toBe('action-group');
 
@@ -495,8 +482,7 @@ it('updates the user and flashes a success notification with no closeModal effec
 
     $notifications = session('oriel::notifications');
 
-    // The client closes the modal on a successful submit now, so the handler
-    // sends no effect at all (ADR-0018 amendment A1).
+    // The client closes the modal on a successful submit, so the handler sends no effect at all.
     expect(session('oriel::effects'))->toBeNull()
         ->and($notifications)->toHaveCount(1)
         ->and($notifications[0]['title'])->toContain('was updated');
@@ -538,12 +524,11 @@ it('flashes a success notification and redirects back when a grouped reminder fi
         });
 });
 
-// Part 1: back() over to_route() is the table-state-preserving convention. A
-// real Inertia POST carries the pushState'd, query-bearing URL as its Referer,
-// and back() resolves through the Referer (the session previous URL is stale by
-// design for ajax GET navigations, so the Referer is the trustworthy source).
-// These pin the redirect Location keeping the full query when a Referer is
-// present; against the old redirect()->route() they fail on the bare Location.
+// back() over to_route() is the table-state-preserving convention. A real Inertia POST carries the
+// pushState'd, query-bearing URL as its Referer, and back() resolves through the Referer (the
+// session previous URL is stale by design for ajax GET navigations, so the Referer is the
+// trustworthy source). These pin the redirect Location keeping the full query when a Referer is
+// present; a redirect()->route() fails them on the bare Location.
 
 it('keeps the full table query string in the deactivate redirect when a Referer is present', function () {
     $user = User::factory()->create();
@@ -603,7 +588,7 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
     ]);
 });
 
-// ADR-0019 bulk actions.
+// Bulk actions.
 
 it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and grouped bulk toolbar actions (ADR-0019 D1, ADR-0021 keepOpen, ADR-0026 bulk form, ADR-0015 grouped bulk)', function () {
     User::factory()->create();
@@ -615,8 +600,8 @@ it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and gr
         ->and($toolbar[0]['props'])->toMatchArray(['label' => 'New user', 'action' => '/oriel-users'])
         ->and($toolbar[0]['children'])->toHaveCount(3)
         ->and($toolbar[0]['props']['modal'])->not->toHaveKey('keepOpen')
-        // The additive "Quick add" action demos keepOpen() (ADR-0021): the
-        // renderer resets the form instead of closing the modal on success.
+        // The additive "Quick add" action demos keepOpen(): the renderer resets the form instead
+        // of closing the modal on success.
         ->and($toolbar[1]['type'])->toBe('action')
         ->and($toolbar[1]['props'])->toMatchArray(['label' => 'Quick add', 'action' => '/oriel-users'])
         ->and($toolbar[1]['props']['modal'])->toMatchArray([
@@ -632,8 +617,8 @@ it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and gr
         ])
         ->and($toolbar[2]['props']['confirm'])->toBeTrue()
         ->and($toolbar[2]['props']['modal']['description'])->toContain(':count')
-        // The "Change role" bulk FORM action (ADR-0026): a schema'd bulk action
-        // carrying a role select, no confirm, posting to its own route.
+        // The "Change role" bulk form action: a schema'd bulk action carrying a role select, no
+        // confirm, posting to its own route.
         ->and($toolbar[3]['type'])->toBe('bulk-action')
         ->and($toolbar[3]['props'])->toMatchArray([
             'label' => 'Change role',
@@ -641,16 +626,15 @@ it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and gr
         ])
         ->and($toolbar[3]['props'])->not->toHaveKey('confirm')
         ->and($toolbar[3]['props']['modal']['description'])->toContain(':count')
-        // ADR-0050 D1: the prefill marker rides the existing modal chrome bag as
-        // the custom url, and nothing else on the node changed. What makes it
-        // selection-aware is that the node is a bulk-action.
+        // The prefill marker rides the existing modal chrome bag as the custom url, and nothing
+        // else on the node changes. What makes it selection-aware is that the node is a
+        // bulk-action.
         ->and($toolbar[3]['props']['modal']['prefill'])->toBe('/oriel-users/bulk-change-role/prefill')
         ->and($toolbar[3]['children'])->toHaveCount(1)
         ->and($toolbar[3]['children'][0]['type'])->toBe('select')
         ->and($toolbar[3]['children'][0]['props']['name'])->toBe('role')
-        // The grouped bulk menu, reshaped by ADR-0050 D3 to carry both nesting
-        // readings: a plain entry, a FLATTENED group (dropdown false, no label,
-        // spliced into this menu), and a second-level SUBMENU.
+        // The grouped bulk menu carries both nesting readings: a plain entry, a flattened group
+        // (dropdown false, no label, spliced into this menu), and a second-level submenu.
         ->and($toolbar[4]['type'])->toBe('action-group')
         ->and($toolbar[4]['props']['label'])->toBe('More bulk actions')
         ->and($toolbar[4]['children'])->toHaveCount(3)
@@ -660,9 +644,8 @@ it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and gr
             'action' => '/oriel-users/bulk-deactivate',
         ])
         ->and($toolbar[4]['children'][0]['props'])->not->toHaveKey('confirm')
-        // The flattened block carries the explicit false and NO label, which is
-        // the pair that distinguishes it from the ADR-0015 labelled section it
-        // replaces. Asserting the whole props array, not just the flag, is what
+        // The flattened block carries the explicit false and no label, the pair that distinguishes
+        // it from a labelled section. Asserting the whole props array, not just the flag, is what
         // catches a label creeping back in.
         ->and($toolbar[4]['children'][1]['type'])->toBe('action-group')
         ->and($toolbar[4]['children'][1]['props'])->toBe(['dropdown' => false])
@@ -748,7 +731,7 @@ it('flashes a warning notification carrying the validated count on a bulk deacti
         });
 });
 
-// ADR-0022 select all matching.
+// Select all matching.
 
 /** 38 members and 12 admins: a page of 50 whose member subset is a real filter. */
 function seedFiftyUsers(): void
@@ -801,8 +784,8 @@ it('subtracts the exclude list from the resolved mode=all count (ADR-0022 D3)', 
         });
 });
 
-// ADR-0030: the new filter types inherit mode=all resolution by construction,
-// because filteredQuery() is the one applier rendering and resolution share.
+// The filter types inherit mode=all resolution by construction, because filteredQuery() is the one
+// applier rendering and resolution share.
 
 it('inherits the request-time closure filter in mode=all resolution (ADR-0030 inheritance pin)', function () {
     User::factory()->count(3)->create(['created_at' => now()->subDays(3)]);
@@ -842,8 +825,8 @@ it('resolves mode=all through the relationship filter as whereHas (ADR-0030 D4)'
         });
 });
 
-// ADR-0025 column manager: the opt-in flags ride the column definitions and the
-// manager chrome (including the reorder announcements) rides the translations bag.
+// Column manager: the opt-in flags ride the column definitions and the manager chrome (including
+// the reorder announcements) rides the translations bag.
 
 it('carries the column manager flags on the users table columns (ADR-0025)', function () {
     User::factory()->create();
@@ -881,17 +864,16 @@ it('emits the column manager chrome, including the reorder announcements, in the
     ]);
 });
 
-// ADR-0026 bulk form modal: the "Change role" bulk action posts the role field
-// merged with the selection envelope (records/mode/deselected) in one body.
+// Bulk form modal: the "Change role" bulk action posts the role field merged with the selection
+// envelope (records/mode/deselected) in one body.
 
-// ADR-0050 D1/D2: the prefill GET for that same form. The envelope rides the
-// QUERY STRING here, not a body, which is the whole of D1, and D2's contract is
-// that a shared value is returned and a disagreement is an OMITTED key.
+// The prefill GET for that same form. The envelope rides the query string here, not a body, and
+// the contract is that a shared value is returned and a disagreement is an omitted key.
 //
 // The owner is excluded from every expectation below because the table declares
-// checkIfRecordIsSelectableUsing() against owner@example.com, so it is not
-// selectable and selectedKeys() must never resolve it. The factory-made users
-// here are ordinary members and admins.
+// checkIfRecordIsSelectableUsing() against owner@example.com, so it is not selectable and
+// selectedKeys() must never resolve it. The factory-made users here are ordinary members and
+// admins.
 
 it('prefills a shared role from an explicit selection (ADR-0050 D1/D2)', function () {
     $users = User::factory()->count(3)->create(['role' => 'admin']);
@@ -905,11 +887,10 @@ it('prefills a shared role from an explicit selection (ADR-0050 D1/D2)', functio
         ->assertExactJson(['role' => 'admin']);
 });
 
-// The half that distinguishes this feature: a selection of any size described by
-// its exceptions. The deselected user is the one that would break the shared
-// value, so this asserts the except-list was actually SUBTRACTED rather than
-// merely accepted -- with it ignored, the roles would disagree and the response
-// would be empty.
+// The half that distinguishes this feature: a selection of any size described by its exceptions.
+// The deselected user is the one that would break the shared value, so this asserts the
+// except-list was actually subtracted rather than merely accepted; with it ignored, the roles
+// would disagree and the response would be empty.
 it('prefills a shared role in except-mode, with the except-list subtracted (ADR-0050 D1)', function () {
     User::factory()->count(2)->create(['role' => 'admin']);
     $odd = User::factory()->create(['role' => 'member']);
@@ -982,10 +963,9 @@ it('resolves the selection against the ride-along filter (ADR-0050 D1)', functio
         ->assertExactJson([]);
 });
 
-// Rule 6: this is an ordinary GET visit with no CSRF token to carry, so unlike
-// the ADR-0033 cell edit it is inside no middleware exemption. The bulk POST it
-// pairs with is a normal Inertia form submit that carries the token the page
-// already has. Neither needs live verification beyond the rule 3 visual pass.
+// This is an ordinary GET visit with no CSRF token to carry, so unlike the cell edit it is inside
+// no middleware exemption. The bulk POST it pairs with is a normal Inertia form submit that
+// carries the token the page already has.
 
 it('changes the role of an explicit selection and toasts the count (ADR-0026 D2)', function () {
     $users = User::factory()->count(3)->create(['role' => 'member']);
@@ -1052,10 +1032,9 @@ it('rejects records travelling with mode=all on the change-role bulk action (sec
         ->assertSessionHasErrors('records');
 });
 
-// ADR-0021 D5: OrielPage provides the 'envelope' prop name so a table's own
-// URL-state visits can scope an Inertia partial reload to just that prop. The
-// version travels with the initial Inertia visit's response header, so it is
-// captured rather than guessed, then replayed on the partial request.
+// OrielPage provides the 'envelope' prop name so a table's own URL-state visits can scope an
+// Inertia partial reload to just that prop. The version travels with the initial Inertia visit's
+// response header, so it is captured rather than guessed, then replayed on the partial request.
 
 it('scopes a partial Inertia reload to only the envelope prop, dropping title (ADR-0021 D5)', function () {
     User::factory()->create();
@@ -1132,10 +1111,8 @@ it('marks the team filter searchable on the wire with the filter combobox chrome
     $team = collect($table['filters'])->firstWhere('name', 'team');
 
     expect($team['searchable'])->toBeTrue()
-        // Since ADR-0061 V5 this filter DOES carry an optionsUrl, and the author
-        // never wrote one: the resource injects its own options route, which is
-        // what makes the breaking lazy default survivable at all. Before V5 a
-        // filter's url was author-supplied only.
+        // This filter carries an optionsUrl the author never wrote: the resource injects its own
+        // options route, which is what makes the lazy default survivable at all.
         ->and($team['optionsUrl'])->toBe('/oriel-users/options/team')
         ->and($table['translations'])->toMatchArray([
             'filterSearchPrompt' => 'Start typing to search…',
@@ -1150,9 +1127,9 @@ it('answers the injected filter options route from the filters own declaration (
     Team::create(['name' => 'Design']);
     User::factory()->create();
 
-    // The route the resource injected, serving the filter that never declared a
-    // url. Before V5 this 404'd, because searchOptions() consulted the form's
-    // fields and the table's action schemas and never the filters.
+    // The route the resource injected, serving the filter that never declared a url:
+    // searchOptions() consults the filters as well as the form's fields and the table's action
+    // schemas.
     test()->getJson('/oriel-users/options/team?search=platf')
         ->assertOk()
         ->assertExactJson([['value' => (string) $platform->id, 'label' => 'Platform']]);
@@ -1194,7 +1171,7 @@ it('updates the team through the modal edit round-trip', function () {
     expect($user->refresh()->team_id)->toBe($team->id);
 });
 
-// ADR-0040 S2: per-row selectability, and the half that carries the security.
+// Per-row selectability, and the half that carries the security.
 
 it('marks the workspace owner unselectable on the wire and leaves every other row silent', function () {
     User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
@@ -1251,9 +1228,9 @@ it('subtracts the deselected keys from the already-filtered selectable set', fun
     expect(session('oriel::notifications')[0]['title'])->toBe('2 users deactivated');
 });
 
-// ADR-0082: the author's own visibility condition, resolved PER REQUEST. The
-// two requests below differ only in the query string, which is what makes this
-// a test of the condition rather than of a column that was never declared.
+// The author's own visibility condition, resolved per request. The two requests below differ only
+// in the query string, which is what makes this a test of the condition rather than of a column
+// that was never declared.
 it('drops an author-hidden column from the wire, and brings it back when the condition flips', function () {
     seedThreeUsers();
 

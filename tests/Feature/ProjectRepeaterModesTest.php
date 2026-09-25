@@ -9,14 +9,13 @@ use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0064 end to end: the two repeater modes against a real record, a real
- * FormRequest, and the real envelope.
+ * The two repeater modes against a real record, a real FormRequest, and the real envelope.
  *
- * simple() is the state-shape mode, so its pins are about the SUBMITTED and
- * STORED shape: a flat list of scalars, rules addressing the values themselves,
- * and error keys that are BARE item paths. table() is presentation only, so its
- * pins are the inverse: the rows, the rules and the keys are indistinguishable
- * from an ordinary repeater's, and only the node's props say a table is drawn.
+ * simple() is the state-shape mode, so its pins are about the submitted and stored shape: a flat
+ * list of scalars, rules addressing the values themselves, and error keys that are bare item
+ * paths. table() is presentation only, so its pins are the inverse: the rows, the rules and the
+ * keys are indistinguishable from an ordinary repeater's, and only the node's props say a table is
+ * drawn.
  */
 function modesProject(array $checklist = []): Project
 {
@@ -168,13 +167,11 @@ it('persists table-mode rows exactly as an ordinary repeater would', function ()
         'budget_lines' => $rows,
     ])->assertSessionHasNoErrors()->assertRedirect();
 
-    // ADR-0073 changed what "exactly" means for the SECOND row, and the change is
-    // the feature rather than a regression: a note row hides its amount, so the
-    // composed rules exclude `budget_lines.1.amount` and it never reaches
-    // validated(). Row 0 keeps its amount, which is the positive control that the
-    // exclusion was resolved per row from the posted `kind` and not applied to the
-    // field. Table mode is still presentation only: an ordinary repeater carrying
-    // the same condition drops the same key.
+    // A note row hides its amount, so the composed rules exclude `budget_lines.1.amount` and it
+    // never reaches validated(). Row 0 keeps its amount, which is the positive control that the
+    // exclusion was resolved per row from the posted `kind` and not applied to the field. Table
+    // mode is still presentation only: an ordinary repeater carrying the same condition drops the
+    // same key.
     expect($project->refresh()->checklist['budget'])->toBe([
         ['item' => 'Venue', 'kind' => 'material', 'amount' => '1200'],
         ['item' => 'Retro notes', 'kind' => 'note'],
@@ -194,14 +191,11 @@ it('answers an invalid table row with an ordinary suffixed key', function (): vo
 });
 
 it('hides the amount cell per row on the reactive round trip while its heading stays', function (): void {
-    // The per-row conditional (ADR-0053 B4) in table clothes: after the live
-    // kind Select's round trip, a note row's amount field is OMITTED from that
-    // item's subtree, and only that item's. The REACTIVE evaluation is the
-    // shipped contract for per-row conditions: the first render's seed reads
-    // only literal `default` props (Form::seedState()), which a subtree-owning
-    // field never carries, so a row's condition cannot resolve until posted
-    // state arrives — recorded in ADR-0064 as a filed ADR-0048 seed gap, not a
-    // table-mode behaviour.
+    // The per-row conditional in table clothes: after the live kind Select's round trip, a note
+    // row's amount field is omitted from that item's subtree, and only that item's. The reactive
+    // evaluation is the contract for per-row conditions: the first render's seed reads only
+    // literal `default` props (Form::seedState()), which a subtree-owning field never carries, so
+    // a row's condition cannot resolve until posted state arrives.
     $project = modesProject();
 
     $response = $this->withHeaders([

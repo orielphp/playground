@@ -9,31 +9,27 @@ use App\Models\User;
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0048: the reactive form at the browser layer.
+ * The reactive form in a browser.
  *
- * Standing rule 6 applies to the whole file and is why it is not the only
- * verification. The re-evaluation POST rides the page's own route inside the web
- * group, so CSRF is in its path, and Laravel disables CSRF under the testing
- * environment with Pest's browser server running the kernel in-process. Neither
- * Pest layer can prove the request is accepted by a real server. That was verified
- * by hand and recorded in the ADR; what these tests prove is everything else.
+ * The re-evaluation POST rides the page's own route inside the web group, so CSRF is in its path,
+ * and Laravel disables CSRF under the testing environment with Pest's browser server running the
+ * kernel in-process. Neither Pest layer can prove the request is accepted by a real server, so
+ * that is verified by hand on the live site; what these tests prove is everything else.
  */
 
 /** The one place the reactive request's shape is described, so a drift fails loudly. */
 const REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 
 /**
- * Wraps BOTH transports before anything can fire.
+ * Wraps both transports before anything can fire.
  *
- * Rule 9 wants the request the client makes, and this session must not assume which
- * transport carries it: Inertia's router and laravel-precognition do not agree about
- * fetch versus XHR, and a probe on one alone would pass vacuously if the traffic went
- * through the other. So both are wrapped and both record into one list, and the
- * assertions then say which URL and which payload appeared regardless of transport.
+ * Inertia's router and laravel-precognition do not agree about fetch versus XHR, and a probe on
+ * one alone would pass vacuously if the traffic went through the other. So both are wrapped and
+ * both record into one list, and the assertions then say which URL and which payload appeared
+ * regardless of transport.
  *
- * The wrap is guarded against double-installation, which is not paranoia: re-wrapping
- * an already-wrapped send recurses until the stack overflows, as the repeater suite
- * records.
+ * The wrap is guarded against double-installation: re-wrapping an already-wrapped send recurses
+ * until the stack overflows.
  */
 const PROBE_JS = <<<'JS'
 (function () {
@@ -76,9 +72,8 @@ function chooseAccountType(string $label): object
     $page = withoutMotion(visit('/oriel-reactive'));
 
     $page->script(PROBE_JS);
-    // The suite's own select idiom. The [data-oriel-select] element IS the
-    // combobox button rather than a wrapper around one, so it is clicked directly;
-    // treating it as a wrapper is what made the first run of this file time out.
+    // The suite's own select idiom. The [data-oriel-select] element is the combobox button rather
+    // than a wrapper around one, so it is clicked directly.
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="'.$label.'"');
     $page->assertSee('Billing period');
@@ -86,8 +81,7 @@ function chooseAccountType(string $label): object
     return $page;
 }
 
-// RULE 9: the request the client makes, not just the DOM the server could have
-// produced either way.
+// The request the client makes, not just the DOM the server could have produced either way.
 
 it('posts the form state to the page reactive endpoint on a live change', function () {
     $page = chooseAccountType('Company');
@@ -170,7 +164,7 @@ it('re-evaluates disabled() in the same round trip', function () {
     JS))->not->toBe('true');
 });
 
-// RULE 3(c): a reveal CHANGES LAYOUT, so geometry is asserted rather than presence.
+// A reveal changes layout, so geometry is asserted rather than presence.
 
 it('lays the revealed fields out inside the form rather than merely present', function () {
     $page = chooseAccountType('Company');
@@ -225,19 +219,16 @@ it('keeps the revealed fields inside the viewport at 390', function () {
     JS))->toBeLessThanOrEqual(0);
 });
 
-// D2's submission half is asserted at the FEATURE layer instead
-// (tests/Feature/OrielReactiveTest.php), and the reason is recorded rather than
-// hidden. A `live()` select fires a Precognition validate alongside the
-// re-evaluation, and Precognition answers by `abort(204)`, which Pest's in-process
-// HTTP server surfaces as an uncaught HttpException rather than as a 204. That
-// makes any browser test which both reacts AND submits unreliable for reasons that
-// have nothing to do with the behaviour under test. What a hidden field does to the
-// submitted payload is a server-side fact, so it is asserted server-side, where it
-// is deterministic; the request the CLIENT makes is asserted above, per rule 9.
+// The submission half is asserted at the feature layer instead
+// (tests/Feature/OrielReactiveTest.php). A `live()` select fires a Precognition validate alongside
+// the re-evaluation, and Precognition answers by `abort(204)`, which Pest's in-process HTTP server
+// surfaces as an uncaught HttpException rather than as a 204. That makes any browser test which
+// both reacts and submits unreliable for reasons that have nothing to do with the behaviour under
+// test. What a hidden field does to the submitted payload is a server-side fact, so it is asserted
+// server-side, where it is deterministic; the request the client makes is asserted above.
 
-// Accessibility on the SETTLED REVEALED state, in both modes, per the ADR-0009
-// amendment. The revealed state is its own axe target: a default-only scan never
-// sees it.
+// Accessibility on the settled revealed state, in both modes. The revealed state is its own axe
+// target: a default-only scan never sees it.
 
 it('is accessible with a revealed branch in light mode', function () {
     $page = withoutMotion(visit('/oriel-reactive')->inLightMode());
@@ -259,7 +250,7 @@ it('is accessible with a revealed branch in dark mode', function () {
     $page->assertNoAccessibilityIssues();
 });
 
-// D4: the server-side hook reaching the client.
+// The server-side hook reaching the client.
 
 it('fills a field from a server side afterStateUpdated hook', function () {
     $page = withoutMotion(visit('/oriel-reactive'));
@@ -268,11 +259,10 @@ it('fills a field from a server side afterStateUpdated hook', function () {
         ->click('[role="option"] >> text="France"');
     $page->assertSee('Currency');
 
-    // EUR is decided by a map that lives only on the server, so reading it here is
-    // proof the hook ran and its write arrived, not that the client guessed.
-    // Reached through the label's own `for`, which is the association the renderer
-    // actually emits. Walking up to a [data-slot] ancestor and back down found the
-    // wrong element, which is how the first run of this file read 'no-input'.
+    // EUR is decided by a map that lives only on the server, so reading it here is proof the hook
+    // ran and its write arrived, not that the client guessed.
+    // Reached through the label's own `for`, which is the association the renderer actually emits;
+    // walking up to a [data-slot] ancestor and back down finds the wrong element.
     expect($page->script(<<<'JS'
         (function () {
             var label = [...document.querySelectorAll('label')]
@@ -285,31 +275,26 @@ it('fills a field from a server side afterStateUpdated hook', function () {
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0053 D4: the per-row conditional, which ADR-0048 shipped server-side and
-// removed from this demo because the renderer could not draw it.
+// The per-row conditional.
 //
-// The pin the earlier session named as missing is the one below: the field appears
-// in the row whose own state revealed it, and in NO other. Asserting only that it
-// appears somewhere would pass on a renderer that revealed it in every row, which
-// is the exact failure a template-described collection would produce.
+// The field appears in the row whose own state revealed it, and in no other. Asserting only that
+// it appears somewhere would pass on a renderer that revealed it in every row, which is the exact
+// failure a template-described collection would produce.
 // ---------------------------------------------------------------------------
 
 /**
  * The label texts inside each row of the `lines` repeater, in row order.
  *
- * Anchored on its own field rather than on every repeater the page renders. The
- * page gained a second one with the ADR-0065 saved-order demo, and a global
- * `[data-slot="oriel-repeater-item"]` then counted both, which is the same
- * anchoring lesson the repeater-modes suite recorded.
+ * Anchored on its own field rather than on every repeater the page renders: the page has a second
+ * one, the saved-order demo, and a global `[data-slot="oriel-repeater-item"]` counts both.
  */
 /*
- * The required marker is STRIPPED, and that is not cosmetic. ADR-0073 made the
- * `hours` field's required() the source of its rule as well as its asterisk, so
- * the label's own text is now "Hours *". Left in, the negative control below
- * ("row one did not gain the field") would pass on a row that HAD gained it,
- * because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
- * tests/Browser/OrielValidationCompositionTest.php, where it is the property
- * under test rather than noise in this one.
+ * The required marker is stripped, and that is not cosmetic. The `hours` field's required() is the
+ * source of its rule as well as its asterisk, so the label's own text is "Hours *". Left in, the
+ * negative control below ("row one did not gain the field") would pass on a row that had gained
+ * it, because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
+ * tests/Browser/OrielValidationCompositionTest.php, where it is the property under test rather
+ * than noise in this one.
  */
 const ROW_LABELS_JS = <<<'JS'
     JSON.stringify(
@@ -339,14 +324,13 @@ it('reveals a row conditional field in ONE row and not in its sibling', function
     // Choose "Hours" on the SECOND line only.
     $page->click('[data-oriel-select="lines.1.kind"]')
         ->click('[role="option"] >> text="Hours"')
-        // Waits on the REVEALED FIELD rather than on the text "Hours", which the
-        // select's own displayed value already satisfies the moment it is picked:
-        // that wait returned before the round trip had been applied.
+        // Waits on the revealed field rather than on the text "Hours", which the select's own
+        // displayed value already satisfies the moment it is picked, before the round trip has
+        // been applied.
         //
-        // Anchored on THIS repeater. The saved-order demo renders the same
-        // placeholder and renders it already visible, so an unscoped wait matched
-        // that one and returned before this row's round trip had happened at all,
-        // which made this test flake roughly one run in three.
+        // Anchored on this repeater: the saved-order demo renders the same placeholder already
+        // visible, so an unscoped wait would match that one and return before this row's round
+        // trip happened at all.
         ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]');
 
     $after = json_decode((string) $page->script(ROW_LABELS_JS), true);
@@ -385,17 +369,16 @@ it('passes accessibility with a row conditional revealed, in both modes', functi
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0065 D4: the FIRST-RENDER seed.
+// The first-render seed.
 //
-// Everything above chooses a value and then waits for the round trip that answers
-// it. This is the opposite property and it needs its own pins: a form filled from
-// a record must already be the right shape when it paints, with nothing sent.
+// Everything above chooses a value and then waits for the round trip that answers it. This is the
+// opposite property and it needs its own pins: a form filled from a record must already be the
+// right shape when it paints, with nothing sent.
 //
-// The whole point is a transient. "The Hours field is on screen" passes just as
-// happily on a page that painted the wrong shape and then corrected itself a
-// round trip later, which is precisely the defect. So the shape assertion ships
-// beside a ZERO-REQUEST assertion (the ADR-0050 precedent), and the two together
-// say the shape was right BEFORE anything could have fixed it.
+// The whole point is a transient. "The Hours field is on screen" passes just as happily on a page
+// that painted the wrong shape and then corrected itself a round trip later. So the shape
+// assertion ships beside a zero-request assertion, and the two together say the shape was right
+// before anything could have fixed it.
 // ---------------------------------------------------------------------------
 
 /** The label texts inside each SAVED row, in row order. */
@@ -416,10 +399,10 @@ it('paints a prefilled row in its CORRECT shape on the first render', function (
 
     $rows = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
 
-    // THE OBSERVED PROPERTY (rule 11). Line one charges by the hour, so its Worked
-    // hours field is there; line two charges a fixed price, so it is not. The
-    // sibling is the positive control: a seed that revealed everything, or a
-    // renderer that drew the field unconditionally, fails on row two.
+    // The observed property. Line one charges by the hour, so its Worked hours field is there;
+    // line two charges a fixed price, so it is not. The sibling is the positive control: a seed
+    // that revealed everything, or a renderer that drew the field unconditionally, fails on row
+    // two.
     expect($rows)->toHaveCount(2)
         ->and($rows[0])->toContain('Worked hours')
         ->and($rows[1])->not->toContain('Worked hours');
@@ -472,7 +455,7 @@ it('still re-evaluates a prefilled row when the reader changes it', function () 
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- ADR-0092: the polymorphic picker ----
+// ---- the polymorphic picker ----
 
 it('re-scopes the record selector from the kind selector, over one round trip', function () {
     // This page runs under RefreshDatabase, so the picker's candidates are made
@@ -483,28 +466,25 @@ it('re-scopes the record selector from the kind selector, over one round trip', 
 
     $page = withoutMotion(visit('/oriel-reactive'));
 
-    // THE EMPTY STATE IS A DISABLED CONTROL RATHER THAN AN ABSENT ONE, and that
-    // is the divergence from v5 this assertion exists for. v5 hides the record
-    // selector until a kind is chosen; a hidden Oriel field leaves the tree and
-    // therefore leaves the submitted body, so hiding it would let a reader clear
-    // the kind while the stale key survived in the database.
+    // The empty state is a disabled control rather than an absent one, and that is the divergence
+    // from v5 this assertion exists for. v5 hides the record selector until a kind is chosen; a
+    // hidden Oriel field leaves the tree and therefore leaves the submitted body, so hiding it
+    // would let a reader clear the kind while the stale key survived in the database.
     $page->assertSee('Who a task is assigned to')
         ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", true)
-        // The positive control: the KIND selector beside it is enabled, so
-        // "disabled" is the empty state rather than the whole fieldset failing
-        // to render. ADR-0094 drew that half as a segmented control, so the
-        // control to read is the radio group's own first input rather than a
+        // The positive control: the kind selector beside it is enabled, so "disabled" is the empty
+        // state rather than the whole fieldset failing to render. That half is a segmented
+        // control, so the control to read is the radio group's own first input rather than a
         // combobox.
         ->assertScript("document.querySelector('[data-slot=toggle-buttons] input').disabled", false);
 
-    // Rule 9: the behaviour is a CLIENT round trip, so the request is what is
-    // asserted. Choosing a kind posts the form's state and the server sends back
-    // a record selector that is enabled and carries that kind's records.
+    // The behaviour is a client round trip, so the request is what is asserted. Choosing a kind
+    // posts the form's state and the server sends back a record selector that is enabled and
+    // carries that kind's records.
     $page->click('[data-slot="toggle-buttons"] label:has-text("Person")')
-        // The round trip landed: the server re-resolved the key selector's
-        // options closure against the new type and sent back an ENABLED control
-        // carrying that type's records. Nothing client-side knows the two
-        // selectors are related.
+        // The round trip landed: the server re-resolved the key selector's options closure against
+        // the new type and sent back an enabled control carrying that type's records. Nothing
+        // client-side knows the two selectors are related.
         ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
         ->click('[data-oriel-select="assignable_id"]')
         ->assertSee('Ada Lovelace')
@@ -523,8 +503,8 @@ it('scans the picker in both modes, in its disabled state and its filled one', f
         // The disabled empty state is the DEFAULT render here, so scanning only
         // it would miss the state a reader actually works in; both are scanned.
         $page->assertNoAccessibilityIssues()
-            // ADR-0094: the kind half is a radiogroup of native inputs behind
-            // button-styled labels, so the click target is the label.
+            // The kind half is a radiogroup of native inputs behind button-styled labels, so the
+            // click target is the label.
             ->click('[data-slot="toggle-buttons"] label:has-text("Team")')
             ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
             ->assertNoAccessibilityIssues()

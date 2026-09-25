@@ -8,24 +8,24 @@ use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0048 D2 at the layer that owns it.
+ * Hidden fields, at the layer that owns them.
  *
- * The question "what happens to a field the schema is hiding" has two halves, and
- * both are server-side facts:
+ * The question "what happens to a field the schema is hiding" has two halves, and both are
+ * server-side facts:
  *
  *   1. It is not on the wire, so the browser has no such field to submit.
  *   2. Its rules do not run, because the FormRequest scopes them with
  *      Rule::excludeIf against the same value the condition reads.
  *
- * Neither needs a browser, and asserting them here is more honest than asserting
- * them through one: a browser test can only observe what the client happened to
- * send, where this observes what the server will accept from ANY client, which is
- * the property that matters because the server never trusts the client's verdict.
+ * Neither needs a browser, and asserting them here is more honest than asserting them through one:
+ * a browser test can only observe what the client happened to send, where this observes what the
+ * server will accept from any client, which is the property that matters because the server never
+ * trusts the client's verdict.
  */
 
 /**
- * Names the billing account form, whose action is its name (the ADR-0048
- * amendment of 2026-09-24): the page hands posted state to the form it names.
+ * Names the billing account form, whose action is its name: the page hands posted state to the
+ * form it names.
  *
  * @return array<string, mixed>
  */
@@ -141,8 +141,8 @@ it('announces no writes when no hook ran', function () {
     expect(json_encode($response->json('props.envelope.schema')))->not->toContain('reactiveWrites');
 });
 
-// D2: THE VALIDATION POSTURE. The server accepts a payload that omits the hidden
-// branch, and refuses one that omits the visible branch.
+// The validation posture. The server accepts a payload that omits the hidden branch, and refuses
+// one that omits the visible branch.
 
 it('accepts a submit with no company fields on the individual branch', function () {
     test()->post('/oriel-reactive/submit', [
@@ -177,24 +177,19 @@ it('never reports an error on a field the reader could not see', function () {
         ->assertSessionDoesntHaveErrors(['company_name', 'vat_number']);
 });
 
-// THE REPORTED DEFECT: "when I try to submit the oriel-reactive page I get
-// MethodNotAllowedHttpException". Reproduced here at the property the reader
-// actually observed (submitting throws), not an adjacent one such as "the
-// route exists" or "the form declares POST" -- both already did.
+// After a submit the page redirects to itself, not wherever the client last visited. A live()
+// choice on this page (choosing the account type) sends the browser on an Inertia visit to the
+// reactive re-evaluation endpoint, a POST-only route (Page::route()'s "{uri}/_oriel/reactive"). If
+// that visit became the browser's location it would be the Referer on every request that follows,
+// including the real submit below. Illuminate\Routing\UrlGenerator::previous(), what back() calls,
+// prefers that Referer over the session's stored previous URL, so a controller ending in back()
+// would redirect to the POST-only endpoint, and the browser's GET of it is a
+// MethodNotAllowedHttpException.
 //
-// A live() choice on this page (choosing the account type) sends the browser
-// on an Inertia visit to the reactive re-evaluation endpoint, a POST-only
-// route (Page::route()'s "{uri}/_oriel/reactive"). That visit becomes the
-// browser's own location, so it is the Referer on every request that follows
-// it, including the real submit below. Illuminate\Routing\UrlGenerator::previous()
-// -- what back() calls -- prefers that Referer header over the session's
-// stored previous URL, so a controller ending in back() redirects to the
-// POST-only endpoint, and the browser's GET of it is the 405 the maintainer
-// saw. This is reproduced directly rather than through a browser session
-// because a Precognition validate-only request answers 204, which Pest's
-// in-process HTTP server surfaces as an uncaught exception instead, making a
-// browser test that both reacts AND submits unreliable for reasons unrelated
-// to this defect (see the note in tests/Browser/OrielReactiveTest.php).
+// This is reproduced directly rather than through a browser session because a Precognition
+// validate-only request answers 204, which Pest's in-process HTTP server surfaces as an uncaught
+// exception instead, making a browser test that both reacts and submits unreliable for reasons
+// unrelated to this property (see the note in tests/Browser/OrielReactiveTest.php).
 it('redirects to the page itself after a submit, not wherever the client last visited', function () {
     $referer = url('/oriel-reactive/'.Page::REACTIVE_SEGMENT);
 
@@ -208,7 +203,7 @@ it('redirects to the page itself after a submit, not wherever the client last vi
     // the Referer names, but to the page's own GET route.
     $response->assertRedirect(route('oriel-reactive'));
 
-    // And the property the maintainer actually watched: following that
-    // redirect succeeds instead of throwing MethodNotAllowedHttpException.
+    // And the property the reader watches: following that redirect succeeds instead of throwing
+    // MethodNotAllowedHttpException.
     test()->get($response->headers->get('Location'))->assertOk();
 });

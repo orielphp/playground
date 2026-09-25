@@ -14,10 +14,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0029: the Projects resource end to end at the envelope layer. The
- * screens are served by the generic shipped pages, so these tests are the
- * proof the one-class collapse produces the same wire shapes a hand-built
- * page would. Helpers carry a project prefix to avoid Pest global redeclares.
+ * The Projects resource end to end at the envelope layer. The screens are served by the generic
+ * shipped pages, so these tests are the proof the one-class collapse produces the same wire shapes
+ * a hand-built page would. Helpers carry a project prefix to avoid Pest global redeclares.
  */
 
 /**
@@ -80,8 +79,8 @@ it('builds the page urls through getUrl', function () {
         ->and(ProjectResource::getUrl('edit', ['record' => $project]))->toBe("/oriel-projects/{$project->id}/edit");
 });
 
-// ADR-0036 E4/E5: the view page's envelope, the precedence change, and the
-// no-leak property proven over a real record rather than a fixture.
+// The view page's envelope, the view-over-edit precedence, and the no-leak property proven over a
+// real record rather than a fixture.
 it('serves the view envelope with every entry type resolved', function () {
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     $project = Project::factory()->create([
@@ -118,10 +117,9 @@ it('404s the view page for a project that does not exist', function () {
     test()->get('/oriel-projects/999999')->assertNotFound();
 });
 
-// The E5 no-leak pin on a REAL record: an attribute no entry names cannot
-// appear in the envelope. The positive control is not optional here, because
-// "code is absent" would pass just as well on a view page that rendered
-// nothing at all.
+// The no-leak pin on a real record: an attribute no entry names cannot appear in the envelope. The
+// positive control is not optional here, because "code is absent" would pass just as well on a
+// view page that rendered nothing at all.
 it('never ships a project attribute that no entry names', function () {
     $project = Project::factory()->create([
         'name' => 'Wire protocol v2',
@@ -147,21 +145,18 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
-        // ADR-0049 added three: money() on budget stays keyed `budget`, the
-        // second money column is keyed off a JSON path because a duplicate
-        // column key is refused outright, and the stacked avatar row is an
-        // ImageColumn over a list-valued accessor. ADR-0084 added a fourth,
-        // `tasks_count`, whose key is not the author's choice at all: it is the
-        // name Laravel writes a relationship count to.
+        // money() on budget stays keyed `budget`, the second money column is keyed off a JSON path
+        // because a duplicate column key is refused outright, the stacked avatar row is an
+        // ImageColumn over a list-valued accessor, and `tasks_count` is not the author's choice at
+        // all: it is the name Laravel writes a relationship count to.
         ->toBe(['name', 'is_featured', 'status', 'reviewer_id', 'code', 'budget', 'collaborator_avatars', 'metadata.retainer_cents', 'colour', 'due_date', 'tasks_count', 'owner.name', 'metadata.region', 'archived_at'])
-        // The auto record URL (author never called recordUrl) points at VIEW
-        // since ADR-0036 E4 restored the v5 ['view', 'edit'] precedence.
+        // The auto record URL (author never called recordUrl) points at view, v5's ['view',
+        // 'edit'] precedence.
         ->and($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}")
-        // ADR-0033: status is now an editable SelectColumn, so its cell carries
-        // the raw stored value (never the label) plus its per-record tooltip.
-        // ADR-0061 V1 adds this row's OWN option list, which for an active
-        // project is active and done: the transitions are read off the record, so
-        // this cell cannot offer planned and the server will not accept it.
+        // status is an editable SelectColumn, so its cell carries the raw stored value (never the
+        // label) plus its per-record tooltip, and this row's own option list, which for an active
+        // project is active and done: the transitions are read off the record, so this cell cannot
+        // offer planned and the server will not accept it.
         ->and($table['props']['rows'][0]['status'])
         ->toBe([
             'value' => 'active',
@@ -172,10 +167,8 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
             ],
         ]);
 
-    // The Create action is the page's HEADER action beside the heading (ADR-0100
-    // D1, BREAKING against ADR-0029 R5), so the resource no longer restates it
-    // on the toolbar. Its label and url are unchanged, which is the point of
-    // the pin; the toolbar keeps the selection-carrying plain action.
+    // The Create action is the page's header action beside the heading, so the resource does not
+    // restate it on the toolbar. The toolbar keeps the selection-carrying plain action.
     $header = $schema['children'][0];
     $create = projectFindNode($header, 'action');
 
@@ -184,24 +177,22 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     $toolbar = $table['props']['toolbarActions'];
 
-    // FOUR: the plain action plus the three ADR-0080 soft-delete bulk twins.
+    // Four: the plain action plus the three soft-delete bulk twins.
     expect($toolbar)->toHaveCount(4)
         ->and($toolbar[0]['props']['label'])->toBe('Archive selected')
         ->and($toolbar[0]['props']['accessesSelectedRecords'])->toBeTrue()
-        // `selectable` is now ABSENT rather than true, and that is ADR-0040
-        // S1 working rather than breaking: the key only rides the wire when no
-        // bulk action exists, and this table gained three. The S1 illustration
-        // (a selectable table with no bulk action) moved to
-        // app/Tables/QueryBuilderProjectsTable.php, and the rule itself is
-        // pinned both ways in ../oriel/tests/TableSelectionTest.php:84,95.
+        // `selectable` is absent rather than true: the key only rides the wire when no bulk action
+        // exists, and this table has three. The selectable-without-bulk-action illustration is
+        // app/Tables/QueryBuilderProjectsTable.php, and the rule itself is pinned both ways in
+        // ../oriel/tests/TableSelectionTest.php.
         ->and($table['props'])->not->toHaveKey('selectable')
         ->and(array_column(array_column(array_slice($toolbar, 1), 'props'), 'label'))
         ->toBe(['Restore selected', 'Force delete selected', 'Delete selected']);
 
-    // ADR-0080's three row presets, in declaration order. Their labels,
-    // colours, verbs and confirmations come from the presets rather than from
-    // this resource, so what is pinned here is that the resource wired the
-    // endpoints and that each preset carries the KEY a row names it by.
+    // The three soft-delete row presets, in declaration order. Their labels, colours, verbs and
+    // confirmations come from the presets rather than from this resource, so what is pinned here
+    // is that the resource wired the endpoints and that each preset carries the key a row names it
+    // by.
     $rowActions = $table['props']['recordActions'];
 
     expect(array_column($rowActions, 'key'))->toBe(['restore', 'forceDelete', 'delete'])
@@ -220,11 +211,9 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     expect($table['props']['rows'][0]['_hiddenActions'])->toBe(['restore', 'forceDelete']);
 });
 
-// The jsonPath() demo (core commit 275fbf7, ADR-0038 Q3). metadata is cast
-// through AsArrayObject, a CLASS cast Model::hasCast() cannot recognise by
-// name, so metadata.region needs the column's own jsonPath() declaration to
-// sort or search rather than the cast inference every other JSON column here
-// relies on.
+// The jsonPath() demo. metadata is cast through AsArrayObject, a class cast Model::hasCast()
+// cannot recognise by name, so metadata.region needs the column's own jsonPath() declaration to
+// sort or search rather than the cast inference every other JSON column here relies on.
 
 it('sorts metadata.region by the extracted value, proving the path reached json_extract', function () {
     // Three distinct, deterministic regions rather than the factory's random
@@ -308,12 +297,10 @@ it('serves the edit envelope prefilled from the record, including the tags array
         ->and(projectFindNode($form, 'text-input')['props']['default'])->toBe('Renderer audit')
         ->and(projectFindNode($form, 'select')['props']['default'])->toBe('done')
         ->and(projectFindNode($form, 'date-picker')['props']['default'])->toBe('2026-09-15')
-        // ADR-0056 D5: `description` is a markdown editor now, not a textarea.
-        // The assertion moved with the field rather than being deleted, because
-        // what it pins is the ADR-0029 fill, which is the same guarantee either
-        // way: a text column's value reaches the field as its default. (The form
-        // still contains textareas, inside the Builder's blocks, so searching for
-        // one here would silently find the wrong node and read no default at all.)
+        // `description` is a markdown editor. What this pins is the fill: a text column's value
+        // reaches the field as its default. (The form also contains textareas, inside the
+        // Builder's blocks, so searching for one here would silently find the wrong node and read
+        // no default at all.)
         ->and(projectFindNode($form, 'markdown-editor')['props']['default'])->toBe('Sweep the adapters.')
         ->and(projectFindNode($form, 'tags-input')['props']['default'])->toBe(['vue', 'wire']);
 });
@@ -375,12 +362,9 @@ it('destroys a project, flashes Deleted, and redirects to the index', function (
     $response->assertRedirect('/oriel-projects');
     $response->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Deleted');
 
-    // SOFT since ADR-0080, and this assertion is the one that changed meaning
-    // rather than breaking. `Project::query()->count()` was 0 before and is
-    // still 0 after, because the trait's global scope hides the row — so the
-    // old pin would have passed either way and stopped saying anything. The row
-    // still exists and carries a deleted_at, which is the property that is
-    // actually true now.
+    // Soft delete: `Project::query()->count()` is 0 either way, because the trait's global scope
+    // hides the row, so that alone says nothing. The row still exists and carries a deleted_at,
+    // which is the property that is true.
     expect(Project::query()->count())->toBe(0)
         ->and(Project::query()->withTrashed()->count())->toBe(1)
         ->and(Project::query()->withTrashed()->find($project->id)?->trashed())->toBeTrue();
@@ -389,8 +373,8 @@ it('destroys a project, flashes Deleted, and redirects to the index', function (
 });
 
 /**
- * A field node by name anywhere in a wire tree (ADR-0031 tests need the
- * second and third selects, which the first-of-type finder cannot reach).
+ * A field node by name anywhere in a wire tree (the select tests need the second and third
+ * selects, which the first-of-type finder cannot reach).
  *
  * @param  array<string, mixed>  $node
  * @return array<string, mixed>|null
@@ -433,12 +417,9 @@ it('serializes the stack multiple select with the generic optionsUrl and the com
         ]);
 });
 
-// BREAKING, ADR-0061 D1. These two tests pinned ADR-0031's preload-by-
-// construction and are the only place in the workspace that did, which is worth
-// recording: the core suite's own searchable-relationship tests called
-// searchResults() or read the injected url, so none of them read the serialized
-// options and the change would have landed silently there. It did not land
-// silently here, which is what a pin is for.
+// The owner relationship select is lazy. The core suite's own searchable-relationship tests call
+// searchResults() or read the injected url, so these are the pins that read the serialized
+// options.
 it('serializes the owner relationship select LAZILY, with the route and no options (ADR-0061 D1)', function () {
     User::factory()->count(7)->create();
 
@@ -447,9 +428,8 @@ it('serializes the owner relationship select LAZILY, with the route and no optio
 
     expect($owner['props']['searchable'])->toBeTrue()
         ->and($owner['props']['optionsUrl'])->toBe('/oriel-projects/options/owner_id')
-        // v5's default, taken from 2026-08-12: a searchable relationship select
-        // carries no option list, and the flag tells the client the endpoint
-        // owns the unsearched first page too.
+        // v5's default: a searchable relationship select carries no option list, and the flag
+        // tells the client the endpoint owns the unsearched first page too.
         ->and($owner['props'])->not->toHaveKey('options')
         ->and($owner['props']['lazyOptions'])->toBeTrue()
         ->and($owner['props'])->not->toHaveKey('selectedOptions');
@@ -462,8 +442,7 @@ it('serializes the reviewer select EAGERLY under preload(), which is the control
     $reviewer = projectFindField($props['envelope']['schema'], 'reviewer_id');
 
     expect($reviewer['props']['searchable'])->toBeTrue()
-        // optionsLimit(5) caps the preload below the seven users, exactly as it
-        // capped the owner select before the default moved.
+        // optionsLimit(5) caps the preload below the seven users.
         ->and($reviewer['props']['options'])->toHaveCount(5)
         ->and($reviewer['props'])->not->toHaveKey('lazyOptions');
 });
@@ -476,10 +455,9 @@ it('guarantees the edit value in the lazy mode through selectedOptions (ADR-0031
     $props = projectPageProps("/oriel-projects/{$project->id}/edit");
     $field = projectFindField($props['envelope']['schema'], 'owner_id');
 
-    // The guarantee gets STRONGER under lazy loading rather than weaker: there
-    // is no options list at all now, so the selected pair is the only thing
-    // that can render the current value, and it is still resolved server-side
-    // through a targeted whereIn rather than by a fetch on mount.
+    // Under lazy loading there is no options list at all, so the selected pair is the only thing
+    // that can render the current value, and it is still resolved server-side through a targeted
+    // whereIn rather than by a fetch on mount.
     expect($field['props']['default'])->toBe($owner->id)
         ->and($field['props'])->not->toHaveKey('options')
         ->and($field['props']['selectedOptions'])->toBe([['value' => $owner->id, 'label' => 'Amara Okafor']]);
@@ -496,8 +474,8 @@ it('serves the stack options endpoint as pairs respecting its query (ADR-0031 D1
 });
 
 it('serves the resource options route for the owner search and 404s the rest (ADR-0031 D2)', function () {
-    // Explicit emails, because owner_id searches them too since ADR-0061 V2 and
-    // the factory's random address could otherwise hold the term by accident.
+    // Explicit emails, because owner_id searches them too and the factory's random address could
+    // otherwise hold the term by accident.
     User::factory()->create(['name' => 'Grace Hopper', 'email' => 'gh@example.com']);
     User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'al@example.com']);
 
@@ -570,7 +548,7 @@ it('stores owner and stack when they pass the FormRequest', function () {
         ->and($project->stack)->toBe(['laravel', 'vue']);
 });
 
-// ---- ADR-0033: editable columns, the dispatch, and the security doctrine ----
+// ---- editable columns, the dispatch, and the security doctrine ----
 
 it('emits the editable block only for columns the author declared editable', function (): void {
     Project::factory()->create();
@@ -580,13 +558,11 @@ it('emits the editable block only for columns the author declared editable', fun
 
     // The three editable types, each carrying its endpoint and method.
     expect($columns['is_featured']['type'])->toBe('toggle')
-        // ADR-0094 added the `name`, which is what makes reka's switch emit a
-        // hidden native input at all; the endpoint and method are unchanged.
+        // The `name` is what makes reka's switch emit a hidden native input at all.
         ->and($columns['is_featured']['editable'])
         ->toBe(['url' => '/oriel-projects/{key}/cell', 'method' => 'patch', 'name' => 'is_featured'])
         ->and($columns['status']['type'])->toBe('select')
-        // ADR-0061 V1: the options moved to the CELLS, so the column carries the
-        // marker and no list at all.
+        // The options live on the cells, so the column carries the marker and no list at all.
         ->and($columns['status']['optionsPerRecord'])->toBeTrue()
         ->and($columns['status'])->not->toHaveKey('options')
         ->and($columns['status']['selectablePlaceholder'])->toBeFalse()
@@ -601,7 +577,7 @@ it('emits the editable block only for columns the author declared editable', fun
     expect($columns['name'])->not->toHaveKey('editable')
         ->and($columns['due_date'])->not->toHaveKey('editable');
 
-    // The declared rules NEVER reach the wire (ADR-0033 D2b).
+    // The declared rules never reach the wire.
     expect(json_encode($table['props']['columns']))->not->toContain('max:8');
 });
 
@@ -623,9 +599,8 @@ it('emits the cell link and the cell action, and keeps the row anchor off both',
         ->and($columns['archived_at']['action']['props']['confirm'])->toBeTrue()
         ->and($columns['archived_at']['action']['props']['color'])->toBe('danger');
 
-    // name is the only anchor-eligible column, so the row link still resolves
-    // even though two other columns are interactive. Its destination moved to
-    // the view page (ADR-0036 E4); the eligibility rule it proves did not.
+    // name is the only anchor-eligible column, so the row link still resolves even though two
+    // other columns are interactive, and it reaches the view page.
     expect($row['_url'])->toBe('/oriel-projects/'.Project::first()->id);
 });
 
@@ -634,7 +609,7 @@ it('omits a per-record cell url for a record whose closure resolves null', funct
 
     $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
 
-    // ADR-0024 D2 holds: with no decoration the cell collapses to a scalar.
+    // With no decoration the cell collapses to a scalar.
     expect($table['props']['rows'][0]['owner.name'])->toBe('—');
 });
 
@@ -650,13 +625,11 @@ it('persists a committed edit and answers with the re-serialized cell', function
     $response->assertOk();
 
     expect($project->fresh()->status)->toBe('active')
-        // ADR-0033 D4: the server's cell, decoration recomputed, so the client
-        // never has to guess at a value only a server closure can produce.
-        // ADR-0061 V1 falls out of D4 for free: the re-serialized cell carries
-        // the options the row offers NOW, so a project that just became active
-        // immediately offers done and no longer offers planned. The client could
-        // not have derived that, which is the whole reason the response carries a
-        // cell rather than an ok.
+        // The server's cell, decoration recomputed, so the client never has to guess at a value
+        // only a server closure can produce. The re-serialized cell carries the options the row
+        // offers now, so a project that just became active immediately offers done and no longer
+        // offers planned. The client could not have derived that, which is why the response
+        // carries a cell rather than an ok.
         ->and($response->json('cell'))->toBe([
             'value' => 'active',
             'tooltip' => 'In flight right now',
@@ -679,7 +652,7 @@ it('persists a toggle edit through the same one endpoint', function (): void {
     expect($project->fresh()->is_featured)->toBeTrue();
 });
 
-// SECURITY PIN 1 (ADR-0033 D2): a column the table never declared.
+// SECURITY PIN 1: a column the table never declared.
 it('rejects an edit naming a column the table does not declare', function (): void {
     $project = Project::factory()->create();
 
@@ -693,9 +666,9 @@ it('rejects an edit naming a column the table does not declare', function (): vo
     expect($project->fresh()->getAttributes())->not->toHaveKey('password');
 });
 
-// SECURITY PIN 2 (ADR-0033 D2): a declared column that is not editable. The
-// column name is real and writable at the database level, which is exactly why
-// the check has to be against the DECLARED editable set, not the schema.
+// SECURITY PIN 2: a declared column that is not editable. The column name is real and writable at
+// the database level, which is exactly why the check has to be against the declared editable set,
+// not the schema.
 it('rejects an edit naming a declared but non-editable column', function (): void {
     $project = Project::factory()->create(['name' => 'Untouched']);
 
@@ -708,7 +681,7 @@ it('rejects an edit naming a declared but non-editable column', function (): voi
     expect($project->fresh()->name)->toBe('Untouched');
 });
 
-// SECURITY PIN 3 (ADR-0033 D2): a select value outside the declared options.
+// SECURITY PIN 3: a select value outside the declared options.
 it('rejects a select value the column never offered', function (): void {
     $project = Project::factory()->create(['status' => 'planned']);
 
@@ -745,17 +718,16 @@ it('runs the column rules and answers with an inline notification bag', function
 
     expect($project->fresh()->code)->toBe('AB-123')
         ->and($response->json('errors.code'))->not->toBeEmpty()
-        // ADR-0033 D4: a non-navigating request carries its own notification,
-        // because a flash would surface later on an unrelated page.
+        // A non-navigating request carries its own notification, because a flash would surface
+        // later on an unrelated page.
         ->and($response->json('oriel.notifications.0.status'))->toBe('danger');
 });
 
 it('keeps the inline bag out of the flash channel, so the two paths cannot double up', function (): void {
-    // ADR-0035 N2(iii): the cell edit delivers its notification inline, and the
-    // renderer's one seen-id map dedupes across both transports. The half that
-    // has to hold on the SERVER is that an inline bag never also flashes: if it
-    // did, the same notification would arrive twice with two different ids and no
-    // client-side dedupe could tell they were the same thing.
+    // The cell edit delivers its notification inline, and the renderer's one seen-id map dedupes
+    // across both transports. The half that has to hold on the server is that an inline bag never
+    // also flashes: if it did, the same notification would arrive twice with two different ids and
+    // no client-side dedupe could tell they were the same thing.
     $project = Project::factory()->create(['code' => 'AB-123']);
 
     $response = $this->patchJson("/oriel-projects/{$project->id}/cell", [
@@ -770,20 +742,17 @@ it('keeps the inline bag out of the flash channel, so the two paths cannot doubl
 });
 
 /**
- * ---- The CSRF blind spot (ADR-0033 amendment, 2026-07-25) ----
+ * ---- The CSRF blind spot ----
  *
  * Laravel disables CSRF verification for the whole testing environment
- * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs
- * the kernel in-process under the CLI SAPI, so BOTH suites are inside that
- * exemption. That is why a renderer sending no token at all shipped green and
- * 419'd on the first real click.
+ * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
+ * in-process under the CLI SAPI, so both suites are inside that exemption: a renderer sending no
+ * token at all would ship green and 419 on the first real click.
  *
- * These two re-enable the middleware for one request by binding a subclass
- * that reports it is not running unit tests, which is the only mechanism here
- * that exercises the real check. They prove the endpoint's requirement, not
- * the renderer's compliance: the client half is asserted in the renderer's own
- * suite (tests/cellEdit.test.ts), and only live verification covers both at
- * once.
+ * These two re-enable the middleware for one request by binding a subclass that reports it is not
+ * running unit tests, which is the only mechanism here that exercises the real check. They prove
+ * the endpoint's requirement, not the renderer's compliance: the client half is asserted in the
+ * renderer's own suite (tests/cellEdit.test.ts), and only live verification covers both at once.
  */
 function projectEnforceCsrf(): void
 {
@@ -836,27 +805,22 @@ it('accepts the same edit when it carries the token the renderer sends', functio
 });
 
 /**
- * ---- Closing the Sec-Fetch-Site hole in the proof above (2026-07-26) ----
+ * ---- Closing the Sec-Fetch-Site hole in the proof above ----
  *
- * Laravel 13's PreventRequestForgery::handle() passes a request when ANY of
- * isReading, runningUnitTests, inExceptArray, hasValidOrigin, or tokensMatch
- * says yes, in that order. hasValidOrigin() returns true for a
- * `Sec-Fetch-Site: same-origin` header, which is exactly what a browser sends
- * on the cell edit's own same-origin request, so in a real browser the token
- * is never the thing that admits the call. The two tests above send no
- * Sec-Fetch-Site header at all, so they fall through to tokensMatch by
- * accident of the test client rather than by construction: they were a proof
- * of the token path that did not say so.
+ * Laravel 13's PreventRequestForgery::handle() passes a request when any of isReading,
+ * runningUnitTests, inExceptArray, hasValidOrigin, or tokensMatch says yes, in that order.
+ * hasValidOrigin() returns true for a `Sec-Fetch-Site: same-origin` header, which is exactly what
+ * a browser sends on the cell edit's own same-origin request, so in a real browser the token is
+ * never the thing that admits the call. The two tests above send no Sec-Fetch-Site header at all,
+ * so they reach tokensMatch by accident of the test client rather than by construction.
  *
- * These two say so. `Sec-Fetch-Site: cross-site` cannot satisfy
- * hasValidOrigin() under this app's configuration (the framework defaults
- * $allowSameSite and $originOnly to false, and nothing here calls
- * allowSameSite() or useOriginOnly()), so the short-circuit is provably out of
- * the way and tokensMatch() alone decides the outcome.
+ * These two send `Sec-Fetch-Site: cross-site`, which cannot satisfy hasValidOrigin() under this
+ * app's configuration (the framework defaults $allowSameSite and $originOnly to false, and nothing
+ * here calls allowSameSite() or useOriginOnly()), so the short-circuit is provably out of the way
+ * and tokensMatch() alone decides the outcome.
  *
- * The honest limit that remains, unchanged: this proves the ENDPOINT's
- * requirement, not the renderer's compliance. Only live verification covers
- * both halves at once.
+ * The limit that remains: this proves the endpoint's requirement, not the renderer's compliance.
+ * Only live verification covers both halves at once.
  */
 function projectCrossSiteCellEdit(Project $project): TestResponse
 {
@@ -898,13 +862,13 @@ it('accepts the token on its own merits, with the Sec-Fetch-Site short-circuit p
 it('archives through the cell action as an ordinary Inertia visit', function (): void {
     $project = Project::factory()->create(['archived_at' => null]);
 
-    // L2b: a cell action redirects back, unlike the inline edit beside it.
+    // A cell action redirects back, unlike the inline edit beside it.
     $this->post("/oriel-projects/{$project->id}/archive")->assertRedirect();
 
     expect($project->fresh()->archived_at)->not->toBeNull();
 });
 
-// ---- ADR-0034: summaries, and the invariant that makes them trustworthy ----
+// ---- summaries, and the invariant that makes them trustworthy ----
 
 /** The table node's summaries block for a given index URL. */
 function projectSummaries(string $url = '/oriel-projects'): array
@@ -936,8 +900,8 @@ it('narrows the summary when a filter narrows the rows', function () {
     Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'budget' => 12000]);
     Project::factory()->create(['name' => 'Borealis', 'status' => 'done', 'budget' => 8400]);
 
-    // THE INHERITANCE PIN (ADR-0034 S1). Both rows and summary come from the one
-    // filteredQuery, so this cannot pass while the footer ignores the filter.
+    // The inheritance pin. Both rows and summary come from the one filteredQuery, so this cannot
+    // pass while the footer ignores the filter.
     $unfiltered = projectSummaries();
     $filtered = projectSummaries('/oriel-projects?filter[status][value]=active');
 
@@ -996,8 +960,8 @@ it('emits the summary and clipboard chrome for this table', function () {
 });
 
 it('keeps the row anchor on name, not on the copyable swatch', function () {
-    // The copyable colour column is interactive, so eligibility must skip it and
-    // land on the first plain text column (ADR-0034 C1b, ADR-0033 L1).
+    // The copyable colour column is interactive, so eligibility must skip it and land on the first
+    // plain text column.
     $columns = ProjectResource::getTable()->toNode()['props']['columns'];
     $colour = collect($columns)->firstWhere('key', 'colour');
 
@@ -1005,11 +969,9 @@ it('keeps the row anchor on name, not on the copyable swatch', function () {
         ->and(collect($columns)->first()['key'])->toBe('name');
 });
 
-// ADR-0055 D1: the relation path the Owner column is now keyed on, exercised
-// through the two REQUEST parameters that reach it. Both assert row ORDER and
-// row MEMBERSHIP rather than presence, because the column rendered identically
-// before this record shipped — it just sorted by an opaque foreign key and
-// could not be searched at all.
+// The relation path the Owner column is keyed on, exercised through the two request parameters
+// that reach it. Both assert row order and row membership rather than presence, because the column
+// renders identically whether it sorts by the related name or by an opaque foreign key.
 it('sorts the projects table through a relation path', function () {
     // Owner names are deliberately crossed against creation order, so a sort
     // that silently fell back to the key or to owner_id would give 1, 2, 3.
@@ -1041,7 +1003,7 @@ it('searches the projects table through a relation path', function () {
         ->toBe([(string) $hers->id]);
 });
 
-// ---- ADR-0061 V1: the per-row boundary, over HTTP ----
+// ---- the per-row boundary, over HTTP ----
 
 /**
  * Two projects whose reviewer sets differ, because each excludes its own owner.
@@ -1085,9 +1047,8 @@ it('filters the served options by the search term', function (): void {
         ->toBe([]);
 });
 
-// THE BOUNDARY (ADR-0061 D2). Both halves of the same claim: a value that is a
-// real option of the column but not of THIS row is refused, and the row that
-// does offer it accepts it.
+// The boundary. Both halves of the same claim: a value that is a real option of the column but not
+// of this row is refused, and the row that does offer it accepts it.
 it('refuses a status this row was never offered and accepts the one it was', function (): void {
     $planned = Project::factory()->create(['status' => 'planned']);
     $active = Project::factory()->create(['status' => 'active']);
@@ -1151,19 +1112,19 @@ it('names the current reviewer on the cell without serving the list', function (
     $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
     $row = collect($table['props']['rows'])->firstWhere('_key', (string) $apollo->id);
 
-    // The ADR-0031 D5 guarantee at cell scale: the pair for the held value and
-    // nothing else, so the label is right on arrival and the list still costs a
-    // request only if the reader opens it.
+    // The selected-pair guarantee at cell scale: the pair for the held value and nothing else, so
+    // the label is right on arrival and the list still costs a request only if the reader opens
+    // it.
     expect($row['reviewer_id'])->toBe([
         'value' => $grace->id,
         'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']],
     ]);
 });
 
-// ---- ADR-0071 completion: the editable-column lifecycle hooks ----
+// ---- the editable-column lifecycle hooks ----
 
-// The BEFORE hook's veto, asserted at the request AND at the database (rule 9),
-// including the sibling column the after-hook would have written had it run.
+// The before hook's veto, asserted at the request and at the database, including the sibling
+// column the after-hook would have written had it run.
 it('refuses a status edit the before-hook vetoes, and writes nothing at all', function (): void {
     $project = Project::factory()->create(['status' => 'active', 'archived_at' => null]);
     Task::factory()->for($project)->create(['done' => false]);
@@ -1218,10 +1179,9 @@ it('stamps the archive column from the after-hook once a project is finished', f
 
     expect($project->fresh()->archived_at)->not->toBeNull();
 
-    // And at the surface: the archive cell now reads Archived rather than
-    // Archive, which is the formatStateUsing() that column already carried. That
-    // is the reader-visible half, and it is a SECOND render rather than the edit's
-    // own response, which is the ADR-0033 D5 staleness working as documented.
+    // And at the surface: the archive cell now reads Archived rather than Archive, which is the
+    // formatStateUsing() that column carries. That is the reader-visible half, and it is a second
+    // render rather than the edit's own one-cell response.
     $row = collect(projectsTableProps()['rows'])->firstWhere('_key', (string) $project->id);
 
     expect($row['archived_at'])->toBe('Archived');

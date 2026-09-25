@@ -75,10 +75,9 @@ it('emits the flex row and the reordered date fields (ADR-0032 F1/F2)', function
                     ->and($flex['children'][0]['props'])->not->toHaveKey('grow')
                     ->and($flex['children'][1]['props']['grow'])->toBeFalse();
 
-                // The reminder is declared first but ordered second, so the
-                // visible order differs from the declaration order. `deadline`
-                // joined the tab at ADR-0088 and is declared second, ordered
-                // third, which leaves the inversion this asserts intact.
+                // The reminder is declared first but ordered second, so the visible order differs
+                // from the declaration order. `deadline` is declared second and ordered third,
+                // which leaves the inversion this asserts intact.
                 $dates = findFirstNodeOfType($tree, 'tabs')['children'][0]['children'];
                 expect(array_column(array_column($dates, 'props'), 'name'))->toBe(['reminder', 'deadline', 'birthday'])
                     ->and($dates[0]['props']['columnOrder'])->toBe(['default' => 2])
@@ -111,8 +110,8 @@ it('persists the users about-section collapse and carries its footer region', fu
 });
 
 it('returns a validation error for a field in a non-default tab', function () {
-    // The T2 server half: skills lives in the third tab, so this failure is one
-    // the client has to reveal rather than leave hidden.
+    // The server half of the hidden-tab contract: skills lives in the third tab, so this failure
+    // is one the client has to reveal rather than leave hidden.
     $this->post(route('oriel-profile.store'), [
         'birthday' => '1990-05-01',
         'contact_preference' => 'email',
@@ -131,7 +130,7 @@ it('round-trips the compound defaults on the wire', function () {
                 $radio = findFirstNodeOfType($tree, 'radio');
                 expect($radio['props']['default'])->toBe('email');
 
-                // An unset compound default is omitted, never emitted empty (D1).
+                // An unset compound default is omitted, never emitted empty.
                 $keyValue = findFirstNodeOfType($tree, 'key-value');
                 expect($keyValue['props'])->not->toHaveKey('default');
 
@@ -157,12 +156,10 @@ it('returns a parent-level and a child-level error for an invalid submission (AD
 });
 
 it('keys a rejected interest to its child index, not to the field', function () {
-    // The wire half of the ADR-0027 D2 aggregation contract, for the one
-    // compound field whose child-error path the UI could not reach until the
-    // beta rule landed. `beta` sits at index 1, so the failure must arrive as
-    // `interests.1` rather than as `interests`: a parent key would be rendered
-    // correctly even by the scalar-only adapter the 2026-08-19 fix replaced, so
-    // this assertion is what makes the renderer pin meaningful.
+    // The wire half of the child-key aggregation contract. `beta` sits at index 1, so the failure
+    // must arrive as `interests.1` rather than as `interests`: a parent key would be rendered
+    // correctly even by a scalar-only adapter, so this assertion is what makes the renderer pin
+    // meaningful.
     $this->from(route('oriel-profile'))
         ->post(route('oriel-profile.store'), [
             'birthday' => '1990-05-01',
@@ -229,13 +226,12 @@ it('validates the live skills compound field precognitively', function () {
 });
 
 /**
- * ADR-0079: the application-owned field, end to end on the server.
+ * The application-owned field, end to end on the server.
  *
- * These assert the FIELD's side of the contract, which is what makes it a
- * field rather than a display node: it serialises under a namespaced type it
- * owns, it enters the form's declared and savable sets beside the core fields,
- * and the whole-value and per-part failures arrive under the two key shapes
- * the renderer aggregates.
+ * These assert the field's side of the contract, which is what makes it a field rather than a
+ * display node: it serialises under a namespaced type it owns, it enters the form's declared and
+ * savable sets beside the core fields, and the whole-value and per-part failures arrive under the
+ * two key shapes the renderer aggregates.
  */
 it('serialises the application-owned field as its own namespaced type beside core fields', function () {
     $this->get(route('oriel-profile'))

@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0063 V1, layer 4, rule 9. The defect lived IN the submitted payload: an
-// untouched compound field inside a server-expanded item submitted "" where its
-// top-level twin submits its own empty shape ({} for a map, [] for a tags
-// list), so the assertion surface is the request body at depth, recorded by the
-// same idempotent XHR probe OrielRepeaterTest uses, never the DOM the server
-// would render identically either way.
+// An untouched compound field inside a server-expanded item must submit its own empty shape ({}
+// for a map, [] for a tags list), as its top-level twin does, not "". The assertion surface is the
+// request body at depth, recorded by the same idempotent XHR probe OrielRepeaterTest uses, never
+// the DOM the server would render identically either way.
 //
-// The raw-string assertions are the point: after json_decode(assoc) an empty
-// {} and an empty [] are both PHP [], so only the raw body can tell the map
-// shape from the list shape from the broken "".
+// The raw-string assertions are the point: after json_decode(assoc) an empty {} and an empty []
+// are both PHP [], so only the raw body can tell the map shape from the list shape from a broken
+// "".
 
 const DEPTH_RECORD_BODIES_JS = <<<'JS'
     window.__orielBodies = [];
@@ -47,8 +45,8 @@ it('submits an untouched KeyValue at depth as {}, and a stored map rides intact'
         'name' => 'Depth demo',
         'checklist' => [
             'items' => [
-                // No meta key at all: the expanded KeyValue arrives with no
-                // default prop, which is exactly the shape that seeded "".
+                // No meta key at all: the expanded KeyValue arrives with no default prop, the
+                // shape that could seed "".
                 ['label' => 'Solo', 'state' => 'Todo'],
                 // The positive control: a stored map must ride through
                 // unchanged, so "always {}" cannot pass as the fix.
@@ -59,11 +57,8 @@ it('submits an untouched KeyValue at depth as {}, and a stored map rides intact'
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
-    // This file rendered two real pages and scanned neither, which is how it
-    // came to be one of the two zero-scan files the tenth election's bundle 1
-    // found while counting the gate's reach. The scan sits BEFORE the XHR probe
-    // so the recording below stays the submit's own, and it targets the state
-    // this test alone builds: an expanded KeyValue with no default prop beside
+    // The scan sits before the XHR probe so the recording below stays the submit's own, and it
+    // targets the state this test alone builds: an expanded KeyValue with no default prop beside
     // one carrying a stored map.
     $page->assertNoAccessibilityIssues();
 
@@ -95,9 +90,8 @@ it('submits an untouched TagsInput inside a builder block as [], and stored tags
     $bare = Project::factory()->create([
         'name' => 'Depth demo, bare tags',
         'content' => [
-            // No sources key: the expanded TagsInput arrives with no default
-            // prop — the blank-TagsInput-in-a-Builder sibling ADR-0063 filed
-            // alongside the KeyValue, predicted AFFECTED by the same mechanism.
+            // No sources key: the expanded TagsInput arrives with no default prop, the TagsInput
+            // sibling of the KeyValue case.
             ['type' => 'quote', 'data' => ['quote' => 'Ship server-driven UI.']],
         ],
     ]);

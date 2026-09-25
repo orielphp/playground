@@ -2,18 +2,15 @@
 
 declare(strict_types=1);
 
-// ADR-0009 layer 4, for ADR-0076's three fields on the contact form.
+// The three leaf fields on the contact form.
 //
-// RULE 9 IS THE SPINE OF THIS FILE. Each of these fields displays one string and
-// submits a DIFFERENT one, so reading the DOM proves nothing about what the
-// server receives — which is the distinction that left eighteen browser tests
-// green on a broken feature in ADR-0039. Every assertion below therefore reads
-// the body the client ACTUALLY SENT, through the same XHR probe ADR-0062's depth
-// tests use.
+// Each of these fields displays one string and submits a different one, so reading the DOM proves
+// nothing about what the server receives. Every assertion below therefore reads the body the
+// client actually sent, through the same XHR probe the depth tests use.
 //
-// The probe's names carry a file-unique prefix on purpose: a shared
-// `window.__orielBodies` and a shared const name collide across the suite, and a
-// collided probe reads another test's request while looking perfectly green.
+// The probe's names carry a file-unique prefix on purpose: a shared `window.__orielBodies` and a
+// shared const name collide across the suite, and a collided probe reads another test's request
+// while looking perfectly green.
 
 const LEAF_RECORD_BODIES_JS = <<<'JS'
     window.__orielLeafBodies = [];
@@ -63,9 +60,9 @@ it('renders all three fields with their own controls, accessibly, in both modes'
     $page->assertSee('Monthly retainer')
         ->assertSee('Country')
         ->assertSee('Phone')
-        // The picker is the platform's own select (the ADR-0049 ColorPicker
-        // precedent), which is also why this page can be scanned whole: an open
-        // reka listbox puts aria-hidden on everything behind it.
+        // The picker is the platform's own select, as ColorPicker's is, which is also why this
+        // page can be scanned whole: an open reka listbox puts aria-hidden on everything behind
+        // it.
         ->assertVisible(LEAF_PHONE_COUNTRY)
         ->assertVisible(LEAF_PHONE_NATIONAL)
         ->assertVisible(LEAF_CURRENCY_INPUT)
@@ -98,9 +95,9 @@ it('shows a formatted amount while posting the canonical decimal string', functi
     $page->click('form >> text="Send message"')
         ->assertNoJavaScriptErrors();
 
-    // WHAT THE SERVER GETS: the decimal string, and a DIFFERENT string from the
-    // one on screen. Filament v5's own masked input sends the displayed one —
-    // its docs say so — and that is the defect this field exists to refuse.
+    // What the server gets: the decimal string, a different string from the one on screen.
+    // Filament v5's own masked input sends the displayed one (its docs say so), which this field
+    // refuses.
     expect(leafSubmitted($page, 'retainer'))->toBe('1234.50')
         ->and($displayed)->not->toBe('1234.50');
 });
@@ -112,12 +109,9 @@ it('posts an uppercase ISO code for country, never the label the reader picked',
 
     leafFillRequired($page);
 
-    // The country picker is the first combobox on the page; typing filters the
-    // static option list client-side (no options route is involved).
-    // searchable() puts the country field in COMBOBOX mode, so it is an input
-    // rather than the `select-trigger` button the topic select renders — which
-    // is also why adding a second select to this page broke no existing test.
-    // The options are static, so this filtering is client-side with no request.
+    // The country picker is the first combobox on the page. searchable() puts the country field in
+    // combobox mode, so it is an input rather than the `select-trigger` button the topic select
+    // renders. The options are static, so typing filters them client-side with no request.
     $page->click(LEAF_COUNTRY_COMBOBOX)
         ->type(LEAF_COUNTRY_COMBOBOX, 'New Zea')
         ->click('[role="option"] >> text="New Zealand"')

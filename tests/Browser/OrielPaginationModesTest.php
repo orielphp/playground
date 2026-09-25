@@ -7,9 +7,9 @@ use App\Models\Task;
 use Illuminate\Pagination\Cursor;
 
 /**
- * ADR-0100 D4 in the browser: a simple table and a cursor table on one page.
- * Rule 9: the property under test is the page key each control writes, read off
- * the address bar the visit leaves, beside the rows that come back for it.
+ * A simple table and a cursor table on one page. The property under test is the page key each
+ * control writes, read off the address bar the visit leaves, beside the rows that come back for
+ * it.
  */
 function seedPaginationModesDemo(): void
 {

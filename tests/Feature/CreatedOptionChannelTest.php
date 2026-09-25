@@ -10,9 +10,9 @@ use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 
 /**
- * ADR-0046 end to end on the server: the create-option route is an ordinary
- * app-owned route reached by an ordinary Inertia visit, and the only thing that
- * makes it a create-option route is the one CreatedOption line.
+ * The create-option flow on the server: the create-option route is an ordinary app-owned route
+ * reached by an ordinary Inertia visit, and the only thing that makes it a create-option route is
+ * the one CreatedOption line.
  */
 it('creates nothing when the create form is invalid, and keeps the modal open by redirecting back', function () {
     $response = $this->from('/oriel-users')->post(route('oriel-teams.store'), [
@@ -91,9 +91,8 @@ it('is one-shot: a second response carries nothing', function () {
 });
 
 it('rides a region-bearing page, outside any region envelope', function () {
-    // The bag is Inertia::always(), so a page that decomposes into regions
-    // carries the pair on the share rather than inside a region payload, and a
-    // region partial cannot eat it (ADR-0035 N2a, ADR-0039 R4).
+    // The bag is Inertia::always(), so a page that decomposes into regions carries the pair on the
+    // share rather than inside a region payload, and a region partial cannot eat it.
     $this->post(route('oriel-teams.store'), [
         CreatedOption::TOKEN_KEY => 'tok-abcdef12',
         'name' => 'Reliability',
@@ -112,9 +111,8 @@ it('rides a region-bearing page, outside any region envelope', function () {
 });
 
 it('serves the flagship select with both option forms in their own slots', function () {
-    // ADR-0053 D2b: the create form used to be the select node's children. Both
-    // forms are now named slots, and the assertion covers both so a regression that
-    // put either back into children fails here.
+    // Both option forms are named slots, and the assertion covers both so a regression that put
+    // either into children fails here.
     $this->get(route('users.index'))
         ->assertInertia(function (AssertableInertia $page) {
             $envelope = $page->toArray()['props']['envelope'];
@@ -177,15 +175,13 @@ function findCreateOptionSelect(array $node): ?array
 }
 
 // ---------------------------------------------------------------------------
-// ADR-0053 D2: the EDIT half, server side. One url and two verbs, which is what
-// the field's editOptionUrl('/oriel-teams/{key}') describes.
+// The edit half, server side. One url and two verbs, which is what the field's
+// editOptionUrl('/oriel-teams/{key}') describes.
 // ---------------------------------------------------------------------------
 
 it('answers the modal prefill GET with the option values, FLAT and keyed by field name', function () {
-    // The shape is the one the prefill seam already speaks, which is what the row
-    // action's own prefill returns: field values at the top level, not wrapped. The
-    // first version of this wrapped them in `data` and this test asserted the wrap,
-    // so both were wrong together and only the browser layer disagreed.
+    // The shape is the one the prefill seam already speaks, which is what the row action's own
+    // prefill returns: field values at the top level, not wrapped in `data`.
     $team = Team::create(['name' => 'Platform']);
 
     $this->get("/oriel-teams/{$team->getKey()}")

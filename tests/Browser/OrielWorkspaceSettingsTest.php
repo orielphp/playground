@@ -4,22 +4,18 @@ use App\Models\User;
 use App\Models\WorkspaceSetting;
 
 /**
- * ADR-0068, the client half.
+ * The non-navigating save, client half.
  *
- * Rule 9 is why most of this file reads the REQUEST rather than the DOM. A
- * non-navigating save leaves the page looking exactly as it did whether the
- * request carried the whole form state, one field, or nothing at all, so the
- * body is the behaviour under test. Both transports are captured, because
- * Inertia's client rides XHR and other surfaces here ride fetch.
+ * A non-navigating save leaves the page looking exactly as it did whether the request carried the
+ * whole form state, one field, or nothing at all, so the body is the behaviour under test. Both
+ * transports are captured, because Inertia's client rides XHR and other surfaces here ride fetch.
  *
- * Rule 6 is why this file is not the whole story. Both Pest layers run inside
- * Laravel's CSRF exemption, so nothing here can prove the token is really sent;
- * the endpoint's requirement is pinned in the Feature suite and the pair is only
- * closed by the live verification recorded with this feature.
+ * Both Pest layers run inside Laravel's CSRF exemption, so nothing here can prove the token is
+ * really sent; the endpoint's requirement is pinned in the Feature suite and the pair is closed by
+ * live verification.
  *
- * The probe globals are prefixed `__ws` deliberately: probe names have collided
- * across this suite before, and a collision makes one test read another's
- * captures.
+ * The probe globals are prefixed `__ws` deliberately: a probe-name collision makes one test read
+ * another's captures.
  */
 const WS_TOGGLE = '[data-slot="switch"]';
 
@@ -135,15 +131,15 @@ it('commits on a toggle change, with the whole form state, and never navigates',
 
     $page->click(WS_TOGGLE)->assertSee('Workspace saved');
 
-    // RULE 9, the request itself. The DOM after a save looks identical whether the
-    // body carried everything, one field, or nothing.
+    // The request itself. The DOM after a save looks identical whether the body carried
+    // everything, one field, or nothing.
     $saves = workspaceSaves($page);
 
     expect($saves)->toHaveCount(1)
         ->and($saves[0]['method'])->toBe('PATCH')
         ->and($saves[0]['url'])->toContain("/oriel-workspace-settings/{$setting->id}/save");
 
-    // D1: the body IS the submit's body. Every field, not just the trigger.
+    // The body is the submit's body. Every field, not just the trigger.
     $body = lastWorkspaceSaveBody($page);
 
     expect($body)->not->toBeNull()
@@ -158,8 +154,8 @@ it('commits on a toggle change, with the whole form state, and never navigates',
     $setting->refresh();
 
     expect($setting->notifications_enabled)->toBeTrue()
-        // THE BOUNDED WRITE: what was NOT written. The body named only the form's
-        // own fields, and nothing else on the record moved.
+        // The bounded write: what was not written. The body named only the form's own fields, and
+        // nothing else on the record moved.
         ->and($setting->visibility)->toBe('private')
         ->and($setting->seat_limit)->toBe(10)
         ->and($setting->name)->toBe('Design workspace');
@@ -228,8 +224,8 @@ it('surfaces the authorization refusal and leaves the record alone', function ()
         ->click(WS_TOGGLE)
         ->assertSee('Not saved');
 
-    // The request WAS made, so this is a server-side refusal rather than a client
-    // that declined to ask. That distinction is the whole of D3.
+    // The request was made, so this is a server-side refusal rather than a client that declined to
+    // ask.
     expect(workspaceSaves($page))->toHaveCount(1);
 
     $setting->refresh();

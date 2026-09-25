@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// ADR-0009 layer 4 for ADR-0043 and its amendment. ADR-0043 shipped with no
-// browser layer at all, which is how three defects reached the maintainer: the
-// deleted-row fallback fired on the wrong condition and quoted the wrong
-// message, the drag binding died with the list element, and an item's heading
-// was whatever the server froze into it.
+// The Repeater's browser layer: the deleted-row fallback firing only on a real orphan and quoting
+// the right message, the drag binding surviving the list element, and an item's heading resolving
+// against its row.
 //
-// The surface is the project create/edit form's Checklist section, a repeater
-// over the same JSON column the view page reads read-only.
+// The surface is the project create/edit form's Checklist section, a repeater over the same JSON
+// column the view page reads read-only.
 
 /** The one repeater on the page, and the parts of it a test addresses. */
-// Scoped to the checklist field: ADR-0064 put two more repeaters (the
-// simple and table mode demos) on this form, and a bare data-slot selector
-// resolves to three elements, which Playwright's strict locators refuse.
+// Scoped to the checklist field: the form holds two more repeaters (the simple and table mode
+// demos), and a bare data-slot selector resolves to three elements, which Playwright's strict
+// locators refuse.
 const REPEATER = '[data-oriel-repeater="checklist_items"]';
 
 const ITEM = '[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-item"]';
@@ -24,9 +22,9 @@ const ITEM = '[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater
 const GRIP = '[data-oriel-repeater-grip]';
 
 /**
- * Field-level errors: everything the repeater draws that is not inside one of
- * its items. That is the array-level rules and the deleted-row fallback, and
- * distinguishing the two levels is the whole of what D1 got wrong.
+ * Field-level errors: everything the repeater draws that is not inside one of its items. That is
+ * the array-level rules and the deleted-row fallback, and distinguishing the two levels is what
+ * these tests are about.
  */
 const FIELD_ERROR_JS = <<<'JS'
     Array.from(document.querySelectorAll('[data-oriel-repeater="checklist_items"] [data-slot="field-error"]'))
@@ -90,15 +88,13 @@ const ROW_PAINT_JS = <<<'JS'
 JS;
 
 /**
- * Records the body of every form POST the client makes, so the payload the
- * server actually receives can be asserted rather than inferred from the DOM
- * (rule 9). A repeater's whole submitted shape is client-owned: the server
- * expanded items, but the ORDER, the count, and the index each row lands on are
- * decided in the browser.
+ * Records the body of every form POST the client makes, so the payload the server actually
+ * receives can be asserted rather than inferred from the DOM. A repeater's whole submitted shape
+ * is client-owned: the server expanded items, but the order, the count, and the index each row
+ * lands on are decided in the browser.
  *
- * Idempotent, per the ADR-0039 precedent: script() may be evaluated more than
- * once, and re-wrapping an already-wrapped send captures the wrapper as the
- * original and recurses until the stack gives out.
+ * Idempotent: script() may be evaluated more than once, and re-wrapping an already-wrapped send
+ * captures the wrapper as the original and recurses until the stack gives out.
  */
 const RECORD_PAYLOADS_JS = <<<'JS'
     window.__orielBodies = [];
@@ -117,12 +113,11 @@ JS;
 /**
  * Whether a SortableJS instance is bound to an element right now.
  *
- * SortableJS stamps its instance onto the element under a timestamped
- * `Sortable<ms>` expando, so this reads the binding itself rather than a
- * consequence of it. That matters because the pointer drag cannot be driven
- * deterministically from this layer (see the skipped test below), and the
- * binding LIFECYCLE is the defect that shipped: a list element behind a v-if
- * that never existed at mount, or was destroyed when the reader emptied it.
+ * SortableJS stamps its instance onto the element under a timestamped `Sortable<ms>` expando, so
+ * this reads the binding itself rather than a consequence of it. The pointer drag cannot be driven
+ * deterministically from this layer (see the skipped test below), and the binding lifecycle is
+ * what can break: a list element behind a v-if that never existed at mount, or was destroyed when
+ * the reader emptied it.
  */
 function sortableBoundTo(string $selector): string
 {
@@ -152,7 +147,7 @@ function seedChecklistProject(): Project
     ]);
 }
 
-// ---- The round trip (N1, N2) ----
+// ---- The round trip ----
 
 it('adds, removes and reorders rows, and submits them in the order they are painted', function () {
     $project = seedChecklistProject();
@@ -183,22 +178,21 @@ it('adds, removes and reorders rows, and submits them in the order they are pain
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    // Rule 9: the payload, not the DOM. The order and the indices are the
-    // client's own work, and the server would render either order identically.
+    // The payload, not the DOM. The order and the indices are the client's own work, and the
+    // server would render either order identically.
     $bodies = $page->script('window.__orielBodies');
     $submitted = collect($bodies)
         ->map(fn (string $body): mixed => json_decode($body, true))
         ->first(fn (mixed $decoded): bool => is_array($decoded) && array_key_exists('checklist_items', $decoded));
 
-    // Each row carries the untouched KeyValue's empty map (ADR-0063 V1: the
-    // demo's meta field seeds {} at depth, which json_decode reads as []).
+    // Each row carries the untouched KeyValue's empty map (the demo's meta field seeds {} at
+    // depth, which json_decode reads as []).
     expect($submitted['checklist_items'])->toBe([
         ['label' => 'Charlie', 'state' => 'Done', 'meta' => []],
         ['label' => 'Alpha', 'state' => 'Todo', 'meta' => []],
     ]);
 
-    // ...and it is a LIST, never a map keyed by anything the client invented
-    // (ADR-0043 rejected N2 d for exactly this reason).
+    // ...and it is a list, never a map keyed by anything the client invented.
     expect(array_keys($submitted['checklist_items']))->toBe([0, 1]);
 
     expect($project->fresh()->checklist_items)->toBe([
@@ -207,7 +201,7 @@ it('adds, removes and reorders rows, and submits them in the order they are pain
     ]);
 });
 
-// ---- Index-stable error routing (N2), the point of the whole design ----
+// ---- Index-stable error routing, the point of the whole design ----
 
 it('keeps a returned error on its own row after the reader reorders', function () {
     $project = seedChecklistProject();
@@ -262,9 +256,8 @@ it('stays silent at field level when the row removed had no error of its own', f
         ->click('form >> text="Save changes"')
         ->assertSee('The step field is required.');
 
-    // Remove a CLEAN row. Nothing was orphaned, so the field must say nothing:
-    // this is the case the shipped fallback got wrong, announcing a failure
-    // that had not disappeared and quoting a live row's message to do it.
+    // Remove a clean row. Nothing was orphaned, so the field must say nothing, rather than
+    // announcing a failure that had not disappeared and quoting a live row's message to do it.
     $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]');
 
     expect($page->script(FIELD_ERROR_JS))->toBe([]);
@@ -292,7 +285,7 @@ it('clears a row error once the reader edits that row', function () {
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- The item heading (D3) ----
+// ---- The item heading ----
 
 it('falls back to a position when a closure label cannot resolve, and renumbers', function () {
     // A create page seeds one blank row, and the playground's closure returns
@@ -310,7 +303,7 @@ it('falls back to a position when a closure label cannot resolve, and renumbers'
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- The drag (D2) ----
+// ---- The drag ----
 
 it('reorders on a real pointer drag, with Vue and the DOM agreeing afterwards', function () {
     $project = seedChecklistProject();
@@ -328,10 +321,9 @@ it('reorders on a real pointer drag, with Vue and the DOM agreeing afterwards', 
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets, the same finding ADR-0025 recorded for the column manager (OrielUsersTest). Synthesized PointerEvents do not reach SortableJS either, because its non-fallback path rides native HTML5 drag-and-drop, which only real input generates. The pointer path was verified live through agent-browser CDP input this session, in both directions and against the empty-then-refilled list; the deterministic browser coverage is the binding probe below plus the keyboard reorder tests, which is the path that must work regardless.');
 
 it('still binds the drag after the list has been emptied and refilled', function () {
-    // The list element sits behind a v-if, so a repeater that renders with no
-    // items never had one to bind to, and emptying a populated one destroyed
-    // the binding for good, with no way back short of a reload. Both are the
-    // ordinary path on a create page.
+    // The list element sits behind a v-if, so a repeater that renders with no items has none to
+    // bind to at mount, and emptying a populated one destroys it. The binding must follow the
+    // element, because both are the ordinary path on a create page.
     $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
 
     // Wait for the app to mount before probing: assertScript does not retry.
@@ -363,9 +355,9 @@ it('leaves focus on the grip of the row the keyboard just moved', function () {
 
     expect(array_column($page->script(ITEMS_JS), 'step'))->toBe(['Alpha', 'Charlie', 'Bravo']);
 
-    // Moving a keyed item relocates its DOM node, which blurs whatever inside
-    // it held focus, so without re-acquiring it every press drops the reader
-    // back onto the body and the next arrow goes nowhere (ADR-0025).
+    // Moving a keyed item relocates its DOM node, which blurs whatever inside it held focus, so
+    // without re-acquiring it every press drops the reader back onto the body and the next arrow
+    // goes nowhere.
     $page->assertScript(
         'document.activeElement === document.querySelectorAll(\''.ITEM.'\')[1].querySelector(\''.GRIP.'\')',
         true,
@@ -379,7 +371,7 @@ it('leaves focus on the grip of the row the keyboard just moved', function () {
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- Geometry, per rule 3(c) ----
+// ---- Geometry ----
 
 it('lines the grip up with the heading it sits beside, at a real hit target size', function () {
     $project = seedChecklistProject();
@@ -402,11 +394,11 @@ it('lines the grip up with the heading it sits beside, at a real hit target size
         })()
     JS);
 
-    // The grip used to carry a hand-tuned mt-1 that put it 4px below the
-    // heading. Presence passes on that; only the painted position catches it.
+    // The grip must line up with the heading: a grip 4px below it passes presence, and only the
+    // painted position catches it.
     expect($geometry['offset'])->toBeLessThanOrEqual(1.0);
 
-    // ...and it used to be an 11.5 by 20 glyph with no padding at all.
+    // ...and it must be a real hit target, not an 11.5 by 20 glyph with no padding.
     expect($geometry['width'])->toBeGreaterThanOrEqual(24.0);
     expect($geometry['height'])->toBeGreaterThanOrEqual(24.0);
 });
@@ -430,12 +422,11 @@ it('sizes the add control to its own label rather than the whole field', functio
         })()
     JS);
 
-    // The vendored fieldVariants puts `*:w-full` on the Field container, which
-    // compiles to `:is(.*\:w-full > *) { width: 100% }`: the same specificity as
-    // the `w-fit` this button already carried, emitted afterwards, so the class
-    // was present and inert and the control spanned the entire field. Presence
-    // of the class passes on that, and so does axe; only the painted width
-    // catches it (rule 3(c), and rule 11 -- the property that was observed).
+    // The vendored fieldVariants puts `*:w-full` on the Field container, which compiles to
+    // `:is(.*\:w-full > *) { width: 100% }`: the same specificity as the `w-fit` this button
+    // carries, emitted afterwards, so the class can be present and inert while the control spans
+    // the entire field. Presence of the class passes on that, and so does axe; only the painted
+    // width catches it.
     expect($geometry['add'])->toBeLessThan($geometry['field'] * 0.6);
 
     // The positive control: narrower than the field is also true of a control
@@ -517,14 +508,12 @@ it('scans a collapsed row, whose header is all that is left of it', function () 
     }
 });
 
-// ---- The two interactions ADR-0043 recorded as unverified ----
+// ---- A repeater inside a relation manager modal ----
 //
-// The tasks relation manager is both at once: its create and edit forms belong
-// to a relation manager, and they open in modals. So one surface answers both
-// questions, and the report says so rather than claiming two independent
-// verifications. What is NOT covered here is a repeater in a modal that is not
-// a relation manager's; the seam is the same OrielForm either way, but that is
-// an argument, not a test.
+// The tasks relation manager is both at once: its create and edit forms belong to a relation
+// manager, and they open in modals, so one surface answers both. What is not covered here is a
+// repeater in a modal that is not a relation manager's; the seam is the same OrielForm either way,
+// but that is an argument, not a test.
 
 it('grows, routes an error, and persists a repeater inside a relation manager modal', function () {
     $project = Project::factory()->create(['name' => 'Relation host']);
@@ -535,7 +524,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
         ->assertVisible('[data-slot="dialog-content"]')
         ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Ship the thing');
 
-    // Empty on open, which is the state whose drag binding shipped dead.
+    // Empty on open, the state where a mounted-only drag binding has no element to bind.
     $page->assertVisible('[data-slot="dialog-content"] [data-slot="oriel-repeater-empty"]')
         ->assertScript(sortableBoundTo('[data-slot="dialog-content"] [data-slot="oriel-repeater-items"]'), false);
 
@@ -543,8 +532,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
         ->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-add"]')
         ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.'\').length', 2);
 
-    // ...and once it has rows, the binding is there, which is the rebind the
-    // watched element buys and the mounted-only binding never did.
+    // ...and once it has rows, the binding is there, which is the rebind the watched element buys.
     $page->assertScript(sortableBoundTo('[data-slot="dialog-content"] [data-slot="oriel-repeater-items"]'), true);
 
     // Fill only the second row, so the FIRST one fails and the message has to
@@ -552,8 +540,7 @@ it('grows, routes an error, and persists a repeater inside a relation manager mo
     $page->fill('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> [placeholder="What this step is"]', 'Second step')
         ->click('[data-slot="dialog-content"] >> text="Create task"');
 
-    // The modal stays open on a failed submit (ADR-0018), with the error routed
-    // to its own row inside it.
+    // The modal stays open on a failed submit, with the error routed to its own row inside it.
     $page->assertVisible('[data-slot="dialog-content"]')
         ->assertSee('The steps_items.0.body field is required.');
 
@@ -608,12 +595,10 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     expect($steps)->toBe(['Alpha', 'Bravo']);
 
-    // The HEADINGS are positional, and that is the honest answer rather than a
-    // shortfall to paper over. A prefill carries record VALUES, not a schema
-    // (ADR-0018 A2), so the modal's subtree was expanded server side with no
-    // record behind it and the itemLabel closure never saw these rows. Before
-    // the positional fallback existed this rendered two headings reading
-    // whatever the closure returned for an empty row, or none at all.
+    // The headings are positional, and that is the honest answer. A prefill carries record values,
+    // not a schema, so the modal's subtree was expanded server side with no record behind it and
+    // the itemLabel closure never saw these rows; the positional fallback is what draws a heading
+    // at all.
     $headings = $page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-slot="dialog-content"] [data-slot="oriel-repeater-item-label"]'))
             .map(function (label) { return label.textContent.trim(); })
@@ -699,19 +684,15 @@ it('drops the header divider and its padding when a row is collapsed', function 
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- The invalid STATE a removal leaves behind (amendment 2, 2026-07-28) ----
+// ---- The invalid state a removal leaves behind ----
 
 /**
- * The maintainer-reported defect, in the sequence it was reported in: a row
- * fails, the reader removes it, and every SURVIVING row renders in the invalid
- * state. The amendment of 2026-07-27 fixed the adjacent property (which rows draw
- * a MESSAGE) and its test asserted only that, which is why this shipped: the
- * message routing was already exact, and the state that was wrong was the
- * container's own destructive colour being INHERITED by rows that had not failed.
+ * A row fails, the reader removes it, and every surviving row must still render clean: the
+ * container's own destructive colour must not be inherited by rows that have not failed. Message
+ * routing can be exact while that state is wrong.
  *
- * Asserted as computed colour rather than as presence, per rule 3(c): the classes
- * and the `data-invalid` attributes were all already correct while the rows were
- * painted red.
+ * Asserted as computed colour rather than as presence: the classes and the `data-invalid`
+ * attributes can all be correct while the rows are painted red.
  */
 function assertSurvivingRowsPaintClean(string $mode): void
 {
@@ -757,8 +738,8 @@ function assertSurvivingRowsPaintClean(string $mode): void
         expect($row['heading'])->toBe($after['neutral'], "[{$mode}] row {$position} heading");
         expect($row['labels'])->each->toBe($after['neutral']);
         expect($row['value'])->toBe($after['neutral'], "[{$mode}] row {$position} value");
-        // Three fields per row since ADR-0063 V1's demo: label, state, and the
-        // KeyValue map. All clean is still the property.
+        // Three fields per row: label, state, and the KeyValue map. All clean is still the
+        // property.
         expect($row['invalid'])->toBe([null, null, null], "[{$mode}] row {$position} data-invalid");
         expect($row['aria'])->toBe([null, null], "[{$mode}] row {$position} aria-invalid");
     }
@@ -807,12 +788,11 @@ it('keeps a genuine failure marked when the reader removes a CLEAN row', functio
 });
 
 it('stops marking a wizard step once the row that failed it is gone', function () {
-    // The adjacent surface, and the only one where the CLIENT's error bag is
-    // observable from this layer: the ADR-0032 T2 fold marks a step from the
-    // repeater's own prefix, so a key whose row the reader deleted kept a step
-    // marked with nothing left inside it to look at. (page.props.errors is the
-    // transport, not the bag every matcher reads; that one is pinned in the
-    // renderer's vitest layer, which owns the stub form.)
+    // The adjacent surface, and the only one where the client's error bag is observable from this
+    // layer: the wizard's step fold marks a step from the repeater's own prefix, so a key whose
+    // row the reader deleted must not keep a step marked with nothing left inside it to look at.
+    // (page.props.errors is the transport, not the bag every matcher reads; that one is pinned in
+    // the renderer's vitest layer, which owns the stub form.)
     $page = withoutMotion(visit('/oriel-wizard')->inLightMode());
 
     $page->type('[placeholder="Apollo"]', 'Apollo')
