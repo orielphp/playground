@@ -3,18 +3,13 @@
 declare(strict_types=1);
 
 /*
- * The needs-review gate's whole-run half.
+ * The needs-review gate's whole-run half. `tests/Pest.php` fails a test when axe raises a gated
+ * needs-review finding no documented exception covers. It cannot see an exception whose shape has
+ * already gone, which then excuses nothing and widens what a future finding could hide behind;
+ * only a whole run can, so that is checked here, after the suite.
  *
- * `tests/Pest.php` fails a test the moment axe raises a gated needs-review
- * finding no documented exception covers. That catches new defects. It cannot
- * catch the opposite rot: an exception whose shape has ALREADY gone, which then
- * sits in the registry excusing nothing and quietly widening what a future
- * finding could hide behind. Only a whole run can see that, so it is checked
- * here, after the suite, rather than per test.
- *
- * Run by `composer test:browser`. A partial run is refused rather than passed,
- * because "no finding matched this exception" means nothing if most of the
- * suite never executed.
+ * Run by `composer test:browser`. A partial run is refused, because "no finding matched this
+ * exception" means nothing if most of the suite never ran.
  */
 
 require __DIR__.'/../vendor/autoload.php';

@@ -6,9 +6,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The ADR-0047 attach guard for CollaboratorsRelationManager. `recordId` is
- * core's own envelope field (validated inline by the attach route); this
- * validates only the author's pivot field, `role`.
+ * The attach guard for CollaboratorsRelationManager. `recordId` is core's envelope field,
+ * validated by the attach route; this validates only the author's pivot field, `role`.
  */
 class AttachCollaboratorRequest extends FormRequest
 {

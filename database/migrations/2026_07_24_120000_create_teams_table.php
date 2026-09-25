@@ -4,9 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// ADR-0030 D4 demo: teams back the SelectFilter::relationship('team', 'name')
-// on the users table; users.team_id is nullable so unassigned users exercise
-// the filter's narrowing honestly.
+// Teams back the users table's SelectFilter::relationship('team', 'name'); users.team_id is
+// nullable so unassigned users exercise the filter's narrowing.
 return new class extends Migration
 {
     public function up(): void

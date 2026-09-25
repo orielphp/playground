@@ -10,11 +10,10 @@ use Oriel\Oriel\Notifications\Notification;
 class TeamMembershipController extends Controller
 {
     /**
-     * The application's half of ADR-0104, and it is the whole recipe: the
-     * request validated the member's fields and the team's together, the member
-     * is saved without the team's state, then the form saves the team through
-     * the member's relation, which for a BelongsTo saves the member once more
-     * carrying the team it now points at.
+     * The application's half of a relationship form: the request validated the member's fields and
+     * the team's together, the member is saved without the team's state, then the form saves the
+     * team through the member's BelongsTo, saving the member once more with the team it now points
+     * at.
      */
     public function update(TeamMembershipRequest $request): RedirectResponse
     {

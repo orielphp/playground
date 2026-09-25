@@ -5,16 +5,11 @@ declare(strict_types=1);
 namespace App\Support;
 
 /**
- * Sink for the browser suite's axe results.
- *
- * The Pest browser plugin injects axe-core into every page and its
- * `assertNoAccessibilityIssues()` reads only `result.violations`, so every
- * finding axe classifies as needs-review (`result.incomplete`) is invisible to
- * the suite at every severity. The page-side recorder wraps `window.axe.run`
- * and posts each run here; the suite reads the file back and applies the gate.
- *
- * The plugin's HTTP server shares the test process, so this also records the
- * process id, which is what proves whether that sharing holds.
+ * Sink for the browser suite's axe results. The Pest browser plugin's
+ * `assertNoAccessibilityIssues()` reads only `result.violations`, so needs-review findings
+ * (`result.incomplete`) are invisible to it. The page-side recorder wraps `window.axe.run` and
+ * posts each run here; the suite reads the file back and applies the gate. It also records the
+ * process id, which shows whether the plugin's HTTP server shares the test process.
  */
 final class AxeGateRecorder
 {

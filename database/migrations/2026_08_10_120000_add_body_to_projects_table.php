@@ -7,22 +7,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0057 D6's demo column.
- *
- * A column of its own rather than a shared one, because every other text column
- * on `projects` is already load-bearing for a different demo: `description` is
- * ADR-0056's MarkdownEditor, `content` is the Builder's typed blocks, `checklist`
- * is the Repeater, `metadata` is the KeyValue, `code` is ADR-0033's editable cell
- * and `brief_path` is the upload. Riding one of them would have deleted a demo to
- * add a demo.
- *
- * Keeping `description` beside `body` is the point rather than an accident: the
- * two editors are siblings that share a toolbar concern and an attachment
- * contract but no engine, no state format and no widget, and having both on one
- * record is what makes that visible in the playground.
- *
- * `longText` rather than `text`, because HTML is bulkier than the markdown that
- * produces it: the same document costs more here than in `description`.
+ * The rich editor's column. Its own, because every other text column on `projects` carries another
+ * demo (`description` the markdown editor, `content` the Builder, `checklist` the Repeater,
+ * `metadata` the KeyValue, `code` the editable cell, `brief_path` the upload). `description`
+ * beside `body` shows the two editors as siblings sharing a toolbar concern and an attachment
+ * contract but no engine or state format. `longText`, because HTML is bulkier than the markdown
+ * that produces it.
  */
 return new class extends Migration
 {

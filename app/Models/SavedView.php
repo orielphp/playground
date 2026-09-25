@@ -8,14 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Oriel\Oriel\Schema\Configurations\SavedView as OrielSavedView;
 
 /**
- * The ADR-0069 demo's storage: a named table configuration this application owns.
- *
- * The whole integration is `toOriel()` below, and it is deliberately dull. The app
- * stores what the boundary handed it (`validateSavedView()` returns canonical
- * parameters and, when the reader asked for it, a bounded column payload) and
- * hands the same thing back on the next render. It never inspects the parameters,
- * because it never has to: the only side that knows what a table's state means is
- * the table.
+ * A named table configuration this application owns. The integration is `toOriel()` below: the app
+ * stores what `validateSavedView()` handed it (canonical parameters and, when asked, a bounded
+ * column payload) and hands it back on the next render, never inspecting the parameters, since
+ * only the table knows what its state means.
  *
  * @property int $id
  * @property string $table_key
@@ -47,10 +43,8 @@ class SavedView extends Model
     }
 
     /**
-     * The views one reader may see on one table: their own, plus everything
-     * shared. This is the query Oriel never writes, and the reason it does not:
-     * who may SEE a view is an ordinary application question about an ordinary
-     * application table.
+     * The views one reader may see on one table: their own, plus everything shared. Oriel never
+     * writes this query: who may see a view is an ordinary application question.
      *
      * @param  Builder<SavedView>  $query
      * @return Builder<SavedView>

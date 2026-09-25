@@ -8,27 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The application's own rich-editor attachment endpoint (ADR-0057 D4).
+ * The rich editor's attachment endpoint. One endpoint where the markdown sibling has two: a rich
+ * editor needs no preview, since its surface already shows the finished document. It answers a
+ * durable public URL rather than an upload token, because a URL in a stored document must outlive
+ * the form; so an attachment is public on upload, and an abandoned draft leaves the file behind.
  *
- * ONE endpoint here where the markdown sibling has two, and the missing one is
- * the interesting half: a rich editor needs no preview, because the editing
- * surface already shows the finished document. ADR-0056 D2 built a server-rendered
- * preview precisely because markdown does not look like its output; this field's
- * problem is the opposite one, and it is solved at the READ side instead, by
- * `->html()` on the entry.
- *
- * The URL contract is ADR-0056 D3's, inherited unchanged rather than reshaped: the
- * application owns the route, and it answers with a durable public URL rather than
- * an ADR-0042 token, because a URL embedded in a stored document has to outlive
- * the form and resolve wherever that document is later displayed.
- *
- * The same consequence the markdown controller states applies here and is not
- * restated as if it were new: an attachment is public the moment it is uploaded,
- * before the form is saved, and an abandoned draft leaves the file behind.
- *
- * WHY THE FIELD IS REBUILT FROM THE RESOURCE rather than constructed inline: the
- * boundary's answers depend on the field's own declarations, so reading them off
- * the resource means the endpoint cannot drift from the form it serves.
+ * The field is rebuilt from the resource, so the endpoint cannot drift from the form it serves.
  */
 class ProjectRichController extends Controller
 {

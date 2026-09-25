@@ -7,11 +7,10 @@ use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Schema\Components\Form;
 
 /**
- * ADR-0103: the server's half of the pre-arrival answer. The rules are composed
- * from the whole schema, withheld section included, so a submit that arrives
- * without the budget fails its `required` rule however it was sent. The
- * renderer holds the submit until the section arrives; nothing in the request
- * can tell the server to skip it.
+ * The server's half of the pre-arrival answer. The rules are composed from the whole schema,
+ * withheld section included, so a submit without the budget fails its `required` rule however it
+ * was sent. The renderer holds the submit until the section arrives; nothing in the request can
+ * tell the server to skip it.
  */
 class DeferredFormRequest extends SchemaFormRequest
 {

@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 /*
- * Regenerates docs/axe-incomplete-ledger.md from a recorded browser-suite run.
- *
- * Moderate and minor needs-review findings do not fail the suite, by the same
- * ceiling ADR-0009 set for violations. They are not dropped either: this writes
- * them, and every gated finding, into a committed file so what axe cannot decide
- * about this application is visible and diffable rather than merely absent.
+ * Regenerates docs/axe-incomplete-ledger.md from a recorded browser-suite run. Moderate and minor
+ * needs-review findings do not fail the suite, but they are not dropped: this writes them, with
+ * every gated finding, into a committed file, so what axe cannot decide about this application
+ * stays visible and diffable.
  */
 
 require __DIR__.'/../vendor/autoload.php';

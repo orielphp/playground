@@ -1,15 +1,9 @@
 <script setup lang="ts">
 /**
- * The Vue half of a node the Check page writes with `Custom::make()` rather
- * than with a class of its own (ADR-0077 D3, the holder).
- *
- * Nothing here knows or cares which PHP surface wrote the node: the holder and
- * the base produce the same `{type, props, children}` shape, so a registered
- * component is registered the same way for both.
- *
- * `body` is rendered as TEXT, and that is the property the Check page's test
- * asserts with a markup payload: a prop is data, so a string containing tags
- * arrives as those characters rather than as elements.
+ * The Vue half of a node the Check page writes with `Custom::make()` rather than a class of its
+ * own. The holder and the base produce the same `{type, props, children}` shape, so registration
+ * is the same for both. `body` renders as text: a prop is data, so a string with tags arrives as
+ * those characters, which the Check page's test asserts.
  */
 defineProps<{
     tone?: 'note' | 'caution';

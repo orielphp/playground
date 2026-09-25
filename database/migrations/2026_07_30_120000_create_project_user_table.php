@@ -7,9 +7,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0047 demo 1: a project's collaborators, a BelongsToMany with a pivot
- * `role` column. No timestamps, matching the other small pivot-shaped tables
- * in this app.
+ * A project's collaborators, a BelongsToMany with a pivot `role` column. No timestamps, like the
+ * other small pivot tables here.
  */
 return new class extends Migration
 {

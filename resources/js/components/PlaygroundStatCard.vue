@@ -3,16 +3,11 @@ import { TrendingDown, TrendingUp } from '@lucide/vue';
 import { computed } from 'vue';
 
 /**
- * The Vue half of `App\Schema\StatCard`, registered under
- * `playground:stat-card` in resources/js/pages/OrielPage.vue (ADR-0077).
- *
- * An application-owned component, so it lives in the APPLICATION rather than
- * in the renderer package, and it is deliberately plain: the point the Check
- * page makes is that the wire carried data and this file did the rendering.
- *
- * Every prop it expects is declared, which is what makes the renderer's prop
- * filter meaningful. A prop the server sends and this file does not declare is
- * dropped before mount and never reaches the DOM as an attribute.
+ * The Vue half of `App\Schema\StatCard`, registered as `playground:stat-card` in
+ * resources/js/pages/OrielPage.vue. Application-owned, so it lives in the application,
+ * deliberately plain: the wire carried data and this file did the rendering. Every expected prop
+ * is declared, because a prop the server sends and this file does not declare is dropped before
+ * mount.
  */
 type Trend = { direction: 'up' | 'down'; percentage: number };
 

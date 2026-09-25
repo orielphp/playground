@@ -13,18 +13,12 @@ class UpdateProjectTasksRequest extends FormRequest
     }
 
     /**
-     * The FormRequest owns validation, as it always does (ADR-0005), and the
-     * relationship repeater adds exactly one key to what an author writes.
-     *
-     * THE RESERVED KEY NEEDS ITS OWN RULE, and that is the contract worth
-     * teaching: `validated()` returns only what was validated, so a ruleset that
-     * omits `tasks.*.__key` would hand the boundary rows with every claim
-     * stripped, and every existing task would look like a create. It is
-     * `nullable` because ABSENCE is how a new row says it is new.
-     *
-     * `integer` rather than anything looser because this relation's key is one;
-     * the boundary re-checks membership regardless, so this rule is the reader's
-     * error message rather than the security control.
+     * The relationship repeater adds exactly one key to what an author writes. The reserved key
+     * needs its own rule: `validated()` returns only what was validated, so omitting
+     * `tasks.*.__key` would strip every claim and make every existing task look like a create.
+     * `nullable`, because absence is how a new row says it is new; `integer`, because this
+     * relation's key is one. The boundary re-checks membership, so this rule is the reader's error
+     * message, not the security control.
      *
      * @return array<string, mixed>
      */

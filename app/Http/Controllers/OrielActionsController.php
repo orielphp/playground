@@ -50,13 +50,11 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * ADR-0035 N6: a notification carrying actions. One url action and one
-     * confirming action, deliberately, because between them they prove the whole
-     * reused machinery: an in-toast button is a real Action node rendered by the
-     * same OrielAction a page renders, so navigation, the hoisted confirmation
-     * dialog, the danger colour, and the Inertia dispatch all arrive with no
-     * toast-specific code. Persistent, because a toast holding a decision has no
-     * business timing out while the reader is reading it.
+     * A notification carrying one url action and one confirming action, which between them
+     * exercise the reused machinery: an in-toast button is a real Action node rendered by the same
+     * OrielAction, so navigation, the hoisted confirmation, the danger colour and the Inertia
+     * dispatch need no toast-specific code. Persistent, because a toast holding a decision must
+     * not time out.
      */
     public function notifyWithActions(): RedirectResponse
     {
@@ -82,9 +80,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * A persistent notification with an explicit icon and icon colour (ADR-0035
-     * N1a/N1c): it stays until dismissed, and the icon comes from the renderer's
-     * curated registry rather than the status glyph.
+     * A persistent notification with an explicit icon and icon colour: it stays until dismissed,
+     * and the icon comes from the renderer's registry rather than the status glyph.
      */
     public function notifyPersistent(): RedirectResponse
     {
@@ -100,10 +97,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * The predictable-id demo (ADR-0035 N1b). Two sends under ONE id in one
-     * request: the second replaces the first in place rather than stacking a
-     * second toast, which is what makes a chosen id worth reaching for. The old
-     * behaviour dropped the second payload silently.
+     * Two sends under one id in one request: the second replaces the first in place rather than
+     * stacking a second toast.
      */
     public function notifyReplace(): RedirectResponse
     {
@@ -114,11 +109,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * ADR-0065 D3, the sender half. A persistent notification under a PREDICTABLE
-     * id, which is what makes closing it later possible at all: an id nobody chose
-     * is random, so nothing can name it afterwards. Persistence is what makes
-     * closing worth doing, since anything else has usually gone by itself, and
-     * v5's own documented example pairs the two the same way.
+     * A persistent notification under a predictable id, which is what lets the server close it
+     * later; v5's documented example pairs the two the same way.
      */
     public function notifySticky(): RedirectResponse
     {
@@ -134,12 +126,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * ADR-0065 D3, the closing half. The server dismisses a toast it sent earlier,
-     * by the id it sent it under.
-     *
-     * Closing an id that is no longer on screen does nothing and says nothing,
-     * which is deliberate: the reader may have dismissed it by hand a moment
-     * before, and that is not an error worth reporting to anyone.
+     * The server dismisses a toast it sent earlier, by its id. An id no longer on screen is a
+     * silent no-op: the reader may have dismissed it by hand.
      */
     public function dismissSticky(): RedirectResponse
     {
@@ -149,13 +137,9 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * ADR-0065 D2. The server tells the PAGE'S OWN JavaScript that something
-     * happened, and Oriel neither knows nor cares what listens.
-     *
-     * Nothing renders from this. That is the point: the effect leaves Oriel
-     * entirely, arriving as an ordinary window CustomEvent whose `detail` is the
-     * payload built here. What a listener does with it is the host's business, and
-     * the host is the only thing that registers one.
+     * Tells the page's own JavaScript that something happened, as a window CustomEvent whose
+     * `detail` is this payload. Nothing renders from it; what a listener does is the host's
+     * business.
      */
     public function announce(): RedirectResponse
     {
@@ -165,10 +149,9 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * The multi-step modal's submit (ADR-0041 S1). One route for the whole
-     * wizard: each step's Next reaches this same URL as a precognitive
-     * validate-only request scoped to that step, so the body below runs only on a
-     * real submit that satisfied every rule.
+     * The multi-step modal's submit. Each step's Next reaches this same URL as a precognitive
+     * validate-only request scoped to that step, so the body runs only on a real submit that
+     * satisfied every rule.
      */
     public function setup(SetupWizardRequest $request): RedirectResponse
     {
@@ -184,10 +167,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * The first modal in the surviving chain (ADR-0018 D6). It is authored with
-     * the same vocabulary as a clicked modal action and handed to
-     * Effect::openModal, so it carries its field defaults inline and fetches no
-     * prefill.
+     * The first modal of the chain, authored like a clicked modal action and handed to
+     * Effect::openModal, so it carries its field defaults inline and fetches no prefill.
      */
     private function chainStepOne(): Action
     {
@@ -206,12 +187,9 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * The SECOND step, computed. This is the capability a wizard cannot express
-     * and the reason one effects-chain demo survives the ADR-0041 conversion: the
-     * wizard's steps are all declared before the reader answers anything, whereas
-     * this step's schema, heading, and submit label are decided from what step one
-     * submitted. Filament v5 cannot express it either, since its Wizard's steps
-     * are a static schema too.
+     * The second step, computed from what step one submitted: its schema, heading and submit
+     * label. A wizard cannot express that (its steps are declared up front, in v5 too), which is
+     * why this chain demo exists.
      */
     private function chainStepTwo(string $kind): Action
     {
@@ -246,10 +224,9 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * Step one's submit. It flashes an open-modal effect carrying a step BUILT
-     * from the answer; the client closes step one on success by default (ADR-0018
-     * amendment A1), so the flashed open nets one modal with no further click. A
-     * validation failure fires onError and keeps step one open with its errors.
+     * Step one's submit. It flashes an open-modal effect carrying a step built from the answer;
+     * the client closes step one on success, so the flashed open nets one modal with no further
+     * click. A validation failure keeps step one open with its errors.
      */
     public function chainOne(Request $request): RedirectResponse
     {

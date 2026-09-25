@@ -50,14 +50,11 @@ class OrielWizardPage extends Page
                                                 ->label('Contact email')
                                                 ->placeholder('ada@example.com')
                                                 ->required(),
-                                            // ADR-0046 inside a wizard step. The
-                                            // created id lands in the one form
-                                            // every step shares, so this step's
-                                            // gate validates it through the same
-                                            // scoped Precognition round trip as
-                                            // its siblings: the channel adds no
-                                            // step-aware machinery because the
-                                            // step needed none.
+                                            // The create-option select inside a step. The created
+                                            // id lands in the one form every step shares, so this
+                                            // step's gate validates it through the same scoped
+                                            // round trip as its siblings; the channel needs no
+                                            // step-aware machinery.
                                             Select::make('team_id')
                                                 ->label('Team')
                                                 ->options(fn (): array => Team::query()->orderBy('name')->pluck('name', 'id')->all())
@@ -67,10 +64,9 @@ class OrielWizardPage extends Page
                                                 ->createOptionUrl(route('oriel-teams.store', absolute: false))
                                                 ->createOptionModalHeading('New team'),
                                         ]),
-                                    // The compound field is here on purpose: its
-                                    // child rule is `invites.*`, which a step's
-                                    // gate only reaches because it sends the
-                                    // wildcard beside the name (ADR-0041 W2).
+                                    // The compound field is here on purpose: its child rule
+                                    // `invites.*` is reached by the step gate only because it
+                                    // sends the wildcard beside the name.
                                     Step::make('People')
                                         ->description('Optional. Up to five invitations.')
                                         ->columns(1)
@@ -78,13 +74,10 @@ class OrielWizardPage extends Page
                                             TagsInput::make('invites')
                                                 ->label('Invite by email')
                                                 ->placeholder('Add an address'),
-                                            // ADR-0043 I1, now at the browser
-                                            // layer. A repeater's rule keys are
-                                            // three segments deep, so this step
-                                            // only gates on them because it
-                                            // sends `tasks.*.name` rather than
-                                            // the `tasks` / `tasks.*` pair the
-                                            // ADR-0041 rule of thumb produces.
+                                            // A repeater's rule keys are three segments deep, so
+                                            // this step gates on them only because it sends
+                                            // `tasks.*.name` rather than the `tasks` / `tasks.*`
+                                            // pair.
                                             Repeater::make('tasks')
                                                 ->label('First tasks')
                                                 ->addActionLabel('Add task')
@@ -117,10 +110,9 @@ class OrielWizardPage extends Page
                                 ]),
                         ]),
                 ]),
-            // ADR-0087: the wizard's OWN two words. The modal already carries a
-            // submitLabel, so the last step's button is a contest the wizard
-            // wins; and the cancel is a control this modal did not have at all
-            // until the word arrived with it.
+            // The wizard's own two words. The modal already carries a submitLabel, so the last
+            // step's button is a contest the wizard wins; the cancel is a control this modal
+            // lacked until the word arrived.
             Section::make('A wizard that labels its own controls')
                 ->description('The modal says "Save the setup" and the wizard says "Create the team", so the last step reads the wizard\'s word. Cancel appears on the first step only.')
                 ->schema([
@@ -149,8 +141,7 @@ class OrielWizardPage extends Page
                                 ]),
                         ]),
                 ]),
-            // ADR-0041 W3: legal outside a form, and gate-free by construction
-            // rather than by flag, since there is no form to validate against.
+            // Legal outside a form, and gate-free because there is no form to validate against.
             Section::make('A read-only stepper')
                 ->description('The same node with no enclosing form: a progress display rather than a gate.')
                 ->schema([
@@ -168,11 +159,8 @@ class OrielWizardPage extends Page
                                 ->schema([Text::make('Then this step completes itself.')]),
                         ]),
                 ]),
-            // ADR-0090. The strip suppressed, which is what an author reaches for
-            // when the surrounding page already says where the reader is. The
-            // panels keep their names: with the strip gone the button that named
-            // each one is gone too, so each panel names itself from its own step
-            // label instead.
+            // The strip suppressed, for a page that already says where the reader is. With the
+            // strip's buttons gone, each panel names itself from its own step label.
             Section::make('A wizard with no step strip')
                 ->description('hiddenHeader() removes the progress markers. Next and Back still move, and each panel is still named for assistive technology.')
                 ->schema([
@@ -187,10 +175,8 @@ class OrielWizardPage extends Page
                                 ->schema([Text::make('Then say which column is which.')]),
                         ]),
                 ]),
-            // ADR-0094. hiddenLabel() on a STEP hides the word and keeps the
-            // name: the marker still carries its label to a screen reader, so
-            // an icon-only strip is still readable. The unflagged last step is
-            // the control.
+            // hiddenLabel() on a step hides the word and keeps the name, so an icon-only strip is
+            // still readable to a screen reader. The unflagged last step is the control.
             Section::make('A stepper with icon-only markers')
                 ->description('hiddenLabel() takes each step\'s word out of the picture and leaves it in the accessible name.')
                 ->schema([

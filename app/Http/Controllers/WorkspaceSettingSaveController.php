@@ -11,23 +11,17 @@ use Illuminate\Http\RedirectResponse;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0068 non-navigating save handler, and its ordinary submit beside it, so
- * the one thing the demo is for is visible in one file: BOTH VERBS RUN THE SAME
- * PIPELINE and differ only in what they answer with.
+ * The non-navigating save handler and the ordinary submit beside it: both verbs run the same
+ * pipeline and differ only in the answer.
  *
- * The division of labour is ADR-0055/0067's, unchanged: core owns the boundary and
- * the application's controller owns the write. `validateSave()` refuses on the two
- * things the application cannot be trusted to remember on every route (who may
- * write, and which fields this form actually offers), and hands back exactly what
- * may be persisted. Rules are not its job: ADR-0005 makes the FormRequest the sole
- * validation authority, and because D1 made the save's body identical to a
- * submit's, ONE FormRequest validates both paths and the two cannot drift.
+ * Core owns the boundary and the controller the write. `validateSave()` refuses on what a route
+ * cannot be trusted to remember (who may write, which fields this form offers) and hands back what
+ * may be persisted. Rules are the FormRequest's, and because a save's body is identical to a
+ * submit's, one FormRequest validates both.
  *
- * Order matters and is core's rather than this file's. A FormRequest type hint
- * validates before the method body runs, so validation happens first; the
- * authorization check inside validateSave() then runs before a single attribute is
- * touched. That is why the write is expressed as one call rather than as a
- * hand-rolled sequence a future route could get out of order.
+ * The type-hinted FormRequest validates before the body runs, and validateSave() authorizes before
+ * any attribute is touched, which is why the write is one call rather than a sequence a future
+ * route could reorder.
  */
 class WorkspaceSettingSaveController extends Controller
 {
@@ -43,9 +37,8 @@ class WorkspaceSettingSaveController extends Controller
         try {
             $state = $form->validateSave($request, $workspaceSetting);
         } catch (AuthorizationException $exception) {
-            // 403 rather than 422: the values were fine, the reader was not. The
-            // renderer classifies this as `forbidden` and says so, where a `fatal`
-            // would have been silent (ADR-0035 Part B amendment).
+            // 403 rather than 422: the values were fine, the reader was not. The renderer
+            // classifies this as `forbidden` and says so, where `fatal` would be silent.
             return response()->json([
                 'message' => $exception->getMessage(),
                 'oriel' => $this->bag(
@@ -60,10 +53,9 @@ class WorkspaceSettingSaveController extends Controller
         $workspaceSetting->forceFill($state)->save();
 
         return response()->json([
-            // The apply-button half: `updated_at` is the server's answer, not the
-            // client's, which is exactly what Force's entry-form autosave reads back
-            // out of its own response. It is a value the reader can see change, so
-            // the round trip is visible rather than inferred.
+            // The apply-button half: `updated_at` is the server's answer, which a consumer's
+            // autosave reads back from its response. A value the reader sees change, so the round
+            // trip is visible.
             'state' => ['saved_at' => $workspaceSetting->updated_at?->format('H:i:s')],
             'oriel' => $this->bag(
                 Notification::make()->title('Workspace saved')->success(),

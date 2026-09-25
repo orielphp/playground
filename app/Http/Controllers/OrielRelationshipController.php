@@ -13,19 +13,12 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 class OrielRelationshipController extends Controller
 {
     /**
-     * The application's half of ADR-0067, and it is the whole recipe.
+     * The application's half of a relationship repeater save. The FormRequest validates the shape,
+     * the repeater's boundary validates the claims, and this controller writes: the package says
+     * whether a claim is legitimate, and only the app decides what to do about it.
      *
-     * Oriel owns no submit, so nothing here is magic: the FormRequest validates
-     * the shape, the repeater's own boundary validates the CLAIMS, and this
-     * controller performs the write. That split is the ADR-0055
-     * validateReorder()/applyReorder() shape, and the reason is the same — the
-     * package can say whether a claim is legitimate, and only the app can decide
-     * what to do about it.
-     *
-     * THE PARENT IS RESOLVED BEFORE ANY BODY IS READ, which is the ADR-0037
-     * precedent: a task belonging to another project is refused because the
-     * relation this validates against is built from THIS project, so the
-     * cross-parent case never becomes a question about the request at all.
+     * The parent is resolved before any body is read, so a task of another project is refused
+     * because the relation validated against is built from this project.
      */
     public function store(UpdateProjectTasksRequest $request): RedirectResponse
     {

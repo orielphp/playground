@@ -11,12 +11,9 @@ use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * Stores a saved view of the ADR-0099 demo's projects table.
- *
- * The members table's own store (SavedViewController) is keyed to that table;
- * this is the same shape against the demo's declaration, which exists so the
- * saved-view save, a full visit that re-keys the page, can be driven on a table
- * that defers its loading.
+ * Stores a saved view of the deferred-loading demo's projects table, the same shape as
+ * SavedViewController against this declaration, so the saved-view save (a full visit that re-keys
+ * the page) runs on a table that defers its loading.
  */
 class DeferLoadingViewController extends Controller
 {

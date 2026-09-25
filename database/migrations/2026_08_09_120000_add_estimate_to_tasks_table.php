@@ -7,12 +7,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0054 slice 2: the query builder's relationship aggregate demo reads this
- * column through `NumberConstraint::make('task_estimate')->attribute('tasks.estimate')`,
- * so a project's estimate total, average, minimum and maximum all have
- * something to compute. Nullable, because an aggregate over a relation with
- * rows that carry no estimate is exactly the gap the demo's Sum/Average/Max/Min
- * vocabulary is meant to be exercised against.
+ * The query builder's relationship aggregate reads this column through
+ * `NumberConstraint::make('task_estimate')->attribute('tasks.estimate')`. Nullable, so the
+ * aggregates run over related rows that carry no estimate.
  */
 return new class extends Migration
 {

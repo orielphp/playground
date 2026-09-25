@@ -14,15 +14,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * The ADR-0047 BelongsToMany demo: a project's collaborators, attached and
- * detached without leaving the project's Edit page, each carrying a `role` on
- * the pivot row.
- *
- * There is no create route demoed here — a User only ever joins a project
- * through attach() — so $storeRequest and $updateRequest both name
- * UpdateCollaboratorRequest: RelationManager::routes() requires both to be
- * declared regardless, and the two validate the same single pivot field
- * anyway.
+ * A project's collaborators, attached and detached from the project's Edit page, each with a pivot
+ * `role`. A User only joins through attach(), so $storeRequest and $updateRequest both name
+ * UpdateCollaboratorRequest: RelationManager::routes() requires both, and they validate the same
+ * pivot field.
  */
 class CollaboratorsRelationManager extends RelationManager
 {
@@ -39,11 +34,9 @@ class CollaboratorsRelationManager extends RelationManager
     protected static ?string $recordLabel = 'collaborator';
 
     /**
-     * ADR-0061 V4: the picker searches a name OR an email, where it used to search
-     * the record title attribute alone. The staging is deliberate — "alan@" is in
-     * Alan Turing's email and in nobody's name, so a picker that fell back to the
-     * title attribute answers nothing for it, and one that searched the WRONG
-     * declared column answers the wrong person.
+     * The picker searches a name or an email. "alan@" is in Alan Turing's email and nobody's name,
+     * so a picker that fell back to the title attribute answers nothing, and one searching the
+     * wrong column answers the wrong person.
      *
      * @var list<string>|null
      */
@@ -84,25 +77,18 @@ class CollaboratorsRelationManager extends RelationManager
         $resource = ProjectResource::class;
 
         return static::getTable($parent)
-            // ADR-0071 (amendment): a bound on how many collaborators one bulk
-            // detach may claim. The cap is enforced in THREE places and the
-            // client is only the first of them: the checkbox refuses the click,
-            // and both server-side resolution paths refuse a request that got
-            // past it. Unlike Filament's, the refused checkbox says why.
+            // A bound on how many collaborators one bulk detach may claim, enforced in three
+            // places: the checkbox refuses the click, and both server-side resolution paths refuse
+            // a request that got past it. Unlike Filament's, the refused checkbox says why.
             ->maxSelectableRecords(2)
             ->headerActions([
                 static::attachAction($resource, $parent, [
                     Select::make('role')->label('Role')->options(self::roleOptions()),
                 ]),
             ])
-            // ADR-0071 (amendment 2): v5 exposes the actions' ALIGNMENT
-            // separately from their position rather than deriving one from the
-            // other, and this is the case that setter exists for. A trailing
-            // actions cell declares no width, so it takes its share of the
-            // table's leftover track and the buttons end at the table's edge —
-            // which is invisible until you look for it, and is the geometry the
-            // paired trailing-cell shrink is about. Centring them is a
-            // deliberate choice this table can now state rather than inherit.
+            // v5 sets the actions' alignment apart from their position. A trailing actions cell
+            // declares no width, so it takes the leftover track and the buttons end at the table's
+            // edge; centring them is a choice this table states.
             ->recordActionsAlignment(Alignment::Center)
             ->recordActions([
                 Action::make('Edit role')

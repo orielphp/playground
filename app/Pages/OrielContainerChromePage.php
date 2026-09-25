@@ -15,13 +15,10 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\UnorderedList;
 
 /**
- * ADR-0086: the container chrome, and the two things that consume it.
- *
- * The page is deliberately small. Each section below exists because a browser
- * can see something the unit suites cannot — a collapse trigger's COMPUTED
- * accessible name with an icon in the header, a divider that runs the full
- * width of a container rather than stopping at a gap, and a callout that
- * announces its status to a screen reader and to nobody else.
+ * The container chrome and the two things that consume it. Each section exists because a browser
+ * sees what the unit suites cannot: a collapse trigger's computed accessible name with an icon in
+ * the header, a divider spanning the container's full width, and a callout that announces its
+ * status only to a screen reader.
  */
 class OrielContainerChromePage extends Page
 {
@@ -33,11 +30,8 @@ class OrielContainerChromePage extends Page
     protected function content(): array
     {
         return [
-            // THE SECTION'S OWN FALSIFIER, painted so it can be measured.
-            // ADR-0028 L5 ties the collapse trigger's accessible name to the
-            // heading, and the gap read asked whether a header icon forces
-            // that naming to be restructured. This is the section the browser
-            // suite reads that name off.
+            // The section whose collapse trigger's accessible name the browser suite reads, with
+            // an icon in the header, which must not change that name.
             Section::make('Delivery')
                 ->description('Where this order is going')
                 ->icon('info')
@@ -50,10 +44,9 @@ class OrielContainerChromePage extends Page
                 ->schema([
                     Text::make('Ships on Tuesday, arrives on Thursday.'),
                 ])
-                // Filament's `footerActions()` plus its alignment, expressed
-                // as the composition that replaces them. It is on the demo
-                // because the alignment needs room to work, and a footer
-                // region that shrink-wraps its child silently takes it away.
+                // v5's `footerActions()` and its alignment, as the composition that replaces them.
+                // It needs room to work, and a footer region that shrink-wraps its child would
+                // take the alignment away.
                 ->footer([
                     Flex::make([
                         Action::make('Cancel delivery')->url('/oriel-container-chrome')->grow(false),
@@ -94,10 +87,9 @@ class OrielContainerChromePage extends Page
                         ->warning()
                         ->key('callout-warning'),
                     Callout::make('The last payment failed')->danger()->key('callout-danger'),
-                    // The elected shape: status() takes any string. This one is
-                    // the consumer's own name for the largest variant it has,
-                    // and Oriel ships no alias for it — it renders, uncoloured
-                    // and unannounced, which is v5's behaviour too.
+                    // status() takes any string. This is a consumer's own name for its largest
+                    // variant, with no Oriel alias: it renders uncoloured and unannounced, as in
+                    // v5.
                     Callout::make('An unrecognised status still renders')
                         ->description('No colour, no default icon, no announcement.')
                         ->status('error')
@@ -144,8 +136,8 @@ class OrielContainerChromePage extends Page
                         ->key('empty-state-compact'),
                 ]),
 
-            // THE PRIMES, and the naming inversion is the thing to look at: a
-            // bare icon is NAMED where an icon beside words is hidden.
+            // The stateless primes. Note the naming inversion: a bare icon is named, where an icon
+            // beside words is hidden.
             Section::make('The stateless primes')
                 ->description('An icon, an image and a list, none of them bound to a record')
                 ->key('chrome-primes')

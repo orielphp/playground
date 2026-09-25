@@ -11,12 +11,9 @@ use Illuminate\Database\Seeder;
 class UserSeeder extends Seeder
 {
     /**
-     * Seed roughly fifty users with a realistic name and email spread, a role
-     * mix, and creation dates scattered across the last several months.
-     *
-     * The Faker generator that the factory uses is seeded up front so the demo
-     * data is stable from run to run. Feature tests never touch this seeder;
-     * they build their own state with RefreshDatabase and factories.
+     * About fifty users with a realistic name and email spread, a role mix, and creation dates
+     * across the last several months. Faker is seeded up front so the demo data is stable between
+     * runs. Feature tests never use this seeder.
      */
     public function run(): void
     {
@@ -25,17 +22,15 @@ class UserSeeder extends Seeder
         $faker = app(Generator::class);
         $faker->seed(2026);
 
-        // Three fixed teams back the ADR-0030 relationship filter demo; users
-        // spread across them deterministically, with every fifth user left
-        // unassigned so the filter genuinely narrows.
+        // Three fixed teams back the relationship filter; users spread across them
+        // deterministically, every fifth left unassigned so the filter narrows.
         $teams = collect(['Platform', 'Design', 'Support'])
             ->map(fn (string $name): Team => Team::create(['name' => $name]));
 
         // A few fixed, easily searchable accounts for demos and manual checks.
         $fixed = [
-            // The ADR-0040 S2 demo record: the users table refuses to select
-            // this one, so it renders no checkbox and stays out of a
-            // select-all resolution too.
+            // The unselectable record: the users table renders it no checkbox and keeps it out of
+            // a select-all resolution.
             ['name' => 'Olive Owner', 'email' => 'owner@example.com', 'role' => 'admin', 'months' => 12, 'subscribed' => true],
             ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin', 'months' => 9, 'subscribed' => true],
             ['name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'admin', 'months' => 6, 'subscribed' => false],
@@ -65,10 +60,8 @@ class UserSeeder extends Seeder
                 ['role' => 'member'],
                 ['role' => 'member'],
             ))
-            // A deterministic verification mix (every third user unverified)
-            // exercises the nullable ternary's three states, and a team spread
-            // with every fifth user unassigned exercises the relationship
-            // filter (ADR-0030 demo).
+            // Every third user unverified exercises the nullable ternary's three states; every
+            // fifth unassigned exercises the relationship filter.
             ->state(new Sequence(
                 [],
                 [],

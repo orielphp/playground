@@ -19,17 +19,13 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
- * ADR-0059 layer 4: the dashboard, and the demo IS the composition finding.
+ * The dashboard, and the demo is the composition: no Dashboard class, no widget container, no page
+ * type, just a Page holding a Grid of stat tiles, a chart beside them, and a region for the half
+ * that refreshes on a timer.
  *
- * There is no Dashboard class, no widget container and no page type: this is an
- * ADR-0021 Page holding an ADR-0028 Grid of stat tiles, a chart beside them,
- * and an ADR-0039 region for the half that refreshes on a timer. Everything
- * above the two new node types was already here.
- *
- * The polling half lives in the region because that is the only unit a reload
- * can address, and the core refuses a polling widget anywhere else. Its
- * interval is deliberately long enough to read on screen and short enough to
- * see move.
+ * The polling half lives in the region because that is the only unit a reload can address, and the
+ * core refuses a polling widget anywhere else. The interval is long enough to read and short
+ * enough to see move.
  */
 class OrielDashboardPage extends Page
 {
@@ -42,9 +38,8 @@ class OrielDashboardPage extends Page
     private const string LIVE_REGION = 'live';
 
     /**
-     * The second deferred region, below the fold, and the one that demonstrates
-     * the OTHER trigger (ADR-0070 D2b). Deliberately placed after two charts so
-     * it starts off screen at 1280 and its observer has something to observe.
+     * The second deferred region, below the fold, for the visible trigger: placed after two charts
+     * so it starts off screen at 1280 and its observer has something to observe.
      */
     private const string BREAKDOWN_REGION = 'breakdown';
 
@@ -54,9 +49,8 @@ class OrielDashboardPage extends Page
     protected function content(): array
     {
         return [
-            // ADR-0100 D1: a plain page composes its header, and this is the
-            // docs/15-pages.md recipe verbatim, the same row the resource
-            // pages build (v5's header.css:2).
+            // A plain page composes its header; this is the docs/15-pages.md recipe verbatim, the
+            // row the resource pages build.
             Flex::make([
                 Stack::make()->gap(2)->schema([
                     Heading::make('Dashboard')->level(1),
@@ -67,10 +61,9 @@ class OrielDashboardPage extends Page
                 ])->grow(false),
             ])->from('sm'),
 
-            // A stats overview with no container node above it, which is the
-            // whole point: v5's StatsOverviewWidget is a Section with a
-            // computed column count and contained(false), so a Grid of tiles
-            // is the same picture with one fewer concept.
+            // A stats overview with no container node: v5's StatsOverviewWidget is a Section with
+            // a computed column count and contained(false), so a Grid of tiles is the same picture
+            // with one fewer concept.
             Grid::make(3)->schema([
                 Stat::make('Projects', Project::query()->count())
                     ->description('Every project in the workspace')
@@ -90,11 +83,9 @@ class OrielDashboardPage extends Page
                     ->iconColor('warning'),
             ]),
 
-            // TWO charts, because the ADR-0059 amendment of 2026-08-11 made the
-            // data table's posture an author choice and a one-posture demo does
-            // not demo a choice. This one takes the DEFAULT: the table is in the
-            // document for assistive technology and carries no visible
-            // disclosure, which is what a glanceable summary chart wants.
+            // Two charts, because the data table's posture is an author choice. This one takes the
+            // default: the table is in the document for assistive technology with no visible
+            // disclosure, which suits a glanceable summary.
             Chart::make('Projects created')
                 ->chartType('bar')
                 ->description('The last six months, by month created.')
@@ -112,16 +103,12 @@ class OrielDashboardPage extends Page
                 ->dataset('Completed', $this->tasksCompletedPerDay())
                 ->maxHeight('14rem')
                 ->dataTable()
-                // ADR-0082: the collapse pair over the shared vocabulary. The
-                // heading names the control, which a chart satisfies by
-                // construction because its heading is also the canvas's only
-                // accessible name.
+                // The collapse pair. The heading names the control, which a chart satisfies by
+                // construction, since its heading is also the canvas's only accessible name.
                 ->collapsible(),
 
-            // ADR-0082's empty state, demoed on a chart declared with no points
-            // rather than on one that happens to have none today: the state is
-            // what a query returning nothing produces, and a demo that only
-            // shows it on an empty database shows it to nobody.
+            // The empty state, on a chart declared with no points rather than one that happens to
+            // have none today; a demo that shows it only on an empty database shows it to nobody.
             Chart::make('Invoices raised')
                 ->chartType('bar')
                 ->description('Nothing to plot yet, which is the state this demonstrates.')
@@ -132,17 +119,12 @@ class OrielDashboardPage extends Page
                 ->emptyStateDescription('Invoices you raise will chart here, by the month they were raised.')
                 ->emptyStateIcon('inbox'),
 
-            // ADR-0070, and the PLACEMENT here is the authoring lesson rather
-            // than incidental: the label stays in content() and only the DATA is
-            // deferred. A first draft put each region's own heading inside the
-            // region, and the visual review caught what that costs — while the
-            // region is in flight the reader sees anonymous grey bars with
-            // nothing saying what is coming. v5 avoids the same thing by
-            // rendering its placeholder inside a section that is already there.
+            // The label stays in content() and only the data is deferred: with the heading inside
+            // the region, a reader waiting on it would see anonymous grey bars with nothing saying
+            // what is coming. v5 renders its placeholder inside a section that is already there.
             //
-            // The two skeleton hints differ on purpose: the live half knows its
-            // own height because a grid of two tiles is a fixed box, and the
-            // breakdown below is a list whose length is the shape that matters.
+            // The skeleton hints differ on purpose: the live half is a fixed box of two tiles, and
+            // the breakdown below is a list whose length is the shape that matters.
             Text::make('This half refreshes on its own, without a navigation.')->color('gray'),
 
             Region::make(self::LIVE_REGION)->skeleton(height: '7rem', lines: 2),
@@ -159,11 +141,9 @@ class OrielDashboardPage extends Page
     protected function regions(): array
     {
         return [
-            // ADR-0070: the same content this region always had, arriving on its
-            // own request instead of blocking the page's first paint. The poll
-            // composes on top unchanged, which is the D4b lifecycle: the defer
-            // resolves, and only then does the timer this region's widgets
-            // declare begin.
+            // The region's content, arriving on its own request instead of blocking first paint.
+            // The poll composes on top: the defer resolves, and only then does the timer the
+            // region's widgets declare begin.
             self::LIVE_REGION => DeferredRegion::make(fn (): array => [
                 Grid::make(2)->schema([
                     // The stat that moves. Its value is read fresh on every
@@ -181,10 +161,8 @@ class OrielDashboardPage extends Page
                 ]),
             ]),
 
-            // The visible trigger, which is Filament v5's own default: nothing
-            // is requested until the region scrolls into view. It carries no
-            // poll, because a region a reader has not looked at yet has nothing
-            // to keep fresh.
+            // The visible trigger, v5's default: nothing is requested until the region scrolls
+            // into view. No poll, because a region nobody has looked at has nothing to keep fresh.
             self::BREAKDOWN_REGION => DeferredRegion::make(fn (): array => [
                 Grid::make(2)->schema(
                     array_map(
@@ -305,9 +283,8 @@ class OrielDashboardPage extends Page
     }
 
     /**
-     * The six months ending with this one, oldest first. Formatted HERE rather
-     * than on the client, which is the whole reason the renderer needs no date
-     * adapter and no time scale (ADR-0059 D1's OUT list).
+     * The six months ending with this one, oldest first, formatted here rather than on the client,
+     * which is why the renderer needs no date adapter and no time scale.
      *
      * @return list<Carbon>
      */

@@ -19,12 +19,11 @@
             })();
         </script>
 
-        {{-- The axe gate's page-side recorder (ADR pending). The Pest browser plugin
-             injects axe-core ahead of every page script and its assertion reads only
-             `result.violations`, so every needs-review finding is invisible to the suite
-             at every severity. This wraps `window.axe.run` to post the WHOLE result to the
-             suite's collector, which applies the gate. It is inert wherever no axe harness
-             injected axe, which is every environment but the browser suite. --}}
+        {{-- The axe gate's page-side recorder. The Pest browser plugin injects axe-core ahead of
+             every page script and its assertion reads only `result.violations`, so needs-review
+             findings never reach the suite. This wraps `window.axe.run` to post the whole result
+             to the suite's collector, which applies the gate. Inert wherever no axe harness
+             injected axe. --}}
         @verbatim
         <script>
             (function () {

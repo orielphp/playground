@@ -18,19 +18,16 @@ class Project extends Model
     /** @use HasFactory<ProjectFactory> */
     use HasFactory;
 
-    // ADR-0080's demo. Projects is the richest table here, so the trashed
-    // filter, the three row presets and the bulk twins all land on the surface
-    // that already has the most to show them against.
+    // Projects is the richest table here, so the trashed filter, row presets and bulk twins land
+    // where there is most to show them against.
     use SoftDeletes;
 
     protected $guarded = [];
 
     /**
-     * ADR-0043's demo needs the checklist's rows to be a form field, and a form
-     * field's name is a flat state key: `checklist.items` would submit as a
-     * literal dotted key rather than as a path into the JSON column. Appending an
-     * accessor gives Form::fill() a top-level `checklist_items` to read and the
-     * mutator a place to write it back, so ONE column is read by the infolist's
+     * A form field's name is a flat state key, so `checklist.items` would submit as a literal
+     * dotted key. The appended accessor gives Form::fill() a top-level `checklist_items` and the
+     * mutator a place to write it back, so one JSON column is read by the infolist's
      * RepeatableEntry and written by the form's Repeater.
      *
      * @var list<string>
@@ -63,10 +60,8 @@ class Project extends Model
     }
 
     /**
-     * ADR-0064 D1. The simple() repeater's demo value: a FLAT list of scalars,
-     * because that IS the mode's stored shape. Rides another key of the same
-     * checklist JSON column through the same accessor pattern as
-     * checklist_items, so the demo needs no new column.
+     * The simple() repeater's value: a flat list of scalars, that mode's stored shape, on another
+     * key of the checklist JSON column through the same accessor pattern.
      *
      * @return Attribute<list<string>, array<string, mixed>>
      */
@@ -91,9 +86,8 @@ class Project extends Model
     }
 
     /**
-     * ADR-0064 D2. The table() repeater's demo value: ordinary keyed rows,
-     * because table mode is presentation only and the stored shape does not
-     * move. Same JSON-column ride-along as the two above.
+     * The table() repeater's value: ordinary keyed rows, since table mode is presentation only.
+     * The same JSON-column ride-along.
      *
      * @return Attribute<list<array<string, mixed>>, array<string, mixed>>
      */
@@ -138,17 +132,12 @@ class Project extends Model
     }
 
     /**
-     * The date cast carries the explicit Y-m-d format so attributesToArray()
-     * hands Form::fill() the ISO shape the DatePicker wire expects, and tags
-     * round-trip as the plain array the TagsInput wire carries (ADR-0029 R4).
+     * The date cast carries an explicit Y-m-d so attributesToArray() hands Form::fill() the ISO
+     * shape the DatePicker expects, and tags round-trip as the plain array the TagsInput carries.
      *
-     * metadata is the one CLASS cast among these on purpose: every other JSON
-     * column here is the string 'array', which Model::hasCast() recognises by
-     * name, so none of them exercises Column::jsonPath() (core commit
-     * 275fbf7). AsArrayObject compares by class string instead, which
-     * hasCast() cannot see, so a dot path over metadata is display-only until
-     * the column itself declares jsonPath(). A plain 'array' cast would have
-     * demonstrated nothing.
+     * metadata is the one class cast on purpose: `Model::hasCast()` recognises the string 'array'
+     * by name but not AsArrayObject, so a dot path over metadata is display-only until the column
+     * declares jsonPath(). A plain 'array' cast would exercise nothing.
      *
      * @return array<string, string>
      */
@@ -162,18 +151,16 @@ class Project extends Model
             'is_featured' => 'boolean',
             'archived_at' => 'datetime',
             'checklist' => 'array',
-            // ADR-0043 B1. An ordered list of TYPED blocks,
-            // [{"type": "heading", "data": {...}}, ...], which is v5's stored
-            // shape and the Builder's wire value unchanged.
+            // An ordered list of typed blocks, [{"type": "heading", "data": {...}}, ...], v5's
+            // stored shape and the Builder's wire value.
             'content' => 'array',
             'metadata' => AsArrayObject::class,
         ];
     }
 
     /**
-     * The ADR-0031 relationship select demo: the resource form resolves the
-     * owner options through this relation, and its options route serves the
-     * name search.
+     * The relationship select: the form resolves owner options through this relation, and its
+     * options route serves the name search.
      *
      * @return BelongsTo<User, $this>
      */
@@ -183,9 +170,8 @@ class Project extends Model
     }
 
     /**
-     * The second create-option select's target (ADR-0046 Part 0b). Two selects on
-     * one form that can BOTH create a person is what makes the correlation token
-     * observable: with one, any routing rule looks correct.
+     * The second create-option select's target. Two selects on one form that can both create a
+     * person make the correlation token observable; with one, any routing rule looks correct.
      *
      * @return BelongsTo<User, $this>
      */
@@ -195,9 +181,8 @@ class Project extends Model
     }
 
     /**
-     * The ADR-0037 relation-manager demo. TasksRelationManager scopes its whole
-     * table and every mutation through this relation, which is what makes a
-     * task from another project unreachable.
+     * TasksRelationManager scopes its table and every mutation through this relation, which makes
+     * another project's task unreachable.
      *
      * @return HasMany<Task, $this>
      */
@@ -207,10 +192,9 @@ class Project extends Model
     }
 
     /**
-     * The ADR-0047 BelongsToMany demo: a project's collaborators, each carrying
-     * a `role` on the pivot row. CollaboratorsRelationManager reads and writes
-     * that pivot through the `pivot.role` dot path and the flat `role` form
-     * field the RelationManager base splits back out.
+     * A project's collaborators, each with a pivot `role`. CollaboratorsRelationManager reads it
+     * through the `pivot.role` dot path and writes it through the flat `role` field the
+     * RelationManager base splits back out.
      *
      * @return BelongsToMany<User, $this>
      */
@@ -220,16 +204,13 @@ class Project extends Model
     }
 
     /**
-     * The ADR-0049 stacked-image demo: the collaborators' avatars as a plain
-     * list, since an ImageColumn's stacked value is a list of sources. The names
-     * ride alongside in the same order, because a stacked image's alt() closure
-     * receives its `index` and nothing else could name the third avatar in a row.
+     * The collaborators' avatars as a plain list, since a stacked ImageColumn's value is a list of
+     * sources. The names ride alongside in the same order, because a stacked image's alt() closure
+     * receives only its `index`.
      *
-     * Both are ATTRIBUTES rather than plain methods, and that is not cosmetic: a
-     * column key resolves through data_get(), which on a Model reaches
-     * getAttribute(), and Eloquent treats a public method returning a non
-     * relationship as a broken relationship and throws. The same reason
-     * `checklist_items` is an attribute.
+     * Attributes rather than plain methods: a column key resolves through data_get(), which
+     * reaches getAttribute(), and Eloquent treats a public method returning a non-relationship as
+     * a broken relationship and throws.
      *
      * @return Attribute<list<string>, never>
      */
@@ -251,10 +232,8 @@ class Project extends Model
     }
 
     /**
-     * The ADR-0047 MorphToMany demo: a project's labels, each carrying a `note`
-     * on the pivot row. The same `labelables` table also carries Task rows, so
-     * the picker's morph-type exclusion (ProjectLabelsRelationManager) has
-     * something real to not exclude.
+     * A project's labels, each with a pivot `note`. The same `labelables` table carries Task rows
+     * too, so the picker's morph-type exclusion has something real to exclude.
      *
      * @return MorphToMany<Label, $this>
      */

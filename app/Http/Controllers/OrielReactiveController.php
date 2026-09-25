@@ -17,12 +17,9 @@ class OrielReactiveController extends Controller
 {
     public function store(ReactiveAccountRequest $request): RedirectResponse
     {
-        // The interesting assertion is which KEYS survive validation: a field the
-        // schema hid never submits, and the rules the FormRequest composes from
-        // that same schema derive `exclude` for it (ADR-0073, superseding the
-        // hand-written Rule::excludeIf of ADR-0048 D2), so validated() is the
-        // branch the reader actually filled in and nothing else — including,
-        // per row, the hours of the lines that are charged by the hour.
+        // Which keys survive validation is the point: a field the schema hid never submits, and
+        // the composed rules derive `exclude` for it, so validated() is the branch the reader
+        // filled in, including, per row, the hours of lines charged by the hour.
         $validated = $request->validated();
 
         Notification::make()
@@ -30,8 +27,7 @@ class OrielReactiveController extends Controller
             ->body(sprintf('Stored %d field%s for %s account.',
                 count($validated),
                 count($validated) === 1 ? '' : 's',
-                // "an individual" / "a company": the article follows the word, which
-                // the first visual pass caught reading "a individual".
+                // "an individual" / "a company": the article follows the word.
                 match ($validated['type'] ?? null) {
                     'individual' => 'an individual',
                     'company' => 'a company',
@@ -41,28 +37,18 @@ class OrielReactiveController extends Controller
             ->success()
             ->send();
 
-        // NOT back(): Illuminate\Routing\UrlGenerator::previous() prefers the
-        // request's Referer header over the session's stored previous URL, and
-        // this page's own live round trip (ADR-0048) visits its reactive
-        // re-evaluation endpoint (Page::route()'s POST-only
-        // "{uri}/_oriel/reactive"), which becomes the browser's location and
-        // therefore the Referer on every request after it, including this
-        // submit. back() then redirects there, and following a POST-only route
-        // with a GET is exactly the reported MethodNotAllowedHttpException.
-        // Naming the page's own route sidesteps Referer trust entirely.
+        // Not back(): UrlGenerator::previous() prefers the Referer, and this page's live round
+        // trip visits its POST-only reactive endpoint ("{uri}/_oriel/reactive"), which then
+        // becomes the Referer. back() would redirect there, and a GET on a POST-only route is a
+        // MethodNotAllowedHttpException. Naming the page's route avoids trusting the Referer.
         return redirect()->route('oriel-reactive');
     }
 
     /**
-     * ADR-0074 Part 0c. Its own request, so its own schema's rules.
-     */
-    /**
-     * ADR-0092's half of the demo, and the whole of it: the field stores two
-     * ordinary columns, so the application validates two ordinary keys. The
-     * `in` rule on the type is the point — the picker offered two classes and
-     * nothing else may be stored, which is the same reasoning the option
-     * whitelist applies to any other choice field, written by hand here
-     * because a morph type is a class name rather than an option value.
+     * The morph picker's handler: the field stores two ordinary columns, so the application
+     * validates two ordinary keys. The `in` rule on the type is written by hand because a morph
+     * type is a class name rather than an option value; only the two offered classes may be
+     * stored.
      */
     public function assign(Request $request): RedirectResponse
     {
@@ -102,6 +88,7 @@ class OrielReactiveController extends Controller
         return back();
     }
 
+    /** Its own request, so its own schema's rules. */
     public function storeOrder(SavedOrderRequest $request): RedirectResponse
     {
         $validated = $request->validated();
@@ -119,9 +106,8 @@ class OrielReactiveController extends Controller
     }
 
     /**
-     * ADR-0074. Reachable only on the branch where the request and the schema
-     * agree, which is the point: on the other branch this method is never
-     * entered, because the 422 the notice draws is raised before it.
+     * Reachable only when the request and the schema agree: otherwise the 422 the notice draws is
+     * raised first.
      */
     public function storeOrphan(OrphanNoticeRequest $request): RedirectResponse
     {

@@ -7,16 +7,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0055 D6, the record-reordering demo's sequence column, added under the
- * authorization the V3 session carried.
- *
- * NULLABLE, and that is the demo rather than a shortcut. The permute write
- * normalises nulls from the table's current maximum precisely so a table whose
- * sequence column has never been populated still reorders on the first drag, and
- * a column that arrived NOT NULL DEFAULT 0 would hide that path behind a
- * migration nobody writes twice. The seeder stamps distinct positions on the two
- * demo projects and leaves the query-builder fixtures null, so both halves are
- * reachable in a browser.
+ * The record-reorder sequence column, nullable on purpose: the permute write normalises nulls from
+ * the table's current maximum, so a never-populated sequence column still reorders on the first
+ * drag, and NOT NULL DEFAULT 0 would hide that path. The seeder stamps the two demo projects and
+ * leaves the query-builder fixtures null, so both halves are reachable.
  */
 return new class extends Migration
 {

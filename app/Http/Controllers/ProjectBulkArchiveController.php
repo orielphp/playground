@@ -8,25 +8,13 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0040 S1 demo handler: a PLAIN toolbar action that carries the
- * selection. There is no bulk action on the projects table at all, so the
- * checkbox column exists because the table called selectable(), and the
- * envelope this route reads is exactly the one a bulk action would have posted.
+ * A plain toolbar action that carries the selection: the projects table has no bulk action, so the
+ * checkbox column exists because it called selectable(), and this route reads the envelope a bulk
+ * action would post. It validates the same body and re-resolves both modes through
+ * `selectedKeys()` on the table the page rendered.
  *
- * The route therefore validates the same body ADR-0019 D3 and ADR-0022 D5 lock,
- * and re-resolves both modes through the same table definition the page rendered
- * (ADR-0022 D2, through the ADR-0050 `selectedKeys()` accessor), which is what
- * keeps the two from drifting.
- *
- * IT ALSO DEMONSTRATES AN ENDPOINT PARAMETER OF ITS OWN (`?source=`), added
- * 2026-09-16, and that is the case the toolbar-state repair turns on rather than
- * decoration. Until that repair the client SPLICED the page's query string onto
- * the action url, so an endpoint that already carried a parameter gained a
- * second "?" in the middle of a value and both the author's parameter and the
- * reader's filter arrived as one corrupted string. The merge that replaced the
- * splice keeps each intact and lets the endpoint's own parameter win over an
- * inherited one of the same name. This handler READS it, so the demo cannot
- * quietly become a parameter nothing consults.
+ * Its own endpoint parameter (`?source=`) is read here, which proves the client merges the page's
+ * query string onto the url without clobbering the author's parameter.
  */
 class ProjectBulkArchiveController extends Controller
 {

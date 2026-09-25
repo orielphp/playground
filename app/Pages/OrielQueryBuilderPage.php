@@ -8,23 +8,15 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
- * ADR-0054: the query builder, on the Projects table.
+ * The query builder on the Projects table: one constraint per family over columns the table shows,
+ * so every family is reachable from one screen and the rows show what the tree compiled to.
  *
- * One constraint per slice-1 family, over the five columns the table already
- * shows, so every family is reachable from one screen and the rows are the
- * evidence for what the tree compiled to.
+ * `AboveContent` rather than the dropdown: a rule tree grows both ways, and a popover holding a
+ * nested OR group hides the rows it produces. Always-visible also shows the deferral: the fields
+ * hold what was typed and the rows what was applied.
  *
- * The placement is `AboveContent` rather than the default dropdown, and that is
- * a demo decision with a reason: a rule tree grows both ways, and a popover
- * that has to hold a nested OR group at depth three is the one placement where
- * the control cannot be seen while the rows it produces are. Always-visible
- * also makes the ADR-0030 D5 deferral VISIBLE — the fields hold what you typed
- * and the rows hold what you applied — which is the property the deferred-Apply
- * pin asserts.
- *
- * The table itself lives in a shared factory because the bulk endpoint has to
- * re-resolve a tracking-mode selection through the SAME definition; see the
- * note on QueryBuilderProjectsTable.
+ * The table lives in a shared factory because the bulk endpoint re-resolves a tracking-mode
+ * selection through the same definition.
  */
 class OrielQueryBuilderPage extends Page
 {

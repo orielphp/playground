@@ -10,25 +10,18 @@ use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0033 inline-cell edit handler. This is deliberately app-owned rather
- * than something the package routes for you, because the two things that
- * matter here are the application's to decide: who may write, and what the
- * value must satisfy.
+ * The inline-cell edit handler, app-owned because who may write and what the value must satisfy
+ * are the application's to decide.
  *
- * The security posture (ADR-0033 D2) is that the WIRE IS NEVER THE AUTHORITY.
- * The client sends a column name and a value; this rebuilds the resource's own
- * table from the same declaration that rendered the page and asks it to
- * validate the edit. Table::validateEdit() then refuses a column the table
- * never declared, refuses a declared column the author never made editable,
- * refuses a SelectColumn value outside the declared options, and only then runs
- * the column's rules. A forged column name cannot reach a database column, and
- * a forged option value cannot reach the model.
+ * The wire is never the authority. The client sends a column name and a value; this rebuilds the
+ * resource's table from the declaration that rendered the page and asks it to validate the edit.
+ * Table::validateEdit() refuses an undeclared column, a non-editable column and a SelectColumn
+ * value outside the declared options before running the column's rules, so a forged name or option
+ * cannot reach the model.
  *
- * The response follows D4: the re-serialized cell on success, so a decoration
- * computed by a server closure (the status badge's colour) is right immediately
- * rather than after the next navigation, and the standard Laravel error bag on
- * failure. Both may carry an inline `oriel` bag, because a non-navigating
- * request produces no Inertia response for a flashed notification to ride on.
+ * Success answers the re-serialized cell, so a closure-computed decoration (the status badge's
+ * colour) is right at once; failure answers the Laravel error bag. Both may carry an inline
+ * `oriel` bag, since there is no Inertia response for a flash to ride.
  */
 class ProjectCellController extends Controller
 {
@@ -38,12 +31,9 @@ class ProjectCellController extends Controller
         $table = ProjectResource::getTable();
 
         try {
-            // One call, four refusals. Everything it checks is read from the
-            // builder; nothing is taken on trust from the request.
-            // The RECORD is the third argument since ADR-0061 V1, and it is
-            // required: a SelectColumn may declare its options per row, so the
-            // whitelist is that declaration re-run against THIS project. A value
-            // another row was offered is refused here.
+            // One call, four refusals, all read from the builder. The record is required, because
+            // a SelectColumn may declare options per row: the whitelist is that declaration re-run
+            // against this project, so a value another row was offered is refused.
             $value = $table->validateEdit($column, $request->input('value'), $project);
         } catch (ValidationException $exception) {
             return response()->json([
@@ -62,11 +52,9 @@ class ProjectCellController extends Controller
         // validateEdit resolved it against the table's declared columns.
         $project->forceFill([$column => $value])->save();
 
-        // The completion side of the same pair (ADR-0071 completion, D2). It
-        // fires whatever afterStateUpdated() the COLUMN declared, so per-column
-        // post-write logic lives beside the column instead of becoming a
-        // match($column) here. Nothing is caught: the write above has already
-        // happened, and this package cannot roll back a save it did not perform.
+        // Fires whatever afterStateUpdated() the column declared, so per-column post-write logic
+        // lives beside the column. Nothing is caught: the write has happened, and the package
+        // cannot roll back a save it did not perform.
         $table->completeEdit($column, $value, $project);
 
         return response()->json([
@@ -78,9 +66,8 @@ class ProjectCellController extends Controller
     }
 
     /**
-     * Serializes a notification into the inline bag shape the renderer reads
-     * (ADR-0033 D4). send() would flash it for the NEXT Inertia response, which
-     * for a non-navigating edit could be minutes later on an unrelated page.
+     * Serializes a notification into the inline bag shape. send() would flash it for the next
+     * Inertia response, which for a non-navigating edit could be on an unrelated page.
      *
      * @return array{notifications: list<array<string, mixed>>}
      */

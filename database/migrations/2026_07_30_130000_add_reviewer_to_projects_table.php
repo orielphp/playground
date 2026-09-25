@@ -4,9 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// The ADR-0046 Part 0b staging column: a SECOND create-option select on the same
-// form as owner_id, so a created option has two candidate consumers and the
-// token routing is observable rather than merely implemented.
+// A second create-option select on the form with owner_id, so a created option has two candidate
+// consumers and the token routing is observable.
 return new class extends Migration
 {
     public function up(): void

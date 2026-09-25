@@ -8,8 +8,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
- * ADR-0098: grouping as a report and as a selection. The first table shows each
- * group's totals and no record; the second selects whole groups, across pages.
+ * Grouping as a report and as a selection: the first table shows each group's totals and no
+ * record; the second selects whole groups, across pages.
  */
 class OrielGroupReportPage extends Page
 {

@@ -7,11 +7,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0043 amendment. The repeater shipped demonstrated on one surface only, an
- * ordinary resource form, which left two interactions the ADR itself recorded
- * as unverified: a repeater inside a MODAL form, and one inside a RELATION
- * MANAGER's form. The tasks relation manager is both at once, since its create
- * and edit forms open in modals, so one JSON column buys both.
+ * A repeater inside a modal form and inside a relation manager's form: the tasks manager's create
+ * and edit forms open in modals, so one JSON column covers both.
  */
 return new class extends Migration
 {

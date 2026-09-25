@@ -42,9 +42,8 @@ class User extends Authenticatable implements PasskeyUser
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * The demo's one privileged record. The users table refuses to select it
-     * (ADR-0040 S2) and the prefill channel refuses to serve it, and both used to
-     * spell the address out; the rule lives here so the two cannot drift.
+     * The demo's one privileged record. The users table refuses to select it and the prefill
+     * channel refuses to serve it; the address lives here so the two cannot drift.
      */
     public const string WORKSPACE_OWNER_EMAIL = 'owner@example.com';
 
@@ -69,10 +68,9 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * A deterministic, hermetic initials avatar as an inline SVG data URI, so
-     * the ADR-0024 ImageColumn demo renders without any network fetch (the
-     * browser suite stays offline and stable). Derived purely from the name:
-     * the initials and a hue hashed from the name.
+     * A deterministic initials avatar as an inline SVG data URI, so the ImageColumn demo needs no
+     * network fetch and the browser suite stays offline. Derived from the name: the initials and a
+     * hue hashed from it.
      *
      * @return Attribute<string, never>
      */
@@ -104,8 +102,8 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * The ADR-0030 relationship-filter demo target: the users table filters by
-     * team through SelectFilter::relationship('team', 'name').
+     * The relationship-filter target: the users table filters by team through
+     * SelectFilter::relationship('team', 'name').
      *
      * @return BelongsTo<Team, $this>
      */

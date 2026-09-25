@@ -8,24 +8,16 @@ use Illuminate\Validation\Rule;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The application's own upload endpoint (ADR-0042 U2 option a).
+ * The application's own upload endpoint. Oriel registers no route; the package supplies the token
+ * format, and this file is the whole security contract:
  *
- * Oriel registers no route for this, exactly as it registers none for the async
- * options fetch (ADR-0031 D1) or the cell edit (ADR-0033 D2). What the package
- * supplies is the token format; everything on this page is the application's,
- * and it is the whole security contract in one file:
- *
- * 1. AUTHORIZATION is the route's, declared in routes/web.php with middleware.
- *    Nothing about holding an upload URL grants the right to use it.
- * 2. VALIDATION RUNS BEFORE STORAGE. `$request->validate()` throws a 422 before
- *    Upload::receive() is ever called, so a refused file is never written. This
- *    is the pin the mutation check breaks.
- * 3. The FIELD is whitelisted server side, never trusted from the body, which is
- *    the ADR-0033 D2 doctrine applied one field over: a token minted for a field
- *    this endpoint does not serve would otherwise be a token for any field.
- * 4. The file lands in the Oriel temporary store (config/oriel.php), not in its
- *    final home. Nothing here is reachable from the record until a form submit
- *    claims it, and an unclaimed one is swept by `oriel:prune-uploads`.
+ * 1. Authorization is the route's, declared in routes/web.php with middleware.
+ * 2. Validation runs before storage: `$request->validate()` throws a 422 before Upload::receive()
+ * is called, so a refused file is never written.
+ * 3. The field is whitelisted server side, never trusted from the body, or a token minted for
+ * another field would work here.
+ * 4. The file lands in the temporary store (config/oriel.php), unreachable from the record until a
+ * submit claims it; `oriel:prune-uploads` sweeps unclaimed ones.
  */
 class ProjectUploadController extends Controller
 {

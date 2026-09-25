@@ -7,14 +7,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADR-0043 B1's demo column. A Builder stores an ordered list of TYPED blocks,
- * `[{"type": "heading", "data": {...}}, ...]`, which is v5's own stored shape and
- * the reason this is a json column rather than a set of typed ones: the shape of
- * `data` depends on the block's `type`, so no fixed set of columns describes it.
- *
- * Deliberately separate from `checklist`, which the Repeater demo owns. The two
- * fields exist to show the difference between an untyped and a typed collection,
- * and sharing one column would hide it.
+ * The Builder's column: an ordered list of typed blocks, `[{"type": "heading", "data": {...}},
+ * ...]`, v5's stored shape. JSON because `data` depends on each block's `type`. Separate from
+ * `checklist` (the Repeater's), so the untyped and typed collections stay distinguishable.
  */
 return new class extends Migration
 {

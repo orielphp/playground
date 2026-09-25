@@ -3,13 +3,10 @@
 declare(strict_types=1);
 
 /*
- * Refuse to run the toolchain under a PHP older than the app's own floor.
- *
- * A tool that cannot parse a file is not checking it. Pint records a per-file
- * parse error for anything using an 8.4 construct (property hooks, asymmetric
- * visibility, new without parentheses) and continues, so under an older PHP
- * those files are skipped outright: a real style violation inside one is not
- * reported at all. This guard turns that silent hole into a refusal.
+ * Refuse to run the toolchain under a PHP older than the app's own floor. A tool that cannot parse
+ * a file is not checking it: Pint records a per-file parse error for an 8.4 construct and
+ * continues, so under an older PHP those files are skipped and a violation inside one goes
+ * unreported.
  */
 
 const REQUIRED_PHP_VERSION_ID = 80500;

@@ -43,16 +43,11 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            // ADR-0035 N5/DB5: THIS IS APPLICATION CODE, AND DELIBERATELY SO.
-            // Oriel ships no bell, because a bell lives in the shell, outside
-            // any envelope, and Oriel has never had a shell. The honest answer
-            // to "where does the bell go" is: here, in your own shared prop and
-            // your own layout, which is what this pair demonstrates.
-            //
-            // A closure prop, not Inertia::optional(): the badge is in the
-            // persistent layout, so it has to be right on every visit, and
-            // Inertia resolves a plain closure on every response. The cost is
-            // one indexed COUNT per request, stated rather than hidden.
+            // Application code on purpose: a notification bell lives in the shell, outside any
+            // envelope, and Oriel has no shell, so the bell is this shared prop plus the app's own
+            // layout. A closure prop rather than Inertia::optional(), because the badge sits in
+            // the persistent layout and must be right on every visit; the cost is one indexed
+            // COUNT per request.
             'unreadNotifications' => fn (): int => NotificationsTable::query()->whereNull('read_at')->count(),
         ];
     }

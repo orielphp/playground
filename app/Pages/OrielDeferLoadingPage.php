@@ -28,22 +28,19 @@ use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0099: deferred loading without a region, and its interplay cells.
+ * Deferred loading without a region. The projects table defers its records: its header, search,
+ * filters and views paint with the page, and its rows arrive on a second request through the
+ * table's own state visit. The sections further down defer until they scroll into view.
  *
- * The projects table defers its records: its header, search, filters and views
- * paint with the page, and its rows arrive on a second request through the
- * table's own state visit. The sections further down defer their content until
- * they scroll into view. The rest of the page is here because each piece
- * re-renders the envelope in its own way, which is where a deferred node could
- * go wrong: a reactive form re-evaluates it, a bulk action and a saved view's
- * save re-render it through a full visit, a cell edit never re-renders it, and
- * the feed region polls it.
+ * The rest of the page re-renders the envelope in the ways a deferred node could break: a reactive
+ * form re-evaluates it, a bulk action and a saved view's save re-render it through a full visit, a
+ * cell edit never re-renders it, and the feed region polls it.
  */
 class OrielDeferLoadingPage extends Page
 {
     protected static ?string $title = 'Oriel Deferred Loading';
 
-    /** The region name IS the feed table's query-string identity (ADR-0039 R2). */
+    /** The region name is the feed table's query-string identity. */
     public const string FEED_REGION = 'feed';
 
     /** The saved-view store's key for this table, beside the members table's own. */
@@ -70,12 +67,10 @@ class OrielDeferLoadingPage extends Page
                     TextInput::make('reason')
                         ->label('Why featured only?')
                         ->visible(fn (Get $get): bool => $get('scope') === 'featured'),
-                    // Counted when the form is built with this scope chosen, so
-                    // the first paint still runs no project query; a project
-                    // featured by someone else then changes this form on the
-                    // next rebuild of the page, which is the case where a form
-                    // must ask for itself again rather than keep what it drew
-                    // (the ADR-0048 amendment of 2026-09-24).
+                    // Counted when the form is built with this scope chosen, so first paint runs
+                    // no project query; a project featured by someone else changes this form on
+                    // the next rebuild, the case where a form must ask for itself again rather
+                    // than keep what it drew.
                     Text::make()
                         ->content(fn (): string => sprintf(
                             '%d of %d projects are featured.',
@@ -142,9 +137,8 @@ class OrielDeferLoadingPage extends Page
     }
 
     /**
-     * The projects table, shared with the saved-view store so the route that
-     * validates a view reads the same declaration the page rendered (ADR-0022's
-     * factory convention).
+     * The projects table, shared with the saved-view store so the route that validates a view
+     * reads the declaration the page rendered.
      */
     public static function projectsTable(): Table
     {
@@ -155,8 +149,7 @@ class OrielDeferLoadingPage extends Page
                 TextColumn::make('name')->label('Project')->sortable()->searchable(),
                 TextColumn::make('status')->label('Status')->sortable()->badge(),
                 TextColumn::make('budget')->label('Budget')->sortable(),
-                // ADR-0033's cell edit, which never navigates: a loaded table
-                // stays loaded while a cell saves.
+                // The cell edit never navigates: a loaded table stays loaded while a cell saves.
                 ToggleColumn::make('is_featured')
                     ->label('Featured')
                     ->name('is_featured')
