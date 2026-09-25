@@ -11,6 +11,7 @@ use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
 use App\Http\Controllers\OrielRelationshipController;
+use App\Http\Controllers\OrielSliderController;
 use App\Http\Controllers\OrielTeamController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\OrielWizardController;
@@ -49,6 +50,7 @@ use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
+use App\Pages\OrielSliderPage;
 use App\Pages\OrielTeamMembershipPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
@@ -406,6 +408,12 @@ Route::get('oriel-relationship', OrielRelationshipPage::class)->name('oriel-rela
 Route::post('oriel-relationship', [OrielRelationshipController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-relationship.store');
+
+// ADR-0105: the slider. Validated and echoed back, never stored.
+Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
+Route::post('oriel-slider', [OrielSliderController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-slider.store');
 
 Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])
