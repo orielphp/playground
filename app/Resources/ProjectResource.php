@@ -270,7 +270,7 @@ class ProjectResource extends Resource
     /**
      * Shared by the form and `ProjectMarkdownController`, which rebuilds this
      * to reach `validateFileAttachment()`'s accepted types/size and
-     * `renderPreview()`'s endpoint check — building it inline in the
+     * `renderPreview()`'s endpoint check; building it inline in the
      * controller would let those drift from the form's declarations.
      */
     public static function descriptionEditor(): MarkdownEditor
@@ -594,7 +594,7 @@ class ProjectResource extends Resource
                     ->name('is_featured')
                     ->alignCenter()
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch'),
-                // Declared options are the server-side whitelist too — a value outside them is refused before rules run.
+                // Declared options are the server-side whitelist too: a value outside them is refused before rules run.
                 // Per-row: allowed next statuses depend on the row's current status. The same closure is re-run server-side by Table::validateEdit() to check the submitted value was actually on offer.
                 SelectColumn::make('status')
                     ->options(fn (Project $record): array => match ($record->status) {
@@ -718,7 +718,7 @@ class ProjectResource extends Resource
                     ->label('Owner')
                     ->sortable()
                     ->searchable()
-                    // Reads the resolved path state directly (not the record) — the dash is presentation only.
+                    // Reads the resolved path state directly (not the record); the dash is presentation only.
                     ->formatStateUsing(fn (mixed $state): string => is_string($state) && $state !== '' ? $state : '—')
                     ->url(fn (Project $record): ?string => $record->owner === null
                         ? null

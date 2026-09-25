@@ -354,7 +354,7 @@ Route::post('oriel-relationship', [OrielRelationshipController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-relationship.store');
 
-// ADR-0105: the slider. Validated and echoed back, never stored.
+// The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
 Route::post('oriel-slider', [OrielSliderController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
