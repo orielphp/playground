@@ -136,7 +136,9 @@ class TasksRelationManager extends RelationManager
     public static function fields(): array
     {
         return [
-            TextInput::make('title')->label('Title')->placeholder('What needs doing')->required(),
+            TextInput::make('title')->label('Title')->placeholder('What needs doing')->required()
+                // Reads the row's record, so the edit modal is drawn once it names its row.
+                ->helperText(fn (?Task $record): ?string => $record?->done ? 'Completed. Saving keeps it completed.' : null),
             DatePicker::make('due_date')->label('Due date')->placeholder('Pick a date')->native(false),
             // A repeater in a relation manager's modal form, starting empty rather than with
             // defaultItems(), because the empty repeater is the drag-binding case worth pinning
@@ -221,6 +223,7 @@ class TasksRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('Edit')
+                    ->key('edit-task')
                     ->action(static::getUrl($resource, 'update', $parent))
                     ->method('put')
                     ->modalHeading('Edit task')
