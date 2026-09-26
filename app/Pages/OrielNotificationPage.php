@@ -6,6 +6,8 @@ use App\Tables\NotificationsTable;
 use Illuminate\Notifications\DatabaseNotification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -34,6 +36,13 @@ class OrielNotificationPage extends Page
         $body = $data['body'] ?? null;
         $status = $data['status'] ?? null;
 
+        // A finished export's files, stored as data: a stored notification carries no actions, so
+        // the reader draws its own.
+        $downloads = array_values(array_filter(
+            is_array($data['downloads'] ?? null) ? $data['downloads'] : [],
+            static fn (mixed $download): bool => is_array($download) && is_string($download['label'] ?? null) && is_string($download['url'] ?? null),
+        ));
+
         return [
             Section::make(is_string($data['title'] ?? null) ? $data['title'] : 'Notification')
                 ->description($notification->read_at === null ? 'Unread' : 'Read '.$notification->read_at->diffForHumans())
@@ -41,6 +50,10 @@ class OrielNotificationPage extends Page
                     is_string($body) ? Text::make($body) : null,
                     is_string($status) ? Text::make('Status: '.ucfirst($status)) : null,
                     Text::make('Received '.$notification->created_at?->diffForHumans()),
+                    $downloads === [] ? null : Flex::make(array_map(
+                        static fn (array $download): Action => Action::make($download['label'])->url($download['url'])->openUrlInNewTab()->color('gray'),
+                        $downloads,
+                    ))->grow(false),
                 ]))),
         ];
     }

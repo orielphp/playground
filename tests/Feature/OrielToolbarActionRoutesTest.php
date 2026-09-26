@@ -114,6 +114,14 @@ it('resolves every toolbar action to the route the author meant', function (Clos
         $wrote = basename(parse_url($request['url'], PHP_URL_PATH) ?: '');
         $reached = basename($route->uri());
 
+        // The one deliberate trailing parameter: an export route names the export action it serves
+        // by key, after the literal `export`.
+        if (str_ends_with((string) $route->getName(), '.export')) {
+            expect($route->uri())->toEndWith('export/{action}');
+
+            continue;
+        }
+
         expect($reached)->not->toStartWith(
             '{',
             "{$where} reached {$route->uri()}, which binds \"{$wrote}\" as a route parameter rather than matching it literally",
