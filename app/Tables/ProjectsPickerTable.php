@@ -21,7 +21,7 @@ final class ProjectsPickerTable
                 TextColumn::make('owner.name')->label('Owner'),
             ])
             ->filters([
-                SelectFilter::make('status')->label('Status')->options(['active' => 'Active', 'planned' => 'Planned', 'archived' => 'Archived']),
+                SelectFilter::make('status')->label('Status')->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
             ])
             ->defaultSort('name')
             ->defaultPaginationPageOption(5)
