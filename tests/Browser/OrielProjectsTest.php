@@ -1841,5 +1841,9 @@ it('shows a relationship count in its cell and its footer, for a column the read
         // empty footer cell.
         ->and($cells['footer'])->toContain('Total4');
 
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    // A summary row is not interactive, so the pointer resting on it must not tint it into a
+    // contrast failure for its muted labels.
+    $page->hover('[data-slot="table-summary"] [data-oriel-summary-row="Total"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
 });

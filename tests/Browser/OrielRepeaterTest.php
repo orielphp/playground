@@ -583,6 +583,18 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
+    // Every round trip's body, so the headings can be traced to the request that drew them.
+    $page->script(<<<'JS'
+        (function () {
+            window.__bodies = [];
+            var send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function (body) {
+                window.__bodies.push(typeof body === 'string' ? body : '');
+                return send.apply(this, arguments);
+            };
+        })()
+    JS);
+
     $page->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.'\').length', 2);
@@ -595,16 +607,15 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     expect($steps)->toBe(['Alpha', 'Bravo']);
 
-    // The headings are positional, and that is the honest answer. A prefill carries record values,
-    // not a schema, so the modal's subtree was expanded server side with no record behind it and
-    // the itemLabel closure never saw these rows; the positional fallback is what draws a heading
-    // at all.
+    // The modal reads its row's record, so its fields are drawn by a round trip that posts the
+    // prefilled rows, and the itemLabel closure labels each row from them, as Filament's does.
     $headings = $page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-slot="dialog-content"] [data-slot="oriel-repeater-item-label"]'))
             .map(function (label) { return label.textContent.trim(); })
     JS);
 
-    expect($headings)->toBe(['Item 1', 'Item 2']);
+    expect($headings)->toBe(['Alpha', 'Bravo'])
+        ->and(collect($page->script('window.__bodies'))->contains(fn (string $body): bool => str_contains($body, '_oriel') && str_contains($body, 'Alpha')))->toBeTrue();
 
     $page->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP)
         ->keys('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP, ['ArrowUp'])
