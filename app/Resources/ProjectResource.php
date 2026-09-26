@@ -5,6 +5,7 @@ namespace App\Resources;
 use App\Exports\ProjectExporter;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
+use App\Imports\ProjectImporter;
 use App\Models\Project;
 use App\Models\User;
 use App\Resources\Pages\EditProject;
@@ -46,6 +47,7 @@ use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\RestoreAction;
@@ -776,8 +778,11 @@ class ProjectResource extends Resource
                     ),
             ])
             // "New project" isn't declared here: it's the list page's own header action. The export
-            // posts to the export route ProjectResource::routes() registers.
-            ->headerActions([ExportAction::make()->exporter(ProjectExporter::class)->columnMappingColumns(2)])
+            // and the import post to routes ProjectResource::routes() registers.
+            ->headerActions([
+                ExportAction::make()->exporter(ProjectExporter::class)->columnMappingColumns(2),
+                ImportAction::make()->importer(ProjectImporter::class),
+            ])
             ->toolbarActions([
                 // The `?source=toolbar` param must be merged with (not overwritten by) the reader's filter state, or the two collide into one corrupted value.
                 Action::make('Archive selected')
