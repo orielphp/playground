@@ -12,6 +12,7 @@ use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
 use App\Http\Controllers\OrielRelationshipController;
 use App\Http\Controllers\OrielSliderController;
+use App\Http\Controllers\OrielTableSelectController;
 use App\Http\Controllers\OrielTeamController;
 use App\Http\Controllers\OrielUserController;
 use App\Http\Controllers\OrielWizardController;
@@ -51,6 +52,7 @@ use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielSliderPage;
+use App\Pages\OrielTableSelectPage;
 use App\Pages\OrielTeamMembershipPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
@@ -368,6 +370,12 @@ Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
 Route::post('oriel-slider', [OrielSliderController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-slider.store');
+
+// The modal table select: a task's project picked from a table in the field's slide-over.
+Route::get('oriel-table-select', OrielTableSelectPage::class)->name('oriel-table-select');
+Route::post('oriel-table-select', [OrielTableSelectController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-table-select.store');
 
 Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])
