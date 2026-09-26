@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Exports\Models\Export;
 
 /**
@@ -50,6 +51,9 @@ function exportControl(string $label): string
 
 function exportFixture(): void
 {
+    // The server runs in-process, so the fake disk keeps the files out of the working tree.
+    Storage::fake('local');
+
     User::factory()->create(['email' => 'ada@example.com', 'name' => 'Ada']);
     $owner = User::factory()->create(['name' => 'Grace']);
 
