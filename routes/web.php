@@ -64,6 +64,7 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Exports\OrielExports;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Search\OrielSearch;
@@ -79,6 +80,10 @@ Route::get('oriel-container-chrome', OrielContainerChromePage::class)->name('ori
 // registers every resource's routes: Oriel owns the machinery, never a URL namespace. The
 // searchable set is discovered from app/Resources, the config default.
 OrielSearch::routes();
+
+// A finished export's download, signed; only the reader who made the export downloads it. The
+// playground has no login, so an export runs as the `?as=` demo reader (ActingAsDemoUser).
+OrielExports::routes();
 
 // An index-only resource: this registers just users.index at /oriel-users, and every mutation
 // below stays a plain app route (resources with modal editing).

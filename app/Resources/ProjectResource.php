@@ -2,6 +2,7 @@
 
 namespace App\Resources;
 
+use App\Exports\ProjectExporter;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
@@ -28,6 +29,8 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -772,7 +775,9 @@ class ProjectResource extends Resource
                             : null,
                     ),
             ])
-            // "New project" isn't declared here: it's the list page's own header action.
+            // "New project" isn't declared here: it's the list page's own header action. The export
+            // posts to the export route ProjectResource::routes() registers.
+            ->headerActions([ExportAction::make()->exporter(ProjectExporter::class)->columnMappingColumns(2)])
             ->toolbarActions([
                 // The `?source=toolbar` param must be merged with (not overwritten by) the reader's filter state, or the two collide into one corrupted value.
                 Action::make('Archive selected')
@@ -787,6 +792,7 @@ class ProjectResource extends Resource
                 RestoreBulkAction::make()->action(route('oriel-projects.bulk-restore', absolute: false)),
                 ForceDeleteBulkAction::make()->action(route('oriel-projects.bulk-force-delete', absolute: false)),
                 DeleteBulkAction::make()->action(route('oriel-projects.bulk-delete', absolute: false)),
+                ExportBulkAction::make()->exporter(ProjectExporter::class),
             ])
             // Row links carry the table's query string so the edit page can resolve the set the reader was browsing and offer neighbours.
             ->columnManagerLayout(ColumnManagerLayout::Modal)

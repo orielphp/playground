@@ -177,8 +177,8 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
 
     $toolbar = $table['props']['toolbarActions'];
 
-    // Four: the plain action plus the three soft-delete bulk twins.
-    expect($toolbar)->toHaveCount(4)
+    // Five: the plain action, the three soft-delete bulk twins and the export of the selection.
+    expect($toolbar)->toHaveCount(5)
         ->and($toolbar[0]['props']['label'])->toBe('Archive selected')
         ->and($toolbar[0]['props']['accessesSelectedRecords'])->toBeTrue()
         // `selectable` is absent rather than true: the key only rides the wire when no bulk action
@@ -187,7 +187,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
         // ../oriel/tests/TableSelectionTest.php.
         ->and($table['props'])->not->toHaveKey('selectable')
         ->and(array_column(array_column(array_slice($toolbar, 1), 'props'), 'label'))
-        ->toBe(['Restore selected', 'Force delete selected', 'Delete selected']);
+        ->toBe(['Restore selected', 'Force delete selected', 'Delete selected', 'Export projects']);
 
     // The three soft-delete row presets, in declaration order. Their labels, colours, verbs and
     // confirmations come from the presets rather than from this resource, so what is pinned here
