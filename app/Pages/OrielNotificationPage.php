@@ -51,7 +51,7 @@ class OrielNotificationPage extends Page
                     is_string($status) ? Text::make('Status: '.ucfirst($status)) : null,
                     Text::make('Received '.$notification->created_at?->diffForHumans()),
                     $downloads === [] ? null : Flex::make(array_map(
-                        static fn (array $download): Action => Action::make($download['label'])->url($download['url'])->openUrlInNewTab()->color('gray'),
+                        static fn (array $download): Action => Action::make($download['label'])->url($download['url'])->openUrlInNewTab()->color('gray')->grow(false),
                         $downloads,
                     ))->grow(false),
                 ]))),
