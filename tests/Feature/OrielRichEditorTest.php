@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Project;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\RichContent\FileAttachmentId;
 
 /**
  * The rich editor's one app-owned endpoint, and the half of the hostile matrix that lives on the
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
  */
 beforeEach(function (): void {
     Storage::fake('public');
+    Storage::fake('local');
 });
 
 /** The demo payloads, shared by the store-verbatim and render-inert halves below. */
@@ -172,17 +174,83 @@ it('renders the cell under the markup key rather than as a value', function () {
 // The attachment endpoint
 // ---------------------------------------------------------------------------
 
-it('stores an attachment and answers with a URL the document can embed', function () {
-    $url = $this->post(
+it('stores a private attachment and answers a signed URL plus the id the image keeps', function () {
+    $answer = $this->post(
         '/oriel-projects/rich/attachments',
         ['file' => UploadedFile::fake()->image('diagram.png')],
-    )->assertOk()->json('url');
+    )->assertOk()->json();
 
-    expect($url)->toBeString()->toContain('rich-attachments/');
+    $attachment = FileAttachmentId::decode($answer['id']);
 
-    Storage::disk('public')->assertExists(
-        str_replace(Storage::disk('public')->url(''), '', $url),
-    );
+    expect($attachment)->toMatchArray(['disk' => 'local', 'visibility' => 'private'])
+        ->and($attachment['path'])->toStartWith('rich-attachments/')
+        // A temporary URL (the fake disk marks one with its expiry), never the public disk's.
+        ->and($answer['url'])->toContain($attachment['path'].'?expiration=')
+        ->and($answer['url'])->not->toContain(Storage::disk('public')->url(''));
+
+    Storage::disk('local')->assertExists($attachment['path']);
+    Storage::disk('public')->assertMissing($attachment['path']);
+});
+
+// ---------------------------------------------------------------------------
+// Private attachments are re-signed wherever the content is filled or shown
+// ---------------------------------------------------------------------------
+
+it('re-signs a stored private image on the edit page and the view page', function () {
+    Storage::disk('local')->put('rich-attachments/a.png', 'png');
+    $id = FileAttachmentId::encode('local', 'rich-attachments/a.png', 'private');
+    $project = Project::factory()->create(['body' => '<p><img src="https://expired.test/a.png" data-id="'.$id.'" alt="a.png"></p>']);
+
+    foreach (["/oriel-projects/{$project->getKey()}/edit", "/oriel-projects/{$project->getKey()}"] as $url) {
+        $this->get($url)->assertOk()->assertInertia(function ($page) {
+            $json = json_encode($page->toArray()['props']['envelope'], JSON_UNESCAPED_SLASHES);
+
+            expect($json)->not->toContain('expired.test')
+                // The display belt writes `=` inside an attribute as `&#61;`.
+                ->and($json)->toMatch('~rich-attachments/a\.png\?expiration(=|&#61;)~');
+        });
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Merge tags: the vocabulary on the editor, the values on the view page
+// ---------------------------------------------------------------------------
+
+it('carries the vocabulary to the editor, labels only', function () {
+    $project = Project::factory()->create();
+
+    $this->get("/oriel-projects/{$project->getKey()}/edit")
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $json = json_encode($page->toArray()['props']['envelope'], JSON_UNESCAPED_SLASHES);
+
+            expect($json)->toContain('"mergeTags":{"name":"Project name","owner":"Owner","status":"Status"}');
+        });
+});
+
+it('resolves stored tags against the record on the view page, escaping the values', function () {
+    $project = Project::factory()->create([
+        'name' => 'Apollo <b>11</b>',
+        'status' => 'active',
+        'body' => '<p>For <span data-type="mergeTag" data-id="name"></span> (<span data-type="mergeTag" data-id="status"></span>)<span data-type="mergeTag" data-id="undeclared"></span></p>',
+    ]);
+
+    $this->get("/oriel-projects/{$project->getKey()}")
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $json = json_encode($page->toArray()['props']['envelope'], JSON_UNESCAPED_SLASHES);
+
+            expect($json)->toContain('{"html":"<p>For Apollo &lt;b&gt;11&lt;/b&gt; (Active)</p>"}')
+                ->and($json)->not->toContain('data-type');
+        });
+});
+
+it('stores a submitted tag verbatim, as the editor emitted it', function () {
+    $html = '<p>Dear <span data-type="mergeTag" data-id="owner"></span></p>';
+
+    $this->post('/oriel-projects', ['name' => 'Tagged', 'status' => 'planned', 'body' => $html])->assertRedirect();
+
+    expect(Project::query()->where('name', 'Tagged')->sole()->body)->toBe($html);
 });
 
 it('refuses an attachment whose type the field did not accept', function () {

@@ -208,6 +208,12 @@ class ProjectResource extends Resource
                         TextEntry::make('body')
                             ->label('Body')
                             ->html()
+                            // Resolved on the server before sanitizing, so a value reaches the page through the same belts.
+                            ->mergeTags(fn (Project $record): array => [
+                                'name' => $record->name,
+                                'owner' => fn (): string => $record->owner->name ?? 'Unassigned',
+                                'status' => ucfirst((string) $record->status),
+                            ])
                             ->placeholder('No body'),
                     ]),
             ]),
@@ -304,7 +310,12 @@ class ProjectResource extends Resource
             ->helperText('What you type is stored as HTML, verbatim. It is sanitized where it is displayed, not on the way in.')
             ->fileAttachmentsUsing('/oriel-projects/rich/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
-            ->fileAttachmentsMaxSize(2048);
+            ->fileAttachmentsMaxSize(2048)
+            // Private: each fill and render signs a fresh temporary URL through the disk's own signed route.
+            ->fileAttachmentsDisk('local')
+            ->fileAttachmentsDirectory('rich-attachments')
+            ->fileAttachmentsVisibility('private')
+            ->mergeTags(['name' => 'Project name', 'owner' => 'Owner', 'status' => 'Status']);
     }
 
     public static function form(Form $form): Form
