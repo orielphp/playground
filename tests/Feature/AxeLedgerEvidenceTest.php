@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Support\AxeGateRecorder;
+use Illuminate\Support\Facades\Process;
+use Tests\Support\AxeIncompleteGate;
+
+/*
+ * The evidence guard on `bin/verify-axe-exceptions.php`.
+ *
+ * A dark-mode ledger once held 240 scans to the light run's 411: every record before the 31st
+ * test file was gone, and the 200-scan floor let it through, so lost evidence read as fewer
+ * findings. A count cannot tell a short suite from a ledger that lost its head. A per-file check
+ * can: every browser test file that scans must have at least one scan attributed to it.
+ */
+
+function evidenceLedger(array $lines): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'axe-gate-');
+    file_put_contents($path, implode("\n", array_map(
+        static fn (array $line): string => json_encode($line, JSON_UNESCAPED_SLASHES),
+        $lines,
+    ))."\n");
+
+    return $path;
+}
+
+function scan(): array
+{
+    return ['url' => 'http://127.0.0.1/x', 'incomplete' => []];
+}
+
+function marker(string $class): array
+{
+    return ['marker' => 'test', 'name' => 'a test', 'class' => $class];
+}
+
+it('names every scanning file a ledger holds no scan for, which is how a lost head reads', function (): void {
+    // A test's scans precede its marker. ATest's records went with the head, DTest never ran.
+    $path = evidenceLedger([marker('ATest'), scan(), marker('BTest'), scan(), scan(), marker('CTest')]);
+
+    expect(AxeIncompleteGate::unevidencedFiles($path, ['ATest', 'BTest', 'CTest', 'DTest']))
+        ->toBe(['ATest', 'DTest']);
+
+    unlink($path);
+});
+
+it('finds nothing missing in a whole ledger', function (): void {
+    $path = evidenceLedger([scan(), marker('ATest'), scan(), marker('BTest'), marker('BTest')]);
+
+    expect(AxeIncompleteGate::unevidencedFiles($path, ['ATest', 'BTest']))->toBe([]);
+
+    unlink($path);
+});
+
+it('names every expected file when the ledger is not there', function (): void {
+    expect(AxeIncompleteGate::unevidencedFiles('/nonexistent/axe-gate.jsonl', ['ATest']))
+        ->toBe(['ATest']);
+});
+
+it('expects the browser files that call a scan, and only those', function (): void {
+    $directory = sys_get_temp_dir().'/axe-evidence-'.getmypid();
+    @mkdir($directory);
+    file_put_contents("{$directory}/ScansTest.php", "<?php\n\$page->assertNoAccessibilityIssues();\n");
+    file_put_contents("{$directory}/OverlayTest.php", "<?php\nassertOpenOverlayAccessible(\$page);\n");
+    file_put_contents("{$directory}/QuietTest.php", "<?php\n\$page->assertSee('x');\n");
+
+    expect(AxeIncompleteGate::scanningFiles($directory))->toBe(['OverlayTest', 'ScansTest']);
+
+    array_map('unlink', glob("{$directory}/*.php") ?: []);
+    rmdir($directory);
+});
+
+it('is live against the real browser suite rather than only against its fixtures', function (): void {
+    expect(AxeIncompleteGate::scanningFiles(__DIR__.'/../Browser'))
+        ->toContain('OrielActionsTest', 'OrielItemFlagsTest');
+});
+
+it('keeps the last run\'s ledger when another Pest process boots, and starts afresh on the first browser test', function (): void {
+    $path = AxeGateRecorder::path();
+    $had = is_file($path) ? file_get_contents($path) : null;
+    @mkdir(dirname($path), 0777, true);
+    file_put_contents($path, "{\"probe\":1}\n");
+
+    // Any Pest process boots `tests/Pest.php`. It used to delete the ledger there, so a Feature run
+    // started while the browser suite ran erased every record written before it.
+    $child = Process::path(base_path())->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
+
+    expect($child->successful())->toBeTrue($child->output().$child->errorOutput())
+        ->and(file_get_contents($path))->toBe("{\"probe\":1}\n");
+
+    AxeGateRecorder::startRun();
+
+    expect(is_file($path))->toBeFalse();
+
+    if ($had !== null) {
+        file_put_contents($path, $had);
+    }
+});

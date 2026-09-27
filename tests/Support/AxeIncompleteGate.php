@@ -322,6 +322,63 @@ final class AxeIncompleteGate
     }
 
     /**
+     * The browser test files that call a scan, by class name. A file whose every scan sits in a
+     * skipped test would be listed too; none does.
+     *
+     * @return list<string>
+     */
+    public static function scanningFiles(string $directory): array
+    {
+        $files = [];
+
+        foreach (glob($directory.'/*Test.php') ?: [] as $file) {
+            if (preg_match('/assertNoAccessibilityIssues\(|assertOpenOverlayAccessible\(/', (string) file_get_contents($file)) === 1) {
+                $files[] = basename($file, '.php');
+            }
+        }
+
+        sort($files);
+
+        return $files;
+    }
+
+    /**
+     * The expected files a ledger holds no scan for. A test's scans are the records written
+     * since the previous marker, and its marker names its class, so a ledger that lost its head
+     * names every file before the loss here, however many scans survive.
+     *
+     * @param  list<string>  $expected
+     * @return list<string>
+     */
+    public static function unevidencedFiles(string $path, array $expected): array
+    {
+        $scanned = [];
+        $pending = 0;
+
+        foreach (is_file($path) ? (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [] as $line) {
+            $decoded = json_decode($line, true);
+
+            if (! is_array($decoded)) {
+                continue;
+            }
+
+            if (! isset($decoded['marker'])) {
+                $pending++;
+
+                continue;
+            }
+
+            if ($pending > 0 && is_string($decoded['class'] ?? null)) {
+                $scanned[$decoded['class']] = true;
+            }
+
+            $pending = 0;
+        }
+
+        return array_values(array_filter($expected, static fn (string $file): bool => ! isset($scanned[$file])));
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public static function read(string $path, int $from = 0): array
