@@ -179,6 +179,44 @@ class OrielProfilePage extends Page
                                                 ->multiple()
                                                 ->inline()
                                                 ->default(['mon', 'fri']),
+                                            // The three layouts under v5.9.0's levers. columns(2)
+                                            // fills down each column and every button is as wide
+                                            // as its word; the long word truncates at its track.
+                                            ToggleButtons::make('priority')
+                                                ->label('Default priority')
+                                                ->helperText('Two columns, filled down each column as in Filament.')
+                                                ->options([
+                                                    'low' => 'Low',
+                                                    'normal' => 'Normal',
+                                                    'high' => 'High',
+                                                    'urgent' => 'Urgent',
+                                                    'someday' => 'Whenever there is a quiet afternoon with nothing else on the list',
+                                                ])
+                                                ->columns(2)
+                                                ->default('normal'),
+                                            ToggleButtons::make('density')
+                                                ->label('Density')
+                                                ->helperText('gridDirection(row) fills across, and fullWidth() stretches each button to its column.')
+                                                ->options(['compact' => 'Compact', 'cozy' => 'Cozy', 'comfortable' => 'Comfortable'])
+                                                ->columns(2)
+                                                ->gridDirection('row')
+                                                ->fullWidth()
+                                                ->size('lg')
+                                                ->default('cozy'),
+                                            ToggleButtons::make('week_start')
+                                                ->label('Week starts on')
+                                                ->options(['saturday' => 'Saturday', 'sunday' => 'Sunday', 'monday' => 'Monday'])
+                                                ->grouped()
+                                                ->fullWidth()
+                                                ->size('xs')
+                                                ->default('monday'),
+                                            ToggleButtons::make('reminder_cadence')
+                                                ->label('Remind me')
+                                                ->options(['never' => 'Never', 'daily' => 'Daily', 'weekly' => 'Weekly'])
+                                                ->inline()
+                                                ->fullWidth()
+                                                ->size('xl')
+                                                ->default('weekly'),
                                         ]),
                                     // The tab-reveal target: skills is validated and lives in a
                                     // non-default tab, so a failed submit must reveal and mark it.
