@@ -198,9 +198,8 @@ class OrielReactivePage extends Page
                     ->helperText(fn (Get $get): string => $get('type') === 'company'
                         ? 'A company account is billed annually.'
                         : 'Individual accounts may be billed either way.')
-                    // A DISABLED field is still validated (v5 does the same): only
-                    // a hidden one is excluded, so this option list still decides
-                    // what the server accepts here.
+                    // A disabled field is excluded, so a company's posted period is
+                    // never written; this option list decides only while enabled.
                     ->disabled(fn (Get $get): bool => $get('type') === 'company'),
 
                 // afterStateUpdated with $set: the currency is decided
