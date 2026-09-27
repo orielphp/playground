@@ -376,6 +376,9 @@ Route::get('oriel-table-select', OrielTableSelectPage::class)->name('oriel-table
 Route::post('oriel-table-select', [OrielTableSelectController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-table-select.store');
+Route::post('oriel-table-select/project', [OrielTableSelectController::class, 'storeProject'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-table-select.project');
 
 Route::get('oriel-profile', OrielProfilePage::class)->name('oriel-profile');
 Route::post('oriel-profile', [OrielProfileController::class, 'store'])

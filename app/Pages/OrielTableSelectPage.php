@@ -2,11 +2,17 @@
 
 namespace App\Pages;
 
+use App\Models\Label;
+use App\Models\Project;
 use App\Models\Task;
 use App\Tables\ProjectsPickerTable;
+use App\Tables\UsersPickerTable;
+use Illuminate\Support\Facades\DB;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
@@ -17,21 +23,29 @@ class OrielTableSelectPage extends Page
 
     /**
      * v5's ModalTableSelect: a task's project, picked from a table of projects in the field's own
-     * slide-over rather than a dropdown.
+     * slide-over rather than a dropdown, and a project's collaborators picked many at a time. Each
+     * form beside it syncs a relation through a field of its own.
      *
      * @return array<Component>
      */
     protected function content(): array
     {
         $task = self::task();
+        $project = self::project();
 
         return [
             Section::make($task->title)
-                ->description('Move this task to another project')
+                ->description('Move this task to another project, and label it')
                 ->aside([
-                    Text::make('The picker opens a searchable, filterable table of projects. Its records load when it opens, and its searches and pages never touch the address bar.'),
+                    Text::make('The picker opens a searchable, filterable table of projects. Its records load when it opens, and its searches and pages never touch the address bar. The labels select syncs the task\'s labels when the form saves.'),
                 ])
-                ->schema([self::form($task)->fill($task->attributesToArray())]),
+                ->schema([self::form($task)->fill($task->attributesToArray())->fillRelationships($task)]),
+            Section::make($project->name)
+                ->description('Choose who collaborates, and how the project is labelled')
+                ->aside([
+                    Text::make('The collaborators picker holds many people at once, up to six. Everyone it saves becomes a viewer, because its pivot data is written on every row it keeps. The labels list syncs the same way, one checkbox per label.'),
+                ])
+                ->schema([self::projectForm($project)->fill($project->attributesToArray())->fillRelationships($project)]),
         ];
     }
 
@@ -48,13 +62,49 @@ class OrielTableSelectPage extends Page
                     ->relationship('project', 'name')
                     ->tableConfiguration(ProjectsPickerTable::class)
                     ->required(),
+                Select::make('labels')
+                    ->label('Labels')
+                    ->multiple()
+                    ->relationship(titleAttribute: 'name'),
             ])
             ->model(Task::class);
+    }
+
+    public static function projectForm(Project $project): Form
+    {
+        $uses = DB::table('labelables')->groupBy('label_id')->pluck(DB::raw('count(*)'), 'label_id');
+
+        return Form::make(route('oriel-table-select.project', absolute: false))
+            ->submitLabel('Save project')
+            ->record($project)
+            ->schema([
+                ModalTableSelect::make('collaborators')
+                    ->label('Collaborators')
+                    ->placeholder('Nobody yet')
+                    ->multiple()
+                    ->maxItems(6)
+                    ->relationship(titleAttribute: 'name')
+                    ->pivotData(['role' => 'viewer'])
+                    ->tableConfiguration(UsersPickerTable::class),
+                CheckboxList::make('labels')
+                    ->label('Labels')
+                    ->relationship(titleAttribute: 'name')
+                    ->getOptionDescriptionFromRecordUsing(fn (Label $record): string => trans_choice('{0} Not used yet|{1} Used once|[2,*] Used :count times', $count = (int) ($uses[$record->id] ?? 0), ['count' => $count]))
+                    ->columns(2)
+                    ->bulkToggleable(),
+            ])
+            ->model(Project::class);
     }
 
     /** The demo's task: the flagship's first, so the page and its controller agree. */
     public static function task(): Task
     {
         return Task::query()->orderBy('id')->firstOrFail();
+    }
+
+    /** The second project by id, so the flagship keeps the roles its relation managers show. */
+    public static function project(): Project
+    {
+        return Project::query()->orderBy('id')->skip(1)->firstOrFail();
     }
 }
