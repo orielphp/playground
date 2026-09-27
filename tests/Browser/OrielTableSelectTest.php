@@ -259,7 +259,10 @@ it('picks many collaborators at once, badges each, and the form syncs them with 
         ->and(DB::table('project_user')->where('project_id', $project->id)->orderBy('user_id')->pluck('role', 'user_id')->all())->toBe([$ada->id => 'viewer', $alan->id => 'viewer']);
 });
 
-it('offers the select-page checkbox and no select-all-matching in a multiple picker', function () {
+// Only the positives: capped at six over more users, the table would not offer select-all-matching
+// anyway, so its absence here proves nothing. The renderer's unit suite pins that suppression on an
+// uncapped picker beside the same table outside one.
+it('offers the select-page checkbox and the selection count in a multiple picker', function () {
     mtsSyncBrowserSeed();
 
     $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
@@ -267,7 +270,6 @@ it('offers the select-page checkbox and no select-all-matching in a multiple pic
     mtsOpenCollaborators($page)
         ->assertVisible(MTS_MODAL.' [data-slot="table-selection"]')
         ->assertVisible(MTS_MODAL.' [data-slot="table-select-page"]')
-        ->assertMissing(MTS_MODAL.' [data-slot="table-select-all-matching"]')
         ->assertNoJavaScriptErrors();
 });
 
