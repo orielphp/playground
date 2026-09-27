@@ -7,6 +7,7 @@ use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielLabelController;
+use App\Http\Controllers\OrielParentDataController;
 use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
@@ -49,6 +50,7 @@ use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielPaginationModesPage;
+use App\Pages\OrielParentDataPage;
 use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
@@ -374,6 +376,12 @@ Route::post('oriel-locked-tasks', [OrielRelationshipController::class, 'storeLoc
 
 // The item-container flags, one field per state. Nothing asserts the store's response.
 Route::get('oriel-item-flags', OrielItemFlagsPage::class)->name('oriel-item-flags');
+// ADR-0113: nested actions reading their parent modal's state. Routed through Page::route() for the
+// re-evaluation twin the nested modal's prefix asks.
+Page::route('oriel-parent-data', OrielParentDataPage::class, 'oriel-parent-data');
+Route::post('oriel-parent-data/plan', [OrielParentDataController::class, 'plan'])->name('oriel-parent-data.plan');
+Route::post('oriel-parent-data/code', [OrielParentDataController::class, 'code'])->name('oriel-parent-data.code');
+Route::post('oriel-parent-data/draft', [OrielParentDataController::class, 'draft'])->name('oriel-parent-data.draft');
 Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
 
 // The slider. Validated and echoed back, never stored.
