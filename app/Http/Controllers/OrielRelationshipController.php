@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateProjectTasksRequest;
+use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielRelationshipPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +45,22 @@ class OrielRelationshipController extends Controller
             ->body('Rows were created, updated, removed and ordered in one pass.')
             ->success()
             ->send();
+
+        return back();
+    }
+
+    /**
+     * The locked page's save: the same boundary, whose flags now refuse a request that adds or
+     * drops a task, so what reaches saveRelationship() is a reorder or an edit.
+     */
+    public function storeLocked(UpdateProjectTasksRequest $request): RedirectResponse
+    {
+        $repeater = OrielLockedTasksPage::repeater();
+        $project = OrielRelationshipPage::project();
+
+        $repeater->saveRelationship($project, $repeater->validateRelationship($request, $project));
+
+        Notification::make()->title('Order saved')->success()->send();
 
         return back();
     }
