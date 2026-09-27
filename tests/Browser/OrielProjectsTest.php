@@ -1786,6 +1786,7 @@ it('paints the footer filter reset beneath the controls, beside Apply', function
 
             resolve([
                 resets.length,
+                resets[0].textContent.trim(),
                 form.querySelector('[data-slot="table-filters-header"]') === null,
                 reset.top >= grid.bottom,
                 Math.round((reset.top + reset.height / 2) - (apply.top + apply.height / 2)),
@@ -1794,9 +1795,9 @@ it('paints the footer filter reset beneath the controls, beside Apply', function
         }, 120)))()
         JS);
 
-        // One reset, no header row left to hold it, beneath the controls, on
-        // Apply's row, and after Apply.
-        expect($geometry)->toBe('1,true,true,0,true');
+        // One reset under filtersResetAction()'s word, no header row left to hold it, beneath the
+        // controls, on Apply's row, and after Apply.
+        expect($geometry)->toBe('1,Clear the form,true,true,0,true');
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }

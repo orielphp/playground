@@ -814,6 +814,7 @@ class ProjectResource extends Resource
             ->columnManagerLayout(ColumnManagerLayout::Modal)
             ->columnManagerColumns(2)
             ->filtersResetActionPosition(FiltersResetPosition::Footer)
+            ->filtersResetAction(fn (string $default): string => 'Clear the form')
             ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger->label('Choose columns'))
             ->recordUrlCarriesState();
     }
