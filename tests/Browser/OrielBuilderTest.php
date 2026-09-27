@@ -781,6 +781,14 @@ it('clears a search on the first Escape, closes on the second, and reopens unfil
     expect($page->script(PICKER_STATE_JS))->toMatchArray(['search' => ''])
         ->and($page->script(PICKER_STATE_JS)['entries'])->toHaveCount(6);
 
+    // Closed with a search still typed, not by Escape: the next open starts unfiltered anyway.
+    $page->keys(':focus', ['h', 'e'])->click(ADD_BLOCK)->assertMissing(PICKER);
+
+    $page->click(ADD_BLOCK)->assertVisible(PICKER);
+
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['search' => ''])
+        ->and($page->script(PICKER_STATE_JS)['entries'])->toHaveCount(6);
+
     $page->assertNoJavaScriptErrors();
 });
 
