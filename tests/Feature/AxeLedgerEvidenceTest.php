@@ -94,7 +94,11 @@ it('keeps the last run\'s ledger when another Pest process boots, and starts afr
 
     expect(is_file($path))->toBeFalse();
 
-    if ($had !== null) {
-        file_put_contents($path, $had);
-    }
+    // Once per process: every later browser test appends to the same ledger.
+    file_put_contents($path, "{\"probe\":2}\n");
+    AxeGateRecorder::startRun();
+
+    expect(file_get_contents($path))->toBe("{\"probe\":2}\n");
+
+    $had === null ? unlink($path) : file_put_contents($path, $had);
 });
