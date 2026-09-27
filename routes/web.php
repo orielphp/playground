@@ -44,6 +44,8 @@ use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielGroupReportPage;
+use App\Pages\OrielItemFlagsPage;
+use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
 use App\Pages\OrielPaginationModesPage;
@@ -364,6 +366,15 @@ Route::get('oriel-relationship', OrielRelationshipPage::class)->name('oriel-rela
 Route::post('oriel-relationship', [OrielRelationshipController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-relationship.store');
+
+// The same tasks as a fixed list: reordered with buttons, never grown or shrunk, which the
+// boundary enforces.
+Route::get('oriel-locked-tasks', OrielLockedTasksPage::class)->name('oriel-locked-tasks');
+Route::post('oriel-locked-tasks', [OrielRelationshipController::class, 'storeLocked'])->name('oriel-locked-tasks.store');
+
+// The item-container flags, one field per state. Nothing asserts the store's response.
+Route::get('oriel-item-flags', OrielItemFlagsPage::class)->name('oriel-item-flags');
+Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
