@@ -666,8 +666,8 @@ it('renders both toggle-button shapes with the semantics each one announces', fu
             ->assertAttribute('[data-oriel-toggle-button="public"]', 'data-state', 'off')
             ->assertScript("document.querySelector('[data-oriel-toggle-button=team]').closest('[data-slot=toggle-buttons]').getAttribute('role')", 'radiogroup')
             ->assertScript("document.querySelector('[data-oriel-toggle-button=mon]').closest('[data-slot=toggle-buttons]').getAttribute('role')", 'group')
-            ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=radio]').length", 3)
-            ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=checkbox]').length", 3)
+            ->assertScript("document.querySelector('[data-oriel-toggle-button=team]').closest('[data-slot=toggle-buttons]').querySelectorAll('input[type=radio]').length", 3)
+            ->assertScript("document.querySelector('[data-oriel-toggle-button=mon]').closest('[data-slot=toggle-buttons]').querySelectorAll('input[type=checkbox]').length", 3)
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
@@ -682,7 +682,7 @@ it('paints every label in the joined bar in full', function () {
     // The span is measured, not the button, and with no tolerance: the button is not the element
     // that overflows, and a `+ 1` meant for sub-pixel noise would swallow a one-pixel overflow.
     $page->assertScript(
-        "[...document.querySelectorAll('[data-oriel-toggle-button] span')].filter(s => s.scrollWidth > s.clientWidth).length",
+        "[...document.querySelector('[data-oriel-toggle-button=team]').closest('[data-slot=toggle-buttons]').querySelectorAll('[data-oriel-toggle-button] span')].filter(s => s.scrollWidth > s.clientWidth).length",
         0,
     )
         // The positive control: the widest word really is wider than the
@@ -704,11 +704,81 @@ it('submits the value the reader clicked, not the one that was drawn', function 
         ->assertAttribute('[data-oriel-toggle-button="public"]', 'data-state', 'on')
         ->assertAttribute('[data-oriel-toggle-button="team"]', 'data-state', 'off')
         // The single control REPLACES, so choosing one deselects the other.
-        ->assertScript("document.querySelectorAll('[data-slot=toggle-buttons] input[type=radio]:checked').length", 1)
+        ->assertScript("document.querySelector('[data-oriel-toggle-button=team]').closest('[data-slot=toggle-buttons]').querySelectorAll('input[type=radio]:checked').length", 1)
         // The multiple control ADDS, so a third day joins the two defaults.
         ->click('[data-oriel-toggle-button="wed"]')
-        ->assertScript("[...document.querySelectorAll('[data-slot=toggle-buttons] input[type=checkbox]:checked')].length", 3)
+        ->assertScript("document.querySelector('[data-oriel-toggle-button=mon]').closest('[data-slot=toggle-buttons]').querySelectorAll('input[type=checkbox]:checked').length", 3)
         ->assertNoJavaScriptErrors();
+});
+
+// v5.9.0's layout members are layout claims, so each is a painted position or size, never a class.
+const TOGGLE_GEOMETRY_JS = <<<'JS'
+    (function () {
+        function box(value) {
+            return document.querySelector('[data-oriel-toggle-button="' + value + '"]').getBoundingClientRect();
+        }
+
+        function wrapper(value) {
+            return document.querySelector('[data-oriel-toggle-button="' + value + '"]').parentElement.getBoundingClientRect();
+        }
+
+        function group(value) {
+            return document.querySelector('[data-oriel-toggle-button="' + value + '"]').closest('[data-slot="toggle-buttons"]').getBoundingClientRect();
+        }
+
+        function field(value) {
+            return document.querySelector('[data-oriel-toggle-button="' + value + '"]').closest('[data-slot="field"]').getBoundingClientRect();
+        }
+
+        var word = document.querySelector('[data-oriel-toggle-button="someday"] span');
+        var round = function (n) { return Math.round(n * 10) / 10; };
+
+        return {
+            // Down each column: normal sits under low, and urgent starts the second column.
+            downColumn: round(box('normal').left - box('low').left) === 0 && box('normal').top > box('low').top,
+            nextColumn: box('urgent').left > box('low').right && round(box('urgent').top - box('low').top) === 0,
+            // Across each row under gridDirection('row').
+            acrossRow: round(box('cozy').top - box('compact').top) === 0 && box('cozy').left > box('compact').right,
+            wrapsRow: box('comfortable').top > box('compact').bottom && round(box('comfortable').left - box('compact').left) === 0,
+            // A grid button hugs its word; the long one is cut at its track instead of spilling.
+            hugs: box('low').width < wrapper('low').width - 1,
+            truncates: word.scrollWidth > word.clientWidth && box('someday').right <= wrapper('someday').right + 0.5,
+            // fullWidth fills the track, the joined bar and the inline row.
+            fillsTrack: round(box('compact').width - wrapper('compact').width) === 0,
+            // The painted buttons, measured against the field: the bar's own box paints nothing.
+            // The last button sits one pixel in, where the joined bar collapses its inner borders.
+            fillsBar: round(box('saturday').left - field('saturday').left) === 0 && round(wrapper('monday').right - field('saturday').right) === 0 && round(field('saturday').right - box('monday').right) === 1,
+            barControl: box('public').right < field('team').right - 1,
+            fillsRow: round(box('weekly').right - group('weekly').right) === 0 && round(box('never').width - wrapper('never').width) === 0,
+            rowControl: round(box('fri').right - group('fri').right) !== 0,
+            heights: [box('saturday').height, box('low').height, box('compact').height, box('never').height].map(round),
+        };
+    })()
+JS;
+
+it('fills columns down by default and across under row, and buttons hug their word until fullWidth', function () {
+    $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inLightMode())->resize(1280, 900);
+
+    $geometry = $page->script(TOGGLE_GEOMETRY_JS);
+
+    expect($geometry)->toMatchArray([
+        'downColumn' => true,
+        'nextColumn' => true,
+        'acrossRow' => true,
+        'wrapsRow' => true,
+        'hugs' => true,
+        'truncates' => true,
+        'fillsTrack' => true,
+        'fillsBar' => true,
+        'barControl' => true,
+        'fillsRow' => true,
+        'rowControl' => true,
+    ]);
+
+    // xs, md, lg and xl: four sizes, four heights, in order.
+    expect($geometry['heights'])->toEqual([24, 32, 36, 40]);
+
+    $page->assertNoJavaScriptErrors();
 });
 
 it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip', function () {
