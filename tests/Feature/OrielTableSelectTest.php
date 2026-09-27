@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -90,4 +93,74 @@ it('refuses an empty pick, since the field is required', function (): void {
     $this->post('/oriel-table-select', ['project_id' => ''])->assertSessionHasErrors('project_id');
 
     expect($task->fresh()?->project_id)->toBe($home->id);
+});
+
+// ---- the sync fields beside the picker ----
+
+/** @return array{0: Task, 1: Project, 2: list<Label>, 3: list<User>} */
+function mtsSyncSeed(): array
+{
+    [$task, $home, $other] = mtsSeed();
+    $labels = array_map(fn (string $name): Label => Label::create(['name' => $name]), ['Backend', 'Design', 'Urgent']);
+    $users = User::factory()->count(3)->sequence(['name' => 'Ada'], ['name' => 'Grace'], ['name' => 'Alan'])->create()->all();
+
+    $task->labels()->attach($labels[0]->id, ['note' => 'kept']);
+    $home->labels()->attach($labels[1]->id);
+    $other->collaborators()->attach($users[0]->id, ['role' => 'editor']);
+    $other->labels()->attach($labels[2]->id);
+
+    return [$task, $other, $labels, $users];
+}
+
+it('draws the task\'s labels select and the project\'s picker and checkbox list filled from their relations', function (): void {
+    [, , $labels, $users] = mtsSyncSeed();
+
+    $props = null;
+
+    $this->get('/oriel-table-select')->assertOk()->assertInertia(function (AssertableInertia $page) use (&$props): void {
+        $props = $page->toArray()['props'];
+    });
+
+    $select = mtsFind($props['envelope'], fn (array $node): bool => ($node['props']['name'] ?? null) === 'labels' && $node['type'] === 'select');
+    $picker = mtsFind($props['envelope'], fn (array $node): bool => ($node['props']['name'] ?? null) === 'collaborators');
+    $list = mtsFind($props['envelope'], fn (array $node): bool => ($node['props']['name'] ?? null) === 'labels' && $node['type'] === 'checkbox-list');
+
+    expect($select['props'])->toMatchArray(['multiple' => true, 'default' => [$labels[0]->id]])
+        ->and($picker['props'])->toMatchArray(['multiple' => true, 'badge' => true, 'default' => [$users[0]->id]])
+        ->and($picker['props']['selectedOptions'])->toBe([['value' => $users[0]->id, 'label' => 'Ada']])
+        ->and($list['props']['default'])->toBe([$labels[2]->id])
+        ->and((array) $list['props']['descriptions'])->toBe([$labels[0]->id => 'Used once', $labels[1]->id => 'Used once', $labels[2]->id => 'Used once']);
+});
+
+it('syncs the task\'s labels, leaving a project\'s rows for the same label alone', function (): void {
+    [$task, , $labels] = mtsSyncSeed();
+
+    $this->post('/oriel-table-select', ['project_id' => (string) $task->project_id, 'labels' => [(string) $labels[1]->id]])->assertSessionHasNoErrors();
+
+    expect($task->labels()->pluck('labels.id')->all())->toBe([$labels[1]->id])
+        ->and(DB::table('labelables')->where('labelable_type', Project::class)->where('label_id', $labels[1]->id)->count())->toBe(1);
+});
+
+it('syncs the project\'s collaborators with their pivot role and its labels, and refuses a forged key', function (): void {
+    [, $project, $labels, $users] = mtsSyncSeed();
+
+    $this->post('/oriel-table-select/project', ['collaborators' => [$users[1]->id, $users[2]->id], 'labels' => [$labels[0]->id]])->assertSessionHasNoErrors();
+
+    expect(DB::table('project_user')->where('project_id', $project->id)->orderBy('user_id')->pluck('role', 'user_id')->all())->toBe([$users[1]->id => 'viewer', $users[2]->id => 'viewer'])
+        ->and($project->labels()->pluck('labels.id')->all())->toBe([$labels[0]->id]);
+
+    $this->post('/oriel-table-select/project', ['collaborators' => [$users[1]->id, 999999], 'labels' => []])->assertSessionHasErrors('collaborators');
+    $this->post('/oriel-table-select/project', ['collaborators' => [], 'labels' => [999999]])->assertSessionHasErrors('labels');
+
+    expect(DB::table('project_user')->where('project_id', $project->id)->count())->toBe(2)
+        ->and($project->labels()->count())->toBe(1);
+});
+
+it('refuses more collaborators than maxItems() allows', function (): void {
+    [, $project] = mtsSyncSeed();
+    $many = User::factory()->count(7)->create()->modelKeys();
+
+    $this->post('/oriel-table-select/project', ['collaborators' => $many])->assertSessionHasErrors('collaborators');
+
+    expect(DB::table('project_user')->where('project_id', $project->id)->count())->toBe(1);
 });

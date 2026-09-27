@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /** A project's child record, managed by TasksRelationManager. */
 class Task extends Model
@@ -72,5 +73,16 @@ class Task extends Model
     public function assignable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * A task's labels, through the same `labelables` table a project's use, which the table-select
+     * demo's multiple select syncs.
+     *
+     * @return MorphToMany<Label, $this>
+     */
+    public function labels(): MorphToMany
+    {
+        return $this->morphToMany(Label::class, 'labelable')->withPivot('note');
     }
 }
