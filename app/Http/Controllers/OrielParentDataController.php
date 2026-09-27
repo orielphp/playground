@@ -20,8 +20,10 @@ class OrielParentDataController extends Controller
 
         abort_if($parent === null, 409, 'Suggest a code runs inside the Plan a task modal.');
 
+        // Raw state is whatever the client posted.
         $title = $parent->getRawData()['title'] ?? '';
-        $parent->fillData(['code' => mb_strtoupper($prefix).'-'.str_pad((string) (crc32((string) $title) % 1000), 3, '0', STR_PAD_LEFT)]);
+        $title = is_string($title) ? $title : '';
+        $parent->fillData(['code' => mb_strtoupper($prefix).'-'.str_pad((string) (crc32($title) % 1000), 3, '0', STR_PAD_LEFT)]);
 
         return back();
     }
