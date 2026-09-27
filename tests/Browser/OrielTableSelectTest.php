@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 // The modal table select on its demo page. The table loads when the slide-over opens and every
 // state visit keeps the address bar still, both things the CLIENT does, so the assertions read the
@@ -176,6 +178,167 @@ it('passes axe collapsed, open with its table loaded, and after a pick, in dark 
     $page->click(MTS_MODAL.' tr:has-text("Elsewhere") [data-slot="table-select-row"]')
         ->click(MTS_MODAL.' [data-oriel-table-select-submit]')
         ->assertMissing(MTS_MODAL)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// ---- the sync fields: a multiple picker, a multiple select, a relationship checkbox list ----
+
+const MTS_BODIES_JS = <<<'JS'
+    window.__mtsBodies = [];
+    if (!window.__mtsBodiesProbe) {
+        window.__mtsBodiesProbe = true;
+        const open = XMLHttpRequest.prototype.open;
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            this.__mtsCall = { method: String(method).toUpperCase(), url: String(url) };
+            return open.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function (body) {
+            if (this.__mtsCall && this.__mtsCall.method === 'POST') {
+                window.__mtsBodies.push({ url: this.__mtsCall.url, body: typeof body === 'string' ? body : null });
+            }
+            return send.apply(this, arguments);
+        };
+    }
+JS;
+
+const MTS_COLLABORATORS = '[data-oriel-table-select="collaborators"]';
+const MTS_LABELS_LIST = '[role="group"][aria-labelledby]:has([data-slot="checkbox-list-option"])';
+
+/**
+ * The picker seed, plus the second project's one collaborator and one label, the task's one label,
+ * and five labels in all so the list flows into a second column.
+ *
+ * @return array{0: Task, 1: Project, 2: list<Label>, 3: User, 4: User}
+ */
+function mtsSyncBrowserSeed(): array
+{
+    [$task, , $other] = mtsBrowserSeed();
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $alan = User::factory()->create(['name' => 'Alan Turing']);
+    $labels = array_map(fn (string $name): Label => Label::create(['name' => $name]), ['Backend', 'Design', 'Frontend', 'Research', 'Urgent']);
+
+    $other->collaborators()->attach($ada->id, ['role' => 'editor']);
+    $other->labels()->attach($labels[0]->id);
+    $task->labels()->attach($labels[1]->id);
+
+    return [$task, $other, $labels, $ada, $alan];
+}
+
+function mtsOpenCollaborators(mixed $page): mixed
+{
+    return $page->click(MTS_COLLABORATORS.' [data-oriel-table-select-trigger]')
+        ->assertVisible(MTS_MODAL)
+        ->assertSeeIn(MTS_MODAL, 'Alan Turing');
+}
+
+it('picks many collaborators at once, badges each, and the form syncs them with their pivot role', function () {
+    [, $project, , $ada, $alan] = mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
+    $page->script(MTS_BODIES_JS);
+
+    $page->assertSeeIn(MTS_COLLABORATORS, 'Ada Lovelace');
+
+    mtsOpenCollaborators($page)
+        ->assertScript('[...document.querySelectorAll(\'[data-oriel-table-select-modal] tbody tr\')].find((row) => row.textContent.includes("Ada Lovelace")).querySelector(\'[data-slot="table-select-row"]\').getAttribute("data-state")', 'checked')
+        ->click(MTS_MODAL.' tr:has-text("Alan Turing") [data-slot="table-select-row"]')
+        ->click(MTS_MODAL.' [data-oriel-table-select-submit]')
+        ->assertMissing(MTS_MODAL);
+
+    expect($page->script('[...document.querySelectorAll(\'[data-oriel-table-select="collaborators"] [data-slot="badge"]\')].map((b) => b.textContent.trim())'))->toBe(['Ada Lovelace', 'Alan Turing']);
+
+    $page->click('form >> text="Save project"')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+
+    $post = collect($page->script('window.__mtsBodies'))->first(fn (array $call): bool => str_contains($call['url'], '/oriel-table-select/project'));
+
+    expect(json_decode((string) $post['body'], true)['collaborators'])->toBe([$ada->id, (string) $alan->id])
+        ->and(DB::table('project_user')->where('project_id', $project->id)->orderBy('user_id')->pluck('role', 'user_id')->all())->toBe([$ada->id => 'viewer', $alan->id => 'viewer']);
+});
+
+it('offers the select-page checkbox and no select-all-matching in a multiple picker', function () {
+    mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
+
+    mtsOpenCollaborators($page)
+        ->assertVisible(MTS_MODAL.' [data-slot="table-selection"]')
+        ->assertVisible(MTS_MODAL.' [data-slot="table-select-page"]')
+        ->assertMissing(MTS_MODAL.' [data-slot="table-select-all-matching"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('syncs the task\'s labels through its multiple select', function () {
+    [$task, , $labels] = mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
+
+    $page->click('[data-oriel-select="labels"] input')
+        ->click('[role="option"]:has-text("Frontend") >> nth=0')
+        ->keys('[data-oriel-select="labels"] input', 'Escape')
+        ->assertMissing('[role="option"]:has-text("Frontend")')
+        ->click('form >> text="Save task"')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+
+    expect($task->labels()->orderBy('labels.id')->pluck('labels.id')->all())->toBe([$labels[1]->id, $labels[2]->id]);
+});
+
+it('lays the labels list out down each column, describes each label, and syncs the ticks', function () {
+    [, $project, $labels] = mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
+
+    // Column-major: Backend, Design and Frontend down the first column, Research and Urgent the
+    // second, read off where each option paints.
+    $boxes = $page->script('[...document.querySelectorAll(\''.MTS_LABELS_LIST.' [data-slot="checkbox-list-option"]\')].map((o) => { const r = o.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })');
+
+    expect($boxes[1][0])->toBe($boxes[0][0])
+        ->and($boxes[1][1])->toBeGreaterThan($boxes[0][1])
+        ->and($boxes[2][0])->toBe($boxes[0][0])
+        ->and($boxes[3][0])->toBeGreaterThan($boxes[0][0])
+        ->and($boxes[3][1])->toBe($boxes[0][1]);
+
+    expect($page->script('[...document.querySelectorAll(\''.MTS_LABELS_LIST.' [data-slot="field-description"]\')].map((d) => d.textContent.trim())'))->toBe(['Used once', 'Used once', 'Not used yet', 'Not used yet', 'Not used yet']);
+
+    $page->assertScript('document.getElementById(document.querySelector(\''.MTS_LABELS_LIST.' [role="checkbox"][aria-describedby]\').getAttribute("aria-describedby")).textContent.trim()', 'Used once');
+
+    $page->click(MTS_LABELS_LIST.' >> text="Backend"')
+        ->click(MTS_LABELS_LIST.' >> text="Research"')
+        ->click('form >> text="Save project"')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertNoJavaScriptErrors();
+
+    expect($project->labels()->pluck('labels.id')->all())->toBe([$labels[3]->id]);
+});
+
+it('passes axe with the sync fields collapsed and the multiple picker open, in light mode', function () {
+    mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
+
+    $page->assertNoAccessibilityIssues();
+
+    mtsOpenCollaborators($page)
+        ->click(MTS_MODAL.' tr:has-text("Alan Turing") [data-slot="table-select-row"]')
+        ->assertVisible(MTS_MODAL.' [data-slot="table-selection"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes axe with the sync fields collapsed and the multiple picker open, in dark mode', function () {
+    mtsSyncBrowserSeed();
+
+    $page = withoutMotion(visit('/oriel-table-select')->inDarkMode());
+
+    $page->assertNoAccessibilityIssues();
+
+    mtsOpenCollaborators($page)
+        ->click(MTS_MODAL.' tr:has-text("Alan Turing") [data-slot="table-select-row"]')
+        ->assertVisible(MTS_MODAL.' [data-slot="table-selection"]')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
