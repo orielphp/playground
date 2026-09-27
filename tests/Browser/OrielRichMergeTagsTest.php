@@ -29,10 +29,15 @@ function editMerge(Project $project)
     return $page;
 }
 
-/** The caret at the end of the first paragraph, where every insertion below lands. */
+/**
+ * The caret at the end of the document, placed through Tiptap's own command: a click and End race
+ * ProseMirror's read of the selection, and Chrome cannot put a caret after a trailing non-editable
+ * tag at all. Tiptap's focus() lands a frame later.
+ */
 function caretAtEnd($page): void
 {
-    $page->click(MERGE_SURFACE.' p')->keys(MERGE_SURFACE, 'End');
+    $page->script('(() => { document.querySelector(\''.MERGE_SURFACE.'\').editor.commands.focus("end"); return true; })()');
+    $page->script('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
 }
 
 /** The list's state and the ARIA the textbox carries for it. */
@@ -170,6 +175,8 @@ it('opens the {{ list after a space, as v5 does, filters it, and inserts from th
     $closed = suggestionState($page);
 
     expect(chips($page))->toBe([['owner', '{{ Owner }}']])
+        // At the caret, after the existing text.
+        ->and($page->script('document.querySelector(\''.MERGE_SURFACE.' p\').textContent'))->toStartWith('Hello {{ Owner }}')
         ->and($closed['open'])->toBeFalse()
         ->and($closed['autocomplete'])->toBeNull()
         ->and($closed['active'])->toBeNull()
@@ -206,10 +213,9 @@ it('shows a message rather than an empty listbox, and Escape closes the list', f
 });
 
 it('turns a backspaced tag back into {{, reopening the list', function () {
-    // A character after the tag, because Chrome's End key cannot land after a trailing non-editable one.
-    $page = editMerge(mergeProject('<p>Hi <span data-type="mergeTag" data-id="name"></span>x</p>'));
+    $page = editMerge(mergeProject('<p>Hi <span data-type="mergeTag" data-id="name"></span></p>'));
     caretAtEnd($page);
-    $page->keys(MERGE_SURFACE, ['Backspace', 'Backspace']);
+    $page->keys(MERGE_SURFACE, 'Backspace');
 
     expect(chips($page))->toBe([])
         ->and(suggestionState($page)['options'])->toBe(['Project name', 'Owner', 'Status']);
