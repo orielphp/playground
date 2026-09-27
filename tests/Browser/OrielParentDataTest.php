@@ -116,6 +116,20 @@ it('reports an invalid parent on the parent\'s own field, and writes nothing', f
         ->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_ends_with($url, '/oriel-parent-data/plan')))->toBeEmpty();
 });
 
+// Pre-existing (ADR-0102), found live: a modal's re-evaluation answer was read on success, and
+// after a failed visit Inertia reports the page's kept errors instead, so every answer was dropped.
+it('still answers the nested modal after a failed visit left errors on the page', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
+
+    $page->click(PARENT_DIALOG.' button:has-text("Save as draft")')
+        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
+        ->type(PARENT_DIALOG.' input >> nth=0', 'Quarterly render report')
+        ->click(PARENT_DIALOG.' button:has-text("Suggest a code")')
+        ->assertVisible(NESTED_DIALOG)
+        ->assertValue(NESTED_DIALOG.' input', 'QRR')
+        ->assertNoJavaScriptErrors();
+});
+
 it('saves a draft from the parent\'s validated title', function () {
     $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
 
