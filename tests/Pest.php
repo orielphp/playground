@@ -16,10 +16,6 @@ use Tests\TestCase;
 // a theme keep it and every other test flips. That makes `ORIEL_AXE_MODE=dark`
 // a whole-suite dark pass rather than a partial one, which is what the axe gate
 // needs: a needs-review contrast finding exists in one theme and not the other.
-// One ledger per run: the collector appends, so without this a run would read
-// the last one's findings too.
-AxeGateRecorder::reset();
-
 if (env('ORIEL_AXE_MODE') === 'dark') {
     Playwright::setColorScheme(ColorScheme::DARK);
 }
@@ -68,6 +64,10 @@ $dropInertiaCleaner = static function (): void {
 
 pest()->extend(TestCase::class)
     ->beforeEach(function () use ($dropInertiaCleaner) {
+        // One ledger per run: the collector appends, so without this a run would read the last
+        // one's findings too.
+        AxeGateRecorder::startRun();
+
         config([
             'session.driver' => 'file',
             'session.secure' => false,
@@ -104,6 +104,7 @@ pest()->extend(TestCase::class)
         file_put_contents($path, json_encode([
             'marker' => 'test',
             'name' => $this->name(),
+            'class' => class_basename($this),
             'pid' => getmypid(),
         ], JSON_UNESCAPED_SLASHES)."\n", FILE_APPEND | LOCK_EX);
 

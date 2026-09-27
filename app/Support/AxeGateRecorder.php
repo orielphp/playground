@@ -30,13 +30,21 @@ final class AxeGateRecorder
         self::$cursor = $lines;
     }
 
+    private static bool $started = false;
+
     /**
-     * Start a fresh ledger. Called once per suite process, so a run's ledger is
-     * its own and `bin/verify-axe-exceptions.php` reads exactly what this run
-     * produced rather than an accumulation of every run since the last clean.
+     * Start a fresh ledger on the first browser test of a process, so a run's ledger is its own
+     * and `bin/verify-axe-exceptions.php` reads exactly what this run produced. Not at bootstrap:
+     * every Pest process boots `tests/Pest.php`, so a Feature run started beside the browser suite
+     * used to delete the ledger mid-run and every record before it was lost.
      */
-    public static function reset(): void
+    public static function startRun(): void
     {
+        if (self::$started) {
+            return;
+        }
+
+        self::$started = true;
         self::$cursor = 0;
 
         if (is_file($path = self::path())) {
@@ -45,9 +53,8 @@ final class AxeGateRecorder
     }
 
     /**
-     * Container-free on purpose: the suite resets the ledger from `tests/Pest.php`
-     * at bootstrap, before the application is booted, so `storage_path()` is not
-     * available yet.
+     * Container-free on purpose: `bin/verify-axe-exceptions.php` reads it without booting the
+     * application.
      */
     public static function path(): string
     {

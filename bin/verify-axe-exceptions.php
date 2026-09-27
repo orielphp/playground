@@ -42,6 +42,23 @@ if ($scans < $floor) {
     exit(1);
 }
 
+// The floor cannot tell a short suite from a ledger that lost its head: one once held 240 scans
+// with every record before the 31st file gone. Every scanning file must have left evidence.
+$missing = AxeIncompleteGate::unevidencedFiles($path, AxeIncompleteGate::scanningFiles(__DIR__.'/../tests/Browser'));
+
+if ($missing !== []) {
+    fwrite(STDERR, "The axe ledger holds {$scans} scans but NONE from these browser test files, which scan:\n\n");
+
+    foreach ($missing as $file) {
+        fwrite(STDERR, "  - {$file}\n");
+    }
+
+    fwrite(STDERR, "\nThat is lost evidence, not fewer findings, so it is refused rather than passed. The usual\n"
+        ."cause is a second process writing the ledger mid-run, or a run that stopped early.\n");
+
+    exit(1);
+}
+
 $dead = AxeIncompleteGate::deadExceptions($records);
 
 if ($dead !== []) {
