@@ -23,6 +23,35 @@ const ADD_BLOCK = '[data-slot="oriel-builder-add"]';
 /** One per gap, so on a two-block builder there is exactly one. */
 const ADD_BETWEEN = '[data-slot="oriel-builder-add-between"]';
 
+const PICKER_SEARCH = '[data-slot="oriel-builder-picker-search"]';
+
+/** The picker's entries in painted order, and where focus is. */
+const PICKER_STATE_JS = <<<'JS'
+    (function () {
+        var panel = document.querySelector('[data-slot="oriel-builder-picker"]');
+        var entries = panel === null ? [] : Array.from(panel.querySelectorAll('[data-block-type]'));
+        var highlighted = entries.filter(function (entry) { return entry.hasAttribute('data-highlighted'); })[0];
+
+        return {
+            open: panel !== null,
+            role: panel === null ? null : panel.getAttribute('role'),
+            entries: entries.map(function (entry) { return entry.textContent.trim(); }),
+            disabled: entries.filter(function (entry) { return entry.hasAttribute('data-disabled'); }).map(function (entry) { return entry.textContent.trim(); }),
+            highlighted: highlighted === undefined ? null : highlighted.textContent.trim(),
+            // The filter's activedescendant must name an option that exists, or nothing.
+            dangling: (function () {
+                var box = panel === null ? null : panel.querySelector('[data-slot="oriel-builder-picker-search"]');
+                var id = box === null ? null : box.getAttribute('aria-activedescendant');
+
+                return id !== null && id !== '' && document.getElementById(id) === null;
+            })(),
+            search: panel === null || panel.querySelector('[data-slot="oriel-builder-picker-search"]') === null ? null : panel.querySelector('[data-slot="oriel-builder-picker-search"]').value,
+            status: panel === null || panel.querySelector('[data-slot="oriel-builder-picker-no-results"]') === null ? null : panel.querySelector('[data-slot="oriel-builder-picker-no-results"]').textContent.trim(),
+            focused: document.activeElement === null ? null : (document.activeElement.getAttribute('data-slot') === 'oriel-builder-picker-search' ? 'search' : document.activeElement.textContent.trim()),
+        };
+    })()
+JS;
+
 /** Field-level errors: everything the Builder draws that is not inside a block. */
 const BUILDER_FIELD_ERROR_JS = <<<'JS'
     Array.from(document.querySelectorAll('[data-slot="oriel-builder"] [data-slot="field-error"]'))
@@ -669,4 +698,107 @@ it('paints the derived-width panel and two usable tracks with the label above th
 
 it('paints the derived-width panel and two usable tracks with the label above them, in dark mode', function () {
     assertPickerPaintsUsableTracks('dark');
+});
+
+// ---- the block picker's search (v5.9.0's searchable()) ----
+//
+// The profile form's page_sections builder is searchable; the projects builder above keeps the
+// menu, so both pickers stay covered. Searchable, the picker is a popover over a listbox: focus
+// stays in the filter and the arrow keys move the highlight.
+
+const SEARCHABLE_BUILDER_PAGE = '/oriel-profile?tab=preferences';
+
+it('narrows the picker by label as the reader types, and says so when nothing matches', function () {
+    foreach (['inLightMode', 'inDarkMode'] as $mode) {
+        $page = withoutMotion(visit(SEARCHABLE_BUILDER_PAGE)->{$mode}());
+
+        $page->click(ADD_BLOCK)->assertVisible(PICKER);
+
+        // Focus lands in the box on open, as v5's data-dropdown-autofocus puts it.
+        expect($page->script(PICKER_STATE_JS))->toMatchArray([
+            'role' => 'dialog',
+            'entries' => ['Hero banner', 'Heading', 'Paragraph', 'Pull quote', 'Image gallery', 'Call to action'],
+            'search' => '',
+            'status' => '',
+            'focused' => 'search',
+        ]);
+
+        $page->assertNoAccessibilityIssues();
+
+        $page->keys(':focus', ['G', 'A', 'L']);
+
+        expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Image gallery'], 'status' => '', 'focused' => 'search']);
+
+        $page->keys(':focus', ['Z']);
+
+        expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => [], 'status' => 'No blocks match your search.', 'dangling' => false]);
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
+});
+
+// Filtered entries leave the listbox, so the arrow keys walk only what is painted, and the
+// request-free choice is proven by what lands in the builder.
+it('walks only the entries a search left, by keyboard, and adds the highlighted one', function () {
+    $page = withoutMotion(visit(SEARCHABLE_BUILDER_PAGE)->inLightMode());
+
+    $page->keys(ADD_BLOCK, ['Enter'])
+        ->assertVisible(PICKER)
+        ->keys(':focus', ['h', 'e']);
+
+    // "he" matches Hero banner and Heading only; typing highlights the first, as reka's filter does.
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Hero banner', 'Heading'], 'highlighted' => 'Hero banner', 'focused' => 'search']);
+
+    $page->keys(':focus', ['ArrowDown']);
+
+    expect($page->script(PICKER_STATE_JS)['highlighted'])->toBe('Heading');
+
+    $page->keys(':focus', ['Enter'])->assertMissing(PICKER);
+
+    expect(array_column($page->script(BLOCKS_JS), 'type'))->toBe(['hero', 'quote', 'heading']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('clears a search on the first Escape, closes on the second, and reopens unfiltered', function () {
+    $page = withoutMotion(visit(SEARCHABLE_BUILDER_PAGE)->inLightMode());
+
+    $page->click(ADD_BLOCK)->keys(':focus', ['h', 'e']);
+
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['open' => true, 'entries' => ['Hero banner', 'Heading'], 'search' => 'he']);
+
+    $page->keys(':focus', ['Escape']);
+
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['open' => true, 'search' => '', 'dangling' => false])
+        ->and($page->script(PICKER_STATE_JS)['entries'])->toHaveCount(6);
+
+    $page->assertNoAccessibilityIssues();
+
+    $page->keys(':focus', ['Escape'])->assertMissing(PICKER);
+
+    $page->click(ADD_BLOCK)->assertVisible(PICKER);
+
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['search' => ''])
+        ->and($page->script(PICKER_STATE_JS)['entries'])->toHaveCount(6);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('searches the between-block picker too, greys a capped block, and inserts into its gap', function () {
+    $page = withoutMotion(visit(SEARCHABLE_BUILDER_PAGE)->inLightMode());
+
+    $page->click(ADD_BETWEEN)->assertVisible(PICKER)->keys(':focus', ['q', 'u']);
+
+    // The one quote is already used, so its entry is found and greyed, as the menu greys it.
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Pull quote'], 'disabled' => ['Pull quote']]);
+
+    $page->keys(':focus', ['Backspace', 'Backspace', 'c', 'a', 'l', 'l']);
+
+    expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Call to action'], 'disabled' => []]);
+
+    $page->click(PICKER.' >> [data-block-type="cta"]');
+
+    expect(array_column($page->script(BLOCKS_JS), 'type'))->toBe(['hero', 'cta', 'quote']);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

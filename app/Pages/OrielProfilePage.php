@@ -5,6 +5,8 @@ namespace App\Pages;
 use App\Schema\AddressField;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -217,6 +219,25 @@ class OrielProfilePage extends Page
                                                 ->fullWidth()
                                                 ->size('xl')
                                                 ->default('weekly'),
+                                            // searchable(): the picker is a popover holding a
+                                            // filter and a listbox, since a menu cannot own a
+                                            // text field. The projects form keeps the menu.
+                                            Builder::make('page_sections')
+                                                ->label('Profile page sections')
+                                                ->helperText('Type in the block picker to narrow its six block types.')
+                                                ->blocks([
+                                                    Block::make('hero')->label('Hero banner')->icon('image')->schema([TextInput::make('headline')->label('Headline')]),
+                                                    Block::make('heading')->label('Heading')->icon('heading')->schema([TextInput::make('text')->label('Text')]),
+                                                    Block::make('paragraph')->label('Paragraph')->icon('text')->schema([TextInput::make('body')->label('Body')]),
+                                                    Block::make('quote')->label('Pull quote')->icon('quote')->maxItems(1)->schema([TextInput::make('quote')->label('Quote')]),
+                                                    Block::make('gallery')->label('Image gallery')->schema([TextInput::make('caption')->label('Caption')]),
+                                                    Block::make('cta')->label('Call to action')->schema([TextInput::make('link')->label('Link')]),
+                                                ])
+                                                ->blockPickerColumns(2)
+                                                ->addBetweenAction()
+                                                ->searchable()
+                                                ->searchPrompt('Find a section')
+                                                ->columnSpanFull(),
                                         ]),
                                     // The tab-reveal target: skills is validated and lives in a
                                     // non-default tab, so a failed submit must reveal and mark it.
@@ -290,7 +311,11 @@ class OrielProfilePage extends Page
                                                 ->columnSpanFull(),
                                         ]),
                                 ]),
-                        ]),
+                        ])
+                        ->fill(['page_sections' => [
+                            ['type' => 'hero', 'data' => ['headline' => 'Hello']],
+                            ['type' => 'quote', 'data' => ['quote' => 'Ship it.']],
+                        ]]),
                 ]),
         ];
     }
