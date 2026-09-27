@@ -102,3 +102,30 @@ it('keeps the last run\'s ledger when another Pest process boots, and starts afr
 
     $had === null ? unlink($path) : file_put_contents($path, $had);
 });
+
+it('fails the verifier loudly on a ledger that lost evidence, past the scan floor', function (): void {
+    $path = AxeGateRecorder::path();
+    $had = is_file($path) ? file_get_contents($path) : null;
+    @mkdir(dirname($path), 0777, true);
+
+    // 250 scans, well past the 200 floor, every one from a single file.
+    file_put_contents($path, str_repeat(json_encode(scan())."\n", 250).json_encode(marker('OrielWizardTest'))."\n");
+    $lost = Process::path(base_path())->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
+
+    // The positive control: one scan per scanning file clears this check and reaches the next.
+    $whole = '';
+    foreach (AxeIncompleteGate::scanningFiles(base_path('tests/Browser')) as $file) {
+        $whole .= str_repeat(json_encode(scan())."\n", 5).json_encode(marker($file))."\n";
+    }
+    file_put_contents($path, $whole);
+    $evidenced = Process::path(base_path())->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
+
+    $had === null ? unlink($path) : file_put_contents($path, $had);
+
+    expect($lost->exitCode())->toBe(1)
+        ->and($lost->errorOutput())->toContain('holds 250 scans but NONE from these browser test files')
+        ->toContain('OrielActionsTest')
+        ->not->toContain('OrielWizardTest')
+        ->and($evidenced->errorOutput())->not->toContain('NONE from these browser test files')
+        ->toContain('matched NOTHING');
+});
