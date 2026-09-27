@@ -49,7 +49,7 @@ it('serves the example file with the importer\'s headers and examples', function
     $this->get('/oriel-projects?as=ada@example.com')->assertOk();
 
     expect($this->get(route('projects.import-example', ['action' => 'import']))->assertOk()->streamedContent())
-        ->toBe("\u{FEFF}name,status,due_date,budget,owner\n\"Website refresh\",planned,2026-12-01,1200,ada@example.com\n");
+        ->toBe("\u{FEFF}name,status,due_date,budget,owner\n\"Website refresh\",planned,2026-12-01,1200,ada@example.com\n,active,,,\n,done,,,\n");
 });
 
 it('stores a queued import\'s failed rows link as data, and the notification page draws it', function (): void {

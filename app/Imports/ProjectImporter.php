@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Imports;
 
+use App\Enums\ProjectStatus;
 use App\Models\Project;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
@@ -17,7 +18,8 @@ final class ProjectImporter extends Importer
     {
         return [
             ImportColumn::make('name')->requiredMapping()->rules(['required', 'max:255'])->example('Website refresh'),
-            ImportColumn::make('status')->ignoreBlankState()->rules(['nullable', 'in:planned,active,done'])->example('planned'),
+            // The enum validates the cell and lists its three values in the example file.
+            ImportColumn::make('status')->ignoreBlankState()->enum(ProjectStatus::class),
             ImportColumn::make('due_date')->label('Due')->rules(['nullable', 'date'])->example('2026-12-01'),
             ImportColumn::make('budget')->integer()->rules(['nullable', 'integer', 'min:0'])->example('1200'),
             ImportColumn::make('owner')->relationship(resolveUsing: 'email')->guess(['owner email'])->example('ada@example.com'),
