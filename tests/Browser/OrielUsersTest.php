@@ -427,6 +427,8 @@ it('reproduces a shared filter from the URL and clears it with a reset', functio
         ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
         ->assertDontSee('Mel Member')
         ->click('[data-slot="table-filters-trigger"]')
+        // The localized word, where the projects table renamed its reset.
+        ->assertSeeIn('[data-slot="table-filters-reset"]', 'Reset filters')
         ->click('[data-slot="table-filters-reset"]')
         ->assertSee('Mel Member')
         ->assertQueryStringMissing('filter')
