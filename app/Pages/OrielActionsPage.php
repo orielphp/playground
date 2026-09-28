@@ -111,6 +111,7 @@ class OrielActionsPage extends Page
                             ->label('Notify by '.$label)
                             ->key('notify-by-'.$channel)
                             ->color('gray')
+                            ->grow(false)
                             ->arguments(['channel' => $channel]),
                         ['email', 'sms'],
                         ['email', 'text message'],
