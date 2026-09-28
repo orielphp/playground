@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
@@ -235,7 +236,8 @@ class TasksRelationManager extends RelationManager
                     // An action in the modal's content takes the row too, and its mount reads it:
                     // a task with no due date declines, painted on the modal's own Due date field.
                     ->modalContent([
-                        Action::make('Schedule a reminder')
+                        // In a Flex, as v5's Actions::make() lays actions out: at their own width.
+                        Flex::make([Action::make('Schedule a reminder')
                             ->key('remind-task')
                             ->color('gray')
                             ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
@@ -247,7 +249,7 @@ class TasksRelationManager extends RelationManager
                                 if ($record?->due_date === null) {
                                     throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Set a due date before scheduling a reminder.']);
                                 }
-                            }),
+                            })]),
                     ]),
                 Action::make('Delete')
                     ->action(static::getUrl($resource, 'destroy', $parent))
