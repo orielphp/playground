@@ -62,6 +62,20 @@ class OrielParentDataController extends Controller
         return back();
     }
 
+    /** The confirmed share: the parent judged again, as the review is, and nothing written. */
+    public function share(Request $request): RedirectResponse
+    {
+        $parent = MountedAction::fromRequest($request, OrielParentDataPage::planAction());
+
+        abort_if($parent === null, 409, 'Share the plan runs inside the Plan a task modal.');
+
+        $data = $parent->getValidatedData();
+
+        Notification::make()->title('Plan shared')->body('The team was told about "'.$data['title'].'".')->success()->send();
+
+        return back();
+    }
+
     /** The parent's own submit, validated as any form: nothing is written by this demo. */
     public function plan(Request $request): RedirectResponse
     {

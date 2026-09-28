@@ -315,6 +315,99 @@ it('passes axe with the review modal open over its parent, in both modes', funct
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
 
+/*
+ * ADR-0114 amendment on the same page: "Share the plan" is a confirmation, a modal with no form,
+ * and it checks the plan's title the same way before it asks.
+ */
+const SHARE_DIALOG = '[role="alertdialog"]:has-text("Share this plan?")';
+
+const SHARE_SAMPLER_JS = <<<'JS'
+(function () {
+    window.__shareSamples = [];
+    var trigger = [...document.querySelectorAll('button')].find(function (b) { return b.textContent.trim() === 'Share the plan'; });
+    window.__shareTimer = setInterval(function () {
+        var dialog = [...document.querySelectorAll('[role="alertdialog"]')].some(function (d) { return d.textContent.includes('Share this plan?'); });
+        window.__shareSamples.push({ busy: trigger ? trigger.disabled : null, open: dialog });
+    }, 40);
+})();
+JS;
+
+/** @return list<array{busy: ?bool, open: bool}> */
+function shareSamples(mixed $page, bool $awaitOpen = false): array
+{
+    if ($awaitOpen) {
+        $page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { if (window.__shareSamples.some((sample) => sample.open) || performance.now() - started > 2000) { resolve(); return; } setTimeout(poll, 20); })(); })');
+    }
+
+    $page->script('clearInterval(window.__shareTimer)');
+
+    return array_values((array) $page->script('window.__shareSamples'));
+}
+
+it('asks for no confirmation while the parent is invalid, and paints the parent\'s own title', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
+
+    $page->script(SHARE_SAMPLER_JS);
+    $page->click(PARENT_DIALOG.' button:has-text("Share the plan")')
+        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
+        ->assertMissing(SHARE_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    $samples = collect(shareSamples($page));
+
+    expect($samples->where('busy', true))->not->toBeEmpty()
+        ->and($samples->where('open', true))->toBeEmpty();
+
+    // The mount pass is the request the client makes: no form, so nothing seeded and nothing opening.
+    $mount = collect((array) $page->script('window.__parentCalls'))->filter(fn (array $call): bool => str_contains($call['url'], '/oriel-parent-data/'.Page::REACTIVE_SEGMENT));
+
+    expect($mount)->toHaveCount(1)
+        ->and(json_decode((string) $mount->first()['body'], true)[Page::REACTIVE_KEY])->toMatchArray([
+            Page::REACTIVE_ACTION_KEY => 'share-plan',
+            Page::REACTIVE_MOUNTING_KEY => true,
+            Page::REACTIVE_OPENING_KEY => [],
+            Page::REACTIVE_PARENTS_KEY => [['key' => 'plan-task', 'state' => ['title' => '', 'code' => '']]],
+        ])->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/share')))->toBeEmpty();
+});
+
+it('asks for the confirmation only once the page mounted it, and the confirmed share carries the parent', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
+
+    $page->type(PARENT_DIALOG.' input >> nth=0', 'Quarterly render report');
+    $page->script(SHARE_SAMPLER_JS);
+    $page->click(PARENT_DIALOG.' button:has-text("Share the plan")')
+        ->assertVisible(SHARE_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    $samples = collect(shareSamples($page, awaitOpen: true));
+
+    // No confirmation while the trigger was busy, and one once the answer landed.
+    expect($samples->where('busy', true))->not->toBeEmpty()
+        ->and($samples->where('busy', true)->where('open', true))->toBeEmpty()
+        ->and($samples->where('open', true))->not->toBeEmpty();
+
+    $page->click(SHARE_DIALOG.' button:has-text("Share")')
+        ->assertMissing(SHARE_DIALOG)
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('The team was told about "Quarterly render report".')
+        ->assertVisible(PARENT_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    expect(parentDataBody($page, '/oriel-parent-data/share'))->toMatchArray([
+        MountedAction::REQUEST_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
+    ]);
+});
+
+it('passes axe with the confirmation open over its parent, in both modes', function (string $mode) {
+    $page = withoutMotion($mode === 'dark' ? visit('/oriel-parent-data')->inDarkMode() : visit('/oriel-parent-data')->inLightMode());
+
+    openPlanModal($page)
+        ->type(PARENT_DIALOG.' input >> nth=0', 'Audit fonts')
+        ->click(PARENT_DIALOG.' button:has-text("Share the plan")')
+        ->assertVisible(SHARE_DIALOG)
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);
+
 it('draws the same prefix the server computes for a title', function () {
     expect(OrielParentDataPage::prefixFor('Quarterly render report'))->toBe('QRR')
         ->and(OrielParentDataPage::prefixFor(null))->toBe('TSK');

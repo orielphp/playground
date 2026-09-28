@@ -17,7 +17,8 @@ class OrielParentDataPage extends Page
     /**
      * ADR-0113: actions nested inside a modal read what the reader has typed there. One reads it
      * as its own modal opens, one validates it before writing, and one fills a field back.
-     * ADR-0114: one validates it before its own modal opens, in mountUsing().
+     * ADR-0114: one validates it before its own modal opens, in mountUsing(), and so does a
+     * confirmation, which has no form of its own.
      *
      * @return array<Component>
      */
@@ -27,7 +28,7 @@ class OrielParentDataPage extends Page
             Section::make('Nested actions read their parent')
                 ->description('What is typed in a modal reaches the actions drawn inside it')
                 ->schema([
-                    Text::make('Open the modal and type a title. "Suggest a code" opens with a prefix taken from that title and fills the code back in; "Save as draft" validates the title before it saves anything, and reports a problem on the title field itself. "Request a review" checks the title before its own modal opens, and does not open at all while the title is missing.'),
+                    Text::make('Open the modal and type a title. "Suggest a code" opens with a prefix taken from that title and fills the code back in; "Save as draft" validates the title before it saves anything, and reports a problem on the title field itself. "Request a review" checks the title before its own modal opens, and does not open at all while the title is missing. "Share the plan" asks for a confirmation, and checks the title the same way before it asks.'),
                     self::planAction(),
                 ]),
         ];
@@ -75,6 +76,15 @@ class OrielParentDataPage extends Page
                             ->maxLength(100)
                             ->default(fn (?MountedAction $parentAction): string => self::subjectFor($parentAction?->getRawData()['title'] ?? null)),
                     ]),
+                Action::make('Share the plan')
+                    ->key('share-plan')
+                    ->color('gray')
+                    ->action(route('oriel-parent-data.share', absolute: false))
+                    ->requiresConfirmation()
+                    ->modalHeading('Share this plan?')
+                    ->modalDescription('The team is told about the task you are planning.')
+                    ->modalSubmitActionLabel('Share')
+                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData()),
             ]);
     }
 
