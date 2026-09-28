@@ -238,13 +238,15 @@ class TasksRelationManager extends RelationManager
                     // task with no SAVED due date declines, painted on the modal's own Due date
                     // field, since the reminder is scheduled from the stored task.
                     ->modalContent([
-                        // In a Flex, as v5's Actions::make() lays actions out: at their own width.
+                        // In a Flex, as v5's Actions::make() lays actions out: side by side at their
+                        // own width, since a Flex child grows unless told not to.
                         Flex::make([
                             // A content modal with no form naming its row on its mount pass
                             // (ADR-0116): it draws the stored task and submits nothing.
                             Action::make('Preview the reminder')
                                 ->key('preview-reminder')
                                 ->color('gray')
+                                ->grow(false)
                                 ->modalHeading('Reminder preview')
                                 ->mountUsing(function (?Task $record): void {
                                     if ($record?->due_date === null) {
@@ -259,6 +261,7 @@ class TasksRelationManager extends RelationManager
                             Action::make('Schedule a reminder')
                                 ->key('remind-task')
                                 ->color('gray')
+                                ->grow(false)
                                 ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
                                 ->requiresConfirmation()
                                 ->modalHeading('Schedule a reminder?')
