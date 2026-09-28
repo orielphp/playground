@@ -396,6 +396,11 @@ it('asks for the confirmation only once the page mounted it, and the confirmed s
     expect(parentDataBody($page, '/oriel-parent-data/share'))->toMatchArray([
         MountedAction::REQUEST_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
     ]);
+
+    // Review round two of the ADR-0114 amendment, R2-5, pre-existing: the trigger is disabled while
+    // the confirmed visit is in flight, so focus fell to the page body and stayed there; it returns
+    // to the trigger once the visit frees it. Read bounded, since that is after the visit lands.
+    expect($page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { const trigger = [...document.querySelectorAll(\'button\')].find((b) => b.textContent.trim() === "Share the plan"); if (trigger !== undefined && document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 3000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
 });
 
 it('passes axe with the confirmation open over its parent, in both modes', function (string $mode) {

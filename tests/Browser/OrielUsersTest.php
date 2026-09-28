@@ -616,12 +616,14 @@ it('cancels the grouped deactivate confirmation without making a request', funct
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-cancel"]')
+        ->assertMissing('[role="alertdialog"]')
         ->assertDontSee('was deactivated')
         ->assertNoJavaScriptErrors();
 
     // Review round one of the ADR-0114 amendment, F8, pre-existing since ADR-0015: the hoisted dialog
     // has no trigger of its own, so focus used to fall to the page body; it returns to the menu's.
-    expect($page->script('document.activeElement === document.querySelector(\'[data-slot="table-body"] tr:first-child [aria-label="Open menu"]\')'))->toBeTrue();
+    // Read once the close has run, bounded, since the dialog leaves before its focus hand-off.
+    expect($page->script('new Promise((resolve) => { const started = performance.now(); const trigger = document.querySelector(\'[data-slot="table-body"] tr:first-child [aria-label="Open menu"]\'); (function poll() { if (document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 2000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
 });
 
 it('deactivates from the group after confirming and shows a warning toast', function () {
@@ -636,6 +638,7 @@ it('deactivates from the group after confirming and shows a warning toast', func
         ->click('[data-slot="alert-dialog-action"]')
         ->assertSee('Zed Zephyr was deactivated')
         ->assertNoJavaScriptErrors();
+
 });
 
 it('closes the row action menu with Escape', function () {
