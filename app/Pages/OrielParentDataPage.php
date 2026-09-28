@@ -17,6 +17,7 @@ class OrielParentDataPage extends Page
     /**
      * ADR-0113: actions nested inside a modal read what the reader has typed there. One reads it
      * as its own modal opens, one validates it before writing, and one fills a field back.
+     * ADR-0114: one validates it before its own modal opens, in mountUsing().
      *
      * @return array<Component>
      */
@@ -26,7 +27,7 @@ class OrielParentDataPage extends Page
             Section::make('Nested actions read their parent')
                 ->description('What is typed in a modal reaches the actions drawn inside it')
                 ->schema([
-                    Text::make('Open the modal and type a title. "Suggest a code" opens with a prefix taken from that title and fills the code back in; "Save as draft" validates the title before it saves anything, and reports a problem on the title field itself.'),
+                    Text::make('Open the modal and type a title. "Suggest a code" opens with a prefix taken from that title and fills the code back in; "Save as draft" validates the title before it saves anything, and reports a problem on the title field itself. "Request a review" checks the title before its own modal opens, and does not open at all while the title is missing.'),
                     self::planAction(),
                 ]),
         ];
@@ -60,7 +61,26 @@ class OrielParentDataPage extends Page
                     ->key('save-draft')
                     ->color('gray')
                     ->action(route('oriel-parent-data.draft', absolute: false)),
+                Action::make('Request a review')
+                    ->key('request-review')
+                    ->color('gray')
+                    ->action(route('oriel-parent-data.review', absolute: false))
+                    ->modalDescription('A reviewer is asked to look over the task you are planning.')
+                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData())
+                    ->schema([
+                        TextInput::make('reviewer')->label('Reviewer')->required()->maxLength(40),
+                        TextInput::make('subject')
+                            ->label('Subject')
+                            ->required()
+                            ->maxLength(100)
+                            ->default(fn (?MountedAction $parentAction): string => self::subjectFor($parentAction?->getRawData()['title'] ?? null)),
+                    ]),
             ]);
+    }
+
+    public static function subjectFor(mixed $title): string
+    {
+        return 'Review: '.(is_string($title) ? trim($title) : '');
     }
 
     /** Up to three initials, `TSK` with nothing to take them from. */
