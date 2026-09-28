@@ -420,6 +420,8 @@ Route::post('oriel-workspace-settings/{workspaceSetting}', [WorkspaceSettingSave
 Route::get('oriel-actions', OrielActionsPage::class)->name('oriel-actions');
 Route::post('oriel-actions/notify', [OrielActionsController::class, 'notify'])->name('oriel-actions.notify');
 Route::post('oriel-actions/info', [OrielActionsController::class, 'info'])->name('oriel-actions.info');
+Route::post('oriel-actions/notify-by', [OrielActionsController::class, 'notifyBy'])->name('oriel-actions.notify-by');
+Route::post('oriel-actions/note', [OrielActionsController::class, 'note'])->name('oriel-actions.note');
 Route::post('oriel-actions/reset', [OrielActionsController::class, 'reset'])->name('oriel-actions.reset');
 // The notification-breadth demos: actions in a toast, persistent plus icon, and a repeated
 // predictable id replacing its toast in place.

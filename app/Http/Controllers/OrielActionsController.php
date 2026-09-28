@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SetupWizardRequest;
+use App\Pages\OrielActionsPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Effects\Effect;
@@ -19,6 +20,40 @@ class OrielActionsController extends Controller
         Notification::make()
             ->title('Test notification sent')
             ->body('This is a demo notification raised by an action.')
+            ->success()
+            ->send();
+
+        return back();
+    }
+
+    /**
+     * Every "Notify by" button posts here. The channel is its sealed argument (ADR-0117), read
+     * through the action the page builds; a changed or borrowed seal is refused before this runs.
+     */
+    public function notifyBy(Request $request): RedirectResponse
+    {
+        $channel = OrielActionsPage::notifyBy()->argumentsFromRequest($request)['channel'] ?? null;
+
+        abort_unless(in_array($channel, ['email', 'sms'], true), 422, 'Unknown channel.');
+
+        Notification::make()
+            ->title($channel === 'sms' ? 'Sent by text message' : 'Sent by email')
+            ->body('One handler served both buttons; the channel came from the button\'s own arguments.')
+            ->success()
+            ->send();
+
+        return back();
+    }
+
+    /** The note modal's two submits. Nothing is written: the demo reports which one was pressed. */
+    public function note(Request $request): RedirectResponse
+    {
+        $request->validate(['body' => ['required', 'string', 'max:500']]);
+
+        $another = (OrielActionsPage::newNote()->argumentsFromRequest($request)['another'] ?? false) === true;
+
+        Notification::make()
+            ->title($another ? 'Note saved. Add the next one.' : 'Note saved.')
             ->success()
             ->send();
 
