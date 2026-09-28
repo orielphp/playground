@@ -383,6 +383,7 @@ Route::post('oriel-parent-data/plan', [OrielParentDataController::class, 'plan']
 Route::post('oriel-parent-data/code', [OrielParentDataController::class, 'code'])->name('oriel-parent-data.code');
 Route::post('oriel-parent-data/draft', [OrielParentDataController::class, 'draft'])->name('oriel-parent-data.draft');
 Route::post('oriel-parent-data/review', [OrielParentDataController::class, 'review'])->name('oriel-parent-data.review');
+Route::post('oriel-parent-data/share', [OrielParentDataController::class, 'share'])->name('oriel-parent-data.share');
 Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
 
 // The slider. Validated and echoed back, never stored.
