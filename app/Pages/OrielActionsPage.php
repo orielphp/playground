@@ -19,6 +19,27 @@ class OrielActionsPage extends Page
 {
     protected static ?string $title = 'Oriel Actions';
 
+    /** The per-channel action as the page and its handler both build it, arguments aside. */
+    public static function notifyBy(): Action
+    {
+        return Action::make('Notify')->action(route('oriel-actions.notify-by', absolute: false));
+    }
+
+    /** A note modal whose second submit keeps it open and tells the handler so. */
+    public static function newNote(): Action
+    {
+        $note = Action::make('New note')
+            ->key('new-note')
+            ->action(route('oriel-actions.note', absolute: false))
+            ->modalHeading('New note')
+            ->modalSubmitActionLabel('Save note')
+            ->schema([TextInput::make('body')->label('Note')->required()]);
+
+        return $note->extraModalFooterActions([
+            $note->makeModalSubmitAction('createAnother', arguments: ['another' => true])->label('Save and add another')->keepOpen(),
+        ]);
+    }
+
     /**
      * @return array<Component>
      */
@@ -77,6 +98,24 @@ class OrielActionsPage extends Page
                                 ->modalCancelActionLabel('Keep data'),
                         ])->label('Danger zone'),
                     ])->label('More actions'),
+                ]),
+            // v5's arguments (ADR-0117): one route and one handler for every instance, each button
+            // carrying its own channel, sealed to the route so a reader cannot point it elsewhere.
+            // The note's second submit posts its own arguments over the modal's.
+            Section::make('Arguments')
+                ->description('One handler for every instance, and a second submit that says which it was')
+                ->schema([
+                    Text::make('Each button below is the same action built once per channel. Its channel rides the request sealed by the server, and the one handler reads it back.'),
+                    Flex::make(array_map(
+                        fn (string $channel, string $label): Action => self::notifyBy()
+                            ->label('Notify by '.$label)
+                            ->key('notify-by-'.$channel)
+                            ->color('gray')
+                            ->arguments(['channel' => $channel]),
+                        ['email', 'sms'],
+                        ['email', 'text message'],
+                    )),
+                    self::newNote(),
                 ]),
             // The notification breadth, where the other notification demos live.
             Section::make('Notifications')
