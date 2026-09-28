@@ -609,7 +609,7 @@ it('sends a reminder from the group and shows a success toast', function () {
 it('cancels the grouped deactivate confirmation without making a request', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
-    visit('/oriel-users')
+    $page = withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
@@ -618,6 +618,10 @@ it('cancels the grouped deactivate confirmation without making a request', funct
         ->click('[data-slot="alert-dialog-cancel"]')
         ->assertDontSee('was deactivated')
         ->assertNoJavaScriptErrors();
+
+    // Review round one of the ADR-0114 amendment, F8, pre-existing since ADR-0015: the hoisted dialog
+    // has no trigger of its own, so focus used to fall to the page body; it returns to the menu's.
+    expect($page->script('document.activeElement === document.querySelector(\'[data-slot="table-body"] tr:first-child [aria-label="Open menu"]\')'))->toBeTrue();
 });
 
 it('deactivates from the group after confirming and shows a warning toast', function () {
