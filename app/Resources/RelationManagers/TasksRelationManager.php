@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
@@ -233,24 +234,42 @@ class TasksRelationManager extends RelationManager
                     ->modalSubmitActionLabel('Save changes')
                     ->prefill()
                     ->schema(static::fields())
-                    // An action in the modal's content takes the row too, and its mount reads it:
-                    // a task with no SAVED due date declines, painted on the modal's own Due date
+                    // Actions in the modal's content take the row too, and their mounts read it: a
+                    // task with no SAVED due date declines, painted on the modal's own Due date
                     // field, since the reminder is scheduled from the stored task.
                     ->modalContent([
                         // In a Flex, as v5's Actions::make() lays actions out: at their own width.
-                        Flex::make([Action::make('Schedule a reminder')
-                            ->key('remind-task')
-                            ->color('gray')
-                            ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
-                            ->requiresConfirmation()
-                            ->modalHeading('Schedule a reminder?')
-                            ->modalDescription('The task is flagged on its due date.')
-                            ->modalSubmitActionLabel('Schedule')
-                            ->mountUsing(function (?Task $record): void {
-                                if ($record?->due_date === null) {
-                                    throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before scheduling a reminder.']);
-                                }
-                            })]),
+                        Flex::make([
+                            // A content modal with no form naming its row on its mount pass
+                            // (ADR-0116): it draws the stored task and submits nothing.
+                            Action::make('Preview the reminder')
+                                ->key('preview-reminder')
+                                ->color('gray')
+                                ->modalHeading('Reminder preview')
+                                ->mountUsing(function (?Task $record): void {
+                                    if ($record?->due_date === null) {
+                                        throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before previewing its reminder.']);
+                                    }
+                                })
+                                ->modalContent([
+                                    Text::make()->content(fn (?Task $record): string => $record?->due_date === null
+                                        ? 'This task has no saved due date.'
+                                        : sprintf('"%s" will be flagged on %s.', $record->title, Carbon::parse((string) $record->due_date)->format('M j, Y'))),
+                                ]),
+                            Action::make('Schedule a reminder')
+                                ->key('remind-task')
+                                ->color('gray')
+                                ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
+                                ->requiresConfirmation()
+                                ->modalHeading('Schedule a reminder?')
+                                ->modalDescription('The task is flagged on its due date.')
+                                ->modalSubmitActionLabel('Schedule')
+                                ->mountUsing(function (?Task $record): void {
+                                    if ($record?->due_date === null) {
+                                        throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before scheduling a reminder.']);
+                                    }
+                                }),
+                        ]),
                     ]),
                 Action::make('Delete')
                     ->action(static::getUrl($resource, 'destroy', $parent))
