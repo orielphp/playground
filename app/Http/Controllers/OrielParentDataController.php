@@ -47,6 +47,21 @@ class OrielParentDataController extends Controller
         return back();
     }
 
+    /** The review modal's submit: its own fields, and the parent judged again, since a mount is no promise. */
+    public function review(Request $request): RedirectResponse
+    {
+        $reviewer = $request->validate(['reviewer' => ['required', 'string', 'max:40'], 'subject' => ['required', 'string', 'max:100']])['reviewer'];
+        $parent = MountedAction::fromRequest($request, OrielParentDataPage::planAction());
+
+        abort_if($parent === null, 409, 'Request a review runs inside the Plan a task modal.');
+
+        $data = $parent->getValidatedData();
+
+        Notification::make()->title('Review requested')->body($reviewer.' was asked to review "'.$data['title'].'".')->success()->send();
+
+        return back();
+    }
+
     /** The parent's own submit, validated as any form: nothing is written by this demo. */
     public function plan(Request $request): RedirectResponse
     {

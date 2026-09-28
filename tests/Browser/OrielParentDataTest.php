@@ -160,6 +160,125 @@ it('passes axe with the parent and the nested modal open, in both modes', functi
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
 
+/*
+ * ADR-0114: "Request a review" validates the parent in mountUsing(), on a mount pass its click sends
+ * before any modal. The maintainer elected v5's exact feel: no modal until the check answers. That
+ * is a window, so it is sampled every 40ms across a round trip SlowSubmits holds open, and the
+ * samples prove they were taken while the trigger was busy.
+ */
+const REVIEW_DIALOG = '[role="dialog"]:has-text("A reviewer is asked")';
+
+const REVIEW_SAMPLER_JS = <<<'JS'
+(function () {
+    window.__reviewSamples = [];
+    var trigger = [...document.querySelectorAll('button')].find(function (b) { return b.textContent.trim() === 'Request a review'; });
+    window.__reviewTimer = setInterval(function () {
+        var dialog = [...document.querySelectorAll('[role="dialog"]')].find(function (d) { return d.textContent.includes('A reviewer is asked'); });
+        var subject = dialog ? [...dialog.querySelectorAll('label')].find(function (l) { return l.textContent.trim().startsWith('Subject'); }) : null;
+        var input = subject ? document.getElementById(subject.htmlFor) : null;
+        window.__reviewSamples.push({ busy: trigger ? trigger.disabled : null, open: Boolean(dialog), subject: input ? input.value : null });
+    }, 40);
+})();
+JS;
+
+/** @return list<array{busy: ?bool, open: bool, subject: ?string}> */
+function reviewSamples(mixed $page): array
+{
+    $page->script('clearInterval(window.__reviewTimer)');
+
+    return array_values((array) $page->script('window.__reviewSamples'));
+}
+
+it('opens no review modal while the parent is invalid, and paints the parent\'s own title', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
+
+    $page->script(REVIEW_SAMPLER_JS);
+    $page->click(PARENT_DIALOG.' button:has-text("Request a review")')
+        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
+        ->assertMissing(REVIEW_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    $samples = reviewSamples($page);
+
+    expect(collect($samples)->where('busy', true))->not->toBeEmpty()
+        ->and(collect($samples)->where('open', true))->toBeEmpty();
+
+    $errors = (array) $page->script('[...[...document.querySelectorAll(\'[role="dialog"]\')].find((dialog) => dialog.textContent.includes("added to the Renderer audit project")).querySelectorAll(\'[data-slot="field-error"]\')].map((node) => node.textContent.trim())');
+
+    expect($errors)->toBe(['The title field is required.']);
+
+    // The mount pass is the request the client makes, so it is read back off the wire. It rides
+    // the page's query string, `?slow=` included.
+    $mount = collect((array) $page->script('window.__parentCalls'))->filter(fn (array $call): bool => str_contains($call['url'], '/oriel-parent-data/'.Page::REACTIVE_SEGMENT));
+
+    expect($mount)->toHaveCount(1)
+        ->and(json_decode((string) $mount->first()['body'], true)[Page::REACTIVE_KEY])->toMatchArray([
+            Page::REACTIVE_ACTION_KEY => 'request-review',
+            Page::REACTIVE_MOUNTING_KEY => true,
+            Page::REACTIVE_OPENING_KEY => ['reviewer', 'subject'],
+            Page::REACTIVE_PARENTS_KEY => [['key' => 'plan-task', 'state' => ['title' => '', 'code' => '']]],
+        ])->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/review') || str_contains($url, '/oriel-parent-data/plan')))->toBeEmpty();
+});
+
+it('opens the review modal only once the page mounted it, its subject right at first paint', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
+
+    $page->type(PARENT_DIALOG.' input >> nth=0', 'Quarterly render report');
+    $page->script(REVIEW_SAMPLER_JS);
+    $page->click(PARENT_DIALOG.' button:has-text("Request a review")')
+        ->assertVisible(REVIEW_DIALOG)
+        ->assertValue(REVIEW_DIALOG.' input >> nth=1', 'Review: Quarterly render report')
+        ->assertNoJavaScriptErrors();
+
+    $samples = collect(reviewSamples($page));
+    $firstOpen = $samples->firstWhere('open', true);
+
+    // No modal while the trigger was busy, and none before the answer: v5's exact feel.
+    expect($samples->where('busy', true))->not->toBeEmpty()
+        ->and($samples->where('busy', true)->where('open', true))->toBeEmpty()
+        ->and($firstOpen['subject'])->toBe('Review: Quarterly render report');
+
+    // One mount pass, and the opened form sent no open pass of its own.
+    expect(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/'.Page::REACTIVE_SEGMENT)))->toHaveCount(1);
+
+    $page->type(REVIEW_DIALOG.' input >> nth=0', 'Ada')
+        ->click(REVIEW_DIALOG.' button[type="submit"]')
+        ->assertMissing(REVIEW_DIALOG)
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Ada was asked to review "Quarterly render report".')
+        ->assertVisible(PARENT_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    expect(parentDataBody($page, '/oriel-parent-data/review'))->toMatchArray([
+        'reviewer' => 'Ada',
+        'subject' => 'Review: Quarterly render report',
+        MountedAction::REQUEST_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
+    ]);
+});
+
+it('clears the parent\'s painted error once a later mount returns, as v5 resets its bag', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
+
+    $page->click(PARENT_DIALOG.' button:has-text("Request a review")')
+        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
+        ->type(PARENT_DIALOG.' input >> nth=0', 'Audit fonts')
+        ->click(PARENT_DIALOG.' button:has-text("Request a review")')
+        ->assertVisible(REVIEW_DIALOG)
+        ->assertDontSeeIn(PARENT_DIALOG, 'The title field is required.')
+        ->assertNoJavaScriptErrors();
+});
+
+it('passes axe with the review modal open over its parent, in both modes', function (string $mode) {
+    $page = withoutMotion($mode === 'dark' ? visit('/oriel-parent-data')->inDarkMode() : visit('/oriel-parent-data')->inLightMode());
+
+    openPlanModal($page)
+        ->type(PARENT_DIALOG.' input >> nth=0', 'Audit fonts')
+        ->click(PARENT_DIALOG.' button:has-text("Request a review")')
+        ->assertVisible(REVIEW_DIALOG)
+        ->assertValue(REVIEW_DIALOG.' input >> nth=1', 'Review: Audit fonts')
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);
+
 it('draws the same prefix the server computes for a title', function () {
     expect(OrielParentDataPage::prefixFor('Quarterly render report'))->toBe('QRR')
         ->and(OrielParentDataPage::prefixFor(null))->toBe('TSK');
