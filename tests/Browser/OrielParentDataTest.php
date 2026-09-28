@@ -231,13 +231,18 @@ it('opens the review modal only once the page mounted it, its subject right at f
         ->assertValue(REVIEW_DIALOG.' input >> nth=1', 'Review: Quarterly render report')
         ->assertNoJavaScriptErrors();
 
+    // The click returns as the answer paints, inside one 40ms tick, so the recording is read only
+    // once it holds a sample of the open modal.
+    $page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { if (window.__reviewSamples.some((sample) => sample.open) || performance.now() - started > 2000) { resolve(); return; } setTimeout(poll, 20); })(); })');
+
     $samples = collect(reviewSamples($page));
     $firstOpen = $samples->firstWhere('open', true);
 
     // No modal while the trigger was busy, and none before the answer: v5's exact feel.
     expect($samples->where('busy', true))->not->toBeEmpty()
         ->and($samples->where('busy', true)->where('open', true))->toBeEmpty()
-        ->and($firstOpen['subject'])->toBe('Review: Quarterly render report');
+        ->and($firstOpen)->not->toBeNull()
+        ->and($firstOpen['subject'] ?? null)->toBe('Review: Quarterly render report');
 
     // One mount pass, and the opened form sent no open pass of its own.
     expect(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/'.Page::REACTIVE_SEGMENT)))->toHaveCount(1);
