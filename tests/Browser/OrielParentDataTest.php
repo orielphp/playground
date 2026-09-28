@@ -176,12 +176,13 @@ const REVIEW_SAMPLER_JS = <<<'JS'
         var dialog = [...document.querySelectorAll('[role="dialog"]')].find(function (d) { return d.textContent.includes('A reviewer is asked'); });
         var subject = dialog ? [...dialog.querySelectorAll('label')].find(function (l) { return l.textContent.trim().startsWith('Subject'); }) : null;
         var input = subject ? document.getElementById(subject.htmlFor) : null;
-        window.__reviewSamples.push({ busy: trigger ? trigger.disabled : null, open: Boolean(dialog), subject: input ? input.value : null });
+        var parent = [...document.querySelectorAll('[role="dialog"]')].some(function (d) { return d.textContent.includes('added to the Renderer audit project'); });
+        window.__reviewSamples.push({ busy: trigger ? trigger.disabled : null, open: Boolean(dialog), subject: input ? input.value : null, parent: parent });
     }, 40);
 })();
 JS;
 
-/** @return list<array{busy: ?bool, open: bool, subject: ?string}> */
+/** @return list<array{busy: ?bool, open: bool, subject: ?string, parent: bool}> */
 function reviewSamples(mixed $page): array
 {
     $page->script('clearInterval(window.__reviewTimer)');
@@ -254,6 +255,36 @@ it('opens the review modal only once the page mounted it, its subject right at f
         'subject' => 'Review: Quarterly render report',
         MountedAction::REQUEST_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
     ]);
+});
+
+// Review round one, F1: the answer opened the review modal alone over nothing, and its submit
+// posted the dismissed parent's state.
+it('opens no review modal when the reader dismisses the parent while the check is in flight', function () {
+    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
+
+    $page->type(PARENT_DIALOG.' input >> nth=0', 'Quarterly render report');
+    $page->script(REVIEW_SAMPLER_JS);
+
+    // Clicked and dismissed from inside the page, 300ms apart: a second driver call could wait for
+    // the in-flight request first, and the dismissal has to land while the trigger is busy, which
+    // the samples below prove.
+    $page->script(<<<'JS'
+        (function () {
+            var parent = [...document.querySelectorAll('[role="dialog"]')].find(function (d) { return d.textContent.includes('added to the Renderer audit project'); });
+            [...parent.querySelectorAll('button')].find(function (b) { return b.textContent.trim() === 'Request a review'; }).click();
+            setTimeout(function () { parent.querySelector('button[aria-label="Close"]').click(); }, 300);
+        })();
+        JS);
+    $page->assertMissing(PARENT_DIALOG);
+    $page->script('new Promise((resolve) => setTimeout(resolve, 1800))');
+
+    $samples = collect(reviewSamples($page));
+
+    expect($samples->where('busy', true)->where('parent', false))->not->toBeEmpty()
+        ->and($samples->where('open', true))->toBeEmpty()
+        ->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/'.Page::REACTIVE_SEGMENT)))->toHaveCount(1);
+
+    $page->assertMissing(REVIEW_DIALOG)->assertNoJavaScriptErrors();
 });
 
 it('clears the parent\'s painted error once a later mount returns, as v5 resets its bag', function () {
