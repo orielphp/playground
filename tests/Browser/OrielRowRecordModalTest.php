@@ -127,7 +127,7 @@ it('declines a content action\'s confirmation for a row whose task has no due da
 
     $page = openTaskEdit($project, $open)
         ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
-        ->assertSeeIn('[data-slot="dialog-content"]', 'Set a due date before scheduling a reminder.')
+        ->assertSeeIn('[data-slot="dialog-content"]', 'Save a due date on the task before scheduling a reminder.')
         ->assertMissing(REMINDER_DIALOG)
         ->assertNoJavaScriptErrors();
 

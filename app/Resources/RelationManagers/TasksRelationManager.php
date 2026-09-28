@@ -234,7 +234,8 @@ class TasksRelationManager extends RelationManager
                     ->prefill()
                     ->schema(static::fields())
                     // An action in the modal's content takes the row too, and its mount reads it:
-                    // a task with no due date declines, painted on the modal's own Due date field.
+                    // a task with no SAVED due date declines, painted on the modal's own Due date
+                    // field, since the reminder is scheduled from the stored task.
                     ->modalContent([
                         // In a Flex, as v5's Actions::make() lays actions out: at their own width.
                         Flex::make([Action::make('Schedule a reminder')
@@ -247,7 +248,7 @@ class TasksRelationManager extends RelationManager
                             ->modalSubmitActionLabel('Schedule')
                             ->mountUsing(function (?Task $record): void {
                                 if ($record?->due_date === null) {
-                                    throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Set a due date before scheduling a reminder.']);
+                                    throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before scheduling a reminder.']);
                                 }
                             })]),
                     ]),
