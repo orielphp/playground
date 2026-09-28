@@ -64,7 +64,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
 
                 // Every standalone demo action on the page. Grouped actions are asserted through
                 // their groups.
-                expect($actions)->toHaveCount(25);
+                expect($actions)->toHaveCount(29);
 
                 expect($actions[1]['props'])
                     ->toMatchArray([
@@ -97,7 +97,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
 
                 // The chain demo's plain trigger. It opens the first modal through a server
                 // effect, so it carries no modal chrome of its own on the page node.
-                expect($actions[23]['props'])
+                expect($actions[27]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
@@ -123,7 +123,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(24)
+                expect($actions)->toHaveCount(28)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         // The sticky row leads the page, so its own action is the first standalone
@@ -133,6 +133,12 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                         'Notify from anywhere',
                         'Send test notification',
                         'Send info notification',
+                        // The Arguments section: one action per channel, and the note with its
+                        // second submit in the modal's footer.
+                        'Notify by email',
+                        'Notify by text message',
+                        'New note',
+                        'Save and add another',
                         'Notify with actions',
                         'Notify persistently with an icon',
                         'Notify twice under one id',
@@ -170,9 +176,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(25)
+                expect($actions)->toHaveCount(29)
                     ->and($actions[3]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[22]['props']['label'])->toBe('Start the setup');
+                    ->and($actions[26]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),
