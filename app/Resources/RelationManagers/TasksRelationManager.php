@@ -8,6 +8,8 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -229,7 +231,24 @@ class TasksRelationManager extends RelationManager
                     ->modalHeading('Edit task')
                     ->modalSubmitActionLabel('Save changes')
                     ->prefill()
-                    ->schema(static::fields()),
+                    ->schema(static::fields())
+                    // An action in the modal's content takes the row too, and its mount reads it:
+                    // a task with no due date declines, painted on the modal's own Due date field.
+                    ->modalContent([
+                        Action::make('Schedule a reminder')
+                            ->key('remind-task')
+                            ->color('gray')
+                            ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
+                            ->requiresConfirmation()
+                            ->modalHeading('Schedule a reminder?')
+                            ->modalDescription('The task is flagged on its due date.')
+                            ->modalSubmitActionLabel('Schedule')
+                            ->mountUsing(function (?Task $record): void {
+                                if ($record?->due_date === null) {
+                                    throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Set a due date before scheduling a reminder.']);
+                                }
+                            }),
+                    ]),
                 Action::make('Delete')
                     ->action(static::getUrl($resource, 'destroy', $parent))
                     ->method('delete')
