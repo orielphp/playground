@@ -223,6 +223,23 @@ it('opens a formless content modal naming its row as content drawn against that 
         ->and(collect($dialogs)->firstWhere('title', 'Edit task'))->toMatchArray(['forms' => 1, 'submits' => 1]);
 });
 
+it('lays the row modal\'s two content actions out side by side at their own width', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openTaskEdit($project, $open);
+    $boxes = $page->script(<<<'JS'
+        ['Preview the reminder', 'Schedule a reminder'].map((label) => {
+            const box = [...document.querySelectorAll('[data-slot="dialog-content"] button')].find((button) => button.textContent.trim() === label).getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top };
+        })
+        JS);
+
+    // Adjacent on one line, the second starting within a gap of the first's end, not half a row away.
+    expect($boxes[1]['top'])->toBe($boxes[0]['top'])
+        ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeGreaterThan(0)
+        ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeLessThan(24);
+});
+
 it('passes accessibility with a formless content modal open over the row modal, in both modes', function (string $mode) {
     [$project, $open] = rowRecordProject();
     $open->update(['due_date' => '2026-10-15']);
