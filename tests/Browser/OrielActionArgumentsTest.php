@@ -67,6 +67,19 @@ it('posts each button\'s own sealed channel to the one handler, which names it b
         ->and($bodies[0][SealedArguments::REQUEST_KEY])->not->toBe($bodies[1][SealedArguments::REQUEST_KEY]);
 });
 
+it('lays the per-channel buttons out side by side at their own width', function () {
+    $boxes = argumentsPage()->script(<<<'JS'
+        ['Notify by email', 'Notify by text message'].map((label) => {
+            const box = [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === label).getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top };
+        })
+        JS);
+
+    expect($boxes[1]['top'])->toBe($boxes[0]['top'])
+        ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeGreaterThan(0)
+        ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeLessThan(24);
+});
+
 it('keeps the note modal open for the next note after its second submit, and closes it after its own', function () {
     $page = argumentsPage()
         ->click('button:has-text("New note")')
