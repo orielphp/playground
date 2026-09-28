@@ -79,6 +79,9 @@ it('opens the nested modal with a prefix read from the parent, and fills the cod
     // prefix was drawn from the parent's title.
     $page->assertValue(NESTED_DIALOG.' input', 'QRR');
 
+    // Opening the nested modal did not also submit the parent form around its button.
+    expect(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_ends_with($url, '/oriel-parent-data/plan')))->toBeEmpty();
+
     expect(parentDataBody($page, '/oriel-parent-data/'.Page::REACTIVE_SEGMENT)[Page::REACTIVE_KEY])->toMatchArray([
         Page::REACTIVE_ACTION_KEY => 'suggest-code',
         Page::REACTIVE_PARENTS_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
