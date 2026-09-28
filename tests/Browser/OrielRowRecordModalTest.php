@@ -169,3 +169,66 @@ it('passes accessibility with a content action\'s confirmation open over the row
         ->assertVisible(REMINDER_DIALOG)
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+/*
+ * ADR-0116: "Preview the reminder" is a content modal with no form in the same row modal's content.
+ * Its mount reads the row, so it names the row on its mount pass, and `formless` tells it from a
+ * withheld form, which also arrives as a record and no fields. The defect the bit settles was a
+ * content modal drawn as an empty form with a submit, so the pins read what the reader sees: the
+ * row's stored task and no submit.
+ */
+const PREVIEW_DIALOG = '[data-slot="dialog-content"]:has([data-slot="dialog-title"]:text-is("Reminder preview"))';
+
+it('declines a formless content modal for a row whose task has no due date, painting the modal\'s own field', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
+        ->assertSeeIn('[data-slot="dialog-content"]', 'Save a due date on the task before previewing its reminder.')
+        ->assertMissing(PREVIEW_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_MOUNTING_KEY, true);
+
+    expect($mount['payload'])->toMatchArray([
+        Page::REACTIVE_ACTION_KEY => 'preview-reminder',
+        Page::REACTIVE_RECORD_KEY => (string) $open->id,
+        Page::REACTIVE_MOUNTING_KEY => true,
+    ]);
+});
+
+it('opens a formless content modal naming its row as content drawn against that row, with no submit', function () {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
+        ->assertVisible(PREVIEW_DIALOG)
+        ->assertSeeIn(PREVIEW_DIALOG, '"Draft the brief" will be flagged on Oct 15, 2026.')
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_MOUNTING_KEY, true);
+
+    $dialogs = $page->script(<<<'JS'
+        [...document.querySelectorAll('[data-slot="dialog-content"]')].map((dialog) => ({
+            title: dialog.querySelector('[data-slot="dialog-title"]')?.textContent.trim(),
+            forms: dialog.querySelectorAll('form').length,
+            submits: dialog.querySelectorAll('button[type="submit"]').length,
+        }))
+        JS);
+
+    expect($mount['payload'][Page::REACTIVE_RECORD_KEY])->toBe((string) $open->id)
+        ->and(collect($dialogs)->firstWhere('title', 'Reminder preview'))->toMatchArray(['forms' => 0, 'submits' => 0])
+        // The positive control: the row modal behind it is a form and keeps its submit.
+        ->and(collect($dialogs)->firstWhere('title', 'Edit task'))->toMatchArray(['forms' => 1, 'submits' => 1]);
+});
+
+it('passes accessibility with a formless content modal open over the row modal, in both modes', function (string $mode) {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    openTaskEdit($project, $open, $mode)
+        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
+        ->assertVisible(PREVIEW_DIALOG)
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);
