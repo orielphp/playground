@@ -113,3 +113,59 @@ it('passes accessibility with the record-drawn modal open, in both modes', funct
         ->assertSeeIn('[data-slot="dialog-content"]', 'Completed. Saving keeps it completed.')
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+/*
+ * ADR-0114 amendment: an action in the row modal's CONTENT takes the row too. "Schedule a reminder"
+ * is a confirmation there whose mountUsing() reads the row's task: one with no due date declines,
+ * painted on the modal's own Due date field, and one with a due date asks, then posts to its row's
+ * own url. The mount pass naming the row is something the client does, so it is read off the wire.
+ */
+const REMINDER_DIALOG = '[role="alertdialog"]:has-text("Schedule a reminder?")';
+
+it('declines a content action\'s confirmation for a row whose task has no due date, painting the modal\'s own field', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
+        ->assertSeeIn('[data-slot="dialog-content"]', 'Set a due date before scheduling a reminder.')
+        ->assertMissing(REMINDER_DIALOG)
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_MOUNTING_KEY, true);
+
+    expect($mount['payload'])->toMatchArray([
+        Page::REACTIVE_ACTION_KEY => 'remind-task',
+        Page::REACTIVE_RECORD_KEY => (string) $open->id,
+        Page::REACTIVE_MOUNTING_KEY => true,
+    ]);
+});
+
+it('asks a content action\'s confirmation for a row with a due date, and posts to that row\'s own url', function () {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
+        ->assertVisible(REMINDER_DIALOG)
+        ->click(REMINDER_DIALOG.' button:has-text("Schedule")')
+        ->assertMissing(REMINDER_DIALOG)
+        ->assertSee('"Draft the brief" will be flagged on Oct 15, 2026.')
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_MOUNTING_KEY, true);
+    $posted = collect((array) $page->script('window.__rowRecordCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/remind'));
+
+    expect($mount['payload'][Page::REACTIVE_RECORD_KEY])->toBe((string) $open->id)
+        ->and($posted->values()->all())->toHaveCount(1)
+        ->and($posted->first())->toEndWith("/oriel-projects/{$project->id}/tasks/{$open->id}/remind");
+});
+
+it('passes accessibility with a content action\'s confirmation open over the row modal, in both modes', function (string $mode) {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    openTaskEdit($project, $open, $mode)
+        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
+        ->assertVisible(REMINDER_DIALOG)
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);

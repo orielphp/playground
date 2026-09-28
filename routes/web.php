@@ -31,6 +31,7 @@ use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
+use App\Http\Controllers\TaskReminderController;
 use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\TeamMembershipController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
@@ -182,6 +183,8 @@ Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::c
 // this route is the gate. Parent-scoped, so a claim about another project's tasks cannot reach
 // this project's sequence column.
 Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder');
+// The confirmed reminder in a task row's edit modal content: it names its row through {key}.
+Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
 Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
 // The selection envelope reaches a plain toolbar action, so this route reads the same {records,
 // mode, deselected} body a bulk route reads.
