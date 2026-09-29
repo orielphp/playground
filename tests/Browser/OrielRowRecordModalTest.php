@@ -340,6 +340,27 @@ it('names the outer task row beside the inner project row from a table inside th
     ]);
 });
 
+// ADR-0118's F2: a row action of the inner table that fetches nothing, but whose live field
+// round-trips under an opener reading the task, names both rows, so the page can lend the task.
+it('answers a live field of a non-fetching row action in the inner table, naming the outer task row', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openCompare($project, $open)
+        ->click(dialogTitled('Compare with other projects').' tr:has-text("Wire protocol v2") button:has-text("Draft a pitch")')
+        ->assertVisible(dialogTitled('Draft a pitch'))
+        ->type(dialogTitled('Draft a pitch').' input >> nth=0', 'launch week');
+    $page->keys(':focus', 'Tab');
+
+    $pitch = dialogTitled('Draft a pitch').' input >> nth=1';
+    $page->assertValue($pitch, 'Pitch: launch week')->assertNoJavaScriptErrors();
+
+    $trips = collect(rowRecordRoundTrips($page))->where('payload.'.Page::REACTIVE_ACTION_KEY, 'pitch-project');
+
+    expect($trips)->not->toBeEmpty()
+        ->and($trips->every(fn (array $trip): bool => ($trip['payload'][Page::REACTIVE_RECORD_KEY] ?? null) === (string) $project->id
+            && ($trip['payload'][Page::REACTIVE_OUTER_RECORD_KEY] ?? null) === (string) $open->id))->toBeTrue();
+});
+
 it('offers no comparison on a finished task, whose opener its row hid', function () {
     [$project, $open, $done] = rowRecordProject();
 

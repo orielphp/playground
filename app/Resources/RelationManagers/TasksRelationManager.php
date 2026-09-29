@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
@@ -312,6 +313,21 @@ class TasksRelationManager extends RelationManager
                                                 ->color('gray')
                                                 ->mountUsing(fn (?Project $record): null => null)
                                                 ->modalContent([Text::make()->content(fn (?Project $record): string => sprintf('%s has %d tasks.', $record?->name, $record?->tasks()->count() ?? 0))]),
+                                            // Fetches nothing of its own, but its live field round-trips
+                                            // under "Compare projects", whose visible() reads the task, so
+                                            // it names its row for the page to lend that task.
+                                            Action::make('Draft a pitch')
+                                                ->key('pitch-project')
+                                                ->color('gray')
+                                                // Nothing submits: the url is declared, the button is not drawn.
+                                                ->action('/oriel-projects/{key}/edit')
+                                                ->modalSubmitAction(false)
+                                                ->schema([
+                                                    TextInput::make('angle')
+                                                        ->live()
+                                                        ->afterStateUpdated(fn (?string $state, Set $set) => $set('pitch', blank($state) ? '' : 'Pitch: '.$state)),
+                                                    TextInput::make('pitch')->disabled(),
+                                                ]),
                                         ]),
                                 ]),
                             // An opener holding its own record, the project, lends it to what its
