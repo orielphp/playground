@@ -85,8 +85,11 @@ class OrielActionsPage extends Page
                         ->visible(fn () => config('playground.enable_reset_demo_data')),
                     Text::make('The same actions collect behind one trigger off a table, proving a group is not tied to a row.'),
                     ActionGroup::make([
+                        // A group item's key binding answers as selecting it would, menu closed
+                        // or open, as v5's grouped action binds its own list item.
                         Action::make('Send test notification')
-                            ->action(route('oriel-actions.notify', absolute: false)),
+                            ->action(route('oriel-actions.notify', absolute: false))
+                            ->keyBindings('mod+shift+e'),
                         ActionGroup::make([
                             Action::make('Reset demo data')
                                 ->action(route('oriel-actions.reset', absolute: false))
@@ -95,7 +98,13 @@ class OrielActionsPage extends Page
                                 ->modalHeading('Reset demo data?')
                                 ->modalDescription('This permanently clears the demo records and cannot be undone.')
                                 ->modalSubmitActionLabel('Reset')
-                                ->modalCancelActionLabel('Keep data'),
+                                ->modalCancelActionLabel('Keep data')
+                                // A confirmation draws its content and footer actions, as v5's
+                                // modal does for any action.
+                                ->modalContent([Text::make('Projects, tasks and users go back to the seeded set.')])
+                                ->extraModalFooterActions([
+                                    Action::make('Back to the check page')->url('/oriel-check')->color('gray'),
+                                ]),
                         ])->label('Danger zone'),
                     ])->label('More actions'),
                 ]),

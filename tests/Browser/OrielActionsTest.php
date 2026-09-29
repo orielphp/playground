@@ -928,3 +928,41 @@ it('separates a trigger badge from its label in the accessible name', function (
 
     $page->assertNoJavaScriptErrors();
 });
+
+// The actions residue, member 6: a group item's key binding answers as selecting it would, with
+// the menu closed, as v5's grouped action binds its own list item. The toast only the request
+// produces is the assertion; the press lands on another button, as the binding is page-wide.
+it('fires a group item from its key binding with the menu closed', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $page->assertDontSee('Test notification sent')
+        ->assertMissing('[data-slot="dropdown-menu-content"]');
+
+    $page->keys('Notify with actions', 'Meta+Shift+E');
+
+    $page->assertSee('Test notification sent')
+        ->assertMissing('[data-slot="dropdown-menu-content"]')
+        ->assertNoJavaScriptErrors();
+});
+
+// Member 5: a confirmation draws its content and footer actions, here a group item's, and
+// confirming it is left alone, since it would reset the demo data. Not scanned by axe here: every
+// confirmation opened alone, a row's Delete included, raises aria-hidden-focus that the gate's
+// focus-trap exception covers only while axe sees a modal open, and it does not count a lone
+// alertdialog (pre-existing, filed with the actions residue). The same content is scanned in both
+// modes over the task Edit modal, in OrielRowRecordModalTest.
+it('draws a group item\'s confirmation content and footer action beside its question', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-actions')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
+
+    $page->click('More actions')
+        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
+        ->click('[data-slot="dropdown-menu-sub-content"] >> text="Reset demo data"')
+        ->assertSeeIn('[role="alertdialog"]', 'Reset demo data?')
+        ->assertSeeIn('[role="alertdialog"] [data-slot="modal-content"]', 'Projects, tasks and users go back to the seeded set.')
+        ->assertVisible('[role="alertdialog"] button:has-text("Back to the check page")')
+        ->assertVisible('[role="alertdialog"] button:has-text("Keep data")')
+        ->click('[role="alertdialog"] button:has-text("Keep data")')
+        ->assertMissing('[role="alertdialog"]')
+        ->assertDontSee('Demo data reset')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);

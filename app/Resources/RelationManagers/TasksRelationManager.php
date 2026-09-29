@@ -257,6 +257,20 @@ class TasksRelationManager extends RelationManager
                                     Text::make()->content(fn (?Task $record): string => $record?->due_date === null
                                         ? 'This task has no saved due date.'
                                         : sprintf('"%s" will be flagged on %s.', $record->title, Carbon::parse((string) $record->due_date)->format('M j, Y'))),
+                                    // An opener whose visible() reads the task it is lent: what it
+                                    // opens names the task's row, so it is asked again on every
+                                    // round trip under it.
+                                    Action::make('Follow up')
+                                        ->key('follow-up')
+                                        ->color('gray')
+                                        ->visible(fn (Task $record): bool => ! $record->done)
+                                        ->modalContent([
+                                            Action::make('Draft a follow-up')
+                                                ->key('draft-follow-up')
+                                                ->color('gray')
+                                                ->mountUsing(fn (): null => null)
+                                                ->modalContent([Text::make('A follow-up is drafted here. Nothing is saved.')]),
+                                        ]),
                                 ]),
                             Action::make('Schedule a reminder')
                                 ->key('remind-task')
@@ -267,12 +281,56 @@ class TasksRelationManager extends RelationManager
                                 ->modalHeading('Schedule a reminder?')
                                 ->modalDescription('The task is flagged on its due date.')
                                 ->modalSubmitActionLabel('Schedule')
+                                // A confirmation draws its content as any modal does; withheld
+                                // until it names its row, it draws it off its mount answer.
+                                ->modalContent([
+                                    Text::make()->content(fn (?Task $record): string => sprintf('"%s" is due %s.', $record?->title, $record?->due_date === null ? 'never' : Carbon::parse((string) $record->due_date)->format('M j, Y'))),
+                                ])
                                 ->mountUsing(function (?Task $record): void {
                                     if ($record?->due_date === null) {
                                         throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before scheduling a reminder.']);
                                     }
                                 }),
+                            // An opener holding its own record, the project, lends it to what its
+                            // modal draws in place of the task, as v5's prepareModalAction() does:
+                            // the count below is typed to the project, so a task would not do.
+                            Action::make('About the project')
+                                ->key('about-project')
+                                ->color('gray')
+                                ->grow(false)
+                                ->record($parent)
+                                ->modalContent([
+                                    Text::make()->content(fn (Project $record): string => sprintf('This task belongs to %s.', $record->name)),
+                                    Action::make('Count its tasks')
+                                        ->key('count-project-tasks')
+                                        ->color('gray')
+                                        ->mountUsing(fn (Project $record): null => null)
+                                        ->modalContent([
+                                            Text::make()->content(fn (Project $record): string => sprintf('%s has %d tasks.', $record->name, $record->tasks()->count())),
+                                        ]),
+                                ]),
                         ]),
+                    ]),
+                // A table inside a row's modal names that outer row too: its row action's round
+                // trip names the task beside the project, so this action's record visibility
+                // (hidden for a finished task) is asked of the task before the project is answered.
+                Action::make('Compare projects')
+                    ->key('compare-projects')
+                    ->color('gray')
+                    ->hiddenForRecord(fn (Task $record): bool => (bool) $record->done)
+                    ->modalHeading('Compare with other projects')
+                    ->modalContent([
+                        Table::make('compare-projects')
+                            ->queryStringIdentifier('compare')
+                            ->query(Project::query())
+                            ->columns([TextColumn::make('name')->label('Project')])
+                            ->recordActions([
+                                Action::make('Peek')
+                                    ->key('peek-project')
+                                    ->color('gray')
+                                    ->mountUsing(fn (?Project $record): null => null)
+                                    ->modalContent([Text::make()->content(fn (?Project $record): string => sprintf('%s has %d tasks.', $record?->name, $record?->tasks()->count() ?? 0))]),
+                            ]),
                     ]),
                 Action::make('Delete')
                     ->action(static::getUrl($resource, 'destroy', $parent))

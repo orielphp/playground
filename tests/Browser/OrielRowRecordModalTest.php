@@ -249,3 +249,123 @@ it('passes accessibility with a formless content modal open over the row modal, 
         ->assertVisible(PREVIEW_DIALOG)
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+/*
+ * The actions residue. Member 1: "About the project" holds the parent project as its own record, so
+ * what its modal draws takes the project, not the task row, as v5's prepareModalAction() lends it;
+ * its closures are typed to the project, so a task would fail. Member 2: "Follow up" reads the task
+ * it is lent in its visible(), so "Draft a follow-up" under it names the task's row on its mount
+ * pass. Member 3: a table of projects inside the "Compare projects" row modal names the outer task
+ * row beside its own. Member 5: the reminder's confirmation draws its content off its mount answer.
+ */
+function dialogTitled(string $title): string
+{
+    return '[data-slot="dialog-content"]:has([data-slot="dialog-title"]:text-is("'.$title.'"))';
+}
+
+it('hands what an opener holding the project draws the project, naming no row', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("About the project")')
+        ->assertSeeIn(dialogTitled('About the project'), 'This task belongs to Wire protocol v2.')
+        ->click(dialogTitled('About the project').' button:has-text("Count its tasks")')
+        ->assertSeeIn(dialogTitled('Count its tasks'), 'Wire protocol v2 has 2 tasks.')
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_ACTION_KEY, 'count-project-tasks');
+
+    expect($mount['payload'][Page::REACTIVE_MOUNTING_KEY] ?? null)->toBeTrue()
+        ->and($mount['payload'])->not->toHaveKey(Page::REACTIVE_RECORD_KEY);
+});
+
+it('asks an opener reading the task it is lent again on the round trip under it, naming the row', function () {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    $page = openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
+        ->click(PREVIEW_DIALOG.' button:has-text("Follow up")')
+        ->click(dialogTitled('Follow up').' button:has-text("Draft a follow-up")')
+        ->assertSeeIn(dialogTitled('Draft a follow-up'), 'A follow-up is drafted here. Nothing is saved.')
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_ACTION_KEY, 'draft-follow-up');
+
+    expect($mount['payload'])->toMatchArray([Page::REACTIVE_RECORD_KEY => (string) $open->id, Page::REACTIVE_MOUNTING_KEY => true]);
+});
+
+it('draws no follow-up for a finished task, whose opener its row hid', function () {
+    [$project, , $done] = rowRecordProject();
+    $done->update(['due_date' => '2026-10-15']);
+
+    openTaskEdit($project, $done)
+        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
+        ->assertVisible(PREVIEW_DIALOG)
+        ->assertSeeIn(PREVIEW_DIALOG, 'will be flagged on Oct 15, 2026.')
+        ->assertDontSeeIn(PREVIEW_DIALOG, 'Follow up');
+});
+
+it('draws a withheld confirmation\'s content off its mount answer, against its row', function () {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    openTaskEdit($project, $open)
+        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
+        ->assertSeeIn(REMINDER_DIALOG, '"Draft the brief" is due Oct 15, 2026.')
+        ->assertNoJavaScriptErrors();
+});
+
+function openCompare(Project $project, Task $task, string $mode = 'light'): mixed
+{
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
+    $page->script(ROW_RECORD_PROBE_JS);
+
+    return $page->click('[data-slot="table-body"] tr:has-text("'.$task->title.'") >> text="Compare projects"')
+        ->assertVisible(dialogTitled('Compare with other projects'));
+}
+
+it('names the outer task row beside the inner project row from a table inside the row modal', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openCompare($project, $open)
+        ->click(dialogTitled('Compare with other projects').' tr:has-text("Wire protocol v2") button:has-text("Peek")')
+        ->assertSeeIn(dialogTitled('Peek'), 'Wire protocol v2 has 2 tasks.')
+        ->assertNoJavaScriptErrors();
+
+    $mount = collect(rowRecordRoundTrips($page))->firstWhere('payload.'.Page::REACTIVE_ACTION_KEY, 'peek-project');
+
+    expect($mount['payload'])->toMatchArray([
+        Page::REACTIVE_RECORD_KEY => (string) $project->id,
+        Page::REACTIVE_OUTER_RECORD_KEY => (string) $open->id,
+        Page::REACTIVE_MOUNTING_KEY => true,
+    ]);
+});
+
+it('offers no comparison on a finished task, whose row action is hidden for it', function () {
+    [$project, $open, $done] = rowRecordProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+
+    $page->assertVisible('[data-slot="table-body"] tr:has-text("'.$open->title.'") >> text="Compare projects"')
+        ->assertMissing('[data-slot="table-body"] tr:has-text("'.$done->title.'") >> text="Compare projects"');
+});
+
+it('passes accessibility with the new nested modals open, in both modes', function (string $mode) {
+    [$project, $open] = rowRecordProject();
+    $open->update(['due_date' => '2026-10-15']);
+
+    openTaskEdit($project, $open, $mode)
+        ->click('[data-slot="dialog-content"] button:has-text("About the project")')
+        ->assertSeeIn(dialogTitled('About the project'), 'This task belongs to Wire protocol v2.')
+        ->assertNoAccessibilityIssues();
+
+    openCompare($project, $open, $mode)
+        ->assertSeeIn(dialogTitled('Compare with other projects'), 'Wire protocol v2')
+        ->assertNoAccessibilityIssues();
+
+    openTaskEdit($project, $open, $mode)
+        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
+        ->assertSeeIn(REMINDER_DIALOG, 'is due Oct 15, 2026.')
+        ->assertNoAccessibilityIssues();
+})->with(['light', 'dark']);
