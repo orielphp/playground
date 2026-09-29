@@ -83,12 +83,15 @@ final class AxeIncompleteGate
                 'why' => 'axe emits the `focusable-modal-open` check ONLY while its `isModalOpen()` heuristic is true, '
                     .'and its message is a question rather than a finding: "Check that focusable elements are not '
                     .'tabbable in the current state". It cannot evaluate a focus trap, so it asks. Every scan that '
-                    .'produced it in the inventory had a dialog or slide-over open — all 18 tests, measured — and the '
-                    .'flagged nodes are the page chrome underneath.',
-                'falsifier' => 'The recorded `modalOpen` must be true, so this entry cannot cover a scan with no dialog '
+                    .'produced it in the inventory had a dialog, alert dialog or slide-over open, and the flagged '
+                    .'nodes are the page chrome underneath. axe counts a lone `alertdialog` too: the same check id '
+                    .'appears over a `role="dialog"` modal and over a lone confirmation.',
+                'falsifier' => 'The recorded `modalOpen` (the page recorder counts `dialog`, `alertdialog`, `aria-modal` '
+                    .'and open `<dialog>`) must be true, so this entry cannot cover a scan with no dialog '
                     .'in the DOM; such a finding fails. And the trap itself is asserted independently by '
-                    ."`OrielActionsTest`'s \"opens a slide-over, traps focus in it, and closes it\", which is the "
-                    .'question axe declined to answer.',
+                    ."`OrielActionsTest`'s \"opens a slide-over, traps focus in it, and closes it\" and, for a lone "
+                    .'confirmation, by `OrielLoneConfirmationTest` (Tab and Shift+Tab walks, reclaimed programmatic '
+                    .'focus, and a no-dialog positive control), which is the question axe declined to answer.',
                 'expiry' => 'Retire when axe can evaluate focus containment, or when the check stops firing with a '
                     .'modal open. The `modalOpen` condition already narrows it to exactly the state axe describes.',
             ],

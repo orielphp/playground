@@ -51,7 +51,7 @@
                                 // The live control for the focus-trap exception: axe raises
                                 // `focusable-modal-open` only while it believes a modal is open, and
                                 // that exception may not cover a scan where none actually was.
-                                modalOpen: !!document.querySelector('[role="dialog"], [aria-modal="true"], dialog[open]'),
+                                modalOpen: !!document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]'),
                                 violations: result.violations.map((v) => v.impact + ' ' + v.id),
                                 incomplete: result.incomplete.map((finding) => ({
                                     id: finding.id,
