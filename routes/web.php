@@ -186,6 +186,11 @@ Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::cl
 // The confirmed reminder in a task row's edit modal content: it names its row through {key}.
 Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
 Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
+// "Draft a pitch" in the Compare projects table: its live() field validates on blur through
+// Precognition, which answers here without running anything, and nothing submits for real.
+Route::post('oriel-projects/{project}/pitch', fn () => back())
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-projects.pitch');
 // The selection envelope reaches a plain toolbar action, so this route reads the same {records,
 // mode, deselected} body a bulk route reads.
 Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
