@@ -708,6 +708,31 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
     $page->assertSee('Heads up')->assertNoJavaScriptErrors();
 });
 
+// v5's mousetrap directive answers a binding only when no modal is open or the trigger sits inside
+// it, so a shortcut pressed behind a modal neither posts nor opens a second copy of its own. The
+// half after Escape is the positive control: the same press on the same page fires once the modal
+// is gone.
+it('does not fire a keyboard shortcut behind an open modal, and fires it again once the modal closes', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode())
+        ->click('Open a modal with pinned chrome')
+        ->assertSee('Edit every field');
+
+    // Pressed where focus is (inside the modal): the page beneath takes no pointer, so a press
+    // aimed at it would wait on a click that can never land.
+    $posts = "performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/oriel-actions/info')).length";
+
+    $page->keys(':focus', 'Meta+i');
+    $page->wait(2)->assertSee('Edit every field')->assertDontSee('Heads up')->assertNoJavaScriptErrors();
+    expect($page->script($posts))->toBe(0);
+
+    $page->keys(':focus', 'Escape');
+    $page->wait(0.6)->assertDontSee('Edit every field');
+
+    $page->keys(':focus', 'Meta+i');
+    $page->assertSee('Heads up')->assertNoJavaScriptErrors();
+    expect($page->script($posts))->toBe(1);
+});
+
 // The modal chrome tail. Every assertion is geometry or an absence with its positive control: a
 // sticky class that never pins and a close button that was never drawn both pass a presence check.
 it('pins the modal heading and footer while the body scrolls', function () {
