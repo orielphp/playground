@@ -319,8 +319,8 @@ class TasksRelationManager extends RelationManager
                                             Action::make('Draft a pitch')
                                                 ->key('pitch-project')
                                                 ->color('gray')
-                                                // Nothing submits: the url is declared, the button is not drawn.
-                                                ->action('/oriel-projects/{key}/edit')
+                                                // Its live field validates here on blur; no submit is drawn.
+                                                ->action('/oriel-projects/{key}/pitch')
                                                 ->modalSubmitAction(false)
                                                 ->schema([
                                                     TextInput::make('angle')
