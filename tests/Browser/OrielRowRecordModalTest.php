@@ -318,10 +318,8 @@ it('draws a withheld confirmation\'s content off its mount answer, against its r
 
 function openCompare(Project $project, Task $task, string $mode = 'light'): mixed
 {
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
-    $page->script(ROW_RECORD_PROBE_JS);
-
-    return $page->click('[data-slot="table-body"] tr:has-text("'.$task->title.'") >> text="Compare projects"')
+    return openTaskEdit($project, $task, $mode)
+        ->click('[data-slot="dialog-content"] button:has-text("Compare projects")')
         ->assertVisible(dialogTitled('Compare with other projects'));
 }
 
@@ -342,13 +340,11 @@ it('names the outer task row beside the inner project row from a table inside th
     ]);
 });
 
-it('offers no comparison on a finished task, whose row action is hidden for it', function () {
+it('offers no comparison on a finished task, whose opener its row hid', function () {
     [$project, $open, $done] = rowRecordProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
-
-    $page->assertVisible('[data-slot="table-body"] tr:has-text("'.$open->title.'") >> text="Compare projects"')
-        ->assertMissing('[data-slot="table-body"] tr:has-text("'.$done->title.'") >> text="Compare projects"');
+    openTaskEdit($project, $open)->assertVisible('[data-slot="dialog-content"] button:has-text("Compare projects")');
+    openTaskEdit($project, $done)->assertMissing('[data-slot="dialog-content"] button:has-text("Compare projects")');
 });
 
 it('passes accessibility with the new nested modals open, in both modes', function (string $mode) {

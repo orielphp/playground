@@ -291,6 +291,29 @@ class TasksRelationManager extends RelationManager
                                         throw ValidationException::withMessages([MountedAction::REQUEST_KEY.'.0.due_date' => 'Save a due date on the task before scheduling a reminder.']);
                                     }
                                 }),
+                            // A table inside the row's modal names that outer row too: its Peek's
+                            // round trip names the task beside the project, so this action's
+                            // visible(), which reads the task and hides it for a finished one, is
+                            // asked of that task before the project is answered.
+                            Action::make('Compare projects')
+                                ->key('compare-projects')
+                                ->color('gray')
+                                ->grow(false)
+                                ->visible(fn (Task $record): bool => ! $record->done)
+                                ->modalHeading('Compare with other projects')
+                                ->modalContent([
+                                    Table::make('compare-projects')
+                                        ->queryStringIdentifier('compare')
+                                        ->query(Project::query())
+                                        ->columns([TextColumn::make('name')->label('Project')])
+                                        ->recordActions([
+                                            Action::make('Peek')
+                                                ->key('peek-project')
+                                                ->color('gray')
+                                                ->mountUsing(fn (?Project $record): null => null)
+                                                ->modalContent([Text::make()->content(fn (?Project $record): string => sprintf('%s has %d tasks.', $record?->name, $record?->tasks()->count() ?? 0))]),
+                                        ]),
+                                ]),
                             // An opener holding its own record, the project, lends it to what its
                             // modal draws in place of the task, as v5's prepareModalAction() does:
                             // the count below is typed to the project, so a task would not do.
@@ -310,27 +333,6 @@ class TasksRelationManager extends RelationManager
                                         ]),
                                 ]),
                         ]),
-                    ]),
-                // A table inside a row's modal names that outer row too: its row action's round
-                // trip names the task beside the project, so this action's record visibility
-                // (hidden for a finished task) is asked of the task before the project is answered.
-                Action::make('Compare projects')
-                    ->key('compare-projects')
-                    ->color('gray')
-                    ->hiddenForRecord(fn (Task $record): bool => (bool) $record->done)
-                    ->modalHeading('Compare with other projects')
-                    ->modalContent([
-                        Table::make('compare-projects')
-                            ->queryStringIdentifier('compare')
-                            ->query(Project::query())
-                            ->columns([TextColumn::make('name')->label('Project')])
-                            ->recordActions([
-                                Action::make('Peek')
-                                    ->key('peek-project')
-                                    ->color('gray')
-                                    ->mountUsing(fn (?Project $record): null => null)
-                                    ->modalContent([Text::make()->content(fn (?Project $record): string => sprintf('%s has %d tasks.', $record?->name, $record?->tasks()->count() ?? 0))]),
-                            ]),
                     ]),
                 Action::make('Delete')
                     ->action(static::getUrl($resource, 'destroy', $parent))
