@@ -324,9 +324,10 @@ class TasksRelationManager extends RelationManager
                                                 ->modalSubmitAction(false)
                                                 ->schema([
                                                     TextInput::make('angle')
+                                                        ->label('Angle')
                                                         ->live()
                                                         ->afterStateUpdated(fn (?string $state, Set $set) => $set('pitch', blank($state) ? '' : 'Pitch: '.$state)),
-                                                    TextInput::make('pitch')->disabled(),
+                                                    TextInput::make('pitch')->label('Pitch')->disabled(),
                                                 ]),
                                         ]),
                                 ]),
