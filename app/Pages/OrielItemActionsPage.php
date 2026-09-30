@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Pages;
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+use Oriel\Oriel\Schema\Components\Section;
+
+class OrielItemActionsPage extends Page
+{
+    protected static ?string $title = 'Oriel Item Actions';
+
+    /**
+     * ADR-0119: actions drawn in every item of a repeater and a builder. Each posts the list's rows
+     * and its own position to a handler, which reads the item it was clicked in and may hand back
+     * the rows the list should hold. Nothing is stored: the lists live in the form until it is
+     * submitted, and the submit writes nothing.
+     *
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Form::make(route('oriel-item-actions.store', absolute: false))
+                ->submitLabel('Save')
+                ->schema([
+                    Section::make('Repeater')->schema([
+                        self::members(),
+                        self::tags(),
+                        self::costs(),
+                    ]),
+                    Section::make('Builder')->schema([self::blocks()]),
+                ])
+                ->fill([
+                    'members' => [
+                        ['email' => 'ada@example.test', 'role' => 'Owner'],
+                        ['email' => 'grace@example.test', 'role' => 'Editor'],
+                        ['email' => 'not-an-email', 'role' => 'Guest'],
+                    ],
+                    'tags' => ['alpha', 'beta', 'gamma'],
+                    'costs' => [['item' => 'Venue', 'amount' => '1200'], ['item' => 'Catering', 'amount' => '800']],
+                    'blocks' => [
+                        ['type' => 'note', 'data' => ['text' => 'Kick-off notes']],
+                        ['type' => 'note', 'data' => ['text' => 'Retro notes']],
+                    ],
+                ]),
+        ];
+    }
+
+    /** The one declaration the page draws and every handler names as its field. */
+    public static function members(): Repeater
+    {
+        return Repeater::make('members')
+            ->label('Members')
+            ->schema([
+                TextInput::make('email')->label('Email address')->email()->required(),
+                TextInput::make('role')->label('Role')->maxLength(20),
+            ])
+            ->extraItemActions([
+                self::inviteAction(),
+                Action::make('Move to top')
+                    ->key('move-to-top')
+                    ->color('gray')
+                    ->action(route('oriel-item-actions.top', absolute: false)),
+                Action::make('Remove access')
+                    ->key('remove-access')
+                    ->color('danger')
+                    ->action(route('oriel-item-actions.revoke', absolute: false))
+                    ->requiresConfirmation()
+                    ->modalHeading('Remove this member?')
+                    ->modalDescription('The member leaves the list. Nothing is stored until the form is saved.')
+                    ->modalSubmitActionLabel('Remove'),
+            ]);
+    }
+
+    public static function inviteAction(): Action
+    {
+        return Action::make('Send invite')
+            ->key('send-invite')
+            ->color('gray')
+            ->action(route('oriel-item-actions.invite', absolute: false))
+            ->arguments(['subject' => 'Welcome aboard']);
+    }
+
+    public static function tags(): Repeater
+    {
+        return Repeater::make('tags')
+            ->label('Tags')
+            ->simple(TextInput::make('tag')->label('Tag')->maxLength(12))
+            ->extraItemActions([
+                Action::make('Shout')->key('shout')->color('gray')->action(route('oriel-item-actions.shout', absolute: false)),
+            ]);
+    }
+
+    public static function costs(): Repeater
+    {
+        return Repeater::make('costs')
+            ->label('Costs')
+            ->schema([
+                TextInput::make('item')->label('Item')->required(),
+                TextInput::make('amount')->label('Amount')->numeric()->required(),
+            ])
+            ->table([TableColumn::make('Item'), TableColumn::make('Amount')->alignment('end')->width('8rem')])
+            ->extraItemActions([
+                Action::make('Double')->key('double')->color('gray')->action(route('oriel-item-actions.double', absolute: false)),
+            ]);
+    }
+
+    public static function blocks(): Builder
+    {
+        return Builder::make('blocks')
+            ->label('Notes')
+            ->blocks([Block::make('note')->label('Note')->schema([TextInput::make('text')->label('Text')->required()])])
+            ->extraItemActions([
+                Action::make('Pin to top')->key('pin-to-top')->color('gray')->action(route('oriel-item-actions.pin', absolute: false)),
+            ]);
+    }
+}

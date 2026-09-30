@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Pages\OrielItemActionsPage;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\MountedItem;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+
+/**
+ * ADR-0119: the handlers of the item actions on /oriel-item-actions. Each names its field as the
+ * page builds it and reads the item it was clicked in; the ones that change the list answer the
+ * rows it should hold under `state`. Nothing is stored.
+ */
+class OrielItemActionsController extends Controller
+{
+    /** The read half: the item validated alone, so a broken member is painted on its own item. */
+    public function invite(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::members());
+        $email = $item->getItemState()['email'];
+        $subject = OrielItemActionsPage::inviteAction()->argumentsFromRequest($request)['subject'] ?? '';
+
+        return $this->answer(Notification::make()->title('Invite sent')->body($subject.': '.$email)->success());
+    }
+
+    /** The write half, moving the item first. */
+    public function top(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::members());
+
+        return $this->answer(Notification::make()->title('Moved to the top')->success(), $item->fillState($this->movedFirst($item)));
+    }
+
+    /** The write half, dropping the item, after a confirmation on the client. */
+    public function revoke(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::members());
+        $rows = $item->getState();
+        unset($rows[$item->getIndex()]);
+
+        return $this->answer(Notification::make()->title('Member removed')->success(), $item->fillState(array_values($rows)));
+    }
+
+    /** A simple repeater's item is its value. */
+    public function shout(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::tags());
+        $rows = $item->getState();
+        $rows[$item->getIndex()] = mb_strtoupper((string) $item->getItemState());
+
+        return $this->answer(Notification::make()->title('Shouted')->success(), $item->fillState($rows));
+    }
+
+    /** A table row, validated and rewritten. */
+    public function double(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::costs());
+        $rows = $item->getState();
+        $rows[$item->getIndex()]['amount'] = (string) ($item->getItemState()['amount'] * 2);
+
+        return $this->answer(Notification::make()->title('Doubled')->success(), $item->fillState($rows));
+    }
+
+    /** A builder block, moved first. */
+    public function pin(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::blocks());
+
+        return $this->answer(Notification::make()->title('Pinned')->success(), $item->fillState($this->movedFirst($item)));
+    }
+
+    private function item(Request $request, Repeater|Builder $field): MountedItem
+    {
+        $item = MountedItem::fromRequest($request, $field);
+
+        abort_if($item === null, 409, 'An item action runs from inside an item of its list.');
+
+        return $item;
+    }
+
+    /** @return list<mixed> */
+    private function movedFirst(MountedItem $item): array
+    {
+        $rows = $item->getState();
+        $moved = array_splice($rows, $item->getIndex(), 1);
+
+        return [...$moved, ...$rows];
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function answer(Notification $notification, array $state = []): JsonResponse
+    {
+        return response()->json([
+            ...($state === [] ? [] : ['state' => $state]),
+            'oriel' => ['notifications' => [$notification->toArray()]],
+        ]);
+    }
+}
