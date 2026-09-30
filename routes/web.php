@@ -6,6 +6,7 @@ use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielItemActionsController;
 use App\Http\Controllers\OrielLabelController;
 use App\Http\Controllers\OrielParentDataController;
 use App\Http\Controllers\OrielProfileController;
@@ -46,6 +47,7 @@ use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielGroupReportPage;
+use App\Pages\OrielItemActionsPage;
 use App\Pages\OrielItemFlagsPage;
 use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielNotificationPage;
@@ -393,6 +395,16 @@ Route::post('oriel-parent-data/draft', [OrielParentDataController::class, 'draft
 Route::post('oriel-parent-data/review', [OrielParentDataController::class, 'review'])->name('oriel-parent-data.review');
 Route::post('oriel-parent-data/share', [OrielParentDataController::class, 'share'])->name('oriel-parent-data.share');
 Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
+
+// ADR-0119: actions drawn in every item of a repeater and a builder. The store writes nothing.
+Route::get('oriel-item-actions', OrielItemActionsPage::class)->name('oriel-item-actions');
+Route::post('oriel-item-actions', fn () => back())->name('oriel-item-actions.store');
+Route::post('oriel-item-actions/invite', [OrielItemActionsController::class, 'invite'])->name('oriel-item-actions.invite');
+Route::post('oriel-item-actions/top', [OrielItemActionsController::class, 'top'])->name('oriel-item-actions.top');
+Route::post('oriel-item-actions/revoke', [OrielItemActionsController::class, 'revoke'])->name('oriel-item-actions.revoke');
+Route::post('oriel-item-actions/shout', [OrielItemActionsController::class, 'shout'])->name('oriel-item-actions.shout');
+Route::post('oriel-item-actions/double', [OrielItemActionsController::class, 'double'])->name('oriel-item-actions.double');
+Route::post('oriel-item-actions/pin', [OrielItemActionsController::class, 'pin'])->name('oriel-item-actions.pin');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
