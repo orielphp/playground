@@ -352,7 +352,10 @@ it('answers a live field of a non-fetching row action in the inner table, naming
     $page->keys(':focus', 'Tab');
 
     $pitch = dialogTitled('Draft a pitch').' input >> nth=1';
-    $page->assertValue($pitch, 'Pitch: launch week')->assertNoJavaScriptErrors();
+    $page->assertValue($pitch, 'Pitch: launch week')
+        ->assertSeeIn(dialogTitled('Draft a pitch'), 'Angle')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
 
     $trips = collect(rowRecordRoundTrips($page))->where('payload.'.Page::REACTIVE_ACTION_KEY, 'pitch-project');
 
