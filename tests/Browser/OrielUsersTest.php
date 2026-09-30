@@ -530,6 +530,26 @@ it('does not navigate the row when clicking the row-actions kebab trigger', func
         ->assertNoJavaScriptErrors();
 });
 
+// ADR-0120: the workspace owner cannot be deactivated, so its row's menu loses the "Danger zone"
+// submenu (its only entry hides for that row) while the rest of the menu stays. The other row is
+// the positive control, drawn from the same serialized actions.
+it('draws the owner row\'s menu without the Danger zone submenu the other rows keep', function () {
+    User::factory()->create(['name' => 'Ola Owner', 'email' => User::WORKSPACE_OWNER_EMAIL, 'created_at' => now()->subDay()]);
+    User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'created_at' => now()]);
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->assertSee('Danger zone')
+        ->assertNoJavaScriptErrors();
+
+    withoutMotion(visit('/oriel-users')->inLightMode())
+        ->click('[data-slot="table-body"] tr:nth-child(2) [aria-label="Open menu"]')
+        ->assertSee('Send reminder')
+        ->assertDontSee('Danger zone')
+        ->assertNoJavaScriptErrors();
+});
+
 it('fires a menu item\'s own action without navigating the row it lives in', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
     User::factory()->create(['name' => 'Other User']);

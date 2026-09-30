@@ -422,6 +422,18 @@ it('reproduces a combined search, filter, sort, and page from the URL', function
         ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc']);
 });
 
+it('names the submenu the workspace owner\'s row loses, and no other row loses anything (ADR-0120)', function () {
+    User::factory()->create(['email' => User::WORKSPACE_OWNER_EMAIL]);
+    User::factory()->create(['email' => 'member@example.test']);
+
+    $rows = collect(usersTableProps()['rows'])->keyBy('email');
+
+    // The owner cannot be deactivated, so the one action in the "Danger zone" submenu hides on
+    // that row and the row drops the submenu whole; the menu's other entries stay.
+    expect($rows[User::WORKSPACE_OWNER_EMAIL]['_hiddenActions'])->toBe(['danger-zone'])
+        ->and($rows['member@example.test'])->not->toHaveKey('_hiddenActions');
+});
+
 it('groups every row action into a kebab now that the row itself navigates (ADR-0017 D5)', function () {
     User::factory()->create();
 

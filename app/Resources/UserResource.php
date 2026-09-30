@@ -262,8 +262,14 @@ class UserResource extends Resource
                                 ->editOptionModalHeading('Rename team'),
                         ]),
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
+                    // The workspace owner cannot be deactivated, so the one action in this submenu
+                    // hides on that row alone; with nothing left, the row drops the whole submenu
+                    // rather than draw a trigger onto an empty menu (ADR-0120). A key names each
+                    // thing a row can hide.
                     ActionGroup::make([
                         Action::make('Deactivate')
+                            ->key('deactivate')
+                            ->hidden(fn (User $user): bool => $user->isWorkspaceOwner())
                             ->action('/oriel-users/{key}/deactivate')
                             ->color('danger')
                             ->requiresConfirmation()
@@ -271,8 +277,8 @@ class UserResource extends Resource
                             ->modalDescription('They will lose access until an administrator reactivates them.')
                             ->modalSubmitActionLabel('Yes, deactivate')
                             ->modalCancelActionLabel('Keep active'),
-                    ])->label('Danger zone'),
-                ]),
+                    ])->label('Danger zone')->key('danger-zone'),
+                ])->key('user-menu'),
             ])
             ->toolbarActions([
                 // A plain toolbar action, always visible: a modal-mode create form. Role options
