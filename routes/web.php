@@ -35,6 +35,7 @@ use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReminderController;
 use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\TeamMembershipController;
+use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
@@ -61,6 +62,7 @@ use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableSelectPage;
 use App\Pages\OrielTeamMembershipPage;
+use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Resources\ProjectResource;
@@ -296,6 +298,12 @@ Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'st
 // from the page's schema.
 Page::route('oriel-form-deferral', OrielDeferredFormPage::class, 'oriel-form-deferral');
 Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->name('oriel-form-deferral.update');
+// A wizard step deferred inside a page form: the page's reactive twin carries the step's follow-up,
+// and the store route is both the step gate (a Precognition validate-only request) and the submit.
+Page::route('oriel-wizard-deferral', OrielWizardDeferralPage::class, 'oriel-wizard-deferral');
+Route::post('oriel-wizard-deferral', [WizardDeferralController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-wizard-deferral.store');
 Page::route('oriel-team-membership', OrielTeamMembershipPage::class, 'oriel-team-membership');
 // A live() field validates on blur through Precognition, which sends the form's
 // body to this route: without the middleware the validate-only request would
