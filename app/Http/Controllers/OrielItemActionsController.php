@@ -65,6 +65,34 @@ class OrielItemActionsController extends Controller
         return $this->answer(Notification::make()->title('Doubled')->success(), $item->fillState($rows));
     }
 
+    /** The item duplicated: the roster is not addable, so the answer is refused. */
+    public function rosterCopy(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::roster());
+        $rows = $item->getState();
+        array_splice($rows, $item->getIndex() + 1, 0, [$rows[$item->getIndex()]]);
+
+        return $this->answer(Notification::make()->title('Copied')->success(), $item->fillState($rows));
+    }
+
+    /** The item dropped: the roster is not deletable, so the answer is refused. */
+    public function rosterDrop(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::roster());
+        $rows = $item->getState();
+        unset($rows[$item->getIndex()]);
+
+        return $this->answer(Notification::make()->title('Dropped')->success(), $item->fillState(array_values($rows)));
+    }
+
+    /** The item moved first: neither flag is touched, so the answer is kept. */
+    public function rosterFirst(Request $request): JsonResponse
+    {
+        $item = $this->item($request, OrielItemActionsPage::roster());
+
+        return $this->answer(Notification::make()->title('Moved first')->success(), $item->fillState($this->movedFirst($item)));
+    }
+
     /** A builder block, moved first. */
     public function pin(Request $request): JsonResponse
     {
