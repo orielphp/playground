@@ -60,6 +60,7 @@ use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielSliderPage;
+use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
 use App\Pages\OrielTeamMembershipPage;
 use App\Pages\OrielWizardDeferralPage;
@@ -269,6 +270,7 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
+Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
 
 // A table fed by a records() closure. The reserve route resolves the selection through the page's
 // factory, which reaches resolveSelectedRecordsUsing() for titles ticked on more than one page.
