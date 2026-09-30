@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Pages;
+
+use App\Models\Project;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+/**
+ * A menu that hides itself for one row, holding a member that reads nothing from the row. The
+ * member's modal has a live field, so it re-evaluates on the server, and the server refuses that
+ * round trip for a row the menu hides as it would a member that read the record.
+ */
+class OrielRowGroupsPage extends Page
+{
+    protected static ?string $title = 'Oriel Row Groups';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Heading::make('A menu hidden for some rows')->level(1),
+
+            Text::make('Only active projects draw the Quick note menu. Its action reads nothing from the row, and a request that names a finished project is still refused.'),
+
+            Table::make('projects')
+                ->query(Project::query())
+                ->columns([
+                    TextColumn::make('name')->label('Project')->sortable(),
+                    TextColumn::make('status')->label('Status')->badge(),
+                ])
+                ->recordActions([
+                    ActionGroup::make([
+                        Action::make('Quick note')
+                            ->key('quick-note')
+                            ->action('/oriel-row-groups/{key}/note')
+                            ->schema([
+                                TextInput::make('note')->label('Note')->live()->afterStateUpdated(fn (): null => null),
+                            ]),
+                    ])
+                        ->key('note-menu')
+                        ->label('Notes')
+                        ->visible(fn (Project $record): bool => $record->status === 'active'),
+                ])
+                ->paginationPageOptions([5, 10])
+                ->defaultPaginationPageOption(10),
+        ];
+    }
+}

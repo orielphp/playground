@@ -59,6 +59,7 @@ use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
+use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
@@ -271,6 +272,10 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
 Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
+
+// A menu hidden for some rows, and the note action inside it, which only redirects back.
+Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');
+Route::post('oriel-row-groups/{project}/note', fn () => back())->name('oriel-row-groups.note');
 
 // A table fed by a records() closure. The reserve route resolves the selection through the page's
 // factory, which reaches resolveSelectedRecordsUsing() for titles ticked on more than one page.
