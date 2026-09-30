@@ -37,6 +37,9 @@ class OrielItemActionsPage extends Page
                         self::costs(),
                     ]),
                     Section::make('Builder')->schema([self::blocks()]),
+                    Section::make('A fixed roster')
+                        ->description('addable(false) and deletable(false): an item action can move a member but cannot add or remove one, and its answer is refused when it tries.')
+                        ->schema([self::roster()]),
                 ])
                 ->fill([
                     'members' => [
@@ -46,6 +49,7 @@ class OrielItemActionsPage extends Page
                     ],
                     'tags' => ['alpha', 'beta', 'gamma'],
                     'costs' => [['item' => 'Venue', 'amount' => '1200'], ['item' => 'Catering', 'amount' => '800']],
+                    'roster' => [['name' => 'Ada'], ['name' => 'Grace']],
                     'blocks' => [
                         ['type' => 'note', 'data' => ['text' => 'Kick-off notes']],
                         ['type' => 'note', 'data' => ['text' => 'Retro notes']],
@@ -110,6 +114,21 @@ class OrielItemActionsPage extends Page
             ->table([TableColumn::make('Item'), TableColumn::make('Amount')->alignment('end')->width('8rem')])
             ->extraItemActions([
                 Action::make('Double')->key('double')->color('gray')->action(route('oriel-item-actions.double', absolute: false)),
+            ]);
+    }
+
+    /** ADR-0120: the flags hold on an item action's answer. */
+    public static function roster(): Repeater
+    {
+        return Repeater::make('roster')
+            ->label('Roster')
+            ->schema([TextInput::make('name')->label('Name')->required()])
+            ->addable(false)
+            ->deletable(false)
+            ->extraItemActions([
+                Action::make('Copy')->key('roster-copy')->color('gray')->action(route('oriel-item-actions.roster-copy', absolute: false)),
+                Action::make('Drop')->key('roster-drop')->color('gray')->action(route('oriel-item-actions.roster-drop', absolute: false)),
+                Action::make('First')->key('roster-first')->color('gray')->action(route('oriel-item-actions.roster-first', absolute: false)),
             ]);
     }
 

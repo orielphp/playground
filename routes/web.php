@@ -405,6 +405,9 @@ Route::post('oriel-item-actions/revoke', [OrielItemActionsController::class, 're
 Route::post('oriel-item-actions/shout', [OrielItemActionsController::class, 'shout'])->name('oriel-item-actions.shout');
 Route::post('oriel-item-actions/double', [OrielItemActionsController::class, 'double'])->name('oriel-item-actions.double');
 Route::post('oriel-item-actions/pin', [OrielItemActionsController::class, 'pin'])->name('oriel-item-actions.pin');
+Route::post('oriel-item-actions/roster-copy', [OrielItemActionsController::class, 'rosterCopy'])->name('oriel-item-actions.roster-copy');
+Route::post('oriel-item-actions/roster-drop', [OrielItemActionsController::class, 'rosterDrop'])->name('oriel-item-actions.roster-drop');
+Route::post('oriel-item-actions/roster-first', [OrielItemActionsController::class, 'rosterFirst'])->name('oriel-item-actions.roster-first');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');

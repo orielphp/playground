@@ -170,3 +170,31 @@ it('acts in a simple list, a table list and a builder', function () {
     $page->click(itemAction('blocks', 1, 'Pin to top'))->assertSee('Pinned');
     expect(itemValues($page, 'blocks'))->toBe(['Retro notes', 'Kick-off notes']);
 });
+
+// ADR-0120: the roster is addable(false) and deletable(false). A handler answering with a longer or
+// shorter list is refused by fillState() as a 422 naming the field, and the field paints the reason
+// with the list unchanged. The request is what the client sent (rule 9); the moved answer is the
+// positive control that the same route family still answers.
+it('refuses a roster answer that grows or shrinks the list, and paints the reason on the field', function (string $mode) {
+    $page = itemPage($mode)->click(itemAction('roster', 0, 'Copy'))
+        ->assertSee('This list takes no new items, so this action cannot add one.')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+
+    expect(itemValues($page, 'roster'))->toBe(['Ada', 'Grace'])
+        ->and(itemBodies($page, '/oriel-item-actions/roster-copy'))->toHaveCount(1)
+        ->and(itemBodies($page, '/oriel-item-actions/roster-copy')[0][MountedItem::REQUEST_KEY]['field'])->toBe('roster');
+
+    $page->click(itemAction('roster', 1, 'Drop'))
+        ->assertSee('This list keeps its items, so this action cannot remove one.')
+        ->assertNoAccessibilityIssues();
+
+    expect(itemValues($page, 'roster'))->toBe(['Ada', 'Grace']);
+    $page->assertScript('window.location.pathname', ITEM_PAGE);
+})->with(['light', 'dark']);
+
+it('moves a roster member, which neither flag forbids', function () {
+    $page = itemPage()->click(itemAction('roster', 1, 'First'))->assertSee('Moved first');
+
+    expect(itemValues($page, 'roster'))->toBe(['Grace', 'Ada']);
+});

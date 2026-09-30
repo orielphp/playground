@@ -48,6 +48,7 @@ it('serves the item actions in the slot of each list', function (): void {
         'tags' => ['Shout'],
         'costs' => ['Double'],
         'blocks' => ['Pin to top'],
+        'roster' => ['Copy', 'Drop', 'First'],
     ]);
 });
 
@@ -121,4 +122,31 @@ it('stores nothing: the handlers write no row', function (): void {
     $this->postJson('/oriel-item-actions/revoke', itemBody('members', 0, memberRows()))->assertOk();
 
     expect(DB::table('tasks')->count() + DB::table('projects')->count())->toBe($before);
+});
+
+// ADR-0120: the roster is addable(false) and deletable(false), and its handlers answer through
+// fillState(), which holds both flags. The Accept header is what the renderer sends; without it
+// Laravel answers a refusal with a redirect.
+function rosterRows(): array
+{
+    return [['name' => 'Ada'], ['name' => 'Grace']];
+}
+
+it('refuses a roster answer that adds an item, naming the field, and keeps the roster', function (): void {
+    $this->postJson('/oriel-item-actions/roster-copy', itemBody('roster', 0, rosterRows()))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['roster'])
+        ->assertJsonPath('errors.roster.0', __('oriel::actions.item_not_addable'));
+});
+
+it('refuses a roster answer that removes an item, naming the field', function (): void {
+    $this->postJson('/oriel-item-actions/roster-drop', itemBody('roster', 1, rosterRows()))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.roster.0', __('oriel::actions.item_not_deletable'));
+});
+
+it('answers a roster move, which neither flag forbids', function (): void {
+    $this->postJson('/oriel-item-actions/roster-first', itemBody('roster', 1, rosterRows()))
+        ->assertOk()
+        ->assertJsonPath('state.roster', [['name' => 'Grace'], ['name' => 'Ada']]);
 });
