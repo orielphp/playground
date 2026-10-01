@@ -50,7 +50,7 @@ JS;
 /** Answers the upload request with the descriptor the endpoint mints, recording the body sent. */
 function importUploadAnswer(string $csv): string
 {
-    $descriptor = Upload::receive(UploadedFile::fake()->createWithContent('projects.csv', $csv), 'oriel-import:'.ProjectImporter::class)->toArray();
+    $descriptor = Upload::receive(UploadedFile::fake()->createWithContent('projects.csv', $csv), 'oriel-import:'.ProjectImporter::class.':import:/oriel-projects/import/import')->toArray();
 
     return sprintf(<<<'JS'
         (() => {
