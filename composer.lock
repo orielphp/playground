@@ -2009,16 +2009,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.10.1",
+            "version": "2.10.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "9d489ab67a02960fd8ffe624d93f751daf95439e"
+                "reference": "6efbd9c472b91db0a3350fcd601c8332c2382e1f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/9d489ab67a02960fd8ffe624d93f751daf95439e",
-                "reference": "9d489ab67a02960fd8ffe624d93f751daf95439e",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/6efbd9c472b91db0a3350fcd601c8332c2382e1f",
+                "reference": "6efbd9c472b91db0a3350fcd601c8332c2382e1f",
                 "shasum": ""
             },
             "require": {
@@ -2112,7 +2112,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-07T13:44:26+00:00"
+            "time": "2026-09-21T13:07:34+00:00"
         },
         {
             "name": "league/config",
@@ -2289,16 +2289,16 @@
         },
         {
             "name": "league/flysystem",
-            "version": "3.35.2",
+            "version": "3.36.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/flysystem.git",
-                "reference": "b277b5dc3d56650b68904117124e79c851e12376"
+                "reference": "f7fb152932f30072d573510cbd4dd657d6475b25"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/flysystem/zipball/b277b5dc3d56650b68904117124e79c851e12376",
-                "reference": "b277b5dc3d56650b68904117124e79c851e12376",
+                "url": "https://api.github.com/repos/thephpleague/flysystem/zipball/f7fb152932f30072d573510cbd4dd657d6475b25",
+                "reference": "f7fb152932f30072d573510cbd4dd657d6475b25",
                 "shasum": ""
             },
             "require": {
@@ -2366,9 +2366,9 @@
             ],
             "support": {
                 "issues": "https://github.com/thephpleague/flysystem/issues",
-                "source": "https://github.com/thephpleague/flysystem/tree/3.35.2"
+                "source": "https://github.com/thephpleague/flysystem/tree/3.36.0"
             },
-            "time": "2026-07-06T14:42:07+00:00"
+            "time": "2026-09-02T08:00:27+00:00"
         },
         {
             "name": "league/flysystem-local",
@@ -3266,7 +3266,7 @@
             "dist": {
                 "type": "path",
                 "url": "../oriel",
-                "reference": "c806d6fcb53fe1855c320f935f8dfd7ab12eb61f"
+                "reference": "6873ae9d47e541ed4fa3d357732936cb0891fa19"
             },
             "require": {
                 "anourvalar/eloquent-serialize": "^1.3.6",
@@ -3280,6 +3280,7 @@
                 "symfony/html-sanitizer": "^7.0|^8.0"
             },
             "require-dev": {
+                "fakerphp/faker": "^1.23",
                 "inertiajs/inertia-laravel": "^3.1",
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.14",
@@ -3294,6 +3295,7 @@
                 "phpstan/phpstan-phpunit": "^2.0"
             },
             "suggest": {
+                "fakerphp/faker": "Required to generate fake rich content and Markdown (^1.23).",
                 "inertiajs/inertia-laravel": "Auto-shares Oriel notifications to Inertia (^2.0)"
             },
             "type": "library",
