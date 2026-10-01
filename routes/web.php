@@ -14,6 +14,7 @@ use App\Http\Controllers\OrielProfileController;
 use App\Http\Controllers\OrielProjectOwnerController;
 use App\Http\Controllers\OrielReactiveController;
 use App\Http\Controllers\OrielRelationshipController;
+use App\Http\Controllers\OrielRichTailController;
 use App\Http\Controllers\OrielSliderController;
 use App\Http\Controllers\OrielTableSelectController;
 use App\Http\Controllers\OrielTeamController;
@@ -63,6 +64,7 @@ use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
 use App\Pages\OrielResponsiveCardsPage;
 use App\Pages\OrielResponsivePage;
+use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableScopePage;
@@ -437,6 +439,12 @@ Route::post('oriel-item-actions/roster-first', [OrielItemActionsController::clas
 Route::get('oriel-gallery', OrielGalleryPage::class)->name('oriel-gallery');
 Route::post('oriel-gallery/upload', [OrielGalleryController::class, 'upload'])->middleware('throttle:30,1')->name('oriel-gallery.upload');
 Route::post('oriel-gallery', [OrielGalleryController::class, 'store'])->name('oriel-gallery.store');
+
+// The rich editor's tail (ADR-0128). Kept in the session and read back through the display door.
+Route::get('oriel-rich-tail', OrielRichTailPage::class)->name('oriel-rich-tail');
+Route::post('oriel-rich-tail', [OrielRichTailController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-rich-tail.store');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
