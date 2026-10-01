@@ -992,7 +992,7 @@ it('renders every entry type on the view page, axe-clean in light', function () 
     $project = seedViewableProject();
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        ->assertSee('View project')
+        ->assertSee('View Wire protocol v2')
         // Text, plain and badged.
         ->assertSee('Wire protocol v2')
         ->assertSee('active')

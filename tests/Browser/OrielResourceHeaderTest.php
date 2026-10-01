@@ -132,7 +132,7 @@ it('draws the view page Edit action beside the heading and the record counts und
     $apollo = seedResourceHeaderDemo();
 
     $page = withoutMotion(visit("/oriel-projects/{$apollo->id}")->inLightMode())->resize(1280, 900);
-    $page->assertSee('View project');
+    $page->assertSee('View Apollo relaunch');
 
     $boxes = resourceHeaderBoxes($page, 'Edit');
     $stats = array_column(array_map(static fn (mixed $stat): array => (array) $stat, $boxes['stats']), 'value', 'label');
