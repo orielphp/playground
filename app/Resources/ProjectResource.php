@@ -87,13 +87,12 @@ class ProjectResource extends Resource
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
 
+    // The record title names a project on its Edit and View pages and in a search result, and
+    // makes `name` the searchable attribute without a getGloballySearchableAttributes() of its own.
+    protected static ?string $recordTitleAttribute = 'name';
+
     // Archived projects are excluded from search results but still listed
     // in the table: the two queries are separate on purpose.
-
-    public static function getGloballySearchableAttributes(): array
-    {
-        return ['name'];
-    }
 
     /**
      * Aliased because `Builder` in this file is already the Oriel form field.

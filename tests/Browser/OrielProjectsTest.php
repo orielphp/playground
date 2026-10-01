@@ -109,7 +109,7 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Created')
         ->assertPathEndsWith('/edit')
-        ->assertSee('Edit project')
+        ->assertSee('Edit Fresh initiative')
         ->assertValue('[placeholder="Project name"]', 'Fresh initiative')
         ->assertNoJavaScriptErrors();
 
@@ -226,7 +226,7 @@ it('passes axe on the edit screen in both modes', function () {
     $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
 
     visit("/oriel-projects/{$project->id}/edit")->inLightMode()
-        ->assertSee('Edit project')
+        ->assertSee('Edit Wire protocol v2')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 
