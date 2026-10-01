@@ -97,7 +97,7 @@ it('serves the view envelope with every entry type resolved', function () {
     $schema = $props['envelope']['schema'];
     $infolist = projectFindNode($schema, 'infolist');
 
-    expect($props['title'])->toBe('View project')
+    expect($props['title'])->toBe('View Wire protocol v2')
         ->and($infolist)->not->toBeNull()
         ->and(projectFindNode($schema, 'icon-entry')['props']['value']['icon'])->toBe('circle-check')
         ->and(projectFindNode($schema, 'color-entry')['props']['value']['value'])->toBe('#3b82f6')
@@ -287,7 +287,7 @@ it('serves the edit envelope prefilled from the record, including the tags array
 
     $props = projectPageProps("/oriel-projects/{$project->id}/edit");
 
-    expect($props['title'])->toBe('Edit project');
+    expect($props['title'])->toBe('Edit Renderer audit');
 
     $form = projectFindNode($props['envelope']['schema'], 'form');
 
@@ -1216,4 +1216,12 @@ it('leaves the archive stamp alone when a different column is edited', function 
 
     expect($project->fresh()->is_featured)->toBeTrue()
         ->and($project->fresh()->archived_at)->toBeNull();
+});
+
+it('derives the project search attribute and result title from its record title', function () {
+    $project = Project::factory()->create(['name' => 'Renderer audit']);
+
+    expect(ProjectResource::getRecordTitleAttribute())->toBe('name')
+        ->and(ProjectResource::getGloballySearchableAttributes())->toBe(['name'])
+        ->and(ProjectResource::getGlobalSearchResultTitle($project))->toBe('Renderer audit');
 });
