@@ -33,6 +33,7 @@ const NAV = [
     { href: '/oriel-slider', label: 'Slider' },
     { href: '/oriel-rich-tail', label: 'Rich editor tail' },
     { href: '/oriel-table-select', label: 'Table select' },
+    { href: '/oriel-inline-label', label: 'Inline labels' },
 ];
 
 const page = usePage();
