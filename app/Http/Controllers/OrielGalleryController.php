@@ -51,10 +51,12 @@ class OrielGalleryController extends Controller
         $data = $request->validate([
             'avatar' => ['nullable', new SignedUpload],
             'photos' => ['nullable', 'array', 'max:6'],
-            'photos.*' => [new SignedUpload],
+            'photos.*' => ['distinct', new SignedUpload],
             'banner' => ['nullable', new SignedUpload],
             'contract' => ['nullable', new SignedUpload],
         ]);
+
+        $this->assertFilesPresent($data);
 
         $claimed = [];
 
@@ -87,6 +89,27 @@ class OrielGalleryController extends Controller
             ->send();
 
         return back();
+    }
+
+    /**
+     * Every token must still name a file before any is claimed, so a save that is going to be
+     * refused has moved and deleted nothing and the reader's retry is not a 500.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertFilesPresent(array $data): void
+    {
+        foreach (self::FIELDS as $field => $definition) {
+            $tokens = $field === 'photos' ? ($data['photos'] ?? []) : array_filter([$data[$field] ?? null]);
+
+            foreach ($tokens as $token) {
+                $payload = Upload::verify((string) $token, $field);
+
+                if ($payload !== null && ! Storage::disk($payload['d'])->exists($payload['p'])) {
+                    throw ValidationException::withMessages([$field => 'A file is no longer there. Reload the page and try again.']);
+                }
+            }
+        }
     }
 
     /**

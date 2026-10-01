@@ -222,3 +222,40 @@ it('delivers a private file through a signed, expiring URL and a public one thro
     expect($private)->toHaveCount(1)
         ->and($public)->toHaveCount(1);
 });
+
+it('writes nothing when any field of a save is stale, so a retry is not a 500', function (): void {
+    $a = galleryToken('photos', UploadedFile::fake()->image('a.png', 40, 40));
+
+    gallerySave(['photos' => [$a]])->assertRedirect();
+
+    $envelope = test()->get(route('oriel-gallery'), galleryInertiaHeaders())->json('props.envelope');
+    $stale = array_values(array_filter(galleryFind($envelope, 'default'), static fn (mixed $value): bool => is_array($value) && array_is_list($value) && $value !== []))[0][0];
+
+    // A second save renames the file away, so the token above is now stale.
+    $fresh = array_values(array_filter(galleryFind(test()->get(route('oriel-gallery'), galleryInertiaHeaders())->json('props.envelope'), 'default'), static fn (mixed $value): bool => is_array($value) && array_is_list($value) && $value !== []))[0][0];
+    $newPhoto = galleryToken('photos', UploadedFile::fake()->image('b.png', 40, 40));
+
+    gallerySave(['photos' => [$newPhoto, $fresh]])->assertRedirect();
+
+    $avatar = galleryToken('avatar', UploadedFile::fake()->image('me.png', 40, 40));
+    $before = Storage::disk('public')->allFiles();
+    $tmpBefore = galleryTemporaryFiles();
+
+    gallerySave(['avatar' => $avatar, 'photos' => [$stale]])->assertStatus(422);
+
+    expect(Storage::disk('public')->allFiles())->toBe($before)
+        ->and(galleryTemporaryFiles())->toBe($tmpBefore);
+
+    // The retry with the same pending avatar token still works.
+    gallerySave(['avatar' => $avatar])->assertRedirect();
+
+    expect(Storage::disk('public')->files('gallery/avatar'))->toHaveCount(1);
+});
+
+it('refuses the same pending token twice in one list instead of failing on the second claim', function (): void {
+    $token = galleryToken('photos', UploadedFile::fake()->image('a.png', 40, 40));
+
+    gallerySave(['photos' => [$token, $token]])->assertStatus(422);
+
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
+});
