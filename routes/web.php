@@ -7,6 +7,7 @@ use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
 use App\Http\Controllers\OrielGalleryController;
+use App\Http\Controllers\OrielInlineLabelController;
 use App\Http\Controllers\OrielItemActionsController;
 use App\Http\Controllers\OrielLabelController;
 use App\Http\Controllers\OrielParentDataController;
@@ -51,6 +52,7 @@ use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielGalleryPage;
 use App\Pages\OrielGroupReportPage;
+use App\Pages\OrielInlineLabelPage;
 use App\Pages\OrielItemActionsPage;
 use App\Pages\OrielItemFlagsPage;
 use App\Pages\OrielLockedTasksPage;
@@ -445,6 +447,12 @@ Route::get('oriel-rich-tail', OrielRichTailPage::class)->name('oriel-rich-tail')
 Route::post('oriel-rich-tail', [OrielRichTailController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-rich-tail.store');
+
+// The inlineLabel() cascade. Validated and thrown away.
+Route::get('oriel-inline-label', OrielInlineLabelPage::class)->name('oriel-inline-label');
+Route::post('oriel-inline-label', [OrielInlineLabelController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-inline-label.store');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
