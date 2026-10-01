@@ -63,10 +63,10 @@ class OrielGalleryController extends Controller
 
             // A single field's directory holds its one file, so the old one goes when it is replaced.
             // A retained token claims to its own path, so an untouched field writes nothing.
-            $paths = array_map(
+            $paths = array_values(array_map(
                 static fn (mixed $token): string => Upload::claim((string) $token, $field, $definition['disk'], OrielGalleryPage::DIRECTORY.'/'.$field),
                 $tokens,
-            );
+            ));
 
             $disk = Storage::disk($definition['disk']);
             $paths = $this->inOrder($disk, OrielGalleryPage::DIRECTORY.'/'.$field, $paths, $field);
