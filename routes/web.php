@@ -59,6 +59,8 @@ use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
+use App\Pages\OrielResponsiveCardsPage;
+use App\Pages\OrielResponsivePage;
 use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableScopePage;
@@ -272,6 +274,10 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
 Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
+
+// ADR-0126: a table a phone and a desktop both read, and the records as a grid of cards.
+Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
+Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-responsive-cards');
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
 Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');

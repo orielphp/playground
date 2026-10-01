@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Pages;
+
+use App\Models\Project;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+/**
+ * ADR-0126: the records of a layout table as cards in a grid, one column on a phone, two from md
+ * and three from xl. The status stack leaves the card below lg, which carries the same two keys a
+ * column does.
+ */
+class OrielResponsiveCardsPage extends Page
+{
+    protected static ?string $title = 'Oriel Responsive Cards';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Heading::make('Projects as cards')->level(1),
+
+            Text::make('Resize the window. The grid gains a column at md and another at xl.'),
+
+            Table::make('responsive-cards')
+                ->query(Project::query())
+                ->contentGrid(['md' => 2, 'xl' => 3])
+                ->recordUrl(fn (Project $project): string => '/oriel-projects/'.$project->id)
+                ->columns([
+                    Split::make([
+                        Stack::make([
+                            TextColumn::make('name')->label('Project')->weight('bold')->searchable(),
+                            TextColumn::make('code')->label('Code'),
+                        ])->space(1),
+                        Stack::make([
+                            TextColumn::make('status')->label('Status')->badge(),
+                            TextColumn::make('due_date')->label('Due')->date(),
+                        ])->alignEnd()->space(2)->grow(false)->visibleFrom('lg'),
+                    ])->from('sm'),
+                ])
+                ->paginationPageOptions([6, 12])
+                ->defaultPaginationPageOption(6),
+        ];
+    }
+}
