@@ -31,6 +31,7 @@ const NAV = [
     { href: '/oriel-form-deferral', label: 'Section deferral' },
     { href: '/oriel-team-membership', label: 'Team membership' },
     { href: '/oriel-slider', label: 'Slider' },
+    { href: '/oriel-rich-tail', label: 'Rich editor tail' },
     { href: '/oriel-table-select', label: 'Table select' },
 ];
 

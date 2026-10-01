@@ -41,6 +41,8 @@
         "@lucide/vue": "^1.17.0",
         "@oriel/vue3": "file:../oriel-vue3",
         "@tiptap/core": "^3.31.2",
+        "@tiptap/extension-details": "^3.31.2",
+        "@tiptap/extension-highlight": "^3.31.2",
         "@tiptap/extension-image": "^3.31.2",
         "@tiptap/extension-subscript": "^3.31.2",
         "@tiptap/extension-superscript": "^3.31.2",
