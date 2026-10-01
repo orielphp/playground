@@ -6,6 +6,7 @@ use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielGalleryController;
 use App\Http\Controllers\OrielItemActionsController;
 use App\Http\Controllers\OrielLabelController;
 use App\Http\Controllers\OrielParentDataController;
@@ -47,6 +48,7 @@ use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielGalleryPage;
 use App\Pages\OrielGroupReportPage;
 use App\Pages\OrielItemActionsPage;
 use App\Pages\OrielItemFlagsPage;
@@ -429,6 +431,12 @@ Route::post('oriel-item-actions/pin', [OrielItemActionsController::class, 'pin']
 Route::post('oriel-item-actions/roster-copy', [OrielItemActionsController::class, 'rosterCopy'])->name('oriel-item-actions.roster-copy');
 Route::post('oriel-item-actions/roster-drop', [OrielItemActionsController::class, 'rosterDrop'])->name('oriel-item-actions.roster-drop');
 Route::post('oriel-item-actions/roster-first', [OrielItemActionsController::class, 'rosterFirst'])->name('oriel-item-actions.roster-first');
+
+// ADR-0127: the whole file upload. The gallery's own upload route validates before it stores a byte
+// (an edited image meets the same rules), and the save claims the tokens onto the disk.
+Route::get('oriel-gallery', OrielGalleryPage::class)->name('oriel-gallery');
+Route::post('oriel-gallery/upload', [OrielGalleryController::class, 'upload'])->middleware('throttle:30,1')->name('oriel-gallery.upload');
+Route::post('oriel-gallery', [OrielGalleryController::class, 'store'])->name('oriel-gallery.store');
 
 // The slider. Validated and echoed back, never stored.
 Route::get('oriel-slider', OrielSliderPage::class)->name('oriel-slider');
