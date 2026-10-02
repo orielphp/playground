@@ -140,3 +140,31 @@ it('clears the stored key when the type switches, which the form is told to writ
         ->and($key['props'])->not->toHaveKey('default')
         ->and($key['props']['options'])->toBe([['value' => $team->id, 'label' => 'Platform']]);
 });
+
+it('reads a locked type selector from the stored record when the reactive POST forges the type', function () {
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    Team::factory()->create(['name' => 'Platform']);
+    $task = assignmentTask($ada);
+
+    $post = fn (array $state) => test()->postJson("/oriel-tasks-locked/{$task->id}/edit/_oriel/reactive", [
+        Page::REACTIVE_KEY => [
+            'state' => $state,
+            'updated' => 'assignable_id',
+            Page::REACTIVE_FORM_KEY => "/oriel-tasks-locked/{$task->id}",
+        ],
+    ], ['X-Inertia' => 'true']);
+
+    $key = function ($response) {
+        $form = collect($response->json('props.envelope.schema.children'))->firstWhere('type', 'form');
+
+        return assignmentField($form, 'assignable_id')['props'];
+    };
+
+    $forged = $key($post(['assignable_type' => Team::class, 'assignable_id' => $ada->id]));
+    $honest = $key($post(['assignable_type' => User::class, 'assignable_id' => $ada->id]));
+
+    expect($forged['optionsUrl'])->toContain('type='.urlencode(User::class))
+        ->and($forged['optionsUrl'])->not->toContain(urlencode(Team::class))
+        ->and($forged['selectedOptions'])->toBe($honest['selectedOptions'])
+        ->and($forged['selectedOptions'][0]['label'])->toBe('Ada Lovelace');
+});
