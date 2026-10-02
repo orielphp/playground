@@ -43,6 +43,7 @@ use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
+use App\Pages\OrielColumnGroupsPage;
 use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielCustomDataPage;
 use App\Pages\OrielDashboardPage;
@@ -301,6 +302,9 @@ Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'o
 // ADR-0126: a table a phone and a desktop both read, and the records as a grid of cards.
 Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
 Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-responsive-cards');
+
+// v5's ColumnGroup: headings over runs of columns, narrowed by the manager and the viewport.
+Page::route('oriel-column-groups', OrielColumnGroupsPage::class, 'oriel-column-groups');
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
 Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');
