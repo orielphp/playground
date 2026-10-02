@@ -33,6 +33,7 @@ use App\Http\Controllers\ProjectSoftDeleteBulkController;
 use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
+use App\Http\Controllers\SelectCellsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReminderController;
@@ -68,6 +69,7 @@ use App\Pages\OrielResponsiveCardsPage;
 use App\Pages\OrielResponsivePage;
 use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
+use App\Pages\OrielSelectCellsPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
@@ -289,6 +291,12 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
 Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
+
+// The SelectColumn tail. The edit and the owner options are app-owned routes answered from the
+// page's own table declaration; the options url carries no {key}, the related set being table-wide.
+Page::route('oriel-select-cells', OrielSelectCellsPage::class, 'oriel-select-cells');
+Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell');
+Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options');
 
 // ADR-0126: a table a phone and a desktop both read, and the records as a grid of cards.
 Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
