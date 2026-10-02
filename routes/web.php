@@ -79,6 +79,7 @@ use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
+use App\Resources\TaskResource;
 use App\Resources\UserResource;
 use App\Support\AxeGateRecorder;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
@@ -166,6 +167,10 @@ ProjectResource::routes('oriel-projects');
 // The relation manager's parent-scoped mutation endpoints, under the project's prefix. Route names
 // stay keyed on the resource slug (projects.tasks.*) however the paths are prefixed.
 TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
+
+// The polymorphic picker's server-searched type: tasks.index, the edit page, its update and the
+// options route its record selector searches.
+TaskResource::routes('oriel-tasks');
 
 // The two pivot demos, each registering the attach family (attach/detach/bulk-detach/attachable)
 // rather than the associate family, since both manage a pivot relationship.
