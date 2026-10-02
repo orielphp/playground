@@ -5,6 +5,8 @@ namespace App\Pages;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -12,11 +14,13 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
  * The inlineLabel() cascade: one call on the section, every field under it draws its label in a
- * column beside the control, and one field opts out. Each field carries a data-testid so the
+ * column beside the control, and one field opts out. A checkbox list and a repeatable entry draw it;
+ * a repeater keeps its label above, and its own setting is not sent to the renderer. Each field carries a data-testid so the
  * browser suite can measure where its label and control actually sit.
  */
 class OrielInlineLabelPage extends Page
@@ -56,6 +60,10 @@ class OrielInlineLabelPage extends Page
                             Checkbox::make('terms')
                                 ->label('I accept the terms')
                                 ->extraFieldWrapperAttributes(['data-testid' => 'il-terms']),
+                            CheckboxList::make('interests')
+                                ->label('Interests')
+                                ->options(['music' => 'Music', 'film' => 'Film', 'books' => 'Books'])
+                                ->extraFieldWrapperAttributes(['data-testid' => 'il-interests']),
                             Textarea::make('bio')
                                 ->label('Short biography')
                                 ->hiddenLabel()
@@ -63,6 +71,10 @@ class OrielInlineLabelPage extends Page
                             TextInput::make('company')
                                 ->label('The registered name of the company this account is billed to on every invoice')
                                 ->extraFieldWrapperAttributes(['data-testid' => 'il-long']),
+                            Repeater::make('addresses')
+                                ->label('Addresses')
+                                ->defaultItems(1)
+                                ->schema([TextInput::make('street')->label('Street')->inlineLabel(false)]),
                         ]),
                 ]),
 
@@ -70,10 +82,23 @@ class OrielInlineLabelPage extends Page
                 ->schema([
                     Infolist::make()
                         ->inlineLabel()
-                        ->record(['name' => 'Ada Lovelace', 'role' => 'Administrator'])
+                        ->record([
+                            'name' => 'Ada Lovelace',
+                            'role' => 'Administrator',
+                            'steps' => [['label' => 'Draft'], ['label' => 'Review']],
+                        ])
                         ->schema([
                             TextEntry::make('name')->label('Name'),
                             TextEntry::make('role')->label('Role')->inlineLabel(false),
+                            RepeatableEntry::make('steps')
+                                ->label('Steps')
+                                ->extraEntryWrapperAttributes(['data-testid' => 'il-steps'])
+                                ->schema([TextEntry::make('label')->label('Step')->inlineLabel(false)]),
+                            RepeatableEntry::make('steps')
+                                ->label('Steps stacked')
+                                ->inlineLabel(false)
+                                ->extraEntryWrapperAttributes(['data-testid' => 'il-steps-stacked'])
+                                ->schema([TextEntry::make('label')->label('Step')->inlineLabel(false)]),
                         ]),
                 ]),
         ];

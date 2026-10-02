@@ -3,7 +3,7 @@
 use Inertia\Testing\AssertableInertia;
 
 // The inlineLabel() cascade at the server: the section declares it once and the page's fields and
-// entries carry the resolved prop, bar the two that opted out.
+// entries carry the resolved prop, bar those that opted out. The repeater is never sent it: it keeps its label above.
 
 /** @return array<string, array<string, mixed>> every leaf node's props, keyed by label */
 function inlineLabelLeaves(array $tree): array
@@ -31,11 +31,11 @@ it('resolves the section cascade onto each field and entry, and leaves the opt o
             ->where('envelope.schema', function ($schema) {
                 $leaves = inlineLabelLeaves(json_decode(json_encode($schema), associative: true));
 
-                foreach (['Full name', 'Topic', 'Newsletter', 'I accept the terms', 'Short biography', 'Name'] as $inherited) {
+                foreach (['Full name', 'Topic', 'Newsletter', 'I accept the terms', 'Short biography', 'Name', 'Interests', 'Steps'] as $inherited) {
                     expect($leaves[$inherited]['inlineLabel'] ?? null)->toBeTrue($inherited);
                 }
 
-                foreach (['Email address', 'Role'] as $optedOut) {
+                foreach (['Email address', 'Role', 'Steps stacked', 'Addresses'] as $optedOut) {
                     expect($leaves)->toHaveKey($optedOut)
                         ->and($leaves[$optedOut])->not->toHaveKey('inlineLabel');
                 }

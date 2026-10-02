@@ -36,7 +36,7 @@ const IL_GEOMETRY = <<<'JS'
         }
         return {
             name: field('il-name'), email: field('il-email'), topic: field('il-topic'),
-            newsletter: field('il-newsletter'), terms: field('il-terms'), bio: field('il-bio'), long: field('il-long'),
+            newsletter: field('il-newsletter'), terms: field('il-terms'), bio: field('il-bio'), long: field('il-long'), interests: field('il-interests'),
         };
     })()
 JS;
@@ -148,7 +148,7 @@ it('lays an entry out with its value in the wide column, and only the cascaded o
     $page->assertSee('Ada Lovelace');
 
     $entries = $page->script(<<<'JS'
-        [...document.querySelectorAll('[data-slot=entry]')].map(function (dl) {
+        [...document.querySelectorAll('[data-slot=entry]')].filter(function (dl) { return !dl.closest('[data-slot=repeatable-entry]'); }).map(function (dl) {
             var dt = dl.querySelector('[data-slot=entry-label]').getBoundingClientRect();
             var dd = dl.querySelector('[data-slot=entry-value]').getBoundingClientRect();
             return { inline: dl.getAttribute('data-inline-label'), dtRight: dt.right, ddLeft: dd.left, dtBottom: dt.bottom, ddTop: dd.top };
@@ -227,3 +227,120 @@ it('passes axe with an error showing, inline, in both modes', function () {
     $dark = withoutMotion(visit('/oriel-inline-label')->inDarkMode()->resize(1280, 900));
     $dark->submit()->assertPresent('[data-slot="field-error"]')->assertNoAccessibilityIssues();
 });
+
+/** The group (or fieldset-like wrapper) a checkbox list and a repeatable entry name, measured with the label and content. */
+const IL_BLOCKS = <<<'JS'
+    (function () {
+        function box(el) {
+            if (!el) { return null; }
+            var r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, midY: r.top + r.height / 2 };
+        }
+        var list = document.querySelector('[data-testid="il-interests"]');
+        var listGroup = list.querySelector('[data-slot=field-content-col] [role=group]');
+        var steps = document.querySelector('[data-testid="il-steps"]');
+        var stacked = document.querySelector('[data-testid="il-steps-stacked"]');
+        var repeater = document.querySelector('[data-slot=oriel-repeater]');
+        return {
+            list: { wrapper: box(list), label: box(list.querySelector('[data-slot=field-label]')), group: box(listGroup),
+                    firstBox: box(list.querySelector('[role=checkbox]')) },
+            steps: { wrapper: box(steps), label: box(steps.querySelector('[data-slot=repeatable-entry-label]')),
+                     items: box(steps.querySelector('[data-slot=repeatable-entry-items]')), inline: steps.getAttribute('data-inline-label') },
+            stacked: { label: box(stacked.querySelector('[data-slot=repeatable-entry-label]')),
+                       items: box(stacked.querySelector('[data-slot=repeatable-entry-items]')), inline: stacked.getAttribute('data-inline-label') },
+            repeater: { inline: repeater.querySelector('[data-inline-label]') === repeater ? 'x' : repeater.getAttribute('data-inline-label'),
+                        label: box(repeater.querySelector('[data-slot=field-label]')),
+                        items: box(repeater.querySelector('[data-slot=oriel-repeater-items]')) },
+            scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
+        };
+    })()
+JS;
+
+/** The group's accessible name as axe computes it, and whether aria-labelledby resolves to the visible label. */
+const IL_GROUP_NAMES = <<<'JS'
+    (() => {
+        window.axe.setup(document.documentElement);
+        const name = (el) => window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el)).trim();
+        try {
+            const read = (group, labelSelector) => {
+                const label = document.getElementById(group.getAttribute('aria-labelledby'));
+                return { name: name(group), resolvesToLabel: label !== null && label === group.closest('[data-testid]').querySelector(labelSelector) };
+            };
+            const list = document.querySelector('[data-testid="il-interests"] [data-slot=field-content-col] [role=group]');
+            const steps = document.querySelector('[data-testid="il-steps"]');
+            return { list: read(list, '[data-slot=field-label]'), steps: read(steps, '[data-slot=repeatable-entry-label]') };
+        } finally { window.axe.teardown(); }
+    })()
+JS;
+
+it('draws a checkbox list with its label in the label column and the group in the wide one, level with the first box', function () {
+    $page = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(1280, 900));
+
+    $page->assertSee('Interests');
+
+    $b = $page->script(IL_BLOCKS)['list'];
+    $row = $b['wrapper'];
+
+    expect($b['label']['right'])->toBeLessThanOrEqual($b['group']['left'] + 0.5)
+        ->and($b['label']['width'] / $row['width'])->toBeLessThan(0.36)
+        ->and($b['group']['left'] - $row['left'])->toBeGreaterThan($row['width'] * 0.3)
+        ->and($b['group']['width'] / $row['width'])->toBeGreaterThan(0.58)->toBeLessThan(0.72)
+        ->and(abs($b['label']['midY'] - $b['firstBox']['midY']))->toBeLessThan(6);
+});
+
+it('stacks the checkbox list label above its group on a phone', function () {
+    $b = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(390, 844))->script(IL_BLOCKS);
+
+    expect($b['list']['label']['bottom'])->toBeLessThanOrEqual($b['list']['group']['top'] + 0.5)
+        ->and($b['list']['group']['width'])->toBeGreaterThan($b['list']['wrapper']['width'] * 0.9)
+        ->and($b['scrollWidth'])->toBeLessThanOrEqual($b['clientWidth']);
+});
+
+it('draws a repeatable entry with its label in the label column and the items in the wide one', function () {
+    $page = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(1280, 900));
+
+    $page->assertSee('Review');
+
+    $b = $page->script(IL_BLOCKS);
+    $steps = $b['steps'];
+    $row = $steps['wrapper'];
+
+    expect($steps['inline'])->toBe('true')
+        ->and($steps['label']['right'])->toBeLessThanOrEqual($steps['items']['left'] + 0.5)
+        ->and($steps['items']['left'] - $row['left'])->toBeGreaterThan($row['width'] * 0.3)
+        ->and($steps['items']['width'] / $row['width'])->toBeGreaterThan(0.58)->toBeLessThan(0.72)
+        ->and($steps['items']['top'])->toBeLessThan($steps['label']['bottom'] + 8);
+
+    // Positive control: the entry that opted out stacks, items below the label and full width.
+    expect($b['stacked']['inline'])->toBeNull()
+        ->and($b['stacked']['items']['top'])->toBeGreaterThanOrEqual($b['stacked']['label']['bottom'] - 0.5)
+        ->and($b['stacked']['items']['width'])->toBeGreaterThan($steps['items']['width'] * 1.3);
+});
+
+it('stacks the repeatable entry label above its items on a phone', function () {
+    $b = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(390, 844))->script(IL_BLOCKS);
+
+    expect($b['steps']['items']['top'])->toBeGreaterThanOrEqual($b['steps']['label']['bottom'] - 0.5)
+        ->and($b['steps']['items']['width'])->toBeGreaterThan($b['steps']['wrapper']['width'] * 0.9);
+});
+
+it('keeps the repeater label above its items, which no column holds', function () {
+    $b = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(1280, 900))->script(IL_BLOCKS)['repeater'];
+
+    expect($b['inline'])->toBeNull()
+        ->and($b['items']['top'])->toBeGreaterThanOrEqual($b['label']['bottom'] - 0.5)
+        ->and($b['items']['left'])->toBeLessThanOrEqual($b['label']['left'] + 0.5);
+});
+
+it('names the checkbox list group and the repeatable entry group by their visible labels in both layouts', function (string $width) {
+    $page = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize((int) $width, 900));
+
+    $page->assertSee('Interests');
+
+    $names = $page->script(IL_GROUP_NAMES);
+
+    expect($names['list']['name'])->toContain('Interests')
+        ->and($names['list']['resolvesToLabel'])->toBeTrue()
+        ->and($names['steps']['name'])->toContain('Steps')
+        ->and($names['steps']['resolvesToLabel'])->toBeTrue();
+})->with(['desktop, inline' => '1280', 'phone, stacked' => '390']);
