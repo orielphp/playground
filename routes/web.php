@@ -75,6 +75,7 @@ use App\Pages\OrielTeamMembershipPage;
 use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
+use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
@@ -171,6 +172,9 @@ TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
 // The polymorphic picker's server-searched type: tasks.index, the edit page, its update and the
 // options route its record selector searches.
 TaskResource::routes('oriel-tasks');
+
+// The same picker with its type half locked on edit: the key search reads the record's stored type.
+LockedTaskResource::routes('oriel-tasks-locked');
 
 // The two pivot demos, each registering the attach family (attach/detach/bulk-detach/attachable)
 // rather than the associate family, since both manage a pivot relationship.
