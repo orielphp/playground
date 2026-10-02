@@ -153,6 +153,30 @@ it('reorders a member inside its group by keyboard, and stops it at the group\'s
     ]);
 });
 
+it('steps an ungrouped column past a group whose member the phone took off', function () {
+    $page = columnGroupsPage(390);
+
+    // The due date is off this screen but keeps its slot inside Schedule; Project still passes the
+    // whole group in one press.
+    $page->keys('[aria-label="Reorder Project"]', 'Space');
+    $page->keys('[aria-label="Reorder Project"]', 'ArrowRight');
+    $page->keys('[aria-label="Reorder Project"]', 'Space');
+    $page->wait(0.2);
+
+    $geometry = $page->script(COLUMN_GROUPS_GEOMETRY);
+    $heads = $page->script('Array.from(document.querySelectorAll("th[data-oriel-col-key]")).map(function (th) { return th.getAttribute("data-oriel-col-key"); })');
+
+    expect($heads)->toBe(['status', 'name', 'budget', 'code'])
+        ->and($geometry['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 1, 'members' => ['status'], 'spans' => true])
+        ->and($geometry['spanned'])->toBe($geometry['leafCount']);
+
+    // Back at desktop width the due date returns inside its group, not stranded beside it.
+    $page->resize(1280, 900);
+    $page->wait(0.4);
+
+    expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 2, 'members' => ['status', 'due_date'], 'spans' => true]);
+});
+
 it('keeps the summary footer under its leaf column beneath the grouped header', function () {
     $footer = columnGroupsPage(1280)->script(<<<'JS'
         (function () {
