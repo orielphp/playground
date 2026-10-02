@@ -406,3 +406,63 @@ it('submits an HTML STRING, not a document, and the alignment travels as a class
         ->and($submitted)->not->toContain('text-align')
         ->and($submitted)->not->toContain('style=');
 });
+
+// ---------------------------------------------------------------------------
+// A document v5 wrote
+// ---------------------------------------------------------------------------
+
+it('migrates v5 class names to the oriel ones in the request the editor sends on the first edit', function () {
+    $v5 = '<div class="lead"><p>intro</p></div>'
+        .'<p><span class="color" data-color="red" style="--color: red; --dark-color: red">hot</span></p>'
+        .'<div class="grid-layout" data-cols="3" data-from-breakpoint="md" style="grid-template-columns: repeat(3, 1fr)">'
+        .'<div class="grid-layout-col" data-col-span="1" style="grid-column: span 1;"><p>a</p></div>'
+        .'<div class="grid-layout-col" data-col-span="2" style="grid-column: span 2;"><p>b</p></div></div>'
+        .'<p class="lead">not a block, stays plain</p>';
+
+    $project = seedRichProject($v5);
+
+    $page = withoutMotion(editRich($project));
+    $page->assertPresent(RICH_SURFACE.' .ProseMirror');
+
+    $page->script(<<<'JS'
+        window.__richBodies = [];
+        window.__richSend = window.__richSend || XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function (body) {
+            if (typeof body === 'string') { window.__richBodies.push(body); }
+            else if (body instanceof FormData) { window.__richBodies.push(JSON.stringify(Object.fromEntries(body.entries()))); }
+            return window.__richSend.call(this, body);
+        };
+        null;
+    JS);
+
+    // The editor parses on load but only writes on an edit, so an untouched save sends the stored
+    // string as it was; the first edit is what serialises the document.
+    $loaded = $page->script('document.querySelector(\'.oriel-rich-editor .ProseMirror\').innerHTML');
+
+    expect($loaded)->toContain('class="oriel-lead"')->and($loaded)->not->toContain('class="lead"');
+
+    $page->click('.oriel-rich-editor .ProseMirror .oriel-lead p');
+    $page->click(RICH_TOOLBAR.' button[aria-label="Align centre"]');
+
+    $page->click('form >> text="Save changes"')->assertVisible('[data-sonner-toast][data-type="success"]');
+
+    $sent = collect($page->script('window.__richBodies'))->first(fn ($body) => str_contains($body, 'intro'));
+
+    expect($sent)->not->toBeNull();
+
+    $body = json_decode($sent, true)['body'] ?? $sent;
+    $body = is_string($body) ? $body : json_encode($body);
+
+    expect($body)->toContain('oriel-align-center')
+        ->and($body)->toContain('oriel-lead')
+        ->and($body)->toContain('oriel-color')
+        ->and($body)->toContain('oriel-grid')
+        ->and($body)->toContain('oriel-grid-col')
+        ->and($body)->toContain('data-col-span')
+        ->and($body)->toContain('not a block, stays plain')
+        ->and($body)->not->toMatch('/class=\\\\?"(lead|color|grid-layout|grid-layout-col)\\\\?"/')
+        ->and($body)->not->toContain('grid-layout')
+        ->and($body)->not->toContain('grid-template-columns');
+
+    expect($project->fresh()->body)->toContain('oriel-lead')->and($project->fresh()->body)->not->toContain('grid-layout');
+});
