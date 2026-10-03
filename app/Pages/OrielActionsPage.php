@@ -105,8 +105,8 @@ class OrielActionsPage extends Page
                                 ->extraModalFooterActions([
                                     Action::make('Back to the check page')->url('/oriel-check')->color('gray'),
                                 ]),
-                        ])->label('Danger zone'),
-                    ])->label('More actions'),
+                        ])->label('Danger zone')->extraAttributes(['data-testid' => 'bagged-submenu', 'data-demo-bag' => 'submenu']),
+                    ])->label('More actions')->extraAttributes(['data-testid' => 'bagged-group', 'data-demo-bag' => 'group']),
                 ]),
             // v5's arguments (ADR-0117): one route and one handler for every instance, each button
             // carrying its own channel, sealed to the route so a reader cannot point it elsewhere.

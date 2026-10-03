@@ -218,3 +218,50 @@ it('puts an image bag on each drawn <img> of a column and of an entry, and on ne
 
     $view->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts an action group bag on its menu button and a nested group bag on its submenu trigger', function () {
+    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
+
+    $closed = $page->script(<<<'JS'
+        (() => {
+            const el = document.querySelector('[data-testid="bagged-group"]');
+
+            return {
+                tag: el?.tagName ?? null,
+                bag: el?.getAttribute('data-demo-bag') ?? null,
+                label: el?.textContent?.trim() ?? null,
+                hasMenuState: el?.hasAttribute('aria-haspopup') ?? null,
+            };
+        })()
+    JS);
+
+    expect($closed['tag'])->toBe('BUTTON')
+        ->and($closed['bag'])->toBe('group')
+        ->and($closed['label'])->toBe('More actions')
+        ->and($closed['hasMenuState'])->toBeTrue();
+
+    $page->click('[data-testid="bagged-group"]')->assertVisible('[data-testid="bagged-submenu"]');
+
+    $open = $page->script(<<<'JS'
+        (() => {
+            const sub = document.querySelector('[data-testid="bagged-submenu"]');
+            const root = document.querySelector('[data-testid="bagged-group"]');
+
+            return {
+                subSlot: sub?.getAttribute('data-slot') ?? null,
+                subBag: sub?.getAttribute('data-demo-bag') ?? null,
+                rootStillItsOwn: root?.getAttribute('data-demo-bag') ?? null,
+                twoElements: sub !== null && root !== null && sub !== root,
+                itemsCarryNone: [...document.querySelectorAll('[data-slot="dropdown-menu-item"]')].every((item) => !item.hasAttribute('data-demo-bag')),
+            };
+        })()
+    JS);
+
+    expect($open['subSlot'])->toBe('dropdown-menu-sub-trigger')
+        ->and($open['subBag'])->toBe('submenu')
+        ->and($open['rootStillItsOwn'])->toBe('group')
+        ->and($open['twoElements'])->toBeTrue()
+        ->and($open['itemsCarryNone'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
