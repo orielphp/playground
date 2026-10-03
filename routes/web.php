@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ColumnGroupViewController;
 use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
@@ -305,6 +306,7 @@ Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-re
 
 // v5's ColumnGroup: headings over runs of columns, narrowed by the manager and the viewport.
 Page::route('oriel-column-groups', OrielColumnGroupsPage::class, 'oriel-column-groups');
+Route::post('oriel-column-groups/views', [ColumnGroupViewController::class, 'store'])->name('oriel-column-groups.views');
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
 Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');
