@@ -61,6 +61,7 @@ use App\Pages\OrielItemFlagsPage;
 use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
+use App\Pages\OrielOwnedProjectsPage;
 use App\Pages\OrielPaginationModesPage;
 use App\Pages\OrielParentDataPage;
 use App\Pages\OrielProfilePage;
@@ -82,6 +83,7 @@ use App\Pages\OrielWorkspaceSettingsPage;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
+use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\TaskResource;
@@ -293,6 +295,12 @@ Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
 Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
+
+// A relation manager over a soft deleting model: its page, then its own routes beneath the users
+// prefix (restore, force delete and their bulk forms). The page sits at its own path so it cannot be
+// read as one of the manager's routes.
+Page::route('oriel-owned-projects/{user}', OrielOwnedProjectsPage::class, 'oriel-owned-projects');
+OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 
 // The SelectColumn tail. The edit and the owner options are app-owned routes answered from the
 // page's own table declaration; the options url carries no {key}, the related set being table-wide.
