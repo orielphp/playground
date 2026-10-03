@@ -365,3 +365,44 @@ it('puts the input bag on the control and not on the wrapper, and keeps the labe
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts one input bag on every option control of a radio group, a checkbox list and toggle buttons', function () {
+    $page = withoutMotion(visit('/oriel-profile')->inLightMode());
+    $page->click('[data-oriel-tab-trigger="preferences"]')->assertVisible('[data-slot="playground-address"]');
+
+    $probe = $page->script(<<<'JS'
+        (() => {
+            const options = (testid) => [...document.querySelectorAll(`[data-testid="${testid}"]`)];
+            const describe = (testid, expected) => {
+                const found = options(testid);
+
+                return {
+                    count: found.length,
+                    allMatch: found.length > 0 && found.every((el) => el.matches(expected)),
+                    bags: [...new Set(found.map((el) => el.getAttribute('data-demo-bag')))],
+                    // The wrapper around the field holds the group, not the bag.
+                    wrapperCarriesIt: found.some((el) => el.closest('[data-slot="field"]')?.hasAttribute('data-demo-bag')),
+                };
+            };
+
+            return {
+                radio: describe('contact-option', 'button[role="radio"]'),
+                list: describe('interest-option', 'button[role="checkbox"]'),
+                toggles: describe('visibility-option', 'input[type="radio"]'),
+            };
+        })()
+    JS);
+
+    expect($probe['radio']['count'])->toBe(3)
+        ->and($probe['radio']['allMatch'])->toBeTrue()
+        ->and($probe['radio']['bags'])->toBe(['option'])
+        ->and($probe['radio']['wrapperCarriesIt'])->toBeFalse()
+        ->and($probe['list']['count'])->toBe(5)
+        ->and($probe['list']['allMatch'])->toBeTrue()
+        ->and($probe['list']['wrapperCarriesIt'])->toBeFalse()
+        ->and($probe['toggles']['count'])->toBe(3)
+        ->and($probe['toggles']['allMatch'])->toBeTrue()
+        ->and($probe['toggles']['wrapperCarriesIt'])->toBeFalse();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
