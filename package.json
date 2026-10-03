@@ -36,7 +36,7 @@
     "dependencies": {
         "@inertiajs/vite": "^3.8.0",
         "@inertiajs/vue3": "^3.8.0",
-        "@laravel/passkeys": "^0.2.0",
+        "@laravel/passkeys": "^0.4.0",
         "@lucide/vue": "^1.51.0",
         "@oriel/vue3": "file:../oriel-vue3",
         "@tiptap/core": "^3.31.2",
