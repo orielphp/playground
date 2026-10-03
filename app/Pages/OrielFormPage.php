@@ -58,6 +58,11 @@ class OrielFormPage extends Page
                     ->extraFieldWrapperAttributes([
                         'data-testid' => 'contact-name-wrapper',
                         'data-demo-field' => 'name',
+                    ])
+                    // The control's own bag, a separate element from the wrapper above.
+                    ->extraInputAttributes([
+                        'data-testid' => 'contact-name-input',
+                        'data-demo-input' => 'name',
                     ]),
                 TextInput::make('email')
                     ->label('Email address')
