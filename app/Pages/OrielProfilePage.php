@@ -133,7 +133,8 @@ class OrielProfilePage extends Page
                                                     ->descriptions([
                                                         'none' => 'We will keep your profile but never reach out.',
                                                     ])
-                                                    ->default('email'),
+                                                    ->default('email')
+                                                    ->extraInputAttributes(['data-testid' => 'contact-option', 'data-demo-bag' => 'option']),
                                                 // Enough options that a search narrows the list,
                                                 // so select-all under a filter differs from
                                                 // select-all over everything, which shows only in
@@ -149,6 +150,7 @@ class OrielProfilePage extends Page
                                                     ])
                                                     ->searchable()
                                                     ->bulkToggleable()
+                                                    ->extraInputAttributes(['data-testid' => 'interest-option', 'data-demo-bag' => 'option'])
                                                     ->grow(false),
                                             ])->from('md'),
                                             // Both shapes on one surface: the single control is a
@@ -169,6 +171,7 @@ class OrielProfilePage extends Page
                                                 ->icons(['public' => 'circle-check'])
                                                 ->tooltips(['public' => 'A public profile is indexed by search engines.'])
                                                 ->grouped()
+                                                ->extraInputAttributes(['data-testid' => 'visibility-option', 'data-demo-bag' => 'option'])
                                                 ->default('team'),
                                             ToggleButtons::make('digest_days')
                                                 ->label('Send the digest on')
