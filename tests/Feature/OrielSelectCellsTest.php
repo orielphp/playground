@@ -31,17 +31,17 @@ function selectCellsTable(): array
     return $find($tree)['props'];
 }
 
-/** @return array{ada: User, grace: User, mallory: User, dated: Project, undated: Project} */
+/** @return array{ada: User, grace: User, mallory: User, funded: Project, unfunded: Project} */
 function seedSelectCells(): array
 {
     $ada = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
     $grace = User::factory()->create(['name' => 'Grace Hopper', 'email' => 'grace@example.com']);
     $mallory = User::factory()->unverified()->create(['name' => 'Mallory Unverified', 'email' => 'mallory@example.com']);
 
-    $dated = Project::factory()->create(['name' => 'Dated', 'status' => 'active', 'due_date' => '2026-12-01', 'owner_id' => $ada->id, 'reviewer_id' => $grace->id, 'colour' => '#2563eb']);
-    $undated = Project::factory()->create(['name' => 'Undated', 'status' => 'planned', 'due_date' => null, 'owner_id' => null, 'reviewer_id' => null, 'colour' => '#ffffff']);
+    $funded = Project::factory()->create(['name' => 'Funded', 'status' => 'active', 'budget' => 1000, 'owner_id' => $ada->id, 'reviewer_id' => $grace->id, 'colour' => '#2563eb']);
+    $unfunded = Project::factory()->create(['name' => 'Unfunded', 'status' => 'planned', 'budget' => null, 'owner_id' => null, 'reviewer_id' => null, 'colour' => '#ffffff']);
 
-    return compact('ada', 'grace', 'mallory', 'dated', 'undated');
+    return compact('ada', 'grace', 'mallory', 'funded', 'unfunded');
 }
 
 /** @param  array<string, mixed>  $props */
@@ -75,55 +75,55 @@ it('puts each member on the wire only where the column declares it', function ()
 
     $rows = collect($props['rows'])->keyBy('name');
 
-    // The undated row offers Done disabled; the dated one offers it plainly.
-    expect($rows['Undated']['status']['options'])->toContain(['value' => 'done', 'label' => 'Done', 'disabled' => true])
-        ->and($rows['Dated']['status']['options'])->toContain(['value' => 'done', 'label' => 'Done'])
+    // The unfunded row offers Done disabled; the funded one offers it plainly.
+    expect($rows['Unfunded']['status']['options'])->toContain(['value' => 'done', 'label' => 'Done', 'disabled' => true])
+        ->and($rows['Funded']['status']['options'])->toContain(['value' => 'done', 'label' => 'Done'])
         // The lazy owner cell names its value from the eager-loaded relation, with nothing fetched.
-        ->and($rows['Dated']['owner_id'])->toBe(['value' => $ada->id, 'selectedOptions' => [['value' => $ada->id, 'label' => 'Ada Lovelace']]])
-        ->and($rows['Undated']['owner_id'])->toBe(['value' => null]);
+        ->and($rows['Funded']['owner_id'])->toBe(['value' => $ada->id, 'selectedOptions' => [['value' => $ada->id, 'label' => 'Ada Lovelace']]])
+        ->and($rows['Unfunded']['owner_id'])->toBe(['value' => null]);
 });
 
 it('refuses a disabled option on write, and writes the enabled one beside it', function (): void {
-    ['dated' => $dated, 'undated' => $undated] = seedSelectCells();
+    ['funded' => $funded, 'unfunded' => $unfunded] = seedSelectCells();
 
-    $this->patchJson("/oriel-select-cells/{$undated->id}/cell", ['key' => (string) $undated->id, 'column' => 'status', 'value' => 'done'])
+    $this->patchJson("/oriel-select-cells/{$unfunded->id}/cell", ['key' => (string) $unfunded->id, 'column' => 'status', 'value' => 'done'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('status');
 
-    expect($undated->fresh()->status)->toBe('planned');
+    expect($unfunded->fresh()->status)->toBe('planned');
 
-    $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'status', 'value' => 'done'])
+    $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'status', 'value' => 'done'])
         ->assertOk();
 
-    expect($dated->fresh()->status)->toBe('done');
+    expect($funded->fresh()->status)->toBe('done');
 });
 
 it('refuses a value outside the declared options', function (): void {
-    ['dated' => $dated] = seedSelectCells();
+    ['funded' => $funded] = seedSelectCells();
 
-    $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'colour', 'value' => '#000000'])
+    $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'colour', 'value' => '#000000'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('colour');
 
-    $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'colour', 'value' => '#16a34a'])
+    $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'colour', 'value' => '#16a34a'])
         ->assertOk();
 
-    expect($dated->fresh()->colour)->toBe('#16a34a');
+    expect($funded->fresh()->colour)->toBe('#16a34a');
 });
 
 it('refuses a foreign key outside the relationship scope, real record or not, and writes one inside it', function (): void {
-    ['dated' => $dated, 'grace' => $grace, 'mallory' => $mallory] = seedSelectCells();
+    ['funded' => $funded, 'grace' => $grace, 'mallory' => $mallory] = seedSelectCells();
 
     foreach ([$mallory->id, 999_999] as $forged) {
-        $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'owner_id', 'value' => $forged])
+        $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'owner_id', 'value' => $forged])
             ->assertStatus(422)
             ->assertJsonValidationErrors('owner_id');
     }
 
-    $response = $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'owner_id', 'value' => (string) $grace->id])
+    $response = $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'owner_id', 'value' => (string) $grace->id])
         ->assertOk();
 
-    expect($dated->fresh()->owner_id)->toBe($grace->id)
+    expect($funded->fresh()->owner_id)->toBe($grace->id)
         ->and($response->json('cell'))->toBe(['value' => $grace->id, 'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']]]);
 });
 
@@ -144,16 +144,16 @@ it('serves the owner options from the scoped relationship, searched and capped',
 });
 
 it('refuses an edit to a column its author hid, as it refuses an undeclared one', function (): void {
-    ['dated' => $dated] = seedSelectCells();
-    $code = $dated->code;
+    ['funded' => $funded] = seedSelectCells();
+    $code = $funded->code;
 
-    $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'code', 'value' => 'ZZ-999'])
+    $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'code', 'value' => 'ZZ-999'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('column');
 
-    $this->patchJson("/oriel-select-cells/{$dated->id}/cell", ['key' => (string) $dated->id, 'column' => 'nope', 'value' => 'x'])
+    $this->patchJson("/oriel-select-cells/{$funded->id}/cell", ['key' => (string) $funded->id, 'column' => 'nope', 'value' => 'x'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('column');
 
-    expect($dated->fresh()->code)->toBe($code);
+    expect($funded->fresh()->code)->toBe($code);
 });
