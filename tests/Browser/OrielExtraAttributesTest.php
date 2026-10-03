@@ -127,3 +127,41 @@ it('passes axe with the bagged modal open, in both modes', function (string $mod
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('puts a column bag on its own heading cell and body cells and on no other column', function () {
+    Project::factory()->count(3)->create();
+
+    $page = visit('/oriel-column-groups')->inLightMode()->assertSee('Project');
+
+    $probe = $page->script(<<<'JS'
+        (() => {
+            const heading = document.querySelector('[data-testid="project-heading"]');
+            const cells = [...document.querySelectorAll('[data-testid="project-cell"]')];
+            const rows = document.querySelectorAll('tbody tr').length;
+
+            return {
+                headingTag: heading?.tagName ?? null,
+                headingIsTheLeaf: heading?.getAttribute('data-oriel-col-key') ?? null,
+                headingBag: heading?.getAttribute('data-demo-bag') ?? null,
+                cellTags: [...new Set(cells.map((cell) => cell.tagName))],
+                cellBags: [...new Set(cells.map((cell) => cell.getAttribute('data-demo-bag')))],
+                everyRowHasOne: rows > 0 && cells.length === rows,
+                theHeadingBagIsNotOnACell: cells.every((cell) => cell.getAttribute('data-demo-bag') !== 'column-header'),
+                siblingHeadingsCarryNone: [...document.querySelectorAll('th[data-oriel-col]')]
+                    .filter((th) => th !== heading)
+                    .every((th) => !th.hasAttribute('data-demo-bag')),
+            };
+        })()
+    JS);
+
+    expect($probe['headingTag'])->toBe('TH')
+        ->and($probe['headingIsTheLeaf'])->toBe('name')
+        ->and($probe['headingBag'])->toBe('column-header')
+        ->and($probe['cellTags'])->toBe(['TD'])
+        ->and($probe['cellBags'])->toBe(['column-cell'])
+        ->and($probe['everyRowHasOne'])->toBeTrue()
+        ->and($probe['theHeadingBagIsNotOnACell'])->toBeTrue()
+        ->and($probe['siblingHeadingsCarryNone'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
