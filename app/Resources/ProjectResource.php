@@ -195,7 +195,7 @@ class ProjectResource extends Resource
                             ->copyable()
                             ->copyMessage('Owner name copied')
                             ->placeholder('Unassigned'),
-                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size(24)->placeholder('No avatar'),
+                        ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size(24)->placeholder('No avatar')->extraImgAttributes(['data-testid' => 'owner-avatar-img', 'data-demo-bag' => 'img']),
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
                         TextEntry::make('description')
                             ->label('Summary')
@@ -703,6 +703,7 @@ class ProjectResource extends Resource
                     ->stacked()
                     ->limit(3)
                     ->limitedRemainingText()
+                    ->extraImgAttributes(['data-testid' => 'collaborator-img', 'data-demo-bag' => 'img'])
                     ->alt(fn (Project $record, int $index): string => $record->collaborator_names[$index] ?? 'Collaborator'),
                 // wrapHeader() lets the heading wrap to a second line instead of widening the whole column; width() then pins the column to fit both.
                 TextColumn::make('metadata.retainer_cents')
