@@ -1,7 +1,7 @@
 import stylistic from '@stylistic/eslint-plugin';
 import { configureVueProject, defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import prettier from 'eslint-config-prettier/flat';
-import importPlugin from 'eslint-plugin-import';
+import importPlugin from 'eslint-plugin-import-x';
 import vue from 'eslint-plugin-vue';
 
 // groupVueFiles() in @vue/eslint-config-typescript crawls `**/*.vue` from the project root at
@@ -32,10 +32,10 @@ export default defineConfigWithVueTs(
     vueTsConfigs.recommended,
     {
         plugins: {
-            import: importPlugin,
+            'import-x': importPlugin,
         },
         settings: {
-            'import/resolver': {
+            'import-x/resolver': {
                 typescript: {
                     alwaysTryTypes: true,
                     project: './tsconfig.json',
@@ -53,21 +53,21 @@ export default defineConfigWithVueTs(
                     fixStyle: 'separate-type-imports',
                 },
             ],
-            'import/order': [
+            'import-x/order': [
                 'error',
                 {
                     groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
                     // Wayfinder generates @/actions and @/routes at build time and they are
                     // gitignored, so a lint run without a prior build (e.g. CI's linter job)
                     // cannot resolve them and would mis-group them as external. Pin every @/**
-                    // alias to the internal group by pattern so import/order stays deterministic
+                    // alias to the internal group by pattern so import-x/order stays deterministic
                     // whether or not the generated modules exist on disk.
                     pathGroups: [{ pattern: '@/**', group: 'internal' }],
                     pathGroupsExcludedImportTypes: [],
                     alphabetize: { order: 'asc', caseInsensitive: true },
                 },
             ],
-            'import/consistent-type-specifier-style': [
+            'import-x/consistent-type-specifier-style': [
                 'error',
                 'prefer-top-level',
             ],
