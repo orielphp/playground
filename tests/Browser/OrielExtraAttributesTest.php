@@ -30,9 +30,8 @@ it('puts an author bag on a field wrapper and not on its control', function () {
                 wrapperFound: wrapper !== null,
                 wrapperIsTheFrame: wrapper?.getAttribute('data-slot') ?? null,
                 demoKey: wrapper?.getAttribute('data-demo-field') ?? null,
-                // The control inside it is the sibling control: extraInputAttributes()
-                // is a separate v5 setter Oriel does not build, so a bag reaching
-                // the input would be a silent widening.
+                // The control inside it takes only its own bag, extraInputAttributes(), so the
+                // wrapper's key reaching the input would be a bag that landed on everything.
                 controlCarriesIt: wrapper?.querySelector('input')?.hasAttribute('data-demo-field') ?? null,
             };
         })()
@@ -333,6 +332,36 @@ it('puts the table record link bag on each row anchor and not on the row or its 
         ->and($probe['bags'])->toBe(['record-link'])
         ->and($probe['hrefIsTheRecordUrl'])->toBeTrue()
         ->and($probe['rowsAndCellsCarryNone'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('puts the input bag on the control and not on the wrapper, and keeps the label bound to it', function () {
+    $page = visit('/oriel-form')->inLightMode();
+
+    $probe = $page->script(<<<'JS'
+        (() => {
+            const control = document.querySelector('[data-testid="contact-name-input"]');
+            const wrapper = document.querySelector('[data-testid="contact-name-wrapper"]');
+            const label = wrapper?.querySelector('label');
+
+            return {
+                tag: control?.tagName ?? null,
+                bag: control?.getAttribute('data-demo-input') ?? null,
+                insideTheWrapper: wrapper?.contains(control) ?? null,
+                wrapperCarriesTheInputBag: wrapper?.hasAttribute('data-demo-input') ?? null,
+                controlCarriesTheWrapperBag: control?.hasAttribute('data-demo-field') ?? null,
+                labelStillNamesIt: label?.getAttribute('for') === control?.id && (control?.id ?? '') !== '',
+            };
+        })()
+    JS);
+
+    expect($probe['tag'])->toBe('INPUT')
+        ->and($probe['bag'])->toBe('name')
+        ->and($probe['insideTheWrapper'])->toBeTrue()
+        ->and($probe['wrapperCarriesTheInputBag'])->toBeFalse()
+        ->and($probe['controlCarriesTheWrapperBag'])->toBeFalse()
+        ->and($probe['labelStillNamesIt'])->toBeTrue();
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
