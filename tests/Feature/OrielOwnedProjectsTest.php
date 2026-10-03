@@ -302,3 +302,49 @@ it('says what a bulk restore did, from the server\'s own count', function (): vo
 
     expect(array_column(Notification::flashed(), 'title'))->toContain('Processed 2 records');
 });
+
+// (f) A live project is not a candidate: the two permanent routes delete a trashed row and only that.
+
+it('never force deletes a live project, single or bulk, explicit or select all, with the real CSRF check running', function (string $mode): void {
+    ownedEnforceCsrf();
+    $seed = ownedSeed();
+    $owner = $seed['owner'];
+    $base = "/oriel-users/{$owner->id}/owned-projects/";
+    $state = '?ownedProjects[filter][trashed][value]=1';
+    ownedWithToken();
+
+    if ($mode === 'single') {
+        test()->deleteJson($base.$seed['live']->id.'/force')->assertNotFound();
+    } else {
+        $envelope = $mode === 'explicit'
+            ? ['mode' => 'explicit', 'records' => [(string) $seed['live']->id, (string) $seed['mine']->id]]
+            : ['mode' => 'all'];
+
+        test()->deleteJson($base.'bulk-force-delete'.$state, $envelope)->assertRedirect();
+    }
+
+    expect(ownedGone($seed['live']))->toBeFalse()->and(ownedTrashed($seed['live']))->toBeFalse();
+
+    // Positive control: the same route removes the owner's trashed project, the bulk ones in the same request.
+    if ($mode === 'single') {
+        ownedWithToken();
+        test()->deleteJson($base.$seed['mine']->id.'/force')->assertRedirect();
+    }
+
+    expect(ownedGone($seed['mine']))->toBeTrue()->and(ownedTrashed($seed['theirs']))->toBeTrue();
+})->with(['single', 'explicit', 'all']);
+
+it('restores nothing and says nothing for a live project', function (): void {
+    $seed = ownedSeed();
+    $fired = 0;
+    Project::restored(function () use (&$fired): void {
+        $fired++;
+    });
+
+    ownedSend('restore', $seed['owner'], $seed['live'])->assertNotFound();
+
+    expect($fired)->toBe(0)->and(Notification::flashed())->toBe([]);
+
+    ownedSend('restore', $seed['owner'], $seed['mine'])->assertRedirect();
+    expect($fired)->toBe(1);
+});
