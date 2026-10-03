@@ -165,3 +165,55 @@ it('puts a column bag on its own heading cell and body cells and on no other col
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts an image bag on each drawn <img> of a column and of an entry, and on neither the cell nor the wrapper', function () {
+    $owner = App\Models\User::factory()->create(['name' => 'Ada Lovelace']);
+    $project = Project::factory()->create(['name' => 'Imaged project', 'owner_id' => $owner->getKey()]);
+    $project->collaborators()->sync(App\Models\User::factory()->count(2)->create()->modelKeys());
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    $table = $page->script(<<<'JS'
+        (() => {
+            const images = [...document.querySelectorAll('[data-testid="collaborator-img"]')];
+
+            return {
+                count: images.length,
+                tags: [...new Set(images.map((img) => img.tagName))],
+                bag: [...new Set(images.map((img) => img.getAttribute('data-demo-bag')))],
+                noCellCarriesIt: [...document.querySelectorAll('td, [data-slot="table-image-stack"]')].every((el) => !el.hasAttribute('data-demo-bag')),
+                overflowDoesNot: [...document.querySelectorAll('[data-slot="table-image-stack-overflow"]')].every((el) => !el.hasAttribute('data-testid')),
+            };
+        })()
+    JS);
+
+    expect($table['count'])->toBeGreaterThan(0)
+        ->and($table['tags'])->toBe(['IMG'])
+        ->and($table['bag'])->toBe(['img'])
+        ->and($table['noCellCarriesIt'])->toBeTrue()
+        ->and($table['overflowDoesNot'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+
+    $view = visit("/oriel-projects/{$project->getKey()}")->inLightMode();
+
+    $entry = $view->script(<<<'JS'
+        (() => {
+            const img = document.querySelector('[data-testid="owner-avatar-img"]');
+
+            return {
+                tag: img?.tagName ?? null,
+                bag: img?.getAttribute('data-demo-bag') ?? null,
+                insideAnEntry: img?.closest('[data-slot="entry"]') !== null,
+                wrapperCarriesIt: img?.closest('[data-slot="entry"]')?.hasAttribute('data-demo-bag') ?? null,
+            };
+        })()
+    JS);
+
+    expect($entry['tag'])->toBe('IMG')
+        ->and($entry['bag'])->toBe('img')
+        ->and($entry['insideAnEntry'])->toBeTrue()
+        ->and($entry['wrapperCarriesIt'])->toBeFalse();
+
+    $view->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
