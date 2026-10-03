@@ -3,6 +3,7 @@
 namespace App\Resources\RelationManagers;
 
 use App\Http\Requests\AttachLabelRequest;
+use App\Http\Requests\StoreProjectLabelRequest;
 use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -14,15 +15,16 @@ use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
  * A project's labels, attached and detached from the Edit page, each with a freeform pivot `note`.
- * Named apart from core's LabelsRelationManager test fixture so the two never read as one. No
- * create route is demoed, so $storeRequest and $updateRequest both name AttachLabelRequest, which
- * validates the one pivot field.
+ * Named apart from core's LabelsRelationManager test fixture so the two never read as one. A new
+ * label is created from the page too, its pivot `note` written with the attachment, so
+ * $storeRequest validates the label's name beside the note; $updateRequest names AttachLabelRequest,
+ * which validates the one pivot field.
  */
 class ProjectLabelsRelationManager extends RelationManager
 {
     protected static string $relationship = 'labels';
 
-    protected static ?string $storeRequest = AttachLabelRequest::class;
+    protected static ?string $storeRequest = StoreProjectLabelRequest::class;
 
     protected static ?string $updateRequest = AttachLabelRequest::class;
 
@@ -69,6 +71,16 @@ class ProjectLabelsRelationManager extends RelationManager
                 static::attachAction($resource, $parent, [
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
                 ]),
+                // The create form carries the pivot field beside the label's own, and the store
+                // route splits them: the name makes the label, the note rides its attachment.
+                Action::make('New label')
+                    ->action(static::getUrl($resource, 'store', $parent))
+                    ->modalHeading('New label')
+                    ->modalSubmitActionLabel('Create label')
+                    ->schema([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
+                    ]),
             ])
             // A house style for every ungrouped row action. link() is what Filament's
             // pushRecordActions() applies by default, stated here rather than inherited.
