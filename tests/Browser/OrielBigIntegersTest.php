@@ -123,3 +123,24 @@ it('selects a row keyed past 2^53 and sends its key with every digit to a bulk a
     expect($archives)->toHaveCount(1)
         ->and(json_decode((string) $archives[0]['body'], true)['records'] ?? null)->toBe([(string) BIG_INTEGER_PROJECT]);
 });
+
+it('parses an options answer as Inertia does when the host leaves preserve_big_integers off, a rounded key and no script error', function () {
+    config(['inertia.preserve_big_integers' => false]);
+
+    $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
+    $page->script(BIG_INTEGER_PROBE_JS);
+
+    $input = '[data-slot="table-edit-select-search"][aria-label="Owner for Big"]';
+
+    $page->click($input)
+        ->assertVisible('[role="option"]:has-text("Grace Hopper")')
+        ->click('[role="option"]:has-text("Grace Hopper")')
+        ->assertNoJavaScriptErrors();
+    $page->wait(0.3);
+
+    $edits = bigIntegerCalls($page, '/oriel-select-cells/'.BIG_INTEGER_PROJECT.'/cell');
+
+    expect($edits)->toHaveCount(1)
+        ->and(json_decode((string) $edits[0]['body'], true)['value'])->toBe('9223372036854776000')
+        ->and(Project::query()->findOrFail(BIG_INTEGER_PROJECT)->owner_id)->toBe(BIG_INTEGER_OWNER);
+});
