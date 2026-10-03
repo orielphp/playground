@@ -494,8 +494,8 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
     $page->script('window.__dlHold = true');
     $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
 
-    // Both follow-ups are held. The reactive post goes to another path, so Inertia cancels every
-    // async request in flight, and both are owed. The post asks for the form alone, so the form's
+    // Both follow-ups are held. The reactive post goes to another path, so Inertia cancels the
+    // async requests aimed at the page it leaves, and both follow-ups are owed. The post asks for the form alone, so the form's
     // answer lands while the tables are still waiting: filling them is the re-asked follow-ups'
     // job, not the form's.
     $page->click('[data-oriel-select="scope"]')
