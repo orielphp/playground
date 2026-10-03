@@ -50,7 +50,9 @@ class OrielColumnGroupsPage extends Page
             ->selectable()
             ->reorderableColumns()
             ->columns([
-                TextColumn::make('name')->label('Project')->searchable()->sortable(),
+                TextColumn::make('name')->label('Project')->searchable()->sortable()
+                    ->extraHeaderAttributes(['data-testid' => 'project-heading', 'data-demo-bag' => 'column-header'])
+                    ->extraCellAttributes(['data-testid' => 'project-cell', 'data-demo-bag' => 'column-cell']),
                 ColumnGroup::make('Schedule', [
                     TextColumn::make('status')->label('Status')->badge()->toggleable(),
                     TextColumn::make('due_date')->label('Due')->date()->sortable()->toggleable()->visibleFrom('md'),
