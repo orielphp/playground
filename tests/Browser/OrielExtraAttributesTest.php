@@ -406,3 +406,48 @@ it('puts one input bag on every option control of a radio group, a checkbox list
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts the input bag on a select trigger, a file input and a tag entry, and on no wrapper', function () {
+    $probe = function (string $uri, string $testid, ?string $tab = null): array {
+        $page = withoutMotion(visit($uri)->inLightMode());
+
+        if ($tab !== null) {
+            $page->click($tab);
+        }
+
+        $result = $page->script(<<<JS
+            (() => {
+                const control = document.querySelector('[data-testid="{$testid}"]');
+                const frame = control?.closest('[data-slot="field"]');
+
+                return {
+                    tag: control?.tagName ?? null,
+                    type: control?.getAttribute('role') ?? control?.getAttribute('type') ?? null,
+                    bag: control?.getAttribute('data-demo-bag') ?? null,
+                    labelled: frame?.querySelector('label') !== null,
+                    wrapperCarriesIt: frame?.hasAttribute('data-demo-bag') ?? null,
+                };
+            })()
+        JS);
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+
+        return $result;
+    };
+
+    $select = $probe('/oriel-form', 'topic-control');
+    $file = $probe('/oriel-gallery', 'contract-control');
+    $tags = $probe('/oriel-profile', 'skills-control', '[data-oriel-tab-trigger="expertise"]');
+
+    expect($select['tag'])->toBe('BUTTON')
+        ->and($select['type'])->toBe('combobox')
+        ->and($select['bag'])->toBe('input')
+        ->and($select['wrapperCarriesIt'])->toBeFalse()
+        ->and($file['tag'])->toBe('INPUT')
+        ->and($file['type'])->toBe('file')
+        ->and($file['bag'])->toBe('input')
+        ->and($file['wrapperCarriesIt'])->toBeFalse()
+        ->and($tags['tag'])->toBe('INPUT')
+        ->and($tags['bag'])->toBe('input')
+        ->and($tags['wrapperCarriesIt'])->toBeFalse();
+});

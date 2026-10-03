@@ -126,6 +126,7 @@ class OrielFormPage extends Page
                     // Config is read at serialization through this closure, not at construction.
                     ->options(fn () => config('playground.contact_topics'))
                     ->required()
+                    ->extraInputAttributes(['data-testid' => 'topic-control', 'data-demo-bag' => 'input'])
                     ->live(onBlur: true),
                 // The second submit (create another), drawn only on a multiple() select, as v5
                 // gates it: a multi-select appends a created option while a single one replaces,

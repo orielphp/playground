@@ -84,7 +84,8 @@ class OrielGalleryPage extends Page
                     ->acceptedFileTypes(['application/pdf'])
                     ->maxSize(2048)
                     ->openable()
-                    ->downloadable(),
+                    ->downloadable()
+                    ->extraInputAttributes(['data-testid' => 'contract-control', 'data-demo-bag' => 'input']),
             ])
             ->fill(self::stored());
     }
