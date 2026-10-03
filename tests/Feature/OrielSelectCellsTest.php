@@ -5,6 +5,9 @@ declare(strict_types=1);
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Testing\TestResponse;
 
 // The SelectColumn tail on its demo page, at the HTTP layer: the wire each member puts on the
 // table, and the app-owned edit and options routes refusing what the cell would not offer.
@@ -156,4 +159,80 @@ it('refuses an edit to a column its author hid, as it refuses an undeclared one'
         ->assertJsonValidationErrors('column');
 
     expect($funded->fresh()->code)->toBe($code);
+});
+
+/**
+ * The select cell's write route is a second controller with ProjectCellController's shape, on its
+ * own route, so it gets its own pair. Both Pest layers run inside Laravel's CSRF exemption
+ * (PreventRequestForgery::runningUnitTests()), so each test re-enables the middleware for one
+ * request, and the cross-site pair sends Sec-Fetch-Site: cross-site so that header cannot admit
+ * the call and the token alone decides. This proves the route's requirement, not the renderer's
+ * compliance. The two controllers are not merged: they read different tables and this one re-reads
+ * the row with its relations, and the check lives in the route's middleware, not a handler, so a
+ * shared handler would leave this proof just as necessary.
+ */
+function selectCellsEnforceCsrf(): void
+{
+    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+}
+
+function selectCellsWithToken(): void
+{
+    test()->startSession();
+
+    $encrypter = app('encrypter');
+    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
+
+    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false));
+}
+
+function selectCellsPatch(Project $project, bool $crossSite = false): TestResponse
+{
+    $request = $crossSite ? test()->withHeader('Sec-Fetch-Site', 'cross-site') : test();
+
+    return $request->patchJson("/oriel-select-cells/{$project->id}/cell", ['key' => (string) $project->id, 'column' => 'status', 'value' => 'done']);
+}
+
+it('refuses a select cell write that carries no CSRF token, once the middleware is really running', function (): void {
+    selectCellsEnforceCsrf();
+    ['funded' => $funded] = seedSelectCells();
+
+    selectCellsPatch($funded)->assertStatus(419);
+
+    expect($funded->fresh()->status)->toBe('active');
+});
+
+it('accepts the same select cell write when it carries the token the renderer sends', function (): void {
+    selectCellsEnforceCsrf();
+    ['funded' => $funded] = seedSelectCells();
+    selectCellsWithToken();
+
+    selectCellsPatch($funded)->assertOk();
+
+    expect($funded->fresh()->status)->toBe('done');
+});
+
+it('refuses a tokenless select cell write whose origin cannot satisfy the Sec-Fetch-Site short-circuit', function (): void {
+    selectCellsEnforceCsrf();
+    ['funded' => $funded] = seedSelectCells();
+
+    selectCellsPatch($funded, crossSite: true)->assertStatus(419);
+
+    expect($funded->fresh()->status)->toBe('active');
+});
+
+it('accepts the token on its own merits with the Sec-Fetch-Site short-circuit out of the way', function (): void {
+    selectCellsEnforceCsrf();
+    ['funded' => $funded] = seedSelectCells();
+    selectCellsWithToken();
+
+    selectCellsPatch($funded, crossSite: true)->assertOk();
+
+    expect($funded->fresh()->status)->toBe('done');
 });
