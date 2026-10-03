@@ -48,6 +48,22 @@ it('leaves a large integer a JSON number and adds no BigInt marker or page key a
         ->and($json)->not->toContain('preserveBigIntegers');
 });
 
+it('marks a large integer and adds the page key when preserve_big_integers is on, leaving a safe integer a number', function (): void {
+    config(['inertia.preserve_big_integers' => true]);
+
+    $script = initialPageScript($this->get('/_probe/initial-page')->getContent());
+
+    expect($script)->toContain('"big":{"$bigint":"9223372036854775807"}')
+        ->and($script)->toContain('"plain":7')
+        ->and($script)->toContain('"preserveBigIntegers":true');
+
+    $version = json_decode($script, true, flags: JSON_THROW_ON_ERROR)['version'];
+    $json = $this->get('/_probe/initial-page', ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])->getContent();
+
+    expect($json)->toContain('"big":{"$bigint":"9223372036854775807"}')
+        ->and($json)->toContain('"preserveBigIntegers":true');
+});
+
 it('keeps Inertia DevTools off under the testing environment', function (): void {
     expect(config('inertia.devtools.enabled'))->toBeNull()
         ->and(DevTools::enabled())->toBeFalse();
