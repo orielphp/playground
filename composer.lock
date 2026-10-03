@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "18333632d25428fddafbb0d27e0da8e5",
+    "content-hash": "9cc3658fbc7cf727f00a7598ab143881",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -1277,29 +1277,29 @@
         },
         {
             "name": "inertiajs/inertia-laravel",
-            "version": "v3.1.1",
+            "version": "v3.5.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/inertiajs/inertia-laravel.git",
-                "reference": "022d54f1c125f57eef2b5f90bdecf69ee1df3e72"
+                "reference": "35a27ea62b8a53ec40269c4c675db5d9d0e02426"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/inertiajs/inertia-laravel/zipball/022d54f1c125f57eef2b5f90bdecf69ee1df3e72",
-                "reference": "022d54f1c125f57eef2b5f90bdecf69ee1df3e72",
+                "url": "https://api.github.com/repos/inertiajs/inertia-laravel/zipball/35a27ea62b8a53ec40269c4c675db5d9d0e02426",
+                "reference": "35a27ea62b8a53ec40269c4c675db5d9d0e02426",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "laravel/framework": "^11.0|^12.0|^13.0",
+                "laravel/framework": "^11.35|^12.0|^13.0",
                 "php": "^8.2.0",
                 "symfony/console": "^7.0|^8.0"
             },
             "conflict": {
-                "laravel/boost": "<2.2.0"
+                "laravel/boost": "<2.5.0"
             },
             "require-dev": {
-                "guzzlehttp/guzzle": "^7.2",
+                "guzzlehttp/guzzle": "^7.15.2|^8.0",
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.16",
                 "mockery/mockery": "^1.3.3",
@@ -1343,9 +1343,9 @@
             ],
             "support": {
                 "issues": "https://github.com/inertiajs/inertia-laravel/issues",
-                "source": "https://github.com/inertiajs/inertia-laravel/tree/v3.1.1"
+                "source": "https://github.com/inertiajs/inertia-laravel/tree/v3.5.1"
             },
-            "time": "2026-07-02T12:45:54+00:00"
+            "time": "2026-10-01T10:38:10+00:00"
         },
         {
             "name": "laravel/chisel",
@@ -3266,12 +3266,12 @@
             "dist": {
                 "type": "path",
                 "url": "../oriel",
-                "reference": "6873ae9d47e541ed4fa3d357732936cb0891fa19"
+                "reference": "45ea721a36b191aa8ed75be97d62b5f178e068f8"
             },
             "require": {
                 "anourvalar/eloquent-serialize": "^1.3.6",
                 "illuminate/contracts": "^12.0||^13.0",
-                "league/commonmark": "^2.10",
+                "league/commonmark": "^2.10.2",
                 "league/csv": "^9.27",
                 "openspout/openspout": "^4.23",
                 "phiki/phiki": "^2.2.1",
@@ -3296,7 +3296,7 @@
             },
             "suggest": {
                 "fakerphp/faker": "Required to generate fake rich content and Markdown (^1.23).",
-                "inertiajs/inertia-laravel": "Auto-shares Oriel notifications to Inertia (^2.0)"
+                "inertiajs/inertia-laravel": "Auto-shares Oriel notifications to Inertia (^3.1)"
             },
             "type": "library",
             "extra": {
@@ -3358,8 +3358,8 @@
                     "role": "Developer"
                 }
             ],
-            "description": "This is my package oriel",
-            "homepage": "https://github.com/oriel/oriel",
+            "description": "Server-driven UI for Laravel: PHP schema builders that serialise to a wire tree a Vue renderer draws",
+            "homepage": "https://github.com/orielphp/oriel",
             "keywords": [
                 "Oriel",
                 "laravel",
