@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Project;
+use App\Models\User;
 
 /**
  * The author attribute bag on all five of its landing points, painted rather than serialized.
@@ -167,9 +168,9 @@ it('puts a column bag on its own heading cell and body cells and on no other col
 });
 
 it('puts an image bag on each drawn <img> of a column and of an entry, and on neither the cell nor the wrapper', function () {
-    $owner = App\Models\User::factory()->create(['name' => 'Ada Lovelace']);
+    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     $project = Project::factory()->create(['name' => 'Imaged project', 'owner_id' => $owner->getKey()]);
-    $project->collaborators()->sync(App\Models\User::factory()->count(2)->create()->modelKeys());
+    $project->collaborators()->sync(User::factory()->count(2)->create()->modelKeys());
 
     $page = visit('/oriel-projects')->inLightMode();
 
