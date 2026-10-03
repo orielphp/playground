@@ -451,3 +451,48 @@ it('puts the input bag on a select trigger, a file input and a tag entry, and on
         ->and($tags['bag'])->toBe('input')
         ->and($tags['wrapperCarriesIt'])->toBeFalse();
 });
+
+it('puts the input bag on each editable cell control and on no cell', function () {
+    Project::factory()->count(2)->create();
+
+    $probe = function (string $uri, array $testids): array {
+        $page = withoutMotion(visit($uri)->inLightMode());
+        $encoded = json_encode($testids);
+
+        $result = $page->script(<<<JS
+            (() => {
+                return Object.fromEntries({$encoded}.map((id) => {
+                    const controls = [...document.querySelectorAll('[data-testid="' + id + '"]')];
+
+                    return [id, {
+                        count: controls.length,
+                        tags: [...new Set(controls.map((el) => el.tagName))],
+                        bags: [...new Set(controls.map((el) => el.getAttribute('data-demo-bag')))],
+                        inCells: controls.every((el) => el.closest('td') !== null),
+                        cellsCarryIt: controls.some((el) => el.closest('td')?.hasAttribute('data-demo-bag')),
+                    }];
+                }));
+            })()
+        JS);
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+
+        return $result;
+    };
+
+    $cells = $probe('/oriel-select-cells', ['status-control', 'colour-control', 'owner-control']);
+    $projects = $probe('/oriel-projects', ['code-control']);
+
+    expect($cells['status-control']['count'])->toBeGreaterThan(0)
+        ->and($cells['status-control']['tags'])->toBe(['BUTTON'])
+        ->and($cells['colour-control']['tags'])->toBe(['SELECT'])
+        ->and($cells['owner-control']['tags'])->toBe(['INPUT'])
+        ->and($projects['code-control']['tags'])->toBe(['INPUT']);
+
+    foreach ([...$cells, ...$projects] as $control) {
+        expect($control['count'])->toBeGreaterThan(0)
+            ->and($control['bags'])->toBe(['input'])
+            ->and($control['inCells'])->toBeTrue()
+            ->and($control['cellsCarryIt'])->toBeFalse();
+    }
+});

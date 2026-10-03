@@ -54,12 +54,14 @@ class OrielSelectCellsPage extends Page
                     ->rememberOptions()
                     ->disableOptionWhen(fn (string $value, Project $record): bool => $value === 'done' && $record->budget === null)
                     ->selectablePlaceholder(false)
+                    ->extraInputAttributes(['data-testid' => 'status-control', 'data-demo-bag' => 'input'])
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 SelectColumn::make('colour')
                     ->label('Colour')
                     ->options(['#2563eb' => 'Blue', '#f59e0b' => 'Amber', '#16a34a' => 'Green', '#dc2626' => 'Red'])
                     ->native()
                     ->placeholder('None')
+                    ->extraInputAttributes(['data-testid' => 'colour-control', 'data-demo-bag' => 'input'])
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 // Lazy: the url carries no {key}, because the related set is the same for every row.
                 SelectColumn::make('owner_id')
@@ -75,6 +77,7 @@ class OrielSelectCellsPage extends Page
                     ->optionsSearchingMessage('Looking for people…')
                     ->noOptionsMessage('Nobody can own a project yet')
                     ->noOptionsSearchResultsMessage('Nobody by that name')
+                    ->extraInputAttributes(['data-testid' => 'owner-control', 'data-demo-bag' => 'input'])
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 SelectColumn::make('reviewer_id')
                     ->label('Reviewer')
