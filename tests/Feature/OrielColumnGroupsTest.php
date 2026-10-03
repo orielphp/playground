@@ -156,7 +156,7 @@ it('refuses a saved view write that carries no CSRF token, once the middleware i
     columnGroupViewsSend($crossSite)->assertStatus(419);
 
     expect(columnGroupStoredViews())->toBe(0);
-})->with(['same origin' => false, 'cross-site, so the short-circuit cannot admit it' => true]);
+})->with(['no fetch metadata sent' => false, 'cross-site, so the short-circuit cannot admit it' => true]);
 
 it('accepts the same saved view write when it carries the token the renderer sends', function (bool $crossSite): void {
     columnGroupViewsEnforceCsrf();
@@ -165,4 +165,4 @@ it('accepts the same saved view write when it carries the token the renderer sen
     columnGroupViewsSend($crossSite)->assertRedirect();
 
     expect(columnGroupStoredViews())->toBe(1);
-})->with(['same origin' => false, 'cross-site, token alone' => true]);
+})->with(['no fetch metadata sent' => false, 'cross-site, token alone' => true]);
