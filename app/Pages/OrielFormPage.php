@@ -177,7 +177,8 @@ class OrielFormPage extends Page
                     ->native(false)
                     ->format('Y-m-d\TH:i:s')
                     ->displayFormat('D j M Y, H:i')
-                    ->placeholder('Choose a follow-up slot'),
+                    ->placeholder('Choose a follow-up slot')
+                    ->extraTriggerAttributes(['data-testid' => 'follow-up-trigger', 'data-demo-bag' => 'trigger']),
                 TimePicker::make('reminder_at')
                     ->label('Daily reminder')
                     ->seconds(false),
