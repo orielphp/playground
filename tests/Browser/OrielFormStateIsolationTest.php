@@ -290,8 +290,10 @@ it('settles in a bounded number of round trips when a rebuild finds several form
 
     // Two forms the reader moves away from their seeds, then a refused submit in a third: its
     // redirect rebuilds the page, and both diverged forms ask for themselves. Each one's post goes
-    // to another path, which Inertia answers by cancelling every async request in flight, so two
-    // forms re-asking on each other's responses would cancel each other without end.
+    // to another path, which Inertia before 3.7 answered by cancelling every async request in
+    // flight, so two forms re-asking on each other's responses would cancel each other without end.
+    // It now cancels only the requests aimed at the page itself, and the page's lane still bounds
+    // the round trips.
     $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
     $page->fill(fsiInput($page, 'Description'), 'Consulting');
     $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');
