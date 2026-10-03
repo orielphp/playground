@@ -34,7 +34,7 @@ class OrielSelectCellsPage extends Page
         return [
             Heading::make('Select cells')->level(1),
 
-            Text::make('Every select here commits on change. A project with no due date cannot be marked done, the owner list holds only verified people, and the server refuses whatever the cell would not offer.'),
+            Text::make('Every select here commits on change. A project with no budget cannot be marked done, the owner list holds only verified people, and the server refuses whatever the cell would not offer.'),
 
             self::table(),
         ];
@@ -52,7 +52,7 @@ class OrielSelectCellsPage extends Page
                     ->label('Status')
                     ->options(fn (): array => ['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
                     ->rememberOptions()
-                    ->disableOptionWhen(fn (string $value, Project $record): bool => $value === 'done' && $record->due_date === null)
+                    ->disableOptionWhen(fn (string $value, Project $record): bool => $value === 'done' && $record->budget === null)
                     ->selectablePlaceholder(false)
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 SelectColumn::make('colour')

@@ -9,7 +9,7 @@ use App\Models\User;
 // control, the lazy relationship list capped and searched, the dropdown's side and an opted-out
 // wrap, each asserted as the request the client makes or the geometry the reader sees.
 
-/** @return array{ada: User, grace: User, dated: Project, undated: Project} */
+/** @return array{ada: User, grace: User, funded: Project, unfunded: Project} */
 function seedSelectCellsBrowser(): array
 {
     $ada = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
@@ -18,13 +18,13 @@ function seedSelectCellsBrowser(): array
     User::factory()->create(['name' => 'Zora Neale']);
     User::factory()->unverified()->create(['name' => 'Mallory Unverified']);
 
-    $dated = Project::factory()->create(['name' => 'Dated', 'status' => 'active', 'due_date' => '2026-12-01', 'owner_id' => $ada->id, 'reviewer_id' => null, 'colour' => '#2563eb']);
-    $undated = Project::factory()->create(['name' => 'Undated', 'status' => 'planned', 'due_date' => null, 'owner_id' => null, 'reviewer_id' => null, 'colour' => '#f59e0b']);
+    $funded = Project::factory()->create(['name' => 'Funded', 'status' => 'active', 'budget' => 1000, 'owner_id' => $ada->id, 'reviewer_id' => null, 'colour' => '#2563eb']);
+    $unfunded = Project::factory()->create(['name' => 'Unfunded', 'status' => 'planned', 'budget' => null, 'owner_id' => null, 'reviewer_id' => null, 'colour' => '#f59e0b']);
 
-    return compact('ada', 'grace', 'dated', 'undated');
+    return compact('ada', 'grace', 'funded', 'unfunded');
 }
 
-/** A cell's control, by the composed accessible name it carries ("Status for Dated"). */
+/** A cell's control, by the composed accessible name it carries ("Status for Funded"). */
 function selectCell(string $label, string $slot = 'table-edit-select'): string
 {
     return "[data-slot=\"{$slot}\"][aria-label=\"{$label}\"]";
@@ -76,18 +76,18 @@ it('renders the select cells and passes axe in both modes', function (string $mo
     seedSelectCellsBrowser();
 
     withoutMotion(visit('/oriel-select-cells')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}())
-        ->assertSee('Undated')
+        ->assertSee('Unfunded')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
 
 it('offers a disabled option it will not pick, beside the same option enabled on another row', function () {
-    ['undated' => $undated, 'dated' => $dated] = seedSelectCellsBrowser();
+    ['unfunded' => $unfunded, 'funded' => $funded] = seedSelectCellsBrowser();
 
     $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
     $page->script(RECORD_SELECT_CELL_BODIES_JS);
 
-    $page->click(selectCell('Status for Undated'))
+    $page->click(selectCell('Status for Unfunded'))
         ->assertVisible('[role="listbox"]');
 
     expect($page->script(selectCellsOpenOptions()))->toBe('Planned | Active | Done (disabled)');
@@ -100,43 +100,43 @@ it('offers a disabled option it will not pick, beside the same option enabled on
     $page->keys('[role="listbox"]', ['Escape']);
 
     expect($page->script('window.__orielSelectCellBodies.length'))->toBe(0)
-        ->and($undated->fresh()->status)->toBe('planned');
+        ->and($unfunded->fresh()->status)->toBe('planned');
 
-    // The positive control: the dated row offers Done, and picking it writes it.
-    $page->click(selectCell('Status for Dated'))
+    // The positive control: the funded row offers Done, and picking it writes it.
+    $page->click(selectCell('Status for Funded'))
         ->assertVisible('[role="listbox"]');
 
     expect($page->script(selectCellsOpenOptions()))->toBe('Planned | Active | Done');
 
     $page->click('[role="option"]:has-text("Done")')
-        ->assertSeeIn(selectCell('Status for Dated'), 'Done')
+        ->assertSeeIn(selectCell('Status for Funded'), 'Done')
         ->assertNoJavaScriptErrors();
 
-    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $dated->id, 'column' => 'status', 'value' => 'done'])
-        ->and($dated->fresh()->status)->toBe('done');
+    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $funded->id, 'column' => 'status', 'value' => 'done'])
+        ->and($funded->fresh()->status)->toBe('done');
 });
 
 it('draws a native select that commits what the reader picks', function () {
-    ['dated' => $dated] = seedSelectCellsBrowser();
+    ['funded' => $funded] = seedSelectCellsBrowser();
 
     $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
     $page->script(RECORD_SELECT_CELL_BODIES_JS);
 
-    $native = selectCell('Colour for Dated', 'native-select');
+    $native = selectCell('Colour for Funded', 'native-select');
 
-    $page->assertAttribute($native, 'aria-label', 'Colour for Dated')
+    $page->assertAttribute($native, 'aria-label', 'Colour for Funded')
         ->assertValue($native, '#2563eb')
         ->select($native, '#16a34a')
         ->assertNoJavaScriptErrors();
 
     $page->wait(0.3);
 
-    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $dated->id, 'column' => 'colour', 'value' => '#16a34a'])
-        ->and($dated->fresh()->colour)->toBe('#16a34a');
+    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $funded->id, 'column' => 'colour', 'value' => '#16a34a'])
+        ->and($funded->fresh()->colour)->toBe('#16a34a');
 });
 
 it('fetches the relationship list from its one url, capped, opens it above the cell, and searches on the server', function () {
-    ['undated' => $undated, 'grace' => $grace] = seedSelectCellsBrowser();
+    ['unfunded' => $unfunded, 'grace' => $grace] = seedSelectCellsBrowser();
 
     $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
     $page->script(RECORD_SELECT_CELL_BODIES_JS);
@@ -144,7 +144,7 @@ it('fetches the relationship list from its one url, capped, opens it above the c
     // The held label rode the cell: nothing is fetched to paint the page.
     expect($page->script(ownerOptionRequests()))->toBe('0|');
 
-    $input = selectCell('Owner for Undated', 'table-edit-select-search');
+    $input = selectCell('Owner for Unfunded', 'table-edit-select-search');
 
     $page->click($input)
         ->assertVisible('[role="option"]:has-text("Grace Hopper")');
@@ -158,7 +158,7 @@ it('fetches the relationship list from its one url, capped, opens it above the c
     // settled, since it re-places itself after the fetched options grow it.
     $geometry = $page->script(<<<'JS'
     async () => {
-        var input = document.querySelector('[data-slot="table-edit-select-search"][aria-label="Owner for Undated"]');
+        var input = document.querySelector('[data-slot="table-edit-select-search"][aria-label="Owner for Unfunded"]');
         var anchor = input.closest('[data-slot="table-edit-select-combobox"]').firstElementChild;
         var list = document.querySelector('[data-slot="table-edit-select-listbox"]');
         var read = function () {
@@ -188,15 +188,15 @@ it('fetches the relationship list from its one url, capped, opens it above the c
     $page->click('[role="option"]:has-text("Grace Hopper")')->assertNoJavaScriptErrors();
     $page->wait(0.3);
 
-    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $undated->id, 'column' => 'owner_id', 'value' => (string) $grace->id])
-        ->and($undated->fresh()->owner_id)->toBe($grace->id);
+    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $unfunded->id, 'column' => 'owner_id', 'value' => (string) $grace->id])
+        ->and($unfunded->fresh()->owner_id)->toBe($grace->id);
 });
 
 it('says the column own words when a search matches nobody', function () {
     seedSelectCellsBrowser();
 
     $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
-    $input = selectCell('Owner for Undated', 'table-edit-select-search');
+    $input = selectCell('Owner for Unfunded', 'table-edit-select-search');
 
     $page->click($input)
         ->assertVisible('[role="option"]:has-text("Ada Lovelace")')
@@ -226,7 +226,7 @@ it('truncates a long label to the trigger width when wrapping is off, and leaves
     })()
     JS;
 
-    $page->click(selectCell('Reviewer for Dated'))
+    $page->click(selectCell('Reviewer for Funded'))
         ->assertVisible('[role="listbox"]');
 
     $truncated = $page->script($measure);
@@ -241,7 +241,7 @@ it('truncates a long label to the trigger width when wrapping is off, and leaves
     $page->keys('[role="listbox"]', ['Escape']);
 
     // The positive control: the status list, which wraps by default, clips nothing.
-    $page->click(selectCell('Status for Dated'))
+    $page->click(selectCell('Status for Funded'))
         ->assertVisible('[role="listbox"]');
 
     expect($page->script($measure)['clipped'])->toBe(0);
