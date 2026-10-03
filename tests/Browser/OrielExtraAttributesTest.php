@@ -265,3 +265,43 @@ it('puts an action group bag on its menu button and a nested group bag on its su
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts a date picker bag on the button that opens the calendar and not on the field wrapper or the panel', function () {
+    $page = withoutMotion(visit('/oriel-form')->inLightMode());
+
+    $closed = $page->script(<<<'JS'
+        (() => {
+            const trigger = document.querySelector('[data-testid="follow-up-trigger"]');
+
+            return {
+                tag: trigger?.tagName ?? null,
+                slot: trigger?.getAttribute('data-slot') ?? null,
+                bag: trigger?.getAttribute('data-demo-bag') ?? null,
+                accessibleName: trigger?.getAttribute('aria-label') ?? null,
+                wrapperCarriesIt: trigger?.closest('[data-slot="field"]')?.hasAttribute('data-demo-bag') ?? null,
+                onlyOne: document.querySelectorAll('[data-demo-bag="trigger"]').length,
+            };
+        })()
+    JS);
+
+    expect($closed['tag'])->toBe('BUTTON')
+        ->and($closed['slot'])->toBe('popover-trigger')
+        ->and($closed['bag'])->toBe('trigger')
+        ->and($closed['accessibleName'])->toBe('Follow-up slot')
+        ->and($closed['wrapperCarriesIt'])->toBeFalse()
+        ->and($closed['onlyOne'])->toBe(1);
+
+    $page->click('[data-testid="follow-up-trigger"]')->assertVisible('[data-slot="popover-content"]');
+
+    $open = $page->script(<<<'JS'
+        (() => {
+            const panel = document.querySelector('[data-slot="popover-content"]');
+
+            return { panelCarriesIt: panel?.hasAttribute('data-demo-bag') ?? null };
+        })()
+    JS);
+
+    expect($open['panelCarriesIt'])->toBeFalse();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
