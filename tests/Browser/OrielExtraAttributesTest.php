@@ -305,3 +305,34 @@ it('puts a date picker bag on the button that opens the calendar and not on the 
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('puts the table record link bag on each row anchor and not on the row or its other cells', function () {
+    Project::factory()->count(3)->create();
+
+    $page = visit('/oriel-projects')->inLightMode();
+
+    $probe = $page->script(<<<'JS'
+        (() => {
+            const anchors = [...document.querySelectorAll('[data-testid="project-row-link"]')];
+            const rows = document.querySelectorAll('tbody tr').length;
+
+            return {
+                everyRowHasOne: rows > 0 && anchors.length === rows,
+                tags: [...new Set(anchors.map((a) => a.tagName))],
+                slots: [...new Set(anchors.map((a) => a.getAttribute('data-slot')))],
+                bags: [...new Set(anchors.map((a) => a.getAttribute('data-demo-bag')))],
+                hrefIsTheRecordUrl: anchors.every((a) => /\/oriel-projects\/\d+/.test(a.getAttribute('href') ?? '')),
+                rowsAndCellsCarryNone: [...document.querySelectorAll('tbody tr, tbody td')].every((el) => !el.hasAttribute('data-demo-bag')),
+            };
+        })()
+    JS);
+
+    expect($probe['everyRowHasOne'])->toBeTrue()
+        ->and($probe['tags'])->toBe(['A'])
+        ->and($probe['slots'])->toBe(['table-row-link'])
+        ->and($probe['bags'])->toBe(['record-link'])
+        ->and($probe['hrefIsTheRecordUrl'])->toBeTrue()
+        ->and($probe['rowsAndCellsCarryNone'])->toBeTrue();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

@@ -816,6 +816,7 @@ class ProjectResource extends Resource
             ->filtersResetActionPosition(FiltersResetPosition::Footer)
             ->filtersResetAction(fn (string $default): string => 'Clear the form')
             ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger->label('Choose columns'))
-            ->recordUrlCarriesState();
+            ->recordUrlCarriesState()
+            ->extraRecordLinkAttributes(['data-testid' => 'project-row-link', 'data-demo-bag' => 'record-link']);
     }
 }
