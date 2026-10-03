@@ -97,8 +97,13 @@ it('refuses an order that splits a group, and stores nothing', function (array $
     'a column between the members' => [['name', 'status', 'budget', 'due_date', 'code', 'description']],
     'a member sent to the far end' => [['budget', 'status', 'due_date', 'code', 'name', 'description']],
     'duplicates dropped to reveal the split' => [['status', 'name', 'status', 'due_date']],
-    'a partial order whose tail would split a group' => [['code', 'status']],
 ]);
+
+it('stores a short order whose missing members the renderer seats beside their group', function (): void {
+    columnGroupViewPost(['order' => ['code', 'status']])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(SavedView::query()->where('table_key', COLUMN_GROUP_VIEWS_TABLE)->firstOrFail()->columns['order'])->toBe(['code', 'status']);
+});
 
 it('drops a group name and an unknown key as it drops any stale key, and stores the rest', function (): void {
     columnGroupViewPost(['order' => ['Money', 'group::Money', 'budget', 'code', 'name'], 'hidden' => ['Schedule', 'ghost']])->assertRedirect();
