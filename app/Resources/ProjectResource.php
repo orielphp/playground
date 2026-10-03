@@ -683,6 +683,7 @@ class ProjectResource extends Resource
                     ->label('Code')
                     ->placeholder('AB-123')
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
+                    ->extraInputAttributes(['data-testid' => 'code-control', 'data-demo-bag' => 'input'])
                     ->rules(['nullable', 'string', 'max:8']),
                 // Summarizers run against the same filtered query as the rows, so the filter above narrows the footer too.
                 // money() formats at serialization; the underlying column stays an integer so sorting is unaffected.
