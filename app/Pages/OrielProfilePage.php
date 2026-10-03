@@ -259,6 +259,7 @@ class OrielProfilePage extends Page
                                                 // A live compound field: Precognition validates
                                                 // the whole skills array on each change.
                                                 ->live(onBlur: true)
+                                                ->extraInputAttributes(['data-testid' => 'skills-control', 'data-demo-bag' => 'input'])
                                                 ->columnSpanFull(),
                                             // The five tags members on their own field, beside the
                                             // plain `skills`, so a browser run compares a tuned
