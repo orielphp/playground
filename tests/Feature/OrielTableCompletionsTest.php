@@ -100,17 +100,18 @@ it('keeps the two action slots distinct on the wire', function () {
         ->and(array_column($table['props']['headerActions'], 'type'))->not->toContain('bulk-action');
 });
 
-it('omits the header region entirely from a table that declares none', function () {
+it('omits the header region entirely from a table that declares none, but for the derived heading', function () {
     // The positive control for the two assertions above: the same wire shape, on a table that
     // asked for nothing, carries none of it. The edit page's collaborators and labels tables both
     // declare a headerActions() attach action, so this scopes to the one table on the page that
-    // declares none: tasks.
+    // declares none: tasks. A manager's heading is its relationship's headline whether declared or
+    // not, so that one prop is present.
     $project = completionsProject();
 
     $tasksTable = collect(completionsPageNodes("/oriel-projects/{$project->id}/edit", 'table'))
         ->first(fn (array $table): bool => ($table['props']['queryStringIdentifier'] ?? null) === 'tasks');
 
-    expect($tasksTable['props'])->not->toHaveKey('heading')
+    expect($tasksTable['props']['heading'])->toBe('Tasks')
         ->and($tasksTable['props'])->not->toHaveKey('description')
         ->and($tasksTable['props'])->not->toHaveKey('headerActions');
 });

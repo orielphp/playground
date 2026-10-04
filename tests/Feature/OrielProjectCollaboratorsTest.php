@@ -165,6 +165,16 @@ it('embeds the labels picker options in the attach modal and fetches nothing for
         ->and($collaborators['props']['optionsUrl'])->toContain('attachable');
 });
 
+it('draws attach and attach another on the collaborators modal and hides it on the labels modal', function () {
+    $project = collabSeedProject();
+
+    $attachOn = fn (string $manager): array => collect($manager::editableTable($project)->toNode()['props']['headerActions'])
+        ->first(fn (array $action): bool => str_starts_with($action['props']['label'], 'Attach'));
+
+    expect($attachOn(CollaboratorsRelationManager::class)['slots']['modal-footer-actions'][0]['key'])->toBe('attachAnother')
+        ->and($attachOn(ProjectLabelsRelationManager::class)['slots'] ?? [])->not->toHaveKey('modal-footer-actions');
+});
+
 it('detaches a collaborator, removing the pivot row and leaving the user intact', function () {
     $project = collabSeedProject();
     $user = User::factory()->create();

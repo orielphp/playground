@@ -68,9 +68,11 @@ class ProjectLabelsRelationManager extends RelationManager
             // leads, which is what before-columns means.
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->headerActions([
+                // One label at a time, each with its own note, so the modal draws no "attach
+                // another" button: v5 draws it by default and attachAnother(false) hides it.
                 static::attachAction($resource, $parent, [
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
-                ]),
+                ], another: false),
                 // The create form carries the pivot field beside the label's own, and the store
                 // route splits them: the name makes the label, the note rides its attachment.
                 Action::make('New label')
