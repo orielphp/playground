@@ -4,11 +4,13 @@ namespace App\Resources\Pages;
 
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use App\Resources\ProjectWorkItemResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stat;
@@ -75,6 +77,18 @@ class ViewProject extends ViewRecord
             Stat::make('Tasks', fn (): int => $project->tasks()->count()),
             Stat::make('Open tasks', fn (): int => $project->tasks()->where('done', false)->count()),
             Stat::make('Collaborators', fn (): int => $project->collaborators()->count()),
+        ];
+    }
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            ...parent::getHeaderActions(),
+            Action::make('Work items')
+                ->url(ProjectWorkItemResource::getUrl('index', ['project' => $this->project()])),
         ];
     }
 
