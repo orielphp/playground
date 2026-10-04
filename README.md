@@ -1,0 +1,17 @@
+# Oriel playground
+
+A Laravel, Inertia v3 and Vue 3 app that dogfoods Oriel end to end. Controllers build an `Envelope` from the PHP builders and hand it to the renderer, so every shipped capability has a page here and a test that drives it.
+
+It needs two sibling checkouts beside it: `oriel` (the PHP package, the protocol, the ADRs and the fixtures) and `oriel-vue3` (the renderer, linked as `file:../oriel-vue3`). The three repos sit in one parent directory.
+
+Run it with PHP 8.5:
+
+```bash
+composer setup
+npm run build
+php8.5 vendor/bin/pest
+```
+
+The browser suite builds the assets first and drives Playwright: `composer test:browser`. `CLAUDE.md` holds the standing rules and the environment notes.
+
+Licensed under the MIT licence, as the other two repos are.
