@@ -7,6 +7,7 @@ use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
+use App\Http\Controllers\OrielFusedGroupController;
 use App\Http\Controllers\OrielGalleryController;
 use App\Http\Controllers\OrielInlineLabelController;
 use App\Http\Controllers\OrielItemActionsController;
@@ -53,6 +54,7 @@ use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
+use App\Pages\OrielFusedGroupPage;
 use App\Pages\OrielGalleryPage;
 use App\Pages\OrielGroupReportPage;
 use App\Pages\OrielInlineLabelPage;
@@ -486,6 +488,12 @@ Route::get('oriel-rich-tail', OrielRichTailPage::class)->name('oriel-rich-tail')
 Route::post('oriel-rich-tail', [OrielRichTailController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-rich-tail.store');
+
+// FusedGroup. Validated and thrown away, with Precognition for the live member.
+Route::get('oriel-fused-group', OrielFusedGroupPage::class)->name('oriel-fused-group');
+Route::post('oriel-fused-group', [OrielFusedGroupController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('oriel-fused-group.store');
 
 // The inlineLabel() cascade. Validated and thrown away.
 Route::get('oriel-inline-label', OrielInlineLabelPage::class)->name('oriel-inline-label');
