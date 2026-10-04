@@ -58,10 +58,11 @@ class ProjectWorkItemResource extends Resource
         return $table
             ->query(Task::query())
             ->defaultSort('title')
+            ->stackedOnMobile()
             ->columns([
                 TextColumn::make('title')->sortable(),
                 IconColumn::make('done')->boolean(),
-                TextColumn::make('due_date')->label('Due'),
+                TextColumn::make('due_date')->label('Due')->date(),
             ])
             ->recordActions([
                 DeleteAction::make()->action(str_replace('__KEY__', '{key}', static::routeUrl('destroy', ['record' => '__KEY__']))),
