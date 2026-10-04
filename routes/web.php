@@ -61,6 +61,7 @@ use App\Pages\OrielItemFlagsPage;
 use App\Pages\OrielLockedTasksPage;
 use App\Pages\OrielNotificationPage;
 use App\Pages\OrielNotificationsPage;
+use App\Pages\OrielManagerPinsPage;
 use App\Pages\OrielOwnedProjectsPage;
 use App\Pages\OrielPaginationModesPage;
 use App\Pages\OrielParentDataPage;
@@ -82,6 +83,7 @@ use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
+use App\Resources\ProjectWorkItemResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
@@ -174,6 +176,9 @@ ProjectResource::routes('oriel-projects');
 // The relation manager's parent-scoped mutation endpoints, under the project's prefix. Route names
 // stay keyed on the resource slug (projects.tasks.*) however the paths are prefixed.
 TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
+
+// The nested resource over the same tasks: its own segment, so it never meets the manager's routes.
+ProjectWorkItemResource::routes('oriel-projects/{project}/work-items');
 
 // The polymorphic picker's server-searched type: tasks.index, the edit page, its update and the
 // options route its record selector searches.
@@ -300,6 +305,9 @@ Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope'
 // prefix (restore, force delete and their bulk forms). The page sits at its own path so it cannot be
 // read as one of the manager's routes.
 Page::route('oriel-owned-projects/{user}', OrielOwnedProjectsPage::class, 'oriel-owned-projects');
+
+// One relation manager's table carrying saved views, the stacked layout and a deferred region.
+Page::route('oriel-manager-pins/{project}', OrielManagerPinsPage::class, 'oriel-manager-pins');
 OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 
 // The SelectColumn tail. The edit and the owner options are app-owned routes answered from the
