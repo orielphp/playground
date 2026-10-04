@@ -263,3 +263,24 @@ it('passes axe with the error showing, in both modes at both widths', function (
     'dark desktop' => ['dark', '1280'],
     'dark phone' => ['dark', '390'],
 ]);
+
+it('shows which member has keyboard focus, since the group\'s ring alone does not', function () {
+    $page = withoutMotion(visit('/oriel-fused-group')->inLightMode()->resize(1280, 900));
+
+    $page->click('[data-testid="fg-location"] input')->keys('[data-testid="fg-location"] input', 'Tab');
+
+    $focus = $page->script(<<<'JS'
+        (function () {
+            var el = document.activeElement;
+            var s = getComputedStyle(el);
+            return { slot: el.getAttribute('data-slot'), inGroup: !!el.closest('[data-testid="fg-location"]'),
+                     outlineStyle: s.outlineStyle, outlineWidth: parseFloat(s.outlineWidth) };
+        })()
+    JS);
+
+    // The select's trigger took focus and draws its own outline inside the group's box.
+    expect($focus['slot'])->toBe('select-trigger')
+        ->and($focus['inGroup'])->toBeTrue()
+        ->and($focus['outlineStyle'])->toBe('solid')
+        ->and($focus['outlineWidth'])->toBeGreaterThanOrEqual(2);
+});
