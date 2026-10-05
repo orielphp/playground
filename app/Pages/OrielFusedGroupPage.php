@@ -37,6 +37,7 @@ class OrielFusedGroupPage extends Page
                         ]),
                     ])
                         ->label('Location')
+                        ->helperText('Where the trip starts.')
                         ->extraFieldWrapperAttributes(['data-testid' => 'fg-location']),
                     FusedGroup::make([
                         TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(2),

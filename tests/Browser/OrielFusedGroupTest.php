@@ -284,3 +284,39 @@ it('shows which member has keyboard focus, since the group\'s ring alone does no
         ->and($focus['outlineStyle'])->toBe('solid')
         ->and($focus['outlineWidth'])->toBeGreaterThanOrEqual(2);
 });
+
+const FG_HELPER = <<<'JS'
+    (function () {
+        var wrapper = document.querySelector('[data-testid="fg-location"]');
+        var region = wrapper.querySelector('[data-slot=fused-group]');
+        var helper = [].slice.call(wrapper.querySelectorAll('*')).filter(function (el) {
+            return el.children.length === 0 && el.textContent.trim() === 'Where the trip starts.';
+        })[0];
+        var error = wrapper.querySelector('[data-slot=field-error]');
+        return {
+            helperTop: helper ? helper.getBoundingClientRect().top : null,
+            helperInsideRegion: helper ? region.contains(helper) : null,
+            regionBottom: region.getBoundingClientRect().bottom,
+            errorTop: error ? error.getBoundingClientRect().top : null,
+            helperOutsideOthers: document.querySelectorAll('[data-testid="fg-address"], [data-testid="fg-stay"]')[0].textContent.indexOf('Where the trip starts.'),
+        };
+    })()
+JS;
+
+it('draws the helper text under the group box and above its error', function () {
+    $page = withoutMotion(visit('/oriel-fused-group')->inLightMode()->resize(1280, 900));
+
+    $h = $page->script(FG_HELPER);
+
+    expect($h['helperTop'])->not->toBeNull()
+        ->and($h['helperInsideRegion'])->toBeFalse()
+        ->and($h['helperTop'])->toBeGreaterThanOrEqual($h['regionBottom'] - 0.5)
+        ->and($h['errorTop'])->toBeNull()
+        ->and($h['helperOutsideOthers'])->toBe(-1);
+
+    $page->submit()->assertPresent('[data-testid="fg-location"] [data-slot="field-error"]');
+
+    $after = $page->script(FG_HELPER);
+
+    expect($after['errorTop'])->toBeGreaterThanOrEqual($after['helperTop']);
+});

@@ -40,6 +40,8 @@ it('sends each group as a fused-group node over ordinary field nodes', function 
                 expect(array_column($groups, 'type'))->toBe(['fused-group', 'fused-group', 'fused-group'])
                     ->and(array_column($groups[0]['children'], 'type'))->toBe(['text-input', 'select'])
                     ->and($groups[0]['props']['required'])->toBeTrue()
+                    ->and($groups[0]['slots']['below-content'][0]['props']['content'])->toBe('Where the trip starts.')
+                    ->and($groups[1])->not->toHaveKey('slots.below-content')
                     ->and($groups[1]['props']['columns'])->toBe(['md' => 3])
                     ->and($groups[1]['children'][0]['props']['columnSpan'])->toBe(2)
                     ->and($groups[2]['props']['inlineLabel'])->toBeTrue()
