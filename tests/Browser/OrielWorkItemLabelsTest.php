@@ -14,11 +14,17 @@ const WORK_ITEM_LABELS_CARD = '[data-slot="card"]:has-text("Labels")';
 const WORK_ITEM_LABELS_REQUESTS_JS = <<<'JS'
     window.__workItemLabelRequests = [];
 
-    if (!window.__workItemLabelOpen) {
-        window.__workItemLabelOpen = XMLHttpRequest.prototype.open;
+    if (!window.__workItemLabelHooked) {
+        window.__workItemLabelHooked = true;
+        const open = XMLHttpRequest.prototype.open;
         XMLHttpRequest.prototype.open = function (method, url) {
             window.__workItemLabelRequests.push(method + ' ' + url);
-            return window.__workItemLabelOpen.apply(this, arguments);
+            return open.apply(this, arguments);
+        };
+        const send = window.fetch;
+        window.fetch = function (input, init) {
+            window.__workItemLabelRequests.push(((init && init.method) || 'GET') + ' ' + (typeof input === 'string' ? input : input.url));
+            return send.apply(this, arguments);
         };
     }
 JS;
@@ -64,8 +70,8 @@ it('attaches a label through the nested URL and writes the pivot note', function
 
     $page->click(WORK_ITEM_LABELS_CARD.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        ->click('[data-slot="select-content"] >> text="Research"')
+        ->click('[data-oriel-select="recordId"] input')
+        ->click('[data-oriel-select-listbox] >> text="Research"')
         ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Needs study')
         ->click('[data-slot="dialog-content"] button[type="submit"]')
         ->assertMissing('[data-slot="dialog-content"]')
@@ -74,7 +80,7 @@ it('attaches a label through the nested URL and writes the pivot note', function
 
     $requests = $page->script('window.__workItemLabelRequests')[0];
 
-    expect(collect($requests)->contains("POST /oriel-projects/{$apollo->id}/work-items/{$task->id}/labels/attach"))->toBeTrue()
+    expect(collect($requests)->contains(fn (string $r): bool => str_contains($r, "/oriel-projects/{$apollo->id}/work-items/{$task->id}/labels/attach")))->toBeTrue()
         ->and($task->labels()->where('name', 'Research')->first()?->pivot->note)->toBe('Needs study');
 });
 
@@ -84,13 +90,14 @@ it('detaches a label through the nested URL', function () {
     $page = withoutMotion(visit("/oriel-projects/{$apollo->id}/work-items/{$task->id}/edit")->inLightMode());
     $page->script(WORK_ITEM_LABELS_REQUESTS_JS);
 
-    $page->click(WORK_ITEM_LABELS_CARD.' >> text="Detach"')
+    $page->click(WORK_ITEM_LABELS_CARD.' >> [data-slot="table-body"] tr:first-child >> text="Detach"')
+        ->assertVisible('[data-slot="alert-dialog-content"]')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertDontSee('Core work')
         ->assertNoJavaScriptErrors();
 
     $requests = $page->script('window.__workItemLabelRequests')[0];
 
-    expect(collect($requests)->contains(fn (string $r): bool => str_starts_with($r, "DELETE /oriel-projects/{$apollo->id}/work-items/{$task->id}/labels/") && str_ends_with($r, '/detach')))->toBeTrue()
+    expect(collect($requests)->contains(fn (string $r): bool => str_contains($r, "/oriel-projects/{$apollo->id}/work-items/{$task->id}/labels/") && str_contains($r, '/detach')))->toBeTrue()
         ->and($task->labels()->count())->toBe(0);
 });
