@@ -90,6 +90,7 @@ use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
+use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
 use App\Support\AxeGateRecorder;
@@ -181,6 +182,7 @@ TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
 
 // The nested resource over the same tasks: its own segment, so it never meets the manager's routes.
 ProjectWorkItemResource::routes('oriel-projects/{project}/work-items');
+WorkItemLabelsRelationManager::routes(ProjectWorkItemResource::class, 'oriel-projects/{project}/work-items');
 
 // The polymorphic picker's server-searched type: tasks.index, the edit page, its update and the
 // options route its record selector searches.
