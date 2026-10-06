@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   ci:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
 
     # SKIPPED WHOLE ON A FORK PULL REQUEST, and this repo's gate is shaped
