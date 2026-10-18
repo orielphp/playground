@@ -1107,20 +1107,17 @@ it('opens and closes a submenu from the keyboard, returning focus to its entry (
 // pagination's rows-per-page control, which is a strict-mode violation rather than a wrong answer.
 const MODAL_SELECT = '[data-slot="dialog-content"] [data-slot="select-trigger"]';
 
-const PREFILL_QUERY = <<<'JS'
-(function () {
-    var hit = window.performance.getEntriesByType('resource').filter(function (e) {
-        return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
-            && e.name.indexOf('/oriel-users/bulk-change-role/prefill') !== -1;
-    });
+const PREFILL_HITS = "window.performance.getEntriesByType('resource').filter(function (e) {"
+    ." return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')"
+    ." && e.name.indexOf('/oriel-users/bulk-change-role/prefill') !== -1; })";
 
-    if (hit.length !== 1) {
-        return 'requests=' + hit.length;
-    }
+// A resource entry exists only once the response has completed, so the count is the property the
+// prefill's arrival changes. The modal opening is a paint that does not wait for it.
+const PREFILL_ARRIVED = PREFILL_HITS.'.length';
 
-    return decodeURIComponent(new URL(hit[0].name).search);
-})()
-JS;
+const PREFILL_QUERY = '(function () { var hit = '.PREFILL_HITS.';'
+    .' if (hit.length !== 1) { return "requests=" + hit.length; }'
+    .' return decodeURIComponent(new URL(hit[0].name).search); })()';
 
 it('prefills the bulk form from an explicit selection, and the GET carries the record list (ADR-0050 D1)', function () {
     User::factory()->count(2)->create(['role' => 'admin']);
@@ -1132,7 +1129,7 @@ it('prefills the bulk form from an explicit selection, and the GET carries the r
         ->assertVisible('[data-slot="dialog-content"]');
 
     // The URL and the payload, both modes' shared half: mode plus the claimed keys.
-    $query = $page->script(PREFILL_QUERY);
+    $query = $page->assertScript(PREFILL_ARRIVED, 1)->script(PREFILL_QUERY);
 
     expect($query)->toContain('mode=explicit')
         ->and($query)->toContain('records[]=');
@@ -1161,7 +1158,8 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
         ->assertSeeIn(SELECTION_COUNT, '37 selected')
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]');
+        ->assertVisible('[data-slot="dialog-content"]')
+        ->assertScript(PREFILL_ARRIVED, 1);
 
     $query = $page->script(PREFILL_QUERY);
 
