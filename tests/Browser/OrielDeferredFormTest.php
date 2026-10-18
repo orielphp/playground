@@ -137,6 +137,11 @@ function deferredFormInput(mixed $page, string $label): string
     return '[id="'.$id.'"]';
 }
 
+// The section's arrival: the placeholder leaves in the render that draws the field, so the count
+// reaching 0 is the property to wait on. A visible heading is not, since the placeholder carries the
+// section's own chrome.
+const DFF_WITHHELD_COUNT_JS = 'document.querySelectorAll("[data-oriel-withheld]").length';
+
 const DFF_SUBMIT_DISABLED_JS = 'document.querySelector(\'form button[type="submit"]\').disabled';
 
 // ---------------------------------------------------------------------------
@@ -185,9 +190,7 @@ it('sends a submit pressed after the section arrived at once', function () {
     $project = seedDeferredFormBrowserDemo();
 
     $page = openDeferredFormDemo(hold: false);
-    $page->assertSee('Budget');
-
-    expect($page->script('document.querySelectorAll("[data-oriel-withheld]").length'))->toBe(0);
+    $page->assertScript(DFF_WITHHELD_COUNT_JS, 0);
 
     $page->fill(deferredFormInput($page, 'Budget'), '98000');
     $page->click('button[type="submit"] >> text=Save project');
@@ -202,6 +205,7 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     seedDeferredFormBrowserDemo();
 
     $page = openDeferredFormDemo(hold: false);
+    $page->assertScript(DFF_WITHHELD_COUNT_JS, 0);
     $page->fill(deferredFormInput($page, 'Budget'), '');
     $page->click('button[type="submit"] >> text=Save project');
     $page->assertSee('The budget field is required.');
