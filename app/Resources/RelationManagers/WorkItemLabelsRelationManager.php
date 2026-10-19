@@ -27,7 +27,7 @@ class WorkItemLabelsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $recordLabel = 'label';
+    protected static ?string $modelLabel = 'label';
 
     protected static bool $preloadRecordSelect = true;
 

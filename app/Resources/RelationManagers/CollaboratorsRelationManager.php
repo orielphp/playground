@@ -15,15 +15,12 @@ use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
  * A project's collaborators, attached and detached from the project's Edit page, each with a pivot
- * `role`. A User only joins through attach(), so $storeRequest and $updateRequest both name
- * UpdateCollaboratorRequest: RelationManager::routes() requires both, and they validate the same
- * pivot field.
+ * `role`. A User only joins through attach(), so the store route is left out and only the pivot
+ * edit's $updateRequest is named.
  */
 class CollaboratorsRelationManager extends RelationManager
 {
     protected static string $relationship = 'collaborators';
-
-    protected static ?string $storeRequest = UpdateCollaboratorRequest::class;
 
     protected static ?string $updateRequest = UpdateCollaboratorRequest::class;
 
@@ -31,7 +28,7 @@ class CollaboratorsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $recordLabel = 'collaborator';
+    protected static ?string $modelLabel = 'collaborator';
 
     /**
      * The picker searches a name or an email. "alan@" is in Alan Turing's email and nobody's name,

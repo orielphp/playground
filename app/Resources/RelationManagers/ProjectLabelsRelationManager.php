@@ -32,7 +32,7 @@ class ProjectLabelsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $recordLabel = 'label';
+    protected static ?string $modelLabel = 'label';
 
     /**
      * This picker embeds its options in the attach modal because the label catalogue is small and

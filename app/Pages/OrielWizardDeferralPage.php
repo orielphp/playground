@@ -49,6 +49,7 @@ class OrielWizardDeferralPage extends Page
                         Step::make('Billing')
                             ->description('Loaded when you reach it.')
                             ->deferLoading()
+                            ->columns(2)
                             ->schema([
                                 TextInput::make('card')->label('Card number')->placeholder('4242424242424242')->required()->rules(['digits:16']),
                                 TextInput::make('vat')->label('VAT number'),

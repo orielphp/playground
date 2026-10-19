@@ -28,7 +28,7 @@ class OwnedProjectsRelationManager extends RelationManager
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
 
-    protected static ?string $recordLabel = 'project';
+    protected static ?string $modelLabel = 'project';
 
     public function table(Table $table): Table
     {

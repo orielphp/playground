@@ -55,7 +55,7 @@ class OrielActionsPage extends Page
                 Action::make('Notify from anywhere')
                     ->action(route('oriel-actions.notify', absolute: false)),
             ])
-                ->align('end')
+                ->alignment('end')
                 ->sticky(),
 
             Section::make('Actions')
@@ -329,6 +329,7 @@ class OrielActionsPage extends Page
                         ->steps([
                             Step::make('Project')
                                 ->description('Name it and say who to reply to.')
+                                ->columns(2)
                                 ->schema([
                                     TextInput::make('project')->label('Project name')->placeholder('Artemis')->required(),
                                     TextInput::make('contact_email')->label('Contact email')->placeholder('contact@example.com')->required(),
@@ -339,6 +340,7 @@ class OrielActionsPage extends Page
                                     TagsInput::make('invites')->label('Invite by email'),
                                 ]),
                             Step::make('Review')
+                                ->columns(2)
                                 ->schema([
                                     TextInput::make('owner_email')->label('Owner email')->placeholder('owner@example.com')->required(),
                                     Checkbox::make('confirm')->label('These details are right'),

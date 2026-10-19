@@ -50,7 +50,7 @@ class OrielContainerChromePage extends Page
                 ->footer([
                     Flex::make([
                         Action::make('Cancel delivery')->url('/oriel-container-chrome')->grow(false),
-                    ])->align('end'),
+                    ])->alignment('end'),
                 ]),
 
             Section::make('Recent activity')
@@ -87,13 +87,6 @@ class OrielContainerChromePage extends Page
                         ->warning()
                         ->key('callout-warning'),
                     Callout::make('The last payment failed')->danger()->key('callout-danger'),
-                    // status() takes any string. This is a consumer's own name for its largest
-                    // variant, with no Oriel alias: it renders uncoloured and unannounced, as in
-                    // v5.
-                    Callout::make('An unrecognised status still renders')
-                        ->description('No colour, no default icon, no announcement.')
-                        ->status('error')
-                        ->key('callout-custom-status'),
                 ]),
 
             Section::make('A callout that asks for something')
@@ -105,7 +98,7 @@ class OrielContainerChromePage extends Page
                         ->actions([
                             Flex::make([
                                 Action::make('Assign seats')->url('/oriel-container-chrome')->grow(false),
-                            ])->align('end'),
+                            ])->alignment('end'),
                         ])
                         ->controls([
                             Action::make('Dismiss')->url('/oriel-container-chrome'),

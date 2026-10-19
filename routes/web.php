@@ -193,7 +193,7 @@ LockedTaskResource::routes('oriel-tasks-locked');
 
 // The two pivot demos, each registering the attach family (attach/detach/bulk-detach/attachable)
 // rather than the associate family, since both manage a pivot relationship.
-CollaboratorsRelationManager::routes(ProjectResource::class, 'oriel-projects');
+CollaboratorsRelationManager::routes(ProjectResource::class, 'oriel-projects', except: ['store']);
 ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 
 // The app-owned inline-cell edit endpoint. Every editable projects column posts here; the handler
