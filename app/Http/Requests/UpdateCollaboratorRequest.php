@@ -6,9 +6,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The pivot-edit guard for CollaboratorsRelationManager. Also named as $storeRequest, since
- * RelationManager::routes() requires one and the create route is not demoed (a collaborator only
- * arrives through attach()).
+ * The pivot-edit guard for CollaboratorsRelationManager.
  */
 class UpdateCollaboratorRequest extends FormRequest
 {

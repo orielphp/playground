@@ -59,6 +59,7 @@ class OrielProfilePage extends Page
                                     // every width and the required field reads first.
                                     Tab::make('Dates')
                                         ->icon('circle-check')
+                                        ->columns(2)
                                         ->schema([
                                             // native(false) elects the vendored calendar, so this
                                             // and the native input below demo both modes.

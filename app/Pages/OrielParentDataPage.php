@@ -67,7 +67,7 @@ class OrielParentDataPage extends Page
                     ->color('gray')
                     ->action(route('oriel-parent-data.review', absolute: false))
                     ->modalDescription('A reviewer is asked to look over the task you are planning.')
-                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData())
+                    ->mountUsing(fn (MountedAction $parentAction) => $parentAction->getValidatedData())
                     ->schema([
                         TextInput::make('reviewer')->label('Reviewer')->required()->maxLength(40),
                         TextInput::make('subject')
@@ -84,7 +84,7 @@ class OrielParentDataPage extends Page
                     ->modalHeading('Share this plan?')
                     ->modalDescription('The team is told about the task you are planning.')
                     ->modalSubmitActionLabel('Share')
-                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData()),
+                    ->mountUsing(fn (MountedAction $parentAction) => $parentAction->getValidatedData()),
             ]);
     }
 

@@ -71,7 +71,9 @@ it('renders the wizard envelope with its steps and its chrome', function () {
 
                 $keys = array_column($wizard['children'], 'key');
                 expect($keys)->toBe(['project', 'people', 'review'])
-                    ->and($wizard['children'][1]['props']['columns'])->toBe(1);
+                    // One column is the step default, so it stays off the wire; the first step pins two.
+                    ->and($wizard['children'][1]['props'])->not->toHaveKey('columns')
+                    ->and($wizard['children'][0]['props']['columns'])->toBe(2);
 
                 return true;
             }),

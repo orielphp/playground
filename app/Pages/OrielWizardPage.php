@@ -41,6 +41,7 @@ class OrielWizardPage extends Page
                                 ->steps([
                                     Step::make('Project')
                                         ->description('Name it and say who to reply to.')
+                                        ->columns(2)
                                         ->schema([
                                             TextInput::make('project')
                                                 ->label('Project name')
@@ -95,6 +96,7 @@ class OrielWizardPage extends Page
                                         ]),
                                     Step::make('Review')
                                         ->description('The owner has to differ from the contact.')
+                                        ->columns(2)
                                         ->schema([
                                             TextInput::make('owner_email')
                                                 ->label('Owner email')

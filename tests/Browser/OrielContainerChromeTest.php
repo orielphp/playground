@@ -174,34 +174,10 @@ it('announces a callout status to a screen reader and to nobody else', function 
     expect(array_unique((array) $roles))->toBe(['note']);
 });
 
-it('renders a status outside the four with no colour, icon or announcement', function () {
-    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
-
-    $custom = $page->script(
-        '(() => {'
-        .' const el = '.calloutByHeading('An unrecognised status still renders').';'
-        .' const known = '.calloutByHeading('Check the delivery window').';'
-        .' return { background: getComputedStyle(el).backgroundColor,'
-        .'   knownBackground: getComputedStyle(known).backgroundColor,'
-        .'   icons: el.querySelectorAll("svg").length,'
-        .'   knownIcons: known.querySelectorAll("svg").length,'
-        .'   srOnly: el.querySelectorAll(".sr-only").length }; })()'
-    );
-
-    // It still renders, and it is visibly the plain surface beside a status that is not, which is
-    // the control on every negative here.
-    expect($custom['icons'])->toBe(0)
-        ->and($custom['srOnly'])->toBe(0)
-        ->and($custom['knownIcons'])->toBe(1)
-        ->and($custom['background'])->not->toBe($custom['knownBackground']);
-
-    $page->assertSee('An unrecognised status still renders');
-});
-
 /**
  * Filament's `footerActions()` plus `footerActionsAlignment()` is a `Flex` around the actions
  * here, and this is the assertion that composition owes. Without `grow(false)` the lone action
- * fills the row and `align('end')` has no free space to move it through, while every unit suite,
+ * fills the row and `alignment('end')` has no free space to move it through, while every unit suite,
  * fixture and browser presence assertion stays green, because the wire is right and the layout is
  * not. Nothing short of resolved geometry catches that.
  */

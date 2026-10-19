@@ -305,14 +305,16 @@ it('sends the name with the table live query string riding along', function (): 
     expect(SavedView::query()->where('label', 'My admins')->firstOrFail()->parameters['sort'])->toBe('-name');
 });
 
-it('refuses to delete a shared view another reader owns, and says so', function (): void {
+it('draws no delete control for a shared view another reader owns', function (): void {
+    // The authorization closure refuses this view, so the picker omits a control certain to be
+    // refused; the reader's own view keeps its control (the positive control).
     ['views' => $views] = seedSavedViews();
 
     $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
 
     $page->click(SV_TRIGGER)
-        ->click('[data-slot="table-saved-view-delete"][data-view-key="'.$views['shared']->id.'"]')
-        ->assertSee('Not allowed');
+        ->assertPresent('[data-slot="table-saved-view-delete"][data-view-key="'.$views['legacy']->id.'"]')
+        ->assertNotPresent('[data-slot="table-saved-view-delete"][data-view-key="'.$views['shared']->id.'"]');
 
     expect(SavedView::query()->whereKey($views['shared']->id)->exists())->toBeTrue();
 });
