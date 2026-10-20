@@ -14,7 +14,7 @@ use App\Models\User;
  * trashed filter's state never arrived.
  */
 const OWNED_ROW = '[data-slot="table-body"] tr';
-const OWNED_TRASH = '?ownedProjects[filter][trashed][value]=0';
+const OWNED_TRASH = '?owned-projects[filter][trashed][value]=0';
 
 /** @return array{owner: User, mine: Project, mineTwo: Project, theirs: Project} */
 function ownedBrowserSeed(): array
@@ -78,7 +78,7 @@ it('lists the owner\'s live projects by default and their trashed ones, and only
 it('offers Restore and Force delete on a trashed row and Delete on a live one', function () {
     $seed = ownedBrowserSeed();
 
-    $page = visit("/oriel-owned-projects/{$seed['owner']->id}?ownedProjects[filter][trashed][value]=1")
+    $page = visit("/oriel-owned-projects/{$seed['owner']->id}?owned-projects[filter][trashed][value]=1")
         ->inLightMode()
         ->assertSee('Olga live project')
         ->assertSee('Olga shelved one');
@@ -131,7 +131,7 @@ it('restores the selection through the bulk action with the reader\'s filter sta
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Processed 2 records')
-        ->assertScript(ownedRequestsCarrying('bulk-restore?ownedProjects[filter][trashed][value]=0'), 'yes')
+        ->assertScript(ownedRequestsCarrying('bulk-restore?owned-projects[filter][trashed][value]=0'), 'yes')
         ->assertScript(ownedRequestsCarrying('0?'), 'no')
         ->assertNoJavaScriptErrors();
 
@@ -158,7 +158,7 @@ it('force deletes the selection through the bulk action', function () {
 it('scans clean in dark mode with the trashed rows and their actions on screen', function () {
     $seed = ownedBrowserSeed();
 
-    visit("/oriel-owned-projects/{$seed['owner']->id}?ownedProjects[filter][trashed][value]=1")
+    visit("/oriel-owned-projects/{$seed['owner']->id}?owned-projects[filter][trashed][value]=1")
         ->inDarkMode()
         ->assertSee('Olga live project')
         ->assertSee('Olga shelved one')

@@ -120,7 +120,7 @@ function ownedRoutes(): array
 
 const OWNED_BULK = ['bulkRestore', 'bulkForceDelete'];
 const OWNED_SINGLE = ['restore', 'forceDelete'];
-const OWNED_STATE = '?ownedProjects[filter][trashed][value]=0';
+const OWNED_STATE = '?owned-projects[filter][trashed][value]=0';
 
 /** The request for one of the four routes, bulk ones carrying the selection envelope. */
 function ownedSend(string $route, User $owner, Project ...$projects): TestResponse
@@ -292,7 +292,7 @@ it('draws the manager page with the live project, the trashed ones behind the fi
     };
 
     expect($rows("/oriel-owned-projects/{$seed['owner']->id}"))->toBe(['Mine live'])
-        ->and($rows("/oriel-owned-projects/{$seed['owner']->id}?ownedProjects[filter][trashed][value]=0"))->toEqualCanonicalizing(['Mine trashed', 'Mine trashed two']);
+        ->and($rows("/oriel-owned-projects/{$seed['owner']->id}?owned-projects[filter][trashed][value]=0"))->toEqualCanonicalizing(['Mine trashed', 'Mine trashed two']);
 });
 
 it('says what a bulk restore did, from the server\'s own count', function (): void {
@@ -310,7 +310,7 @@ it('never force deletes a live project, single or bulk, explicit or select all, 
     $seed = ownedSeed();
     $owner = $seed['owner'];
     $base = "/oriel-users/{$owner->id}/owned-projects/";
-    $state = '?ownedProjects[filter][trashed][value]=1';
+    $state = '?owned-projects[filter][trashed][value]=1';
     ownedWithToken();
 
     if ($mode === 'single') {
