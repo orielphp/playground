@@ -3,8 +3,10 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\Task;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Page;
 
 /**
  * The relation manager end to end. The load-bearing test in this file is the parent-scoping pin;
@@ -54,7 +56,7 @@ function taskPageTables(string $url): array
 
     $tables = taskFindNodes($captured['envelope']['schema'], 'table');
 
-    foreach ($captured['regions'] ?? [] as $nodes) {
+    foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $nodes) {
         foreach ($nodes as $node) {
             $tables = [...$tables, ...taskFindNodes($node, 'table')];
         }

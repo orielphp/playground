@@ -3,7 +3,9 @@
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Page;
 
 /**
  * The three table completions end to end: the header region, the selection reconciliation, and the
@@ -50,7 +52,7 @@ function completionsPageNodes(string $url, string $type): array
 
     $nodes = completionsFindNodes($captured['envelope']['schema'], $type);
 
-    foreach ($captured['regions'] ?? [] as $regionNodes) {
+    foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $regionNodes) {
         foreach ($regionNodes as $node) {
             $nodes = [...$nodes, ...completionsFindNodes($node, $type)];
         }

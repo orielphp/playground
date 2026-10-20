@@ -80,6 +80,7 @@ use App\Pages\OrielSliderPage;
 use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
 use App\Pages\OrielTeamMembershipPage;
+use App\Pages\OrielVisibleRegionsPage;
 use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
@@ -300,6 +301,10 @@ Route::get('oriel-dashboard', OrielDashboardPage::class)->name('oriel-dashboard'
 // endpoint no POST route answers.
 Page::route('oriel-deferred', OrielDeferredPage::class)->name('oriel-deferred');
 Route::post('oriel-deferred', fn () => back())->middleware(HandlePrecognitiveRequests::class)->name('oriel-deferred.store');
+
+// The visible trigger's failure state: a region that throws is contained and retryable, as a
+// load-triggered one is.
+Page::route('oriel-visible-regions', OrielVisibleRegionsPage::class, 'oriel-visible-regions');
 
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
