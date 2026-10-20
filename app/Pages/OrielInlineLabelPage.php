@@ -71,6 +71,34 @@ class OrielInlineLabelPage extends Page
                             TextInput::make('company')
                                 ->label('The registered name of the company this account is billed to on every invoice')
                                 ->extraFieldWrapperAttributes(['data-testid' => 'il-long']),
+                            // inlineLabel(false) opts these out of the section's columns:
+                            // inline(false) stacks a toggle's or a checkbox's label above its
+                            // control, and rows() sets a textarea's height from one line up.
+                            Toggle::make('alerts')
+                                ->label('Email me when a project changes hands')
+                                ->inline(false)
+                                ->inlineLabel(false)
+                                ->extraFieldWrapperAttributes(['data-testid' => 'st-toggle']),
+                            Checkbox::make('consent')
+                                ->label('I agree to be contacted about this account')
+                                ->inline(false)
+                                ->inlineLabel(false)
+                                ->extraFieldWrapperAttributes(['data-testid' => 'st-checkbox']),
+                            Textarea::make('one_line')
+                                ->label('One line')
+                                ->rows(1)
+                                ->inlineLabel(false)
+                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-1']),
+                            Textarea::make('two_lines')
+                                ->label('Two lines')
+                                ->rows(2)
+                                ->inlineLabel(false)
+                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-2']),
+                            Textarea::make('four_lines')
+                                ->label('Four lines')
+                                ->rows(4)
+                                ->inlineLabel(false)
+                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-4']),
                             Repeater::make('addresses')
                                 ->label('Addresses')
                                 ->defaultItems(1)
