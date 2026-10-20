@@ -46,6 +46,7 @@ class OrielFilterPlacementPage extends Page
             ['id' => 'modal', 'layout' => FiltersLayout::Modal, 'heading' => 'Modal', 'description' => 'The same form in a dialog, for a filter set too large for a popover.'],
             ['id' => 'above', 'layout' => FiltersLayout::AboveContent, 'heading' => 'Above content', 'description' => 'Always visible between the header region and the toolbar. Deferred Apply is now visible state: the fields hold what you typed, the chips and the rows hold what you applied.'],
             ['id' => 'above-collapsed', 'layout' => FiltersLayout::AboveContentCollapsible, 'heading' => 'Above content, collapsible', 'description' => 'The same block behind its own toggle rather than the toolbar trigger.'],
+            ['id' => 'spanned', 'layout' => FiltersLayout::AboveContent, 'heading' => 'Above content, one filter widened', 'description' => 'columnSpan(2) on the date range, in a form of four columns from lg.'],
             ['id' => 'below', 'layout' => FiltersLayout::BelowContent, 'heading' => 'Below content', 'description' => 'After the pagination bar, inside the table container. v5 renders no trigger for this one, and neither does Oriel.'],
             ['id' => 'before', 'layout' => FiltersLayout::BeforeContent, 'heading' => 'Before content', 'description' => 'A width-bounded block before the table rather than a full-width one. This is the layout that makes filtersFormWidth() mean something.'],
             ['id' => 'before-collapsed', 'layout' => FiltersLayout::BeforeContentCollapsible, 'heading' => 'Before content, collapsible', 'description' => 'The same side block behind a toggle.'],
@@ -84,38 +85,19 @@ class OrielFilterPlacementPage extends Page
                 TextColumn::make('created_at')->label('Registered')->date('M j, Y'),
             ])
             ->filters([
-                // The schema filter. Its query closure runs on every request, blank state
-                // included, as in v5, so guarding "no dates chosen" is the closure's job.
-                Filter::make('registered')
-                    ->label('Registered between')
-                    ->schema([
-                        Grid::make()->columns(2)->schema([
-                            DatePicker::make('from')->label('From'),
-                            DatePicker::make('to')->label('To'),
-                        ]),
-                    ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (($data['from'] ?? null) !== null) {
-                            $query = $query->whereDate('created_at', '>=', $data['from']);
-                        }
-
-                        if (($data['to'] ?? null) !== null) {
-                            $query = $query->whereDate('created_at', '<=', $data['to']);
-                        }
-
-                        return $query;
-                    })
-                    // A schema filter has no option vocabulary, so v5 gives it no chip until its
-                    // author writes one. Keyed by field, so each chip removes only its own end of
-                    // the range.
-                    ->indicateUsing(fn (array $data): array => array_filter([
-                        'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
-                        'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
-                    ])),
+                $this->registeredFilter(),
                 SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple(),
             ])
             ->paginationPageOptions([5, 10])
             ->defaultPaginationPageOption(5);
+
+        if ($id === 'spanned') {
+            // One filter widened across two of the four columns, the docs' columnSpan() example.
+            return $table
+                ->filters([$this->registeredFilter()->columnSpan(2), SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple()])
+                ->filtersLayout($layout)
+                ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 4]);
+        }
 
         if (in_array($layout, [FiltersLayout::AboveContent, FiltersLayout::AboveContentCollapsible, FiltersLayout::BelowContent], true)) {
             // The always-visible family lays its controls out in a grid, and v5
@@ -138,5 +120,39 @@ class OrielFilterPlacementPage extends Page
         }
 
         return $table->filtersLayout($layout)->filtersFormWidth(Width::TwoExtraLarge);
+    }
+
+    /**
+     * The schema filter, shared by every placement. Its query closure runs on every request, blank
+     * state included, as in v5, so guarding "no dates chosen" is the closure's job.
+     */
+    private function registeredFilter(): Filter
+    {
+        return Filter::make('registered')
+            ->label('Registered between')
+            ->schema([
+                Grid::make()->columns(2)->schema([
+                    DatePicker::make('from')->label('From'),
+                    DatePicker::make('to')->label('To'),
+                ]),
+            ])
+            ->query(function (Builder $query, array $data): Builder {
+                if (($data['from'] ?? null) !== null) {
+                    $query = $query->whereDate('created_at', '>=', $data['from']);
+                }
+
+                if (($data['to'] ?? null) !== null) {
+                    $query = $query->whereDate('created_at', '<=', $data['to']);
+                }
+
+                return $query;
+            })
+            // A schema filter has no option vocabulary, so v5 gives it no chip until its
+            // author writes one. Keyed by field, so each chip removes only its own end of
+            // the range.
+            ->indicateUsing(fn (array $data): array => array_filter([
+                'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
+                'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
+            ]));
     }
 }

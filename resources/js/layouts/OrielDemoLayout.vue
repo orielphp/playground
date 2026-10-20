@@ -34,6 +34,7 @@ const NAV = [
     { href: '/oriel-rich-tail', label: 'Rich editor tail' },
     { href: '/oriel-table-select', label: 'Table select' },
     { href: '/oriel-inline-label', label: 'Inline labels' },
+    { href: '/oriel-docs-gallery', label: 'Docs gallery' },
     { href: '/oriel-tasks', label: 'Tasks' },
 ];
 

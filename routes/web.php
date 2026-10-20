@@ -52,6 +52,7 @@ use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferLoadingPage;
 use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
+use App\Pages\OrielDocsGalleryPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielFusedGroupPage;
@@ -502,6 +503,10 @@ Route::get('oriel-fused-group', OrielFusedGroupPage::class)->name('oriel-fused-g
 Route::post('oriel-fused-group', [OrielFusedGroupController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-fused-group.store');
+
+// The documentation's own examples, for the screenshot pipeline. Nothing is stored.
+Route::get('oriel-docs-gallery', OrielDocsGalleryPage::class)->name('oriel-docs-gallery');
+Route::post('oriel-docs-gallery', fn () => back())->name('oriel-docs-gallery.store');
 
 // The inlineLabel() cascade. Validated and thrown away.
 Route::get('oriel-inline-label', OrielInlineLabelPage::class)->name('oriel-inline-label');
