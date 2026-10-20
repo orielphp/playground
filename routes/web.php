@@ -299,7 +299,7 @@ Route::get('oriel-dashboard', OrielDashboardPage::class)->name('oriel-dashboard'
 // because that form posts to the `_oriel/reactive` twin, and the guard refuses to advertise an
 // endpoint no POST route answers.
 Page::route('oriel-deferred', OrielDeferredPage::class)->name('oriel-deferred');
-Route::post('oriel-deferred', fn () => back())->name('oriel-deferred.store');
+Route::post('oriel-deferred', fn () => back())->middleware(HandlePrecognitiveRequests::class)->name('oriel-deferred.store');
 
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
@@ -330,7 +330,7 @@ Route::post('oriel-column-groups/views', [ColumnGroupViewController::class, 'sto
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
 Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');
-Route::post('oriel-row-groups/{project}/note', fn () => back())->name('oriel-row-groups.note');
+Route::post('oriel-row-groups/{project}/note', fn () => back())->middleware(HandlePrecognitiveRequests::class)->name('oriel-row-groups.note');
 
 // A table fed by a records() closure. The reserve route resolves the selection through the page's
 // factory, which reaches resolveSelectedRecordsUsing() for titles ticked on more than one page.
@@ -347,7 +347,7 @@ Route::post('oriel-custom-data/reserve', function (Request $request) {
 // twin. The store route gives that form somewhere real to point, and the bulk route answers with
 // a notification and changes nothing, since the full visit it makes is what is under test.
 Page::route('oriel-defer-loading', OrielDeferLoadingPage::class, 'oriel-defer-loading');
-Route::post('oriel-defer-loading', fn () => back())->name('oriel-defer-loading.store');
+Route::post('oriel-defer-loading', fn () => back())->middleware(HandlePrecognitiveRequests::class)->name('oriel-defer-loading.store');
 Route::post('oriel-defer-loading/reviewed', function () {
     Notification::make()->title('Marked reviewed')->success()->send();
 
@@ -359,7 +359,7 @@ Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'st
 // also carries the section's follow-up; the PUT saves the first project through a request composed
 // from the page's schema.
 Page::route('oriel-form-deferral', OrielDeferredFormPage::class, 'oriel-form-deferral');
-Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->name('oriel-form-deferral.update');
+Route::put('oriel-form-deferral', [DeferredFormController::class, 'update'])->middleware(HandlePrecognitiveRequests::class)->name('oriel-form-deferral.update');
 // A wizard step deferred inside a page form: the page's reactive twin carries the step's follow-up,
 // and the store route is both the step gate (a Precognition validate-only request) and the submit.
 Page::route('oriel-wizard-deferral', OrielWizardDeferralPage::class, 'oriel-wizard-deferral');
@@ -393,7 +393,7 @@ Route::post('oriel-reactive/estimate', function (Request $request) {
     Notification::make()->title(sprintf('Estimate sent: %s, %s', $validated['method'], $validated['eta']))->success()->send();
 
     return back();
-})->name('oriel-reactive.estimate');
+})->middleware(HandlePrecognitiveRequests::class)->name('oriel-reactive.estimate');
 Route::get('oriel-reactive/refund/{order}', fn (string $order) => response()->json(match ($order) {
     'A-1002' => ['reason' => 'late'],
     'A-1003' => ['reason' => 'other', 'note' => 'Left at the wrong address'],
@@ -408,7 +408,7 @@ Route::post('oriel-reactive/refund/{order}', function (Request $request, string 
     Notification::make()->title(sprintf('Refund requested for order %s: %s', $order, $validated['reason']))->success()->send();
 
     return back();
-})->name('oriel-reactive.refund');
+})->middleware(HandlePrecognitiveRequests::class)->name('oriel-reactive.refund');
 Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-reactive.store');
@@ -416,6 +416,7 @@ Route::post('oriel-reactive/submit', [OrielReactiveController::class, 'store'])
 // The polymorphic picker's write. The pair is two ordinary columns, so nothing in the route is
 // morph-shaped.
 Route::post('oriel-reactive/assign', [OrielReactiveController::class, 'assign'])
+    ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-reactive.assign');
 
 // The saved order form's own route, so its rules come from its own schema rather than the account

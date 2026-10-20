@@ -285,7 +285,9 @@ it('paints the option modal at the declared width and labels its submit button (
     Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
     JS);
 
-    $page->click('[data-slot="dialog-content"] [data-slot="dialog-close"], [data-slot="dialog-content"] button:has-text("Cancel")')
+    // The form modal's worded Cancel, last in its footer, dismisses it.
+    $page->assertSeeIn('[data-slot="dialog-content"] [data-slot="modal-cancel"]', 'Cancel')
+        ->click('[data-slot="dialog-content"] [data-slot="modal-cancel"]')
         ->assertMissing('[data-slot="dialog-content"]');
 
     // The reviewer select declares neither setter, so its modal keeps the
@@ -350,9 +352,10 @@ it('routes a created option to the select that asked, not to the one still waiti
     // token stays registered, so it is a live candidate for any arrival.
     $page->click('[data-oriel-select-create-for="owner_id"]')
         ->assertVisible('[data-slot="dialog-content"]')
-        // The create modal's only non-submit control is its close button, so the
-        // dismissal goes through that rather than through a Cancel label.
-        ->click('[data-slot="dialog-content"] button:not([type="submit"])')
+        // The modal draws a worded Cancel beside its close button; the dismissal goes through the
+        // close button.
+        ->assertVisible('[data-slot="dialog-content"] [data-slot="modal-cancel"]')
+        ->click('[data-slot="dialog-content"] [data-slot="dialog-close"]')
         ->assertMissing('[data-slot="dialog-content"]');
 
     // Candidate two, and the one that actually asks.
