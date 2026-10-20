@@ -1,5 +1,5 @@
 import { createInertiaApp } from '@inertiajs/vue3';
-import { Heading, Quote, Text } from '@lucide/vue';
+import { Heading, Quote, Text, User } from '@lucide/vue';
 import { registerIcons } from '@oriel/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -12,9 +12,10 @@ import { initializeFlashToast } from '@/lib/flashToast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-// The host-extension path for icons: the Builder demo's blocks name their own icons, and the core
-// registry is a small curated set, so the names are registered here.
-registerIcons({ heading: Heading, text: Text, quote: Quote });
+// The host-extension path for icons: the Builder demo's blocks and the project view's owner entry
+// name their own icons, and the core registry is a small curated set, so the names are registered
+// here.
+registerIcons({ heading: Heading, text: Text, quote: Quote, user: User });
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
