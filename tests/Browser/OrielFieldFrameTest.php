@@ -190,3 +190,12 @@ it('sizes a textarea from rows() at one and two lines, below the four line box',
         ->and($g['two']['control']['height'])->toBeGreaterThan($g['one']['control']['height'])
         ->and($g['two']['control']['height'])->toBeLessThan($g['four']['control']['height']);
 });
+
+it('holds an empty autosize textarea at its rows() height, the minimum it grows from', function () {
+    $height = withoutMotion(visit('/oriel-form')->inLightMode()->resize(1280, 900))->script(<<<'JS'
+        document.querySelector('[placeholder="How can we help?"]').getBoundingClientRect().height
+    JS);
+
+    // rows(3) at md:text-sm is three 20px lines plus padding and border, about 78px; one line is 38.
+    expect($height)->toBeGreaterThan(70);
+});
