@@ -75,3 +75,18 @@ it('names the row it was opened from when the member round trips', function () {
         ->and($bodies[0][Page::REACTIVE_KEY][Page::REACTIVE_ACTION_KEY])->toBe('quick-note')
         ->and($bodies[0][Page::REACTIVE_KEY][Page::REACTIVE_RECORD_KEY])->toBe((string) $live->getKey());
 });
+
+it('sizes a labelled row group trigger to its label rather than the icon square', function () {
+    rowGroupsSeed();
+
+    $page = withoutMotion(visit('/oriel-row-groups')->inLightMode())->assertSee('Alpha live');
+
+    // Painted geometry: a 28px square clips "Notes", so the label's own box overflows the button.
+    $box = $page->script(
+        '(() => { const b = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Notes");'
+        .' return { width: Math.round(b.getBoundingClientRect().width), scroll: b.scrollWidth, client: b.clientWidth }; })()'
+    );
+
+    expect($box['width'])->toBeGreaterThan(28)
+        ->and($box['scroll'])->toBeLessThanOrEqual($box['client']);
+});
