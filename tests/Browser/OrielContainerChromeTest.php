@@ -309,3 +309,24 @@ it('passes accessibility in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('paints a status callout icon in the status colour rather than the foreground', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    // The vendored alert colours a direct svg child `text-current` at (0,1,1), which beat the
+    // icon's own colour class: the observed defect was a black icon on an amber callout. The
+    // expected colour is resolved from the token itself through a probe, so the comparison is
+    // colour against colour in whatever syntax the browser serialises.
+    $colours = $page->script(
+        '(() => { const probe = document.createElement("span"); probe.style.color = "var(--warning)";'
+        .' document.body.appendChild(probe); const warning = getComputedStyle(probe).color; probe.remove();'
+        .' const alert = '.calloutByHeading('Check the delivery window').';'
+        .' return { icon: getComputedStyle(alert.querySelector(":scope > svg")).color, warning,'
+        .'   foreground: getComputedStyle(alert).color }; })()'
+    );
+
+    expect($colours['icon'])->toBe($colours['warning'])
+        // The control: the two colours differ, so equality above is not a page where the token
+        // and the foreground happen to coincide.
+        ->and($colours['warning'])->not->toBe($colours['foreground']);
+});
