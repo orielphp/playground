@@ -12,7 +12,7 @@ use RuntimeException;
  * A real application resolves `auth()->user()` and scopes the reader to that user. The scoping
  * matters: the `notifications` table holds every notifiable's rows, so a reader querying the table
  * instead of the relation shows one person another's notifications (the key line of
- * `docs/07-notifications.md`). This class keeps the shortcut greppable in one place.
+ * `docs/notifications/database.mdx`). This class keeps the shortcut greppable in one place.
  */
 final class DemoNotifiable
 {

@@ -271,7 +271,7 @@ class OrielActionsPage extends Page
                     //
                     // The keys are `data-` hooks, what an author reaches for this channel to
                     // write. The channel is raw and would carry an `onclick` as happily;
-                    // docs/22-extra-attributes.md states the one pattern that abuses it (a key
+                    // docs/advanced/extra-attributes.mdx states the one pattern that abuses it (a key
                     // computed from reader-controlled state).
                     Action::make('Open a modal wearing author attributes')
                         ->color('gray')

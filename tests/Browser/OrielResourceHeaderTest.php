@@ -154,7 +154,7 @@ it('passes axe on the list and view headers in both modes', function () {
     }
 });
 
-// The docs/15-pages.md recipe, rendered: the dashboard carries it verbatim, so this pins the docs.
+// The docs/pages/overview.mdx recipe, rendered: the dashboard carries it verbatim, so this pins the docs.
 // A wrong recipe splits the row in half and paints its button mid-page.
 it('draws the docs page-header recipe with its action at the row edge and the subheading under the heading', function () {
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())->resize(1280, 900);
