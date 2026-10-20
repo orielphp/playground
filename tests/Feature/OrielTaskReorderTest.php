@@ -2,7 +2,9 @@
 
 use App\Models\Project;
 use App\Models\Task;
+use Illuminate\Support\Arr;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Page;
 
 /**
  * The app-owned reorder endpoint, its refusals, and the permute's observable property, asserted
@@ -202,7 +204,7 @@ function reorderPropOn(string $url): ?array
 
     $tables = reorderFindNodes($captured['envelope']['schema'], 'table');
 
-    foreach ($captured['regions'] ?? [] as $nodes) {
+    foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $nodes) {
         foreach ($nodes as $node) {
             $tables = [...$tables, ...reorderFindNodes($node, 'table')];
         }

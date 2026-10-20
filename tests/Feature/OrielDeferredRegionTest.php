@@ -71,7 +71,8 @@ it('runs none of a deferred region\'s queries on the first paint', function (): 
     // Inertia's own client, the visible-triggered one advertises nothing, and
     // neither has a payload yet.
     expect($body['deferredProps'])->toBe(['live' => ['regions.live']])
-        ->and($body['props']['regions'])->toBe([]);
+        // `_oriel` is the placeholder that keeps the map a JSON object (ADR-0147 D41).
+        ->and($body['props']['regions'])->toBe(['_oriel' => true]);
 });
 
 it('runs a deferred region\'s queries on the partial that asks for them', function (): void {
