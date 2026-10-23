@@ -680,13 +680,22 @@ it('draws the empty state icon over the author heading, and the filtered state i
     // the table's own words and a reset control rather than the author's.
     $page->fill('[data-slot="table-search"] input', 'zzzzz')->keys('[data-slot="table-search"] input', 'Enter');
 
-    $filtered = $page->script(
-        '(() => new Promise((r) => setTimeout(() => r({'
-        .'  filtered: !!document.querySelector(\'[data-slot="table-empty-filtered"]\'),'
-        .'  authored: !!document.querySelector(\'[data-slot="table-empty-state"]\'),'
-        .'  icon: !!document.querySelector(\'[data-slot="table-empty-icon"]\'),'
-        .' }), 900)))()',
-    );
+    // The search is a request, so the read waits for the filtered state to be drawn rather than a
+    // fixed pause; the two branches are exclusive, so the absences below are judged on that drawn
+    // state.
+    $filtered = eventually(function () use ($page): array {
+        $filtered = $page->script(
+            '({'
+            .'  filtered: !!document.querySelector(\'[data-slot="table-empty-filtered"]\'),'
+            .'  authored: !!document.querySelector(\'[data-slot="table-empty-state"]\'),'
+            .'  icon: !!document.querySelector(\'[data-slot="table-empty-icon"]\'),'
+            .' })',
+        );
+
+        expect($filtered['filtered'])->toBeTrue();
+
+        return $filtered;
+    });
 
     expect($filtered['filtered'])->toBeTrue()
         // POSITIVE CONTROL for the split: the author's state and its icon are
