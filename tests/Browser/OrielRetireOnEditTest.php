@@ -62,6 +62,8 @@ const SAMPLE_INVALID_JS = <<<'JS'
     }, 40);
 JS;
 
+const WINDOW_OPENED_JS = 'window.__orielFlash.some((sample) => sample.processing)';
+
 const STOP_SAMPLING_JS = <<<'JS'
     clearInterval(window.__orielFlashTimer);
     window.__orielFlashTimer = null;
@@ -103,8 +105,12 @@ it('does not re-mark a corrected field while the submit that clears it is in fli
     expect($page->script('Array.from(document.querySelectorAll(\'form [aria-invalid]\')).length'))->toBe(1);
 
     $page->script(SAMPLE_INVALID_JS);
-    $page->click('form >> text="Create"')
-        ->assertVisible('form button[type="submit"][disabled]');
+    $page->click('form >> text="Create"');
+
+    // The window opened, read off the recording. SlowSubmits sleeps inside this process, which also
+    // runs the test, so a live read of the disabled submit can arrive after the window has closed
+    // (it did under --parallel); the sampler runs in the browser and records it whenever it was.
+    eventually(fn () => expect($page->script(WINDOW_OPENED_JS))->toBeTrue());
 
     // The response is a 422 (Level is still missing), so the window ends with
     // the submit re-enabled rather than with a navigation.
@@ -143,8 +149,11 @@ it('keeps a corrected field clear through the window of a submit that SUCCEEDS',
     expect($page->script('Array.from(document.querySelectorAll(\'form [aria-invalid]\')).length'))->toBe(0);
 
     $page->script(SAMPLE_INVALID_JS);
-    $page->click('form >> text="Create"')
-        ->assertVisible('form button[type="submit"][disabled]')
+    $page->click('form >> text="Create"');
+
+    eventually(fn () => expect($page->script(WINDOW_OPENED_JS))->toBeTrue());
+
+    $page
         // This one lands on the new record's edit page, so the window ends with
         // a navigation and the success toast rather than a re-enabled submit.
         ->assertVisible('[data-sonner-toast][data-type="success"]')
