@@ -20,7 +20,7 @@ const SUGAR_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="
 it('selects and archives from a table that declares no bulk action', function () {
     Project::factory()->count(3)->create();
 
-    withoutMotion(visit('/oriel-projects')->inLightMode())
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode())
         // The action is mounted from the first paint, unlike a bulk action,
         // and disabled until something is ticked.
         ->assertSee('Archive selected')
@@ -32,7 +32,10 @@ it('selects and archives from a table that declares no bulk action', function ()
         ->assertSee('archive the 1 selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast]')
-        ->assertSee('1 project archived')
+        ->assertSee('1 project archived');
+
+    // The toast is drawn while the confirmation is still leaving; the scan reads the page after.
+    awaitDialogClosed($page)
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

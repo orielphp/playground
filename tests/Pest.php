@@ -6,6 +6,7 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Pest\Browser\Cleanables\Inertia;
 use Pest\Browser\Enums\ColorScheme;
+use Pest\Browser\Execution;
 use Pest\Browser\GlobalState;
 use Pest\Browser\Playwright\Playwright;
 use Tests\Support\AxeIncompleteGate;
@@ -145,6 +146,73 @@ function withoutMotion($page)
     );
 
     return $page;
+}
+
+/**
+ * Retries an expectation over the page until it holds, through the plugin's own assertion retry,
+ * so a read of the page waits on the property it asserts rather than on a sleep before it.
+ * `$timeout` stretches past the plugin's 5s default only where the property is a timer's.
+ */
+function eventually(callable $expectation, int $timeout = 5_000): mixed
+{
+    $previous = Playwright::timeout();
+    Playwright::setTimeout($timeout);
+
+    try {
+        return Execution::instance()->waitForExpectation($expectation);
+    } finally {
+        Playwright::setTimeout($previous);
+    }
+}
+
+/**
+ * Resizes the viewport and waits for the width to reach the page. A media query's change is
+ * reported, and a ResizeObserver's notification delivered, inside the rendering step, so once two
+ * frames have run at the new width every matchMedia listener and observer has fired and the
+ * re-render it scheduled has flushed. The frame is the signal, not a stand-in for a duration.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function resizeAndSettle($page, int $width, int $height = 900)
+{
+    $page->resize($width, $height);
+
+    return $page->assertScript(
+        'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.innerWidth))))',
+        $width,
+    );
+}
+
+/**
+ * Waits until a dialog is open and reka has hidden the chrome behind it, the settled state an
+ * open-modal scan describes. The predicate is the axe recorder's own (`app.blade.php`).
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function awaitDialogOpen($page)
+{
+    return $page->assertScript('window.__orielScanState().modalOpen && window.__orielScanState().chromeHidden', true);
+}
+
+/**
+ * Waits until no dialog is in the DOM and the chrome is no longer hidden. A closing reka dialog
+ * stays mounted until its exit animation ends, so whatever its submit painted (a toast) can be
+ * seen first, and a scan started then sees the dialog leave halfway through.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function awaitDialogClosed($page)
+{
+    return $page->assertScript('!window.__orielScanState().modalOpen && !window.__orielScanState().chromeHidden', true);
 }
 
 /**
