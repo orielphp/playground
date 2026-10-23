@@ -24,6 +24,25 @@ function assignmentRequests(): string
     JS;
 }
 
+/**
+ * Counts the type toggle's reactive round trips once their response has been applied: the count
+ * moves a task after the request ends, past the microtasks that rebuild the key select. Typing
+ * before that races the rebuild, which drops a search already on screen.
+ */
+const ASSIGNMENT_REACTIVE_PROBE = <<<'JS'
+    window.__assignmentReactive = 0;
+    if (!window.__assignmentReactiveProbe) {
+        window.__assignmentReactiveProbe = true;
+        const open = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            if (String(url).includes('/_oriel/reactive')) {
+                this.addEventListener('loadend', () => setTimeout(() => { window.__assignmentReactive++; }));
+            }
+            return open.apply(this, arguments);
+        };
+    }
+JS;
+
 function seedAssignment(): Task
 {
     User::factory()->count(55)->create();
@@ -44,6 +63,7 @@ it('labels the stored person, searches people with the type on the request, and 
     $person = '?type='.User::class;
 
     $page = withoutMotion(visit("/oriel-tasks/{$task->id}/edit")->inLightMode());
+    $page->script(ASSIGNMENT_REACTIVE_PROBE);
 
     // The stored key sits past any first page, so its label rode the wire, and nothing was fetched.
     $page->assertValue('[data-oriel-select="assignable_id"] input', 'Zzed Stored')
@@ -55,8 +75,11 @@ it('labels the stored person, searches people with the type on the request, and 
         ->assertScript(assignmentRequests(), json_encode(["{$person}&search=ada"]));
 
     // Team embeds its records: choosing it clears the key, and searching it makes no request. The
-    // Person search above is the control that this same select does fetch.
+    // Person search above is the control that this same select does fetch. The wait is bounded on
+    // purpose: no request inside the 1000ms search debounce IS the behaviour, and the toggle below
+    // would rebuild the select and clear a pending timer, so no later request can stand in for it.
     $page->click('[data-slot="toggle-buttons"] label:has-text("Team")')
+        ->assertScript('window.__assignmentReactive', 1)
         ->assertValue('[data-oriel-select="assignable_id"] input', '')
         ->fill('[data-oriel-select="assignable_id"] input', 'pla')
         ->assertVisible('[data-oriel-select-option]:has-text("Platform")')
@@ -65,6 +88,7 @@ it('labels the stored person, searches people with the type on the request, and 
 
     // Back to Person: the server writes the discriminator into the url again.
     $page->click('[data-slot="toggle-buttons"] label:has-text("Person")')
+        ->assertScript('window.__assignmentReactive', 2)
         ->fill('[data-oriel-select="assignable_id"] input', 'grace')
         ->assertVisible('[data-oriel-select-option]:has-text("Grace Hopper")')
         ->assertScript(assignmentRequests(), json_encode(["{$person}&search=ada", "{$person}&search=grace"]))
