@@ -597,17 +597,18 @@ it('folds a collapsible chart away and names the control from its heading', func
 
     $page->click('[data-slot="chart-collapse-trigger"]');
 
-    $after = $page->script(
-        '(() => new Promise((r) => setTimeout(() => {'
+    $after = static fn (): array => $page->script(
+        '(() => {'
         .' const trigger = document.querySelector(\'[data-slot="chart-collapse-trigger"]\');'
         .' const body = document.getElementById(trigger.getAttribute("aria-controls"));'
-        .' r({ expanded: trigger.getAttribute("aria-expanded"), height: Math.round(body.getBoundingClientRect().height) });'
-        .' }, 80)))()',
+        .' return { expanded: trigger.getAttribute("aria-expanded"), height: body === null ? 0 : Math.round(body.getBoundingClientRect().height) };'
+        .' })()',
     );
 
-    // Folded means the body takes NO space, not that a class changed.
-    expect($after['expanded'])->toBe('false')
-        ->and($after['height'])->toBe(0);
+    // Folded means the body takes NO space, not that a class changed. Read once the fold is drawn,
+    // not after a fixed pause.
+    eventually(fn () => expect($after()['expanded'])->toBe('false')
+        ->and($after()['height'])->toBe(0));
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

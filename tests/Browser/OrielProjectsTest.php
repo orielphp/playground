@@ -1737,13 +1737,15 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
 
     $page->click('[data-slot="table-column-manager-trigger"]');
 
-    $panel = $page->script(
-        '(() => new Promise((r) => setTimeout(() => {'
+    // Read once the modal is drawn, not after a fixed pause: null until it is.
+    $panel = static fn (): ?array => $page->script(
+        '(() => {'
         .' const surface = document.querySelector(\'[data-slot="table-column-manager"]\');'
+        .' if (surface === null) return null;'
         .' const list = surface.querySelector(".grid");'
         .' const toggles = [...surface.querySelectorAll(\'[data-slot="table-column-toggle"]\')];'
         .' const lefts = new Set(toggles.map((t) => Math.round(t.getBoundingClientRect().left)));'
-        .' r({'
+        .' return {'
         .'  isDialog: surface.getAttribute("role") === "dialog",'
         .'  tracks: lefts.size,'
         .'  resets: surface.querySelectorAll(\'[data-slot="table-column-manager-reset"]\').length,'
@@ -1752,22 +1754,23 @@ it('opens the column manager as a modal, stages its toggles, and applies them to
         .'  resetAfterApply: surface.querySelector(\'[data-slot="table-column-manager-reset"]\').getBoundingClientRect().left > surface.querySelector(\'[data-slot="table-column-manager-apply"]\').getBoundingClientRect().right,'
         .'  hasApply: !!surface.querySelector(\'[data-slot="table-column-manager-apply"]\'),'
         .'  listGrid: list ? getComputedStyle(list).gridTemplateColumns.split(" ").length : null,'
-        .' }); }, 120)))()',
+        .' }; })()',
     );
 
     // A dialog rather than a popover, which is the layout member.
-    expect($panel['isDialog'])->toBeTrue()
+    eventually(fn () => expect($panel())->not->toBeNull()
+        ->and($panel()['isDialog'])->toBeTrue()
         // TWO PAINTED TRACKS, not a class: a grid class that loses to the
         // vendored one still reads as present while the list stays single file.
-        ->and($panel['listGrid'])->toBe(2)
-        ->and($panel['tracks'])->toBe(2)
+        ->and($panel()['listGrid'])->toBe(2)
+        ->and($panel()['tracks'])->toBe(2)
         // The modal paints one reset, beneath the last toggle and on the Apply row, centre to
         // centre, although Header is the default.
-        ->and($panel['resets'])->toBe(1)
-        ->and($panel['resetBelowToggles'])->toBeTrue()
-        ->and($panel['resetOnApplyRow'])->toBe(0)
-        ->and($panel['resetAfterApply'])->toBeTrue()
-        ->and($panel['hasApply'])->toBeTrue();
+        ->and($panel()['resets'])->toBe(1)
+        ->and($panel()['resetBelowToggles'])->toBeTrue()
+        ->and($panel()['resetOnApplyRow'])->toBe(0)
+        ->and($panel()['resetAfterApply'])->toBeTrue()
+        ->and($panel()['hasApply'])->toBeTrue());
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
@@ -1783,28 +1786,30 @@ it('paints the footer filter reset beneath the controls, beside Apply', function
 
         $page->click('[data-slot="table-filters-trigger"]');
 
-        $geometry = $page->script(<<<'JS'
-        (() => new Promise((resolve) => setTimeout(() => {
+        // Read once the dropdown is drawn, not after a fixed pause: null until it is.
+        $geometry = static fn (): ?string => $page->script(<<<'JS'
+        (() => {
             const form = document.querySelector('[data-oriel-table-filters]');
+            if (form === null) return null;
             const resets = form.querySelectorAll('[data-slot="table-filters-reset"]');
             const reset = resets[0].getBoundingClientRect();
             const apply = form.querySelector('[data-slot="table-filters-apply"]').getBoundingClientRect();
             const grid = form.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
 
-            resolve([
+            return [
                 resets.length,
                 resets[0].textContent.trim(),
                 form.querySelector('[data-slot="table-filters-header"]') === null,
                 reset.top >= grid.bottom,
                 Math.round((reset.top + reset.height / 2) - (apply.top + apply.height / 2)),
                 reset.left > apply.right,
-            ].join(','));
-        }, 120)))()
+            ].join(',');
+        })()
         JS);
 
         // One reset under filtersResetAction()'s word, no header row left to hold it, beneath the
         // controls, on Apply's row, and after Apply.
-        expect($geometry)->toBe('1,Clear the form,true,true,0,true');
+        eventually(fn () => expect($geometry())->toBe('1,Clear the form,true,true,0,true'));
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }
@@ -1828,26 +1833,28 @@ it('shows a relationship count in its cell and its footer, for a column the read
 
     // The cell carries the count Laravel wrote, and the footer carries their total: the summary
     // reads the same builder through a sub-select and sees the alias for free.
-    $cells = $page->script(
-        '(() => new Promise((r) => setTimeout(() => {'
+    // Apply is a request, so the read waits on the redrawn table rather than a fixed pause.
+    $cells = static fn (): array => $page->script(
+        '(() => {'
         .' const index = [...document.querySelectorAll("thead th")]'
         .'  .findIndex((th) => th.innerText.trim() === "Tasks");'
         .' const cellText = (row) => row.children[index] ? row.children[index].innerText.trim() : null;'
-        .' r({'
+        .' const summary = document.querySelector(\'[data-slot="table-summary"]\');'
+        .' return {'
         .'  index,'
         .'  rows: [...document.querySelectorAll("tbody tr")].map(cellText),'
-        .'  footer: document.querySelector(\'[data-slot="table-summary"]\').innerText,'
-        .' }); }, 120)))()',
+        .'  footer: summary === null ? null : summary.innerText,'
+        .' }; })()',
     );
 
-    expect($cells['index'])->toBeGreaterThan(-1)
-        ->and($cells['rows'])->toContain('3')
-        ->and($cells['rows'])->toContain('1')
+    eventually(fn () => expect($cells()['index'])->toBeGreaterThan(-1)
+        ->and($cells()['rows'])->toContain('3')
+        ->and($cells()['rows'])->toContain('1')
         // The footer's own total over the two seeded projects. The summary row is indexed
         // differently from the header row, so this reads the footer's text rather than a
         // positional cell, and it asserts the number, because a presence assertion passes on an
         // empty footer cell.
-        ->and($cells['footer'])->toContain('Total4');
+        ->and($cells()['footer'])->toContain('Total4'));
 
     // A summary row is not interactive, so the pointer resting on it must not tint it into a
     // contrast failure for its muted labels.

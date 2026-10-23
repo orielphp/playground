@@ -178,25 +178,27 @@ it('paints the reset beside the heading inline, and after Apply in the modal', f
         // and only those two triggers open an overlay.
         $page->click('[data-slot="table-filters-trigger"][aria-haspopup="dialog"] >> nth=1');
 
-        $modal = $page->script(<<<'JS'
-        (() => new Promise((resolve) => setTimeout(() => {
+        // Read once the modal is drawn, not after a fixed pause: null until it is.
+        $modal = static fn (): ?string => $page->script(<<<'JS'
+        (() => {
             const dialog = document.querySelector('[role="dialog"][data-slot="table-filters"]');
+            if (dialog === null) return null;
             const reset = dialog.querySelector('[data-slot="table-filters-reset"]').getBoundingClientRect();
             const apply = dialog.querySelector('[data-slot="table-filters-apply"]').getBoundingClientRect();
             const grid = dialog.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
 
-            resolve([
+            return [
                 dialog.querySelectorAll('[data-slot="table-filters-reset"]').length,
                 dialog.querySelector('[data-slot="table-filters-header"]') === null,
                 reset.top >= grid.bottom,
                 Math.round((reset.top + reset.height / 2) - (apply.top + apply.height / 2)),
                 reset.left > apply.right,
-            ].join(','));
-        }, 120)))()
+            ].join(',');
+        })()
         JS);
 
         // One reset, no header row, beneath the controls, on Apply's row, after it.
-        expect($modal)->toBe('1,true,true,0,true');
+        eventually(fn () => expect($modal())->toBe('1,true,true,0,true'));
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }

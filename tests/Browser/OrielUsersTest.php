@@ -439,50 +439,53 @@ it('paints both resets in their headers by default, above what they reset', func
 
         $page->click('[data-slot="table-filters-trigger"]');
 
-        $filters = $page->script(<<<'JS'
-        (() => new Promise((resolve) => setTimeout(() => {
+        // Read once the dropdown is drawn, not after a fixed pause: null until it is.
+        $filters = static fn (): ?string => $page->script(<<<'JS'
+        (() => {
             const form = document.querySelector('[data-oriel-table-filters]');
+            if (form === null) return null;
             const resets = form.querySelectorAll('[data-slot="table-filters-reset"]');
             const reset = resets[0].getBoundingClientRect();
             const grid = form.querySelector('[data-oriel-table-filters-grid]').getBoundingClientRect();
             const footer = form.querySelector('[data-slot="table-filters-footer"]');
 
-            resolve([
+            return [
                 resets.length,
                 resets[0].closest('[data-slot="table-filters-header"]') !== null,
                 reset.bottom <= grid.top,
                 Math.abs(Math.round(reset.right - grid.right)) <= 1,
                 footer !== null && footer.querySelector('[data-slot="table-filters-reset"]') === null,
-            ].join(','));
-        }, 120)))()
+            ].join(',');
+        })()
         JS);
 
         // One reset, in the header row, above the controls, flush with their
         // end edge, and gone from the footer that still holds Apply.
-        expect($filters)->toBe('1,true,true,true,true');
+        eventually(fn () => expect($filters())->toBe('1,true,true,true,true'));
 
         $page->assertNoAccessibilityIssues();
 
         $page->click('[data-slot="table-filters-trigger"]')
             ->click(COLUMN_MANAGER_TRIGGER);
 
-        $manager = $page->script(<<<'JS'
-        (() => new Promise((resolve) => setTimeout(() => {
+        $manager = static fn (): ?string => $page->script(<<<'JS'
+        (() => {
             const surface = document.querySelector('[data-slot="table-column-manager"]');
+            if (surface === null) return null;
             const resets = surface.querySelectorAll('[data-slot="table-column-manager-reset"]');
             const toggles = [...surface.querySelectorAll('[data-slot="table-column-toggle"]')];
             const apply = surface.querySelector('[data-slot="table-column-manager-apply"]');
 
-            resolve([
+            return [
                 resets.length,
                 resets[0].getBoundingClientRect().bottom <= toggles[0].getBoundingClientRect().top,
                 apply.getBoundingClientRect().top >= toggles[toggles.length - 1].getBoundingClientRect().bottom,
-            ].join(','));
-        }, 120)))()
+            ].join(',');
+        })()
         JS);
 
         // One reset, above the first toggle; Apply stays beneath the last.
-        expect($manager)->toBe('1,true,true');
+        eventually(fn () => expect($manager())->toBe('1,true,true'));
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }
@@ -1825,11 +1828,17 @@ it('offers an author-hidden column nowhere the reader can reach it', function ()
     // took away.
     $page->click(COLUMN_MANAGER_TRIGGER);
 
-    $manager = $page->script(
-        '(() => new Promise((r) => setTimeout(() => r({'
-        .'  entries: [...document.querySelectorAll(\'[data-slot="table-column-toggle"]\')].map((l) => l.getAttribute("data-column-key")),'
-        .' }), 120)))()',
-    );
+    // The list is drawn whole, so once the positive control's entry is in it the read is settled,
+    // and the absence beside it is judged on a drawn list rather than after a fixed pause.
+    $manager = eventually(function () use ($page): array {
+        $manager = $page->script(
+            '({ entries: [...document.querySelectorAll(\'[data-slot="table-column-toggle"]\')].map((l) => l.getAttribute("data-column-key")) })',
+        );
+
+        expect($manager['entries'])->toContain('role');
+
+        return $manager;
+    });
 
     expect($manager['entries'])->not->toContain('id')
         // The positive control for the read itself: a probe that matched nothing would pass the

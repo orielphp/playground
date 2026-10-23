@@ -168,21 +168,28 @@ it('keeps the phrase following the clock rather than freezing at mount', functio
     $cell = 'tbody tr:first-child td:nth-child(6)';
     $page->assertVisible($cell);
 
-    $moved = $page->script(
-        '(() => { const el = document.querySelector(\''.$cell.'\');'
-        .' const before = el.textContent.trim();'
-        .' const real = Date.now;'
+    $before = $page->script(
+        '(() => { const real = Date.now; window.__realDateNow = real;'
         .' Date.now = () => real() + 3 * 60 * 60 * 1000;'
-        .' return new Promise((resolve) => setTimeout(() => {'
-        .'   const after = el.textContent.trim();'
-        .'   Date.now = real;'
-        .'   resolve({ before, after });'
-        .' }, 31000)); })()'
+        .' return document.querySelector(\''.$cell.'\').textContent.trim(); })()'
     );
 
-    expect($moved['before'])->toContain('minutes ago')
-        ->and($moved['after'])->not->toBe($moved['before'])
-        ->and($moved['after'])->toContain('hours ago');
+    // The phrase moves on the renderer's own 30s tick, so the read waits for it, with the longer
+    // ceiling a timer's property is allowed, rather than reading at a fixed 31s a late tick misses.
+    try {
+        $after = eventually(function () use ($page, $cell): string {
+            $after = $page->script('document.querySelector(\''.$cell.'\').textContent.trim()');
+
+            expect($after)->toContain('hours ago');
+
+            return $after;
+        }, 40_000);
+    } finally {
+        $page->script('Date.now = window.__realDateNow');
+    }
+
+    expect($before)->toContain('minutes ago')
+        ->and($after)->not->toBe($before);
 });
 
 // ---- the stacked geometry, measured ----

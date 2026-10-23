@@ -745,8 +745,12 @@ it('pins the modal heading and footer while the body scrolls', function () {
         ->click('Open a modal with pinned chrome')
         ->assertSee('Edit every field');
 
+    // Measured once the dialog is open, and in one synchronous read: the pin is CSS `sticky`, so the
+    // scroll's layout is resolved by the next geometry read and no pause is needed after it either.
+    awaitDialogOpen($page);
+
     $pinned = $page->script(
-        '(() => new Promise((resolve) => setTimeout(() => {'
+        '(() => {'
         .' const header = document.querySelector("[data-oriel-sticky-header]");'
         .' const footer = document.querySelector("[data-oriel-sticky-footer]");'
         .' const panel = document.querySelector(\'[data-slot="dialog-content"]\');'
@@ -754,14 +758,14 @@ it('pins the modal heading and footer while the body scrolls', function () {
         .' const footerBefore = footer ? Math.round(footer.getBoundingClientRect().bottom) : null;'
         .' const scroller = panel && panel.scrollHeight > panel.clientHeight ? panel : document.scrollingElement;'
         .' scroller.scrollTop = scroller.scrollHeight;'
-        .' setTimeout(() => resolve({'
+        .' return {'
         .'  headerTopBefore: before,'
         .'  headerTopAfter: header ? Math.round(header.getBoundingClientRect().top) : null,'
         .'  footerBottomBefore: footerBefore,'
         .'  footerBottomAfter: footer ? Math.round(footer.getBoundingClientRect().bottom) : null,'
         .'  scrolled: Math.round(scroller.scrollTop) > 0,'
-        .' }), 60);'
-        .' }, 120)))()',
+        .' };'
+        .' })()',
     );
 
     // The scroll has to have happened, or every comparison below is vacuous.
