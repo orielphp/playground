@@ -14,19 +14,34 @@ declare(strict_types=1);
 
 require __DIR__.'/../vendor/autoload.php';
 
+use App\Support\AxeGateRecorder;
 use Tests\Support\AxeIncompleteGate;
 
-$path = __DIR__.'/../storage/framework/testing/axe-gate.jsonl';
+$ledgers = AxeGateRecorder::ledgers();
 
-if (! is_file($path)) {
-    fwrite(STDERR, "The axe ledger is missing: {$path}\n"
+if ($ledgers === []) {
+    fwrite(STDERR, 'The axe ledger is missing: '.AxeGateRecorder::directory()."/axe-gate*.jsonl\n"
         ."The browser suite records it, so either the suite did not run or the page-side recorder in\n"
         ."resources/views/app.blade.php stopped posting. Do not treat this as a pass.\n");
 
     exit(1);
 }
 
-$records = AxeIncompleteGate::read($path);
+// Under --parallel each worker writes its own ledger and the run is their union. A run's first
+// browser test clears every other run's ledgers, so two runs side by side are leftovers, and
+// merging them would let a stale run's scans stand in for this one's.
+$runs = array_values(array_unique(array_map(AxeGateRecorder::runOf(...), $ledgers)));
+
+if (count($runs) > 1) {
+    fwrite(STDERR, 'The axe ledgers hold more than one run ('.implode(', ', $runs)."):\n\n  - "
+        .implode("\n  - ", array_map('basename', $ledgers))."\n\n"
+        ."Merging them would judge this run on another's scans, so it is refused rather than passed.\n"
+        ."Run the whole browser suite again.\n");
+
+    exit(1);
+}
+
+$records = AxeIncompleteGate::readAll($ledgers);
 $scans = count($records);
 
 // A floor rather than an exact count: the suite's scan count moves whenever a
@@ -44,7 +59,7 @@ if ($scans < $floor) {
 
 // The floor cannot tell a short suite from a ledger that lost its head: one once held 240 scans
 // with every record before the 31st file gone. Every scanning file must have left evidence.
-$missing = AxeIncompleteGate::unevidencedFiles($path, AxeIncompleteGate::scanningFiles(__DIR__.'/../tests/Browser'));
+$missing = AxeIncompleteGate::unevidencedFiles($ledgers, AxeIncompleteGate::scanningFiles(__DIR__.'/../tests/Browser'));
 
 if ($missing !== []) {
     fwrite(STDERR, "The axe ledger holds {$scans} scans but NONE from these browser test files, which scan:\n\n");

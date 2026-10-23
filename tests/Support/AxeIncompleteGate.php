@@ -326,7 +326,7 @@ final class AxeIncompleteGate
 
     /**
      * Whether regenerating a ledger over `$scans` scans would replace a wider record with a
-     * narrower one. `storage/.../axe-gate.jsonl` holds the last run only, so regenerating after a
+     * narrower one. The ledgers in `storage/framework/testing` hold the last run only, so regenerating after a
      * single-mode pass rewrites a two-mode measurement as a one-mode one, halving every node-hit
      * count while the finding set stays identical, which is why the loss is invisible in the
      * diff's shape and has to be caught on the count.
@@ -362,39 +362,56 @@ final class AxeIncompleteGate
     }
 
     /**
-     * The expected files a ledger holds no scan for. A test's scans are the records written
+     * The expected files the ledgers hold no scan for. A test's scans are the records written
      * since the previous marker, and its marker names its class, so a ledger that lost its head
-     * names every file before the loss here, however many scans survive.
+     * names every file before the loss here, however many scans survive. Each ledger is read on
+     * its own: a parallel worker's ledger is its own stream, and scans a crashed worker left
+     * without a marker must not be credited to the first test of the next ledger.
      *
+     * @param  list<string>  $paths
      * @param  list<string>  $expected
      * @return list<string>
      */
-    public static function unevidencedFiles(string $path, array $expected): array
+    public static function unevidencedFiles(array $paths, array $expected): array
     {
         $scanned = [];
-        $pending = 0;
 
-        foreach (is_file($path) ? (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [] as $line) {
-            $decoded = json_decode($line, true);
-
-            if (! is_array($decoded)) {
-                continue;
-            }
-
-            if (! isset($decoded['marker'])) {
-                $pending++;
-
-                continue;
-            }
-
-            if ($pending > 0 && is_string($decoded['class'] ?? null)) {
-                $scanned[$decoded['class']] = true;
-            }
-
+        foreach ($paths as $path) {
             $pending = 0;
+
+            foreach (is_file($path) ? (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [] as $line) {
+                $decoded = json_decode($line, true);
+
+                if (! is_array($decoded)) {
+                    continue;
+                }
+
+                if (! isset($decoded['marker'])) {
+                    $pending++;
+
+                    continue;
+                }
+
+                if ($pending > 0 && is_string($decoded['class'] ?? null)) {
+                    $scanned[$decoded['class']] = true;
+                }
+
+                $pending = 0;
+            }
         }
 
         return array_values(array_filter($expected, static fn (string $file): bool => ! isset($scanned[$file])));
+    }
+
+    /**
+     * Every scan in the given ledgers, in ledger order.
+     *
+     * @param  list<string>  $paths
+     * @return list<array<string, mixed>>
+     */
+    public static function readAll(array $paths): array
+    {
+        return array_merge([], ...array_map(static fn (string $path): array => self::read($path), $paths));
     }
 
     /**

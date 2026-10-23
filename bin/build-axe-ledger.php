@@ -11,17 +11,28 @@ declare(strict_types=1);
 
 require __DIR__.'/../vendor/autoload.php';
 
+use App\Support\AxeGateRecorder;
 use Tests\Support\AxeIncompleteGate;
 
-$path = __DIR__.'/../storage/framework/testing/axe-gate.jsonl';
+$ledgers = AxeGateRecorder::ledgers();
 
-if (! is_file($path)) {
-    fwrite(STDERR, "No axe ledger at {$path}. Run `composer test:browser` first.\n");
+if ($ledgers === []) {
+    fwrite(STDERR, 'No axe ledger at '.AxeGateRecorder::directory()."/axe-gate*.jsonl. Run `composer test:browser` first.\n");
 
     exit(1);
 }
 
-$records = AxeIncompleteGate::read($path);
+// The same refusal as the verifier's: a parallel run is the union of its workers' ledgers, and two
+// runs side by side are leftovers.
+$runs = array_values(array_unique(array_map(AxeGateRecorder::runOf(...), $ledgers)));
+
+if (count($runs) > 1) {
+    fwrite(STDERR, 'The axe ledgers hold more than one run ('.implode(', ', $runs)."). Run the whole browser suite again.\n");
+
+    exit(1);
+}
+
+$records = AxeIncompleteGate::readAll($ledgers);
 $findings = AxeIncompleteGate::findings($records);
 
 $normaliseUrl = static fn (string $url): string => (string) preg_replace('#/\d+#', '/{id}', explode('?', $url)[0]);
@@ -99,7 +110,7 @@ if (AxeIncompleteGate::narrowsLedger($file, $scans)) {
     fwrite(STDERR, <<<TXT
     Refusing to narrow the ledger: the committed record covers {$recorded} scans and this run covers {$scans}.
 
-    `axe-gate.jsonl` holds the LAST run only, so regenerating after a single-mode
+    The axe-gate ledgers hold the LAST run only, so regenerating after a single-mode
     pass silently rewrites a two-mode measurement as a one-mode one. Every node-hit
     count halves while the finding SET stays identical, which is why the loss does
     not show up in the diff's shape.
