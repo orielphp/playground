@@ -78,17 +78,25 @@ it('is live against the real browser suite rather than only against its fixtures
 });
 
 it('keeps the last run\'s ledger when another Pest process boots, and starts afresh on the first browser test', function (): void {
+    // In a directory of its own: startRun() in this process would otherwise clear the real ledgers,
+    // and a parallel run's worker ledgers are not this test's to restore.
+    $directory = sys_get_temp_dir().'/axe-evidence-boot-'.getmypid();
+    @mkdir($directory);
+    $_SERVER['ORIEL_AXE_DIR'] = $directory;
     $path = AxeGateRecorder::path();
-    $had = is_file($path) ? file_get_contents($path) : null;
-    @mkdir(dirname($path), 0777, true);
     file_put_contents($path, "{\"probe\":1}\n");
+    file_put_contents("{$directory}/axe-gate-r0-1_a.jsonl", "{\"probe\":0}\n");
 
     // Any Pest process boots `tests/Pest.php`. It used to delete the ledger there, so a Feature run
-    // started while the browser suite ran erased every record written before it.
-    $child = Process::path(base_path())->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
+    // started while the browser suite ran erased every record written before it. A --parallel
+    // process boots it in the parent too, where it names the run and must delete nothing.
+    $child = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
+    $parallel = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--parallel', '--processes=2', '--testsuite=Feature', '--filter=permits a first write']);
 
     expect($child->successful())->toBeTrue($child->output().$child->errorOutput())
-        ->and(file_get_contents($path))->toBe("{\"probe\":1}\n");
+        ->and($parallel->successful())->toBeTrue($parallel->output().$parallel->errorOutput())
+        ->and(file_get_contents($path))->toBe("{\"probe\":1}\n")
+        ->and(file_get_contents("{$directory}/axe-gate-r0-1_a.jsonl"))->toBe("{\"probe\":0}\n");
 
     AxeGateRecorder::startRun();
 
@@ -100,17 +108,19 @@ it('keeps the last run\'s ledger when another Pest process boots, and starts afr
 
     expect(file_get_contents($path))->toBe("{\"probe\":2}\n");
 
-    $had === null ? unlink($path) : file_put_contents($path, $had);
+    unset($_SERVER['ORIEL_AXE_DIR']);
+    array_map('unlink', glob("{$directory}/*") ?: []);
+    rmdir($directory);
 });
 
 it('fails the verifier loudly on a ledger that lost evidence, past the scan floor', function (): void {
-    $path = AxeGateRecorder::path();
-    $had = is_file($path) ? file_get_contents($path) : null;
-    @mkdir(dirname($path), 0777, true);
+    $directory = sys_get_temp_dir().'/axe-evidence-lost-'.getmypid();
+    @mkdir($directory);
+    $path = "{$directory}/axe-gate.jsonl";
 
     // 250 scans, well past the 200 floor, every one from a single file.
     file_put_contents($path, str_repeat(json_encode(scan())."\n", 250).json_encode(marker('OrielWizardTest'))."\n");
-    $lost = Process::path(base_path())->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
+    $lost = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
 
     // The positive control: one scan per scanning file clears this check and reaches the next.
     $whole = '';
@@ -118,9 +128,10 @@ it('fails the verifier loudly on a ledger that lost evidence, past the scan floo
         $whole .= str_repeat(json_encode(scan())."\n", 5).json_encode(marker($file))."\n";
     }
     file_put_contents($path, $whole);
-    $evidenced = Process::path(base_path())->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
+    $evidenced = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'bin/verify-axe-exceptions.php']);
 
-    $had === null ? unlink($path) : file_put_contents($path, $had);
+    unlink($path);
+    rmdir($directory);
 
     expect($lost->exitCode())->toBe(1)
         ->and($lost->errorOutput())->toContain('holds 250 scans but NONE from these browser test files')
