@@ -12,11 +12,15 @@ use App\Resources\Pages\EditProject;
 use App\Resources\Pages\ListProjects;
 use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
+use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -81,6 +85,11 @@ use Phiki\Grammar\Grammar;
  */
 class ProjectResource extends Resource
 {
+    private const UPLOADS = [
+        'brief_path' => ['public', 'project-briefs', false],
+        'attachments' => ['public', 'project-attachments', true],
+    ];
+
     protected static ?string $model = Project::class;
 
     protected static ?string $storeRequest = StoreProjectRequest::class;
@@ -549,49 +558,73 @@ class ProjectResource extends Resource
     }
 
     /**
-     * A pending token's file moves out of the temporary store here; a
-     * retained token (field left untouched on edit) returns the path it
-     * already had, so an unchanged submit writes no bytes.
+     * A pending token's file moves out of the temporary store only after the save commits, because a
+     * resource page saves in a transaction and a file moved inside it stays moved when the save is
+     * refused. A retained token (field left untouched on edit) returns the path it already had.
      *
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
      */
-    public static function mutateFormDataBeforeCreate(array $data): array
+    public static function handleRecordCreation(array $data): EloquentModel
     {
-        return self::claimUploads($data);
+        [$data, $claims] = self::holdUploadClaims($data);
+
+        $record = parent::handleRecordCreation($data);
+
+        DB::afterCommit(static fn () => $record->update($claims()));
+
+        return $record;
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
      */
-    public static function mutateFormDataBeforeSave(array $data): array
+    public static function handleRecordUpdate(EloquentModel $record, array $data): EloquentModel
     {
-        return self::claimUploads($data);
+        [$data, $claims] = self::holdUploadClaims($data);
+
+        parent::handleRecordUpdate($record, $data);
+
+        DB::afterCommit(static fn () => $record->update($claims()));
+
+        return $record;
     }
 
     /**
+     * Verifies every submitted token now, so a forged one refuses the save, and returns the data
+     * without the upload fields plus the closure that claims them once the save has committed.
+     *
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * @return array{0: array<string, mixed>, 1: Closure(): array<string, mixed>}
      */
-    private static function claimUploads(array $data): array
+    private static function holdUploadClaims(array $data): array
     {
-        if (isset($data['brief_path']) && is_string($data['brief_path']) && $data['brief_path'] !== '') {
-            $data['brief_path'] = Upload::claim($data['brief_path'], 'brief_path', 'public', 'project-briefs');
-        } else {
-            $data['brief_path'] = null;
+        $held = [];
+
+        foreach (self::UPLOADS as $field => [$disk, $directory, $multiple]) {
+            $tokens = array_values(array_filter(Arr::wrap($data[$field] ?? null), static fn (mixed $token): bool => is_string($token) && $token !== ''));
+
+            foreach ($tokens as $token) {
+                if (Upload::verify($token, $field) === null) {
+                    throw new InvalidArgumentException('This upload token is not valid for the ['.$field.'] field.');
+                }
+            }
+
+            unset($data[$field]);
+
+            $held[$field] = [$tokens, $disk, $directory, $multiple];
         }
 
-        $attachments = $data['attachments'] ?? [];
+        return [$data, static function () use ($held): array {
+            $claimed = [];
 
-        $data['attachments'] = is_array($attachments)
-            ? array_values(array_map(
-                static fn (mixed $token): string => Upload::claim((string) $token, 'attachments', 'public', 'project-attachments'),
-                $attachments,
-            ))
-            : [];
+            foreach ($held as $field => [$tokens, $disk, $directory, $multiple]) {
+                $paths = array_map(static fn (string $token): string => Upload::claim($token, $field, $disk, $directory), $tokens);
 
-        return $data;
+                $claimed[$field] = $multiple ? $paths : ($paths[0] ?? null);
+            }
+
+            return $claimed;
+        }];
     }
 
     public static function table(Table $table): Table
