@@ -9,6 +9,7 @@ use Pest\Browser\Enums\ColorScheme;
 use Pest\Browser\Execution;
 use Pest\Browser\GlobalState;
 use Pest\Browser\Playwright\Playwright;
+use Pest\Plugins\Parallel;
 use Tests\Support\AxeIncompleteGate;
 use Tests\TestCase;
 
@@ -19,6 +20,15 @@ use Tests\TestCase;
 // needs: a needs-review contrast finding exists in one theme and not the other.
 if (env('ORIEL_AXE_MODE') === 'dark') {
     Playwright::setColorScheme(ColorScheme::DARK);
+}
+
+// Names a --parallel run for the axe ledger. This is the parent process, which boots this file
+// before it starts the workers, and every worker inherits the name: a worker's first browser test
+// clears every other run's ledgers by it, and never its own run's (`AxeGateRecorder::startRun()`).
+// Only the name is set here, nothing is deleted, so a parallel run without a browser test is
+// harmless to a browser run beside it.
+if (Parallel::isEnabled() && ! Parallel::isWorker()) {
+    $_ENV['ORIEL_AXE_RUN'] = $_SERVER['ORIEL_AXE_RUN'] = bin2hex(random_bytes(4));
 }
 
 pest()->extend(TestCase::class)

@@ -40,7 +40,7 @@ it('names every scanning file a ledger holds no scan for, which is how a lost he
     // A test's scans precede its marker. ATest's records went with the head, DTest never ran.
     $path = evidenceLedger([marker('ATest'), scan(), marker('BTest'), scan(), scan(), marker('CTest')]);
 
-    expect(AxeIncompleteGate::unevidencedFiles($path, ['ATest', 'BTest', 'CTest', 'DTest']))
+    expect(AxeIncompleteGate::unevidencedFiles([$path], ['ATest', 'BTest', 'CTest', 'DTest']))
         ->toBe(['ATest', 'DTest']);
 
     unlink($path);
@@ -49,13 +49,13 @@ it('names every scanning file a ledger holds no scan for, which is how a lost he
 it('finds nothing missing in a whole ledger', function (): void {
     $path = evidenceLedger([scan(), marker('ATest'), scan(), marker('BTest'), marker('BTest')]);
 
-    expect(AxeIncompleteGate::unevidencedFiles($path, ['ATest', 'BTest']))->toBe([]);
+    expect(AxeIncompleteGate::unevidencedFiles([$path], ['ATest', 'BTest']))->toBe([]);
 
     unlink($path);
 });
 
 it('names every expected file when the ledger is not there', function (): void {
-    expect(AxeIncompleteGate::unevidencedFiles('/nonexistent/axe-gate.jsonl', ['ATest']))
+    expect(AxeIncompleteGate::unevidencedFiles(['/nonexistent/axe-gate.jsonl'], ['ATest']))
         ->toBe(['ATest']);
 });
 
