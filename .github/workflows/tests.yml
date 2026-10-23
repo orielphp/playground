@@ -153,6 +153,8 @@ jobs:
         working-directory: oriel-playground
         run: npx playwright install --with-deps
 
+      # Parallel, one worker per vCPU (Paratest's default count), each with its own in-memory
+      # database, HTTP server and axe ledger (ADR-0009, the 2026-10-23 amendment).
       - name: Browser tests
         working-directory: oriel-playground
-        run: php artisan test --testsuite=Browser
+        run: php artisan test --testsuite=Browser --parallel
