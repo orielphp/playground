@@ -430,14 +430,13 @@ it('keeps a private attachment\'s signed id through a resize and re-signs it whe
         $page->script('document.querySelector(\'form button[type="submit"]\').click()');
         $page->assertPresent(TAIL_DISPLAY.' img[alt="private"]');
 
-        $page->wait(1);
-
         $image = TAIL_DISPLAY.' img[alt="private"]';
 
-        expect($page->script('document.querySelector(\''.$image.'\').getAttribute("src")'))->toContain('signature=')
+        // The signed url has to load before naturalWidth says anything.
+        eventually(fn () => expect($page->script('document.querySelector(\''.$image.'\').getAttribute("src")'))->toContain('signature=')
             ->and($page->script('document.querySelector(\''.$image.'\').hasAttribute("data-id")'))->toBeFalse()
             ->and($page->script('document.querySelector(\''.$image.'\').naturalWidth'))->toBeGreaterThan(0)
-            ->and($page->script('document.querySelector(\''.$image.'\').getAttribute("width")'))->toBe('120');
+            ->and($page->script('document.querySelector(\''.$image.'\').getAttribute("width")'))->toBe('120'));
     } finally {
         Storage::disk('local')->delete('rich-attachments/tail-test.png');
     }
@@ -466,15 +465,16 @@ it('holds the toolbar under the offset while the document scrolls, and the open 
 
     $page->script('(() => { const field = document.querySelector(".oriel-rich-field"); window.scrollTo(0, field.getBoundingClientRect().top + window.scrollY + 600); return true; })()');
     tailSettle($page);
-    $page->wait(0.3);
-
-    $toolbar = tailTop($page, '[data-slot="rich-toolbar-wrap"]');
-    $toolbarHeight = (float) $page->script('document.querySelector(\'[data-slot="rich-toolbar-wrap"]\').getBoundingClientRect().height');
-    $panel = tailTop($page, '[data-slot="rich-panels"]');
 
     // 1rem is 16px: the offset the server named, held under, and the dock directly beneath it.
-    expect($toolbar)->toBe(16.0)
-        ->and(abs($panel - ($toolbar + $toolbarHeight)))->toBeLessThan(1.5);
+    eventually(function () use ($page): void {
+        $toolbar = tailTop($page, '[data-slot="rich-toolbar-wrap"]');
+        $toolbarHeight = (float) $page->script('document.querySelector(\'[data-slot="rich-toolbar-wrap"]\').getBoundingClientRect().height');
+        $panel = tailTop($page, '[data-slot="rich-panels"]');
+
+        expect($toolbar)->toBe(16.0)
+            ->and(abs($panel - ($toolbar + $toolbarHeight)))->toBeLessThan(1.5);
+    });
 });
 
 it('lets the toolbar of a field that did not ask for sticky scroll away, which is the control', function () {
@@ -484,9 +484,8 @@ it('lets the toolbar of a field that did not ask for sticky scroll away, which i
     tailTall($page, '.oriel-rich-field .ProseMirror');
     $page->script('(() => { const field = document.querySelector(".oriel-rich-field"); window.scrollTo(0, field.getBoundingClientRect().top + window.scrollY + 600); return true; })()');
     tailSettle($page);
-    $page->wait(0.3);
 
-    expect(tailTop($page, '.oriel-rich-field [role="toolbar"]'))->toBeLessThan(0.0);
+    eventually(fn () => expect(tailTop($page, '.oriel-rich-field [role="toolbar"]'))->toBeLessThan(0.0));
 });
 
 // ---------------------------------------------------------------------------
@@ -526,8 +525,7 @@ it('lays the displayed grid out in columns from its breakpoint and stacks it bel
 
     expect(round($widths[1] / $widths[0], 1))->toBeGreaterThan(1.9)->toBeLessThan(2.3);
 
-    $page->resize(600, 900);
-    $page->wait(0.2);
+    resizeAndSettle($page, 600);
 
     expect($tracks())->toBe(1);
 
@@ -562,8 +560,7 @@ it('applies every breakpoint at its own width, and `default` at every width', fu
     JS);
 
     $tracksAt = function (int $width) use ($page): array {
-        $page->resize($width, 900);
-        $page->wait(0.2);
+        resizeAndSettle($page, $width);
 
         return $page->script('Object.fromEntries(Array.from(document.querySelectorAll("[data-probe]")).map((g) => [g.dataset.probe, getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length]))');
     };
@@ -623,11 +620,14 @@ it('submits exactly the HTML the editor holds, through the CSRF-bearing request 
     $held = tailHtml($page);
 
     $page->script('document.querySelector(\'form button[type="submit"]\').click()');
-    $page->wait(1);
 
-    $sent = $page->script('window.__sent.filter((r) => r.body.includes("oriel-color"))');
+    $sent = eventually(function () use ($page): array {
+        $sent = (array) $page->script('window.__sent.filter((r) => r.body.includes("oriel-color"))');
 
-    expect($sent)->toHaveCount(1);
+        expect($sent)->toHaveCount(1);
+
+        return $sent;
+    });
 
     $body = json_decode((string) $sent[0]['body'], true, flags: JSON_THROW_ON_ERROR);
 

@@ -79,9 +79,7 @@ it('draws each list\'s actions in every item and passes axe in both modes', func
 })->with(['light', 'dark']);
 
 it('keeps each action and the heading inside the item header, at desktop and phone width', function (int $width) {
-    $page = itemPage();
-    $page->resize($width, 900);
-    $page->wait(0.3);
+    $page = resizeAndSettle(itemPage(), $width);
 
     $fits = $page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-oriel-repeater="members"] [data-slot="oriel-repeater-item-header"]')).map(function (header) {
@@ -127,10 +125,10 @@ it('writes the answered rows over the list without leaving the page', function (
     $page->assertScript('window.location.pathname', ITEM_PAGE);
 
     // The click names the position the item holds NOW: the moved item is first, and Ada is second.
-    $page->click(itemAction('members', 1, 'Move to top'))->wait(1);
+    $page->click(itemAction('members', 1, 'Move to top'));
 
-    expect(itemBodies($page, '/oriel-item-actions/top')[1][MountedItem::REQUEST_KEY]['index'])->toBe(1)
-        ->and(itemValues($page, 'members'))->toBe(['ada@example.test', 'grace@example.test', 'not-an-email']);
+    eventually(fn () => expect(itemValues($page, 'members'))->toBe(['ada@example.test', 'grace@example.test', 'not-an-email'])
+        ->and(itemBodies($page, '/oriel-item-actions/top')[1][MountedItem::REQUEST_KEY]['index'])->toBe(1));
 });
 
 it('asks before removing a member and posts nothing when declined', function () {

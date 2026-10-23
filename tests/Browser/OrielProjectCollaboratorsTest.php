@@ -110,7 +110,7 @@ it('posts the picked record id AND the pivot role in the attach body', function 
         // route, pick the one option that is not already attached.
         ->click('[data-oriel-select="recordId"] input')
         ->fill('[data-oriel-select="recordId"] input', 'Olive')
-        ->waitForText('Olive Owner', 8)
+        ->assertSee('Olive Owner')
         // The listbox is portalled out of the dialog, so the option is reached
         // through it rather than through the dialog's subtree.
         ->click('[data-oriel-select-listbox] >> text="Olive Owner"');
@@ -185,7 +185,7 @@ it('opens the preloaded labels picker with options and no request, where the un-
     // And once a term is typed it really does fetch, so the zero above is a
     // waiting picker rather than a broken one.
     $page->fill('[data-oriel-select="recordId"] input', 'Olive')
-        ->waitForText('Olive Owner', 8)
+        ->assertSee('Olive Owner')
         ->assertScript($count('collaborators'), '1')
         ->assertNoJavaScriptErrors();
 });
@@ -215,7 +215,7 @@ it('excludes an already-attached collaborator from the picker, and offers one th
         ->fill('[data-oriel-select="recordId"] input', 'o')
         // 1000ms of searchDebounce before the request even leaves, so the window
         // has to be wider than the default.
-        ->waitForText('Olive Owner', 8);
+        ->assertSee('Olive Owner');
 
     // The positive control sits beside the suppression, per the doctrine: Olive
     // IS offered (so the picker is working) and Ada is NOT (so the exclusion is
@@ -313,7 +313,7 @@ it('attaches a label over a morph pivot and shows its note', function () {
         ->assertVisible('[data-slot="dialog-content"]')
         ->click('[data-oriel-select="recordId"] input')
         ->fill('[data-oriel-select="recordId"] input', 'Research')
-        ->waitForText('Research', 8)
+        ->assertSee('Research')
         ->click('[data-oriel-select-listbox] >> text="Research"')
         ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Follow up next week')
         ->click('[data-slot="dialog-content"] button[type="submit"]')
