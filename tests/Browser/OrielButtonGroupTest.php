@@ -45,6 +45,66 @@ function obgGeometry($page): array
     })()');
 }
 
+/**
+ * The painted divider against the painted fills beside it, per inner button, as the largest
+ * difference on any sRGB channel. Each colour is composited over the page's own backgrounds on a
+ * canvas, so an oklch or translucent token resolves to what is actually drawn.
+ *
+ * @return list<int>
+ */
+function obgDividerContrast($page): array
+{
+    return $page->script('(() => {
+        const toolbar = document.querySelector(\''.OBG_TOOLBAR.'\');
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        const under = [];
+
+        for (let element = toolbar; element !== null; element = element.parentElement) {
+            under.unshift(getComputedStyle(element).backgroundColor);
+        }
+
+        const paint = (color) => {
+            context.fillStyle = "#fff";
+            context.fillRect(0, 0, 1, 1);
+
+            for (const layer of [...under, color]) {
+                context.fillStyle = layer;
+                context.fillRect(0, 0, 1, 1);
+            }
+
+            return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        };
+        const difference = (a, b) => Math.max(...a.map((channel, index) => Math.abs(channel - b[index])));
+        const buttons = [...toolbar.querySelectorAll(":scope > button")];
+
+        return buttons.slice(1).map((button, index) => {
+            const entry = getComputedStyle(button).boxShadow.split(/,(?![^(]*\))/).map((shadow) => shadow.trim()).find((shadow) => / -?1px 0px 0px 0px$/.test(shadow));
+
+            if (entry === undefined) {
+                return 0;
+            }
+
+            const divider = paint(entry.replace(/ -?1px 0px 0px 0px$/, ""));
+            const fills = [button, buttons[index]].map((neighbour) => paint(getComputedStyle(neighbour).backgroundColor));
+
+            return Math.min(...fills.map((fill) => difference(divider, fill)));
+        });
+    })()');
+}
+
+it('paints each divider clearly apart from the buttons it separates', function (string $mode) {
+    $page = withoutMotion($mode === 'dark' ? visit('/oriel-docs-gallery')->inDarkMode() : visit('/oriel-docs-gallery')->inLightMode());
+
+    expect(obgWaitFor($page, 'document.querySelectorAll(\''.OBG_TOOLBAR.' > button\').length === 3'))->toBeTrue();
+
+    $contrast = obgDividerContrast($page);
+
+    expect($contrast)->toHaveCount(2)
+        ->and(min($contrast))->toBeGreaterThanOrEqual(20);
+})->with(['light', 'dark']);
+
 it('draws the actions as one bordered run with square inner corners and shared edges', function (string $mode) {
     $page = withoutMotion($mode === 'dark' ? visit('/oriel-docs-gallery')->inDarkMode() : visit('/oriel-docs-gallery')->inLightMode());
 
