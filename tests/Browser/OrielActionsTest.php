@@ -904,36 +904,34 @@ it('is accessible with a click-through modal open, in both modes', function () {
     }
 });
 
+const STICKY_ROW_JS = '({'
+    .' top: Math.round(document.querySelector(\'[data-slot="flex-sentinel"] > [data-slot="flex"]\').getBoundingClientRect().top),'
+    .' viewport: window.innerHeight,'
+    .' scrolled: Math.round(document.scrollingElement.scrollTop),'
+    .' })';
+
 // sticky() on the Flex composition that stands in for v5's Actions node. The assertion is the
 // painted position across a scroll, not the class: a sticky class on an element whose container
 // has no room to scroll pins nothing, and reads as present either way.
 it('keeps a sticky action row in view while the page scrolls past it', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
-    $pinned = $page->script(
-        '(() => new Promise((resolve) => {'
-        .' const row = document.querySelector(\'[data-slot="flex-sentinel"] > [data-slot="flex"]\');'
-        .' const before = Math.round(row.getBoundingClientRect().top);'
-        .' const scroller = document.scrollingElement;'
-        .' scroller.scrollTop = 800;'
-        .' setTimeout(() => resolve({'
-        .'  before,'
-        .'  after: Math.round(row.getBoundingClientRect().top),'
-        .'  viewport: window.innerHeight,'
-        .'  scrolled: Math.round(scroller.scrollTop),'
-        .' }), 80);'
-        .' }))()',
-    );
+    $before = $page->script(STICKY_ROW_JS)['top'];
+    $page->script('document.scrollingElement.scrollTop = 800');
 
-    // The scroll has to have happened, or the comparison is two reads of one
-    // frame.
-    expect($pinned['scrolled'])->toBeGreaterThan(0);
+    // The row pins once an IntersectionObserver reports its place gone and the renderer redraws,
+    // both asynchronous, so the read waits on the painted position rather than a fixed pause (an
+    // 80ms one failed on the two vCPU runner under --parallel). Unpinned, a row 800px up the page
+    // would be 800px ABOVE the viewport after that scroll; pinned, it is inside it. The scroll has
+    // to have happened, or the comparison is two reads of one frame.
+    eventually(function () use ($page, $before): void {
+        $pinned = $page->script(STICKY_ROW_JS);
 
-    // Unpinned, a row 800px up the page would be 800px ABOVE the viewport after
-    // that scroll. Pinned, it is still inside it.
-    expect($pinned['after'])->toBeGreaterThan(0)
-        ->and($pinned['after'])->toBeLessThan($pinned['viewport'])
-        ->and($pinned['after'])->toBeGreaterThan($pinned['before']);
+        expect($pinned['scrolled'])->toBeGreaterThan(0)
+            ->and($pinned['top'])->toBeGreaterThan(0)
+            ->and($pinned['top'])->toBeLessThan($pinned['viewport'])
+            ->and($pinned['top'])->toBeGreaterThan($before);
+    });
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
