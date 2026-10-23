@@ -25,7 +25,10 @@ const PARENT_DATA_PROBE_JS = <<<'JS'
     var send = XMLHttpRequest.prototype.send;
 
     XMLHttpRequest.prototype.open = function (method, url) {
-        this.__call = { method: method, url: String(url), body: null };
+        var call = { method: method, url: String(url), body: null };
+        this.__call = call;
+        // Done a task after the request ends, past the microtasks that apply its answer.
+        this.addEventListener('loadend', function () { setTimeout(function () { call.done = true; }); });
         return open.apply(this, arguments);
     };
     XMLHttpRequest.prototype.send = function (body) {
@@ -281,7 +284,11 @@ it('opens no review modal when the reader dismisses the parent while the check i
         })();
         JS);
     $page->assertMissing(PARENT_DIALOG);
-    $page->script('new Promise((resolve) => setTimeout(resolve, 1800))');
+
+    // The settled signal for the negatives below: the check's answer has landed and been applied,
+    // and the sampler has run once since.
+    $page->assertScript('window.__parentCalls.some((call) => call.url.includes('.json_encode('/oriel-parent-data/'.Page::REACTIVE_SEGMENT).') && call.done === true)', true);
+    $page->assertScript('window.__reviewSamples.length > '.(int) $page->script('window.__reviewSamples.length'), true);
 
     $samples = collect(reviewSamples($page));
 

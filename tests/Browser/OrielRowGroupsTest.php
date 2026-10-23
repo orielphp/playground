@@ -64,7 +64,7 @@ it('names the row it was opened from when the member round trips', function () {
         ->assertSee('Note')
         ->assertNoJavaScriptErrors();
 
-    $page->wait(0.5);
+    $page->assertScript('window.__rowGroupsCalls.some((call) => call.url.includes('.json_encode(Page::REACTIVE_SEGMENT).'))', true);
 
     $bodies = array_values(array_map(
         static fn (array $call): array => json_decode((string) $call['body'], true) ?? [],

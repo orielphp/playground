@@ -242,14 +242,10 @@ it('begins polling only after the deferred region has resolved, and polls only i
     // this moment, so no timer can have fired before it.
     expect($page->script('window.__orielDeferred'))->toBe(['regions.live']);
 
-    // The declared interval is 5s; six is one tick with room, and the property
-    // under test IS a timer, so elapsed time is the input rather than a sleep
-    // racing a window.
-    $page->wait(6);
-
-    // The defer, then the poll. Same path, one timer, and nothing wider: the
-    // whole lifecycle in one array.
-    expect($page->script('window.__orielDeferred'))->toBe(['regions.live', 'regions.live']);
+    // The declared interval is 5s and the property under test IS a timer, so the wait reaches
+    // past it, and it still ends on the tick's request rather than on elapsed time. The defer, then
+    // the poll. Same path, one timer, and nothing wider: the whole lifecycle in one array.
+    eventually(fn () => expect($page->script('window.__orielDeferred'))->toBe(['regions.live', 'regions.live']), 10_000);
 });
 
 // ---------------------------------------------------------------------------

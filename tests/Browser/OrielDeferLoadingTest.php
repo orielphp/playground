@@ -82,7 +82,10 @@ function recordDeferLoadingRequests(): string
                 return abort.apply(this, arguments);
             };
             XMLHttpRequest.prototype.open = function (method, url) {
-                this.__dl = { method: String(method).toUpperCase(), url: String(url), only: null, loaded: null, reload: false };
+                const entry = { method: String(method).toUpperCase(), url: String(url), only: null, loaded: null, reload: false };
+                this.__dl = entry;
+                // Done a task after the request ends, past the microtasks that apply its answer.
+                this.addEventListener('loadend', () => setTimeout(() => { entry.done = true; }));
                 return open.apply(this, arguments);
             };
             XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
@@ -107,6 +110,9 @@ function recordDeferLoadingRequests(): string
         }
     JS;
 }
+
+/** Every request the page sent has ended and its answer has been applied: the list is settled. */
+const DEFER_LOADING_SETTLED = 'window.__deferLoading.every((request) => !request.sent || request.done === true)';
 
 /**
  * @return list<array{method: string, url: string, only: ?string, loaded: ?string, reload: bool}>
@@ -212,7 +218,8 @@ it('paints the chrome and its own loading body while the records are withheld, t
     $page = openDeferLoadingDemo('?slow_load=1500');
     $page->script(DEFER_LOADING_SAMPLE_JS);
 
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2')->wait(0.3);
+    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2')
+        ->assertScript("window.__deferLoadingSamples.some((sample) => sample.rows > 0 && !sample.busy && sample.live === '')", true);
 
     $samples = deferLoadingSamples($page);
     $withheld = array_values(array_filter($samples, static fn (array $sample): bool => $sample['live'] === 'Loading...'));
@@ -348,7 +355,7 @@ it('lets a sort pressed before the records arrive fill the table, and the stale 
     // by the sort, so it is never sent; without that, its older response would
     // land now and put the unsorted rows back (the mutation seam for supersede).
     $page->script('window.__dlRelease()');
-    $page->wait(1);
+    $page->assertScript(DEFER_LOADING_SETTLED, true);
 
     $stale = array_values(array_filter(
         deferLoadingFollowUps($page, 'envelope'),
@@ -505,7 +512,7 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
 
     $page->script('window.__dlRelease()');
     $page->assertSee('Wire protocol v2');
-    $page->wait(1);
+    $page->assertScript(DEFER_LOADING_SETTLED, true);
 
     $feed = deferLoadingFollowUps($page, 'regions.feed');
 
@@ -524,7 +531,10 @@ it('saves a cell edit without any page request, so the loaded table stays loaded
     $partials = static fn (): int => count(array_filter(deferLoadingRequests($page), static fn (array $request): bool => $request['only'] !== null));
     $before = $partials();
 
-    $page->click('[data-slot="table-body"] tr:nth-child(2) [data-slot="table-edit-toggle"]')->wait(1);
+    // Settled once the PATCH has been answered: a page request its answer set off is sent by then.
+    $page->click('[data-slot="table-body"] tr:nth-child(2) [data-slot="table-edit-toggle"]')
+        ->assertScript("window.__deferLoading.some((request) => request.method === 'PATCH' && request.done === true)", true)
+        ->assertScript(DEFER_LOADING_SETTLED, true);
 
     $patches = array_values(array_filter(
         deferLoadingRequests($page),
@@ -543,7 +553,9 @@ it('starts the region table\'s poll after its records arrive, naming the loaded 
     $page = openDeferLoadingDemo();
     $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
-    $page->wait(6);
+    // The 5s poll is the input, so the wait reaches past it, and it ends on the tick's request.
+    eventually(fn () => expect(count(deferLoadingFollowUps($page, 'regions.feed')))->toBeGreaterThanOrEqual(2), 10_000);
+    $page->assertScript(DEFER_LOADING_SETTLED, true);
 
     $feed = deferLoadingFollowUps($page, 'regions.feed');
 
@@ -565,19 +577,18 @@ it('keeps a sort on the address bar when a region poll sent before it lands afte
 
     // Hold the next poll tick in the browser, so it is in flight across the sort.
     $page->script('window.__dlHold = true');
-    $page->wait(6);
 
     $held = static fn (): array => array_values(array_filter(
         deferLoadingFollowUps($page, 'regions.feed'),
         static fn (array $request): bool => ($request['held'] ?? false) === true,
     ));
 
-    expect($held())->toHaveCount(1);
+    eventually(fn () => expect($held())->toHaveCount(1), 10_000);
 
     $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
 
     $page->script('window.__dlRelease()');
-    $page->wait(1);
+    $page->assertScript(DEFER_LOADING_SETTLED, true);
 
     // The held tick was sent, not cancelled, so its response is what landed.
     expect($held()[0]['sent'] ?? false)->toBeTrue()
@@ -603,21 +614,20 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
 
     // Hold the next poll tick in the browser, so it is in flight across the page change.
     $page->script('window.__dlHold = true');
-    $page->wait(6);
 
     $held = static fn (): array => array_values(array_filter(
         deferLoadingFollowUps($page, 'regions.feed'),
         static fn (array $request): bool => ($request['held'] ?? false) === true,
     ));
 
-    expect($held())->toHaveCount(1);
+    eventually(fn () => expect($held())->toHaveCount(1), 10_000);
 
     $page->click('[data-slot="card"]:has-text("Recent tasks") [aria-label="Next page"]')->assertSee('Feed task 3');
 
     expect($page->script('location.search'))->toContain('feed%5Bpage%5D=2');
 
     $page->script('window.__dlRelease()');
-    $page->wait(1);
+    $page->assertScript(DEFER_LOADING_SETTLED, true);
 
     // The reader's page is what stays on screen, and the address bar agrees.
     expect($page->script('[...document.querySelectorAll(\'[data-slot="table-body"]\')].map((b) => b.textContent).join(" ")'))
@@ -630,10 +640,13 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
     expect($held()[0]['aborted'] ?? false)->toBeTrue()
         ->and($held()[0]['sent'] ?? false)->toBeFalse();
 
-    // The poll resumes once the page change has landed, on the newer URL.
-    $page->wait(6);
+    // The poll resumes once the page change has landed, on the newer URL: a tick after the held one.
+    $ticks = count(deferLoadingFollowUps($page, 'regions.feed'));
 
-    $after = array_slice(deferLoadingFollowUps($page, 'regions.feed'), count(deferLoadingFollowUps($page, 'regions.feed')) - 1);
+    eventually(function () use ($page, $ticks): void {
+        $feed = deferLoadingFollowUps($page, 'regions.feed');
 
-    expect($after[0]['url'] ?? '')->toContain('feed%5Bpage%5D=2');
+        expect(count($feed))->toBeGreaterThan($ticks)
+            ->and($feed[count($feed) - 1]['url'])->toContain('feed%5Bpage%5D=2');
+    }, 10_000);
 });

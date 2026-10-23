@@ -301,6 +301,8 @@ it('never searches for the label a prefilled select shows, and still searches wh
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
         ->assertValue('[data-oriel-select="owner_id"] input', 'Amara Okafor');
 
+    // Bounded on purpose: no search inside the 1000ms debounce IS the behaviour, and typing below
+    // resets that same timer, so no later request can stand in for the window.
     $page->wait(2.5);
     $page->assertScript($labelSearches, '0');
 
@@ -1219,14 +1221,19 @@ it('navigates from a display cell but from no part of an editable one', function
     })()
     JS;
 
+    // Every visit the router starts is counted, cancelled or not, so the budget cell's one visit
+    // below is the settled signal that the four clicks before it started none.
+    $page->script('window.__visits = 0; document.addEventListener("inertia:start", () => { window.__visits++; })');
+
     foreach (['is_featured', 'status', 'reviewer_id', 'code'] as $key) {
         expect($page->script($clickCellItself($key)))->toBeGreaterThanOrEqual(0);
-        $page->wait(0.3);
         $page->assertPathIs('/oriel-projects');
     }
 
     $page->script($clickCellItself('budget'));
     $page->assertPathIs("/oriel-projects/{$apollo->id}");
+
+    expect($page->script('window.__visits'))->toBe(1);
 });
 
 // v5 floors an editable text input at 12rem (`.fi-ta-text-input`, `min-w-48`); without a floor the

@@ -30,20 +30,28 @@ function selectCell(string $label, string $slot = 'table-edit-select'): string
     return "[data-slot=\"{$slot}\"][aria-label=\"{$label}\"]";
 }
 
-/** Records every cell-edit body the client sends; the edit rides Inertia's XHR client. */
+/**
+ * Records every cell-edit body the client sends, and counts the ones answered; the edit rides
+ * Inertia's XHR client.
+ */
 const RECORD_SELECT_CELL_BODIES_JS = <<<'JS'
     window.__orielSelectCellBodies = [];
+    window.__orielSelectCellAnswered = 0;
 
     if (!window.__orielSelectCellProbe) {
         window.__orielSelectCellProbe = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.send = function (body) {
             if (typeof body === 'string') {
                 window.__orielSelectCellBodies.push(body);
+                this.addEventListener('loadend', () => { window.__orielSelectCellAnswered++; });
             }
             return window.__orielSelectCellProbe.call(this, body);
         };
     }
 JS;
+
+/** The cell edit has been answered, so the row it wrote can be read back. */
+const SELECT_CELL_ANSWERED = 'window.__orielSelectCellAnswered > 0';
 
 function ownerOptionRequests(): string
 {
@@ -110,6 +118,7 @@ it('offers a disabled option it will not pick, beside the same option enabled on
 
     $page->click('[role="option"]:has-text("Done")')
         ->assertSeeIn(selectCell('Status for Funded'), 'Done')
+        ->assertScript(SELECT_CELL_ANSWERED, true)
         ->assertNoJavaScriptErrors();
 
     expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $funded->id, 'column' => 'status', 'value' => 'done'])
@@ -127,9 +136,8 @@ it('draws a native select that commits what the reader picks', function () {
     $page->assertAttribute($native, 'aria-label', 'Colour for Funded')
         ->assertValue($native, '#2563eb')
         ->select($native, '#16a34a')
+        ->assertScript(SELECT_CELL_ANSWERED, true)
         ->assertNoJavaScriptErrors();
-
-    $page->wait(0.3);
 
     expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $funded->id, 'column' => 'colour', 'value' => '#16a34a'])
         ->and($funded->fresh()->colour)->toBe('#16a34a');
@@ -185,8 +193,9 @@ it('fetches the relationship list from its one url, capped, opens it above the c
 
     expect($page->script(ownerOptionRequests()))->toBe('2|/oriel-select-cells/owner-options?search=,/oriel-select-cells/owner-options?search=grac');
 
-    $page->click('[role="option"]:has-text("Grace Hopper")')->assertNoJavaScriptErrors();
-    $page->wait(0.3);
+    $page->click('[role="option"]:has-text("Grace Hopper")')
+        ->assertScript(SELECT_CELL_ANSWERED, true)
+        ->assertNoJavaScriptErrors();
 
     expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $unfunded->id, 'column' => 'owner_id', 'value' => (string) $grace->id])
         ->and($unfunded->fresh()->owner_id)->toBe($grace->id);
