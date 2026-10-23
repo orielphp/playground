@@ -43,7 +43,25 @@ const GALLERY_JS = <<<'JS'
             input.files = transfer.files;
             input.dispatchEvent(new Event('change', { bubbles: true }));
         },
-        wait: function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); },
+        /** Resolves true once the predicate holds, polled each frame, or false after 10s. */
+        until: function (predicate) {
+            var started = Date.now();
+            return new Promise(function (resolve) {
+                (function poll() {
+                    if (predicate()) { resolve(true); return; }
+                    if (Date.now() - started > 10000) { resolve(false); return; }
+                    requestAnimationFrame(poll);
+                })();
+            });
+        },
+        rows: function () { return document.querySelectorAll('li[data-state=settled], li[data-state=failed]').length; },
+        /** `count` more rows have settled or failed with none uploading, or the editor holds the pick. */
+        settled: function (before, count) {
+            return this.until(function () {
+                return document.querySelector('[data-slot=oriel-image-editor]') !== null
+                    || (window.__gallery.rows() >= before + count && document.querySelector('li[data-state=uploading]') === null);
+            });
+        },
         sent: [],
         posted: [],
         /** Answers the upload route in the page, after delay ms, and records what the client sent. */
@@ -92,13 +110,22 @@ function galleryPage(int $width = 1400, string $mode = 'light', string $query = 
     return $page;
 }
 
-/** Picks files in the page and waits for the uploads to settle. */
+/** Picks files in the page and waits for their rows to settle, or for the editor to take them. */
 function galleryPick($page, string $field, string $expression): void
 {
-    $page->script("(async function () { window.__gallery.pick('{$field}', await Promise.all([{$expression}])); await window.__gallery.wait(900); return true; })()");
+    expect($page->script("(async function () { const files = await Promise.all([{$expression}]); const before = window.__gallery.rows(); window.__gallery.pick('{$field}', files); return window.__gallery.settled(before, files.length); })()"))->toBeTrue();
 }
 
 /** What the client has sent to the upload route so far, in order. */
+/**
+ * Waits until the editor's cropper is ready: it fills the crop box's numeric fields on its first
+ * crop, and its save does nothing before then.
+ */
+function galleryEditorReady($page)
+{
+    return $page->assertScript("(() => { const width = document.querySelector('[data-slot=oriel-image-editor] input[data-field=width]'); return width !== null && Number(width.value) > 0; })()", true);
+}
+
 function gallerySent($page): array
 {
     return $page->script('window.__gallery.sent');
@@ -149,19 +176,20 @@ it('opens the editor for a banner that is not 16:9 and sends only what the edito
     expect(gallerySent($page))->toBeEmpty()
         ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') !== null"))->toBeTrue();
 
-    $page->script("document.querySelector('[data-slot=oriel-editor-save]').click(); true");
-    $page->wait(2.5);
-
-    $sent = gallerySent($page);
+    galleryEditorReady($page)->script("document.querySelector('[data-slot=oriel-editor-save]').click(); true");
 
     // The edited file went to the same route, under the same field, as a new file in the 16:9 the
     // route's dimensions rule demands (and that rule runs again there: T1).
-    expect($sent)->toHaveCount(1)
-        ->and($sent[0]['field'])->toBe('banner')
-        ->and($sent[0]['name'])->toBe('square-v1.png')
-        ->and($sent[0]['type'])->toBe('image/png')
-        ->and(abs($sent[0]['width'] / $sent[0]['height'] - 16 / 9))->toBeLessThan(0.02)
-        ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') === null"))->toBeTrue();
+    eventually(function () use ($page): void {
+        $sent = gallerySent($page);
+
+        expect($sent)->toHaveCount(1)
+            ->and($sent[0]['field'])->toBe('banner')
+            ->and($sent[0]['name'])->toBe('square-v1.png')
+            ->and($sent[0]['type'])->toBe('image/png')
+            ->and(abs($sent[0]['width'] / $sent[0]['height'] - 16 / 9))->toBeLessThan(0.02)
+            ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') === null"))->toBeTrue();
+    });
 
     // POSITIVE CONTROL: on a fresh page a 16:9 image goes straight through, no editor, resized down
     // to 1280 wide.
@@ -184,21 +212,20 @@ it('edits a picked image in the dialog and sends the result as a new upload, the
     expect(gallerySent($page))->toHaveCount(2);
 
     $page->script("document.querySelector('[data-slot=oriel-file-edit]').click(); true");
-    $page->wait(1.5);
-
-    expect($page->script("document.querySelector('[data-slot=oriel-image-editor]') !== null"))->toBeTrue();
+    galleryEditorReady($page);
 
     $page->script("document.querySelector('[data-action=rotate-right]').click(); document.querySelector('[data-slot=oriel-editor-save]').click(); true");
-    $page->wait(2.5);
-
-    $sent = gallerySent($page);
-    $names = $page->script("Array.from(document.querySelectorAll('[data-slot=oriel-file-panel]')[1].querySelectorAll('li')).map(function (li) { return li.textContent.trim(); })");
 
     // Three uploads in all, the third the edited one under a new name; two rows remain, not three.
-    expect($sent)->toHaveCount(3)
-        ->and($sent[2]['name'])->toEndWith('-v1.png')
-        ->and($names)->toHaveCount(2)
-        ->and(implode('|', $names))->toContain('-v1.png');
+    eventually(function () use ($page): void {
+        $sent = gallerySent($page);
+        $names = $page->script("Array.from(document.querySelectorAll('[data-slot=oriel-file-panel]')[1].querySelectorAll('li')).map(function (li) { return li.textContent.trim(); })");
+
+        expect($sent)->toHaveCount(3)
+            ->and($sent[2]['name'])->toEndWith('-v1.png')
+            ->and($names)->toHaveCount(2)
+            ->and(implode('|', $names))->toContain('-v1.png');
+    });
 });
 
 it('keeps the save waiting for an upload in flight, so the token it carries is the new file\'s', function () {
@@ -206,7 +233,7 @@ it('keeps the save waiting for an upload in flight, so the token it carries is t
 
     // The upload answers after 1.5 seconds; the save is pressed at once.
     $page->script('window.__gallery.fakeUploads(1500); true');
-    $page->script("(async function () { window.__gallery.pick('avatar', [await window.__gallery.image(300, 300, 'late.png')]); document.querySelector('button[type=submit]').click(); await window.__gallery.wait(3500); return true; })()");
+    $page->script("(async function () { window.__gallery.pick('avatar', [await window.__gallery.image(300, 300, 'late.png')]); document.querySelector('button[type=submit]').click(); return window.__gallery.until(() => window.__gallery.posted.some((request) => request.url.endsWith('/oriel-gallery'))); })()");
 
     $posted = $page->script('window.__gallery.posted');
     $save = array_values(array_filter($posted, static fn (array $request): bool => str_ends_with($request['url'], '/oriel-gallery')));
@@ -220,7 +247,7 @@ it('keeps the save waiting for an upload in flight, so the token it carries is t
 it('says so beside a file the route refused, and keeps nothing for it', function () {
     $page = galleryPage();
 
-    $page->script("(async function () { window.__gallery.pick('banner', [new File(['x'], 'notes.txt', { type: 'text/plain' })]); await window.__gallery.wait(400); return true; })()");
+    galleryPick($page, 'banner', "new File(['x'], 'notes.txt', { type: 'text/plain' })");
 
     expect(gallerySent($page))->toBeEmpty()
         ->and($page->script("document.querySelectorAll('li[data-state=failed]').length"))->toBe(1);
@@ -279,11 +306,10 @@ it('passes axe in both modes in every state, at both widths', function (string $
     $page->assertNoAccessibilityIssues();
 
     // An error beside a file.
-    $page->script("(async function () { window.__gallery.pick('banner', [new File(['x'], 'notes.txt', { type: 'text/plain' })]); await window.__gallery.wait(300); return true; })()");
+    galleryPick($page, 'banner', "new File(['x'], 'notes.txt', { type: 'text/plain' })");
     $page->assertNoAccessibilityIssues();
 
     // The editor, open and settled.
     $page->script("document.querySelector('[data-slot=oriel-file-edit]').click(); true");
-    $page->wait(1.5);
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    awaitDialogOpen(galleryEditorReady($page))->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark'])->with([1400, 390]);

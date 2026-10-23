@@ -26,11 +26,7 @@ function responsivePage(int $width, string $path = '/oriel-responsive', string $
         seedResponsiveProjects();
     }
 
-    $page = withoutMotion(visit($path)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
-    $page->resize($width, 900);
-    $page->wait(0.4);
-
-    return $page;
+    return resizeAndSettle(withoutMotion(visit($path)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()), $width);
 }
 
 /** The column keys a width draws, from the header cells or, stacked, from the first row's labels. */
@@ -149,14 +145,12 @@ it('switches between the two layouts as the window is resized, with no reload', 
 
     expect($page->script('document.querySelectorAll("th[data-oriel-col-key]").length'))->toBe(5);
 
-    $page->resize(390, 900);
-    $page->wait(0.4);
+    resizeAndSettle($page, 390);
 
     expect($page->script('document.querySelectorAll("th[data-oriel-col-key]").length'))->toBe(0)
         ->and($page->script('document.querySelectorAll("[data-slot=\"table-cell-label\"]").length > 0'))->toBeTrue();
 
-    $page->resize(1400, 900);
-    $page->wait(0.4);
+    resizeAndSettle($page, 1400);
 
     expect($page->script('document.querySelectorAll("th[data-oriel-col-key]").length'))->toBe(5)
         ->and($page->script('document.querySelectorAll("[data-slot=\"table-cell-label\"]").length'))->toBe(0);
@@ -167,9 +161,7 @@ it('leaves the sort to the server: a column the screen took off still orders the
     // Bravo, Charlie, Alpha, and the order cannot come from anything drawn.
     seedResponsiveProjects();
 
-    $page = withoutMotion(visit('/oriel-responsive?sort=-budget')->inLightMode());
-    $page->resize($width, 900);
-    $page->wait(0.4);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-responsive?sort=-budget')->inLightMode()), $width);
 
     $names = $page->script('Array.from(document.querySelectorAll("tbody tr[data-oriel-row-key] a")).map(function (a) { return a.textContent.trim(); })');
     $budgetColumn = $page->script('document.querySelectorAll("th[data-oriel-col-key=\"budget\"]").length');
@@ -180,8 +172,8 @@ it('leaves the sort to the server: a column the screen took off still orders the
 
 it('keeps the sort choice above a stacked table offering a column the screen took off', function () {
     $page = responsivePage(390);
-    $page->click('[data-slot="table-layout-header"] [data-slot="table-sort-column"]');
-    $page->wait(0.4);
+    $page->click('[data-slot="table-layout-header"] [data-slot="table-sort-column"]')
+        ->assertVisible('[role="option"]:has-text("Budget")');
 
     $options = $page->script('Array.from(document.querySelectorAll(\'[role="option"]\')).map(function (o) { return o.textContent.trim(); })');
 
@@ -202,11 +194,10 @@ it('never stores what the screen decided, and keeps what the reader chose', func
     $page = responsivePage(1400);
 
     $page->click('[data-slot="table-column-manager-trigger"]');
-    $page->wait(0.3);
-    $page->click('[aria-label="Toggle Description"]');
-    $page->wait(0.2);
-    $page->script('(function () { var apply = document.querySelector(\'[data-slot="table-column-manager-apply"]\'); if (apply) { apply.click(); } })()');
-    $page->wait(0.3);
+    $page->click('[aria-label="Toggle Description"]')
+        ->assertAttribute('[aria-label="Toggle Description"]', 'aria-checked', 'false');
+    $page->click('[data-slot="table-column-manager-apply"]')
+        ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="description"]\').length', 0);
 
     $stored = fn () => $page->script(<<<'JS'
         (function () {
@@ -215,10 +206,10 @@ it('never stores what the screen decided, and keeps what the reader chose', func
         })()
         JS);
 
-    expect($stored())->toBe(['description']);
+    eventually(fn () => expect($stored())->toBe(['description']));
 
-    $page->resize(390, 900);
-    $page->wait(0.4);
+    // The settled signal for the negative below: the phone's layout has been drawn.
+    resizeAndSettle($page, 390)->assertScript('document.querySelectorAll("th[data-oriel-col-key]").length', 0);
 
     // Code, status, due date and budget are each off the screen at one width or the other, and
     // none of it reached the reader's stored preference.

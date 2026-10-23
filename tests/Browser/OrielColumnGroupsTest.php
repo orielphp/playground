@@ -27,10 +27,15 @@ function columnGroupsPage(int $width, string $mode = 'light')
 
     $page = withoutMotion(visit('/oriel-column-groups')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
     $page->resize($width, 900);
-    $page->wait(0.4);
 
-    return $page;
+    return $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 }
+
+/** The width's derivation has reached the header: the due date is visibleFrom md and Notes lg. */
+const COLUMN_GROUPS_DERIVED = <<<'JS'
+    !!document.querySelector('th[data-oriel-col-key="due_date"]') === (window.innerWidth >= 768)
+        && !!document.querySelector('th[data-oriel-col-key="description"]') === (window.innerWidth >= 1024)
+    JS;
 
 /**
  * Each group heading's colspan, the leaf headings under it by position, and whether its painted
@@ -94,21 +99,20 @@ it('narrows a heading over a member the phone takes off, and drops a group whose
 
 it('narrows a heading as the reader toggles its members off, and drops it with the last', function () {
     $page = columnGroupsPage(1280);
-    $toggle = function (string $label) use ($page): void {
+    $toggle = function (string $label, string $key) use ($page): void {
         $page->click('[data-slot="table-column-manager-trigger"]');
-        $page->wait(0.3);
-        $page->click('[aria-label="Toggle '.$label.'"]');
-        $page->wait(0.2);
-        $page->script('(function () { var apply = document.querySelector(\'[data-slot="table-column-manager-apply"]\'); if (apply) { apply.click(); } })()');
-        $page->wait(0.3);
+        $page->click('[aria-label="Toggle '.$label.'"]')
+            ->assertAttribute('[aria-label="Toggle '.$label.'"]', 'aria-checked', 'false');
+        $page->click('[data-slot="table-column-manager-apply"]')
+            ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="'.$key.'"]\').length', 0);
     };
 
-    $toggle('Status');
+    $toggle('Status', 'status');
     $groups = $page->script(COLUMN_GROUPS_GEOMETRY)['groups'];
 
     expect($groups[0])->toBe(['label' => 'Schedule', 'colspan' => 1, 'members' => ['due_date'], 'spans' => true]);
 
-    $toggle('Due');
+    $toggle('Due', 'due_date');
     $geometry = $page->script(COLUMN_GROUPS_GEOMETRY);
 
     // Schedule has nothing on screen and draws nothing; Money is the positive control.
@@ -129,7 +133,6 @@ it('sorts by a member from its own heading under the group, and keeps the group 
 
     $page->assertScript($sorted, 'no');
     $page->click('th[data-oriel-col-key="budget"] [data-slot="table-sort-column"]');
-    $page->wait(0.6);
 
     $page->assertScript($sorted, 'yes')
         ->assertScript('document.querySelector(\'th[data-oriel-col-key="budget"]\').getAttribute("aria-sort")', 'ascending');
@@ -142,11 +145,11 @@ it('reorders a member inside its group by keyboard, and stops it at the group\'s
 
     $page->keys('[aria-label="Reorder Code"]', 'Space');
     $page->keys('[aria-label="Reorder Code"]', 'ArrowLeft');
-    $page->wait(0.2);
+    $page->assertScript(COLUMN_GROUPS_LIVE, 'Moved Code to position 4 of 6.');
     // A second step would carry Code out of Money, past the due date, so it is refused.
     $page->keys('[aria-label="Reorder Code"]', 'ArrowLeft');
     $page->keys('[aria-label="Reorder Code"]', 'Space');
-    $page->wait(0.2);
+    $page->assertScript(COLUMN_GROUPS_LIVE, 'Dropped Code at position 4 of 6.');
 
     expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'])->toBe([
         ['label' => 'Schedule', 'colspan' => 2, 'members' => ['status', 'due_date'], 'spans' => true],
@@ -163,18 +166,18 @@ it('steps an ungrouped column past a group whose member the phone took off', fun
     $page->keys('[aria-label="Reorder Project"]', 'Space');
     $page->keys('[aria-label="Reorder Project"]', 'ArrowRight');
     $page->keys('[aria-label="Reorder Project"]', 'Space');
-    $page->wait(0.2);
 
-    $geometry = $page->script(COLUMN_GROUPS_GEOMETRY);
-    $heads = $page->script('Array.from(document.querySelectorAll("th[data-oriel-col-key]")).map(function (th) { return th.getAttribute("data-oriel-col-key"); })');
+    eventually(function () use ($page): void {
+        $geometry = $page->script(COLUMN_GROUPS_GEOMETRY);
 
-    expect($heads)->toBe(['status', 'name', 'budget', 'code'])
-        ->and($geometry['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 1, 'members' => ['status'], 'spans' => true])
-        ->and($geometry['spanned'])->toBe($geometry['leafCount']);
+        expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['status', 'name', 'budget', 'code'])
+            ->and($geometry['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 1, 'members' => ['status'], 'spans' => true])
+            ->and($geometry['spanned'])->toBe($geometry['leafCount']);
+    });
 
     // Back at desktop width the due date returns inside its group, not stranded beside it.
     $page->resize(1280, 900);
-    $page->wait(0.4);
+    $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 2, 'members' => ['status', 'due_date'], 'spans' => true]);
 });
@@ -221,21 +224,27 @@ it('passes axe at both widths in both modes', function (string $mode, int $width
 
 // ---- Moving a whole group, and the manager's group toggle ----
 
+const COLUMN_GROUPS_LIVE = 'document.querySelector(\'[data-slot="table-reorder-live"]\').textContent';
+
 const COLUMN_GROUP_LEAF_ORDER = 'Array.from(document.querySelectorAll("th[data-oriel-col-key]")).map(function (th) { return th.getAttribute("data-oriel-col-key"); })';
 
-function pressOn(mixed $page, string $label, string ...$keys): void
+/**
+ * Presses the keys, then waits on what the reader hears for the last of them: the live region's
+ * announcement is drawn by the same handler that moves the columns.
+ */
+function pressOn(mixed $page, string $label, string $announced, string ...$keys): void
 {
     foreach ($keys as $key) {
         $page->keys('[aria-label="'.$label.'"]', $key);
     }
 
-    $page->wait(0.2);
+    $page->assertScript(COLUMN_GROUPS_LIVE, $announced);
 }
 
 it('moves a whole group by its grip from the keyboard, its members together and its heading still over them', function () {
     $page = columnGroupsPage(1280);
 
-    pressOn($page, 'Reorder Money', 'Space', 'ArrowLeft');
+    pressOn($page, 'Reorder Money', 'Moved Money to position 2 of 4.', 'Space', 'ArrowLeft');
 
     expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'])->toBe([
         ['label' => 'Money', 'colspan' => 2, 'members' => ['budget', 'code'], 'spans' => true],
@@ -244,24 +253,21 @@ it('moves a whole group by its grip from the keyboard, its members together and 
     ]);
     expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'status', 'due_date', 'description']);
     // The grip kept the focus through the re-render, and the live region said where the group went.
-    $page->assertScript('document.activeElement.getAttribute("aria-label")', 'Reorder Money')
-        ->assertScript('document.querySelector(\'[data-slot="table-reorder-live"]\').textContent', 'Moved Money to position 2 of 4.');
+    $page->assertScript('document.activeElement.getAttribute("aria-label")', 'Reorder Money');
 
-    pressOn($page, 'Reorder Money', 'Space');
-
-    $page->assertScript('document.querySelector(\'[data-slot="table-reorder-live"]\').textContent', 'Dropped Money at position 2 of 4.');
+    pressOn($page, 'Reorder Money', 'Dropped Money at position 2 of 4.', 'Space');
 });
 
 it('stops a group at the run edge and carries a cancelled move back', function () {
     $page = columnGroupsPage(1280);
 
-    pressOn($page, 'Reorder Notes', 'Space', 'ArrowRight');
+    // Notes is already last, so nothing moves, and the reader hears it is still where it was.
+    pressOn($page, 'Reorder Notes', 'Grabbed Notes. Position 4 of 4. Use arrow keys to move, space to drop, escape to cancel.', 'Space', 'ArrowRight');
 
-    // Notes is already last, so nothing moves.
     expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'status', 'due_date', 'budget', 'code', 'description']);
 
-    pressOn($page, 'Reorder Notes', 'Escape');
-    pressOn($page, 'Reorder Schedule', 'Space', 'ArrowRight', 'ArrowRight', 'Escape');
+    pressOn($page, 'Reorder Notes', 'Reordering cancelled. Notes returned to position 4 of 4.', 'Escape');
+    pressOn($page, 'Reorder Schedule', 'Reordering cancelled. Schedule returned to position 2 of 4.', 'Space', 'ArrowRight', 'ArrowRight', 'Escape');
 
     expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'status', 'due_date', 'budget', 'code', 'description']);
 });
@@ -269,12 +275,12 @@ it('stops a group at the run edge and carries a cancelled move back', function (
 it('moves a group whose member the phone took off, the member keeping its place inside the group', function () {
     $page = columnGroupsPage(390);
 
-    pressOn($page, 'Reorder Schedule', 'Space', 'ArrowRight', 'Space');
+    pressOn($page, 'Reorder Schedule', 'Dropped Schedule at position 3 of 3.', 'Space', 'ArrowRight', 'Space');
 
     expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'status']);
 
     $page->resize(1280, 900);
-    $page->wait(0.4);
+    $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     // The due date returns inside Schedule, after its sibling, rather than stranded beside it.
     expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'][1])->toBe(['label' => 'Schedule', 'colspan' => 2, 'members' => ['status', 'due_date'], 'spans' => true]);
@@ -288,7 +294,7 @@ it('keeps the pointer drag bound to the group row, and writes the group move as 
     // writes through the same applyBlockOrder.
     $page->assertScript('Object.keys(document.querySelector(\'[data-slot="table-header-groups-row"]\')).some(function (k) { return k.indexOf("Sortable") === 0; })', true);
 
-    pressOn($page, 'Reorder Schedule', 'Space', 'ArrowRight', 'Space');
+    pressOn($page, 'Reorder Schedule', 'Dropped Schedule at position 3 of 4.', 'Space', 'ArrowRight', 'Space');
 
     $stored = $page->script('JSON.stringify(Object.keys(localStorage).filter(function (k) { return k.indexOf("oriel:columns:") === 0; }).map(function (k) { return JSON.parse(localStorage.getItem(k)); }))');
 
@@ -318,7 +324,7 @@ it('applies a saved view that moved a group, and falls back to the declared orde
 
     $applied = withoutMotion(visit('/oriel-column-groups?as=owner@example.com&view='.$whole->id)->inLightMode());
     $applied->resize(1280, 900);
-    $applied->wait(0.5);
+    $applied->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($applied->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'status', 'due_date', 'description']);
 
@@ -334,7 +340,7 @@ it('applies a saved view that moved a group, and falls back to the declared orde
 
     $fallback = withoutMotion(visit('/oriel-column-groups?as=owner@example.com&view='.$split->id)->inLightMode());
     $fallback->resize(1280, 900);
-    $fallback->wait(0.5);
+    $fallback->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($fallback->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'status', 'due_date', 'budget', 'code', 'description'])
         ->and($fallback->script(COLUMN_GROUPS_GEOMETRY)['groups'])->toHaveCount(3);
@@ -356,8 +362,8 @@ const COLUMN_MANAGER_GROUP_STATE = <<<'JS'
 
 function openColumnManager(mixed $page): void
 {
-    $page->click('[data-slot="table-column-manager-trigger"]');
-    $page->wait(0.3);
+    $page->click('[data-slot="table-column-manager-trigger"]')
+        ->assertVisible('[data-slot="table-column-manager-apply"]');
 }
 
 it('nests the members under their group in the manager, and the group checkbox reads and moves them all', function () {
@@ -371,36 +377,32 @@ it('nests the members under their group in the manager, and the group checkbox r
     ]);
 
     $page->click('[aria-label="Toggle Status"]');
-    $page->wait(0.2);
 
     // One member off reads mixed, and nothing is applied until Apply.
-    expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'mixed', 'members' => ['status:false', 'due_date:true']]);
+    eventually(fn () => expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'mixed', 'members' => ['status:false', 'due_date:true']]));
     $page->assertScript('document.querySelectorAll("th[data-oriel-col-key=\"status\"]").length', 1);
 
     // A mixed group turns fully on, and again fully off.
     $page->click('[aria-label="Toggle Schedule"]');
-    $page->wait(0.2);
 
-    expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'true', 'members' => ['status:true', 'due_date:true']]);
+    eventually(fn () => expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'true', 'members' => ['status:true', 'due_date:true']]));
 
     $page->click('[aria-label="Toggle Schedule"]');
-    $page->wait(0.2);
 
-    expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'false', 'members' => ['status:false', 'due_date:false']]);
+    eventually(fn () => expect($page->script(COLUMN_MANAGER_GROUP_STATE)['Schedule'])->toBe(['checked' => 'false', 'members' => ['status:false', 'due_date:false']]));
 
     $page->script('document.querySelector(\'[data-slot="table-column-manager-apply"]\').click()');
-    $page->wait(0.3);
 
     // The group's whole run left, so its heading did with it, and Money is the positive control.
-    expect(array_column($page->script(COLUMN_GROUPS_GEOMETRY)['groups'], 'label'))->toBe(['Money', 'Notes'])
-        ->and($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'description']);
+    eventually(fn () => expect(array_column($page->script(COLUMN_GROUPS_GEOMETRY)['groups'], 'label'))->toBe(['Money', 'Notes'])
+        ->and($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'description']));
 });
 
 it('announces the mixed group as axe computes it, and passes axe with the manager open in both modes', function (string $mode) {
     $page = columnGroupsPage(1280, $mode);
     openColumnManager($page);
-    $page->click('[aria-label="Toggle Code"]');
-    $page->wait(0.2);
+    $page->click('[aria-label="Toggle Code"]')
+        ->assertAttribute('[aria-label="Toggle Money"]', 'aria-checked', 'mixed');
 
     $computed = $page->script(<<<'JS'
         (function () {
