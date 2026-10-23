@@ -88,7 +88,22 @@
             "@php artisan test --exclude-testsuite=Browser"
         ],
         "test:browser": [
+            "Composer\\Config::disableProcessTimeout",
             "npm run build",
+            "@putenv ORIEL_AXE_MODE=light",
+            "@php artisan test --testsuite=Browser --parallel",
+            "@php bin/verify-axe-exceptions.php",
+            "@putenv ORIEL_AXE_MODE=dark",
+            "@php artisan test --testsuite=Browser --parallel",
+            "@php bin/verify-axe-exceptions.php"
+        ],
+        "test:browser:serial": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@putenv ORIEL_AXE_MODE=light",
+            "@php artisan test --testsuite=Browser",
+            "@php bin/verify-axe-exceptions.php",
+            "@putenv ORIEL_AXE_MODE=dark",
             "@php artisan test --testsuite=Browser",
             "@php bin/verify-axe-exceptions.php"
         ],
