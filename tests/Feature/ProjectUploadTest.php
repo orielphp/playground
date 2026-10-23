@@ -221,3 +221,41 @@ function findUploadField(array $node, string $name): array
 
     return [];
 }
+
+it('leaves the temporary file in place and stores nothing when the save is refused after the hooks', function (): void {
+    $owner = User::factory()->create();
+    $token = postUpload('brief_path', UploadedFile::fake()->create('brief.pdf', 100, 'application/pdf'))->json('value');
+
+    Project::creating(static fn () => throw new RuntimeException('refused inside the transaction'));
+
+    try {
+        $this->withoutExceptionHandling()->post(route('projects.store'), [
+            'name' => 'Refused',
+            'status' => 'planned',
+            'owner_id' => $owner->id,
+            'brief_path' => $token,
+        ]);
+    } catch (RuntimeException) {
+    } finally {
+        Project::getEventDispatcher()->forget('eloquent.creating: '.Project::class);
+    }
+
+    expect(Project::where('name', 'Refused')->exists())->toBeFalse()
+        ->and(temporaryFiles())->toHaveCount(1)
+        ->and(Storage::disk('public')->allFiles('project-briefs'))->toBeEmpty();
+});
+
+it('moves the file once an honest save commits', function (): void {
+    $owner = User::factory()->create();
+    $token = postUpload('brief_path', UploadedFile::fake()->create('brief.pdf', 100, 'application/pdf'))->json('value');
+
+    $this->post(route('projects.store'), [
+        'name' => 'Honest',
+        'status' => 'planned',
+        'owner_id' => $owner->id,
+        'brief_path' => $token,
+    ])->assertRedirect();
+
+    expect(temporaryFiles())->toBeEmpty()
+        ->and(Storage::disk('public')->allFiles('project-briefs'))->toHaveCount(1);
+});
