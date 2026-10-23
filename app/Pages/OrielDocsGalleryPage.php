@@ -66,6 +66,13 @@ class OrielDocsGalleryPage extends Page
                     ])
                         ->size('sm')
                         ->extraAttributes(['data-testid' => 'gallery-group-size']),
+                    ActionGroup::make([
+                        Action::make('Edit')->action($store)->color('gray'),
+                        Action::make('Duplicate')->action($store)->color('gray'),
+                        Action::make('Archive')->action($store)->color('gray'),
+                    ])
+                        ->label('Post actions')
+                        ->buttonGroup(),
                 ]),
 
             Section::make('Field options')

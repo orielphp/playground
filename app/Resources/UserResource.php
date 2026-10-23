@@ -89,10 +89,9 @@ class UserResource extends Resource
                         TextInput::make('email')->label('Email')->required(),
                         Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
                     ]),
-                // The header group takes the dropdown geometry, and buttonGroup() joins it to the
-                // Invite button so the pair reads as one segmented control. Placement `top` opens
-                // the menu upward, the case the lever exists for, where a downward menu fails on a
-                // short viewport.
+                // The header group takes the dropdown geometry. Its two items are links to
+                // unrelated destinations, not a row of peer commands, so it stays a menu rather
+                // than a button group (ADR-0148).
                 ActionGroup::make([
                     Action::make('Export CSV')
                         ->url('/oriel-users?export=csv')
@@ -104,7 +103,6 @@ class UserResource extends Resource
                 ])
                     ->label('Workspace')
                     ->tooltip('Exports and billing')
-                    ->buttonGroup()
                     ->dropdownPlacement('bottom-end')
                     ->dropdownWidth(Width::ExtraSmall)
                     ->dropdownMaxHeight('12rem')
