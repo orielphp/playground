@@ -30,6 +30,7 @@ function obgGeometry($page): array
                 startRadius: parseFloat(style.borderTopLeftRadius) + parseFloat(style.borderBottomLeftRadius),
                 endRadius: parseFloat(style.borderTopRightRadius) + parseFloat(style.borderBottomRightRadius),
                 divider: style.boxShadow.includes("-1px 0px 0px 0px"),
+                rtlDivider: /\) 1px 0px 0px 0px/.test(style.boxShadow),
                 borderColor: style.borderLeftColor + " " + style.borderTopColor,
             };
         });
@@ -74,6 +75,34 @@ it('draws the actions as one bordered run with square inner corners and shared e
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('rounds the visually outer ends and draws the dividers between the buttons in a right to left page', function () {
+    $page = withoutMotion(visit('/oriel-docs-gallery')->inLightMode());
+
+    expect(obgWaitFor($page, 'document.querySelectorAll(\''.OBG_TOOLBAR.' > button\').length === 3'))->toBeTrue();
+
+    $page->script('document.documentElement.dir = "rtl"');
+    expect(obgWaitFor($page, 'getComputedStyle(document.querySelector(\''.OBG_TOOLBAR.'\')).direction === "rtl"'))->toBeTrue();
+
+    $geometry = obgGeometry($page);
+    $page->script('document.documentElement.removeAttribute("dir")');
+
+    // Edit is first in reading order and so the rightmost button.
+    [$edit, $duplicate, $archive] = $geometry['buttons'];
+
+    expect($archive['right'])->toEqual($duplicate['left'])
+        ->and($duplicate['right'])->toEqual($edit['left'])
+        ->and($edit['right'])->toEqual($geometry['box']['right'])
+        ->and($archive['left'])->toEqual($geometry['box']['left'])
+        // The visually outer corners are the rounded ones: Edit's right, Archive's left.
+        ->and($edit['endRadius'])->toBeGreaterThan(0)
+        ->and($edit['startRadius'])->toEqual(0)
+        ->and($duplicate['startRadius'] + $duplicate['endRadius'])->toEqual(0)
+        ->and($archive['startRadius'])->toBeGreaterThan(0)
+        ->and($archive['endRadius'])->toEqual(0)
+        // Each inner divider sits on the button's right edge, between it and the one before it.
+        ->and(array_column($geometry['buttons'], 'rtlDivider'))->toBe([false, true, true]);
+});
 
 it('moves focus through the run with the arrow keys, Home and End, from one tab stop', function () {
     $page = withoutMotion(visit('/oriel-docs-gallery')->inLightMode());
