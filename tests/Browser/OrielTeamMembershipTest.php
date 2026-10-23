@@ -19,7 +19,9 @@ const TMS_PROBE_JS = <<<'JS'
         const open = XMLHttpRequest.prototype.open;
         const send = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
-            this.__tms = { method: String(method).toUpperCase(), url: String(url), body: null };
+            const entry = { method: String(method).toUpperCase(), url: String(url), body: null };
+            this.__tms = entry;
+            this.addEventListener('loadend', () => { entry.done = true; });
             return open.apply(this, arguments);
         };
         XMLHttpRequest.prototype.send = function (body) {
@@ -91,8 +93,9 @@ it('renames the team again on a second save from the same page', function () {
     $page->fill(tmsInput($page, 'Team name'), 'Platform');
     $page->click('button[type="submit"] >> text=Save membership');
 
-    // The request first: the second PUT itself carries the team.
-    $page->wait(1);
+    // The request first: the second PUT itself carries the team, and once it is answered the row
+    // can be read back.
+    $page->assertScript("window.__tms.filter((r) => r.method === 'PUT' && r.done === true).length", 2);
 
     expect(tmsLastPut($page))->toMatchArray(['name' => 'Ada Lovelace', 'team' => ['name' => 'Platform']])
         ->and($team->fresh()->name)->toBe('Platform');

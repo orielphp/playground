@@ -223,7 +223,7 @@ it('validates a member through Precognition on blur and puts its error under the
 
     $page->type('[data-testid="fg-address"] [data-slot="fused-grid"] > div:nth-child(2) input', '12');
     $page->script('document.activeElement.blur()');
-    $page->wait(1);
+    $page->assertScript("window.__fgRequests.some((r) => (r.headers['precognition-validate-only'] || '').includes('zip'))", true);
 
     $requests = $page->script('window.__fgRequests');
     $validated = array_values(array_filter((array) $requests, fn ($r) => str_contains((string) ($r['headers']['precognition-validate-only'] ?? ''), 'zip')));

@@ -271,13 +271,9 @@ it('reloads only its own region on the declared interval, and nothing wider', fu
 
     $page->script(recordPartials());
 
-    // A bounded wait, and the doctrine line about sleeps does not apply: that
-    // rule is about a transient INSIDE a request, where a sleep races a window.
-    // Here the property under test IS a timer, so elapsed time is the input,
-    // and the assertion still reads the request rather than any resulting DOM.
-    $page->wait(6);
-
-    expect($page->script('window.__orielPartials'))->toBe(['regions.live']);
+    // The property under test IS a timer, so the wait reaches past the 5s interval, and it still
+    // ends on the request rather than on any resulting DOM or elapsed time.
+    eventually(fn () => expect($page->script('window.__orielPartials'))->toBe(['regions.live']), 10_000);
 });
 
 it('makes NO further request once the polling region leaves the page', function () {
@@ -290,19 +286,19 @@ it('makes NO further request once the polling region leaves the page', function 
         ->assertSee('Open tasks');
 
     $page->script(recordPartials());
-    $page->wait(6);
-
-    $before = $page->script('window.__orielPartials.length');
 
     // The positive control: without this the assertion below passes just as
     // happily on a poll that never started.
-    expect($before)->toBeGreaterThan(0);
+    eventually(fn () => expect($page->script('window.__orielPartials.length'))->toBeGreaterThan(0), 10_000);
 
     // Navigate away, which unmounts the region and every widget inside it. The
     // probe survives, because it is patched onto the prototype rather than onto
     // any component.
     $page->click('a[href="/oriel-check"]')->assertSee('Oriel link check');
     $page->script(recordPartials());
+
+    // A bounded wait, kept on purpose: what is asserted is that NO tick comes, so two whole 5s
+    // intervals of silence are the behaviour itself, and no later signal could stand in for them.
     $page->wait(12);
 
     expect($page->script('window.__orielPartials'))->toBe([]);
@@ -322,6 +318,7 @@ it('stops polling while the tab is hidden, where Livewire only throttles', funct
         document.dispatchEvent(new Event('visibilitychange'));
     JS);
 
+    // Bounded for the same reason as above: the silence across two intervals is the behaviour.
     $page->wait(12);
 
     expect($page->script('window.__orielPartials'))->toBe([]);
@@ -334,9 +331,7 @@ it('stops polling while the tab is hidden, where Livewire only throttles', funct
         document.dispatchEvent(new Event('visibilitychange'));
     JS);
 
-    $page->wait(6);
-
-    expect($page->script('window.__orielPartials'))->toBe(['regions.live']);
+    eventually(fn () => expect($page->script('window.__orielPartials'))->toBe(['regions.live']), 10_000);
 });
 
 it('recounts the polled stat against the database rather than replaying the first render', function () {
@@ -355,9 +350,7 @@ it('recounts the polled stat against the database rather than replaying the firs
     // Nothing navigates. The next tick reads the database again, which is the
     // only reason a poll is worth anything: a client that replayed its first
     // render would still say two.
-    $page->wait(7);
-
-    expect($page->script($openTasks))->toBe('4');
+    eventually(fn () => expect($page->script($openTasks))->toBe('4'), 10_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -376,12 +369,11 @@ it('paints the chart canvas rather than leaving it at its default size', functio
         ->assertSee('Projects created');
 
     // chart.js arrives through a dynamic import, so the first paint is one
-    // network round trip after mount.
-    $page->wait(2);
-
-    $painted = $page->script(<<<'JS'
+    // network round trip after mount: the read waits on the paint itself.
+    eventually(fn () => dashboardExpectPainted($page->script(<<<'JS'
         (function () {
             var canvas = document.querySelector('[data-slot="chart-canvas"] canvas');
+            if (canvas === null) { return null; }
             var pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
             var opaque = 0;
 
@@ -395,26 +387,30 @@ it('paints the chart canvas rather than leaving it at its default size', functio
 
             return { cssHeight: Math.round(box.height), backingHeight: canvas.height, opaque: opaque };
         })()
-    JS);
+    JS), 224));
+});
 
-    // The CSS box is the declared one; the backing store is that times the
-    // device pixel ratio, which is 2 under Playwright. 150 is Chart.js's own
-    // default and is what an un-resized canvas reports.
-    expect($painted['cssHeight'])->toBe(224)
+/**
+ * The CSS box is the declared one; the backing store is that times the device pixel ratio, which
+ * is 2 under Playwright. 150 is Chart.js's own default and is what an un-resized canvas reports.
+ */
+function dashboardExpectPainted(?array $painted, int $cssHeight): void
+{
+    expect($painted)->not->toBeNull()
+        ->and($painted['cssHeight'])->toBe($cssHeight)
         ->and($painted['backingHeight'])->not->toBe(150)
         ->and($painted['opaque'])->toBeGreaterThan(0);
-});
+}
 
 it('paints the stat sparkline into its own box', function () {
     seedDashboard();
 
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 
-    $page->wait(2);
-
-    $painted = $page->script(<<<'JS'
+    eventually(fn () => dashboardExpectPainted($page->script(<<<'JS'
         (function () {
             var canvas = document.querySelector('[data-slot="stat-chart"] canvas');
+            if (canvas === null) { return null; }
             var pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
             var opaque = 0;
 
@@ -428,11 +424,7 @@ it('paints the stat sparkline into its own box', function () {
 
             return { cssHeight: Math.round(box.height), backingHeight: canvas.height, opaque: opaque };
         })()
-    JS);
-
-    expect($painted['cssHeight'])->toBe(40)
-        ->and($painted['backingHeight'])->not->toBe(150)
-        ->and($painted['opaque'])->toBeGreaterThan(0);
+    JS), 40));
 });
 
 it('repaints the chart when the reader flips the theme', function () {
@@ -468,14 +460,27 @@ it('repaints the chart when the reader flips the theme', function () {
         })()
     JS;
 
-    $page->wait(2);
+    // Chart.js animates every draw, so a sample is read once it holds still across five frames:
+    // the settled paint, which is what the reader compares.
+    $settled = '(async () => { const read = () => { try { return '.$sample.'; } catch (error) { return null; } };'
+        .' const first = read(); for (let i = 0; i < 5; i++) { await new Promise((resolve) => requestAnimationFrame(resolve)); }'
+        .' const second = read(); return JSON.stringify(first) === JSON.stringify(second) ? first : null; })()';
 
-    $light = $page->script($sample);
+    $light = eventually(function () use ($page, $settled): array {
+        $sampled = $page->script($settled);
+        expect($sampled)->not->toBeNull()->and(array_sum((array) $sampled))->toBeGreaterThan(0);
+
+        return $sampled;
+    });
 
     $page->click('[data-testid="appearance-toggle"]');
-    $page->wait(2);
 
-    $dark = $page->script($sample);
+    $dark = eventually(function () use ($page, $settled, $light): array {
+        $sampled = $page->script($settled);
+        expect($sampled)->not->toBeNull()->not->toBe($light);
+
+        return $sampled;
+    });
 
     // The property the reader describes: the painted pixel, not the class on the root element,
     // which is correct either way.

@@ -83,6 +83,9 @@ it('keeps a stored team on an embedded record selector, with no options request'
 
     $page = withoutMotion(visit("/oriel-tasks-locked/{$task->id}/edit")->inLightMode());
 
+    // The wait below is bounded on purpose: no options request inside the 1000ms search debounce
+    // IS the behaviour, and the pick that follows closes the search, so no later request can
+    // stand in for the window.
     $page->assertValue(LOCKED_TYPE, 'Team')
         ->assertScript(lockedInputDisabled(LOCKED_TYPE), true)
         ->assertScript(lockedInputDisabled(LOCKED_KEY), false)

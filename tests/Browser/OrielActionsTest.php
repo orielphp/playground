@@ -190,12 +190,13 @@ it('keeps a persistent toast up while a timed one leaves', function () {
         ->assertSee('Import still running');
 
     $page->click('Send test notification')
-        ->assertSee('Test notification sent')
-        // vue-sonner's default is 4s; well past it the timed toast has gone and
-        // the persistent one has not.
-        ->wait(6)
-        ->assertDontSee('Test notification sent')
-        ->assertSee('Import still running')
+        ->assertSee('Test notification sent');
+
+    // vue-sonner's default is 4s, so the wait on the timed toast leaving reaches past it; once it
+    // has gone, the persistent one has outlived the same timer.
+    eventually(fn () => $page->assertDontSee('Test notification sent'), 10_000);
+
+    $page->assertSee('Import still running')
         ->assertNoJavaScriptErrors();
 });
 
@@ -415,6 +416,8 @@ it('leaves the sticky notice up when nothing closes it', function () {
     // and this one is persistent precisely so neither can be the explanation.
     $page = visit('/oriel-actions')->inLightMode();
 
+    // A bounded wait, kept on purpose: a toast that does NOT time out has no event to wait on, so
+    // outliving vue-sonner's 4s default is the behaviour itself.
     $page->click('Send the sticky notice')
         ->assertSee('Export in progress')
         ->wait(6)
@@ -722,12 +725,14 @@ it('does not fire a keyboard shortcut behind an open modal, and fires it again o
     $posts = "performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/oriel-actions/info')).length";
 
     $page->keys(':focus', 'Meta+i');
-    $page->wait(2)->assertSee('Edit every field')->assertDontSee('Heads up')->assertNoJavaScriptErrors();
-    expect($page->script($posts))->toBe(0);
+    $page->assertSee('Edit every field')->assertNoJavaScriptErrors();
 
     $page->keys(':focus', 'Escape');
-    $page->wait(0.6)->assertDontSee('Edit every field');
+    awaitDialogClosed($page)->assertDontSee('Edit every field');
 
+    // The settled signal for the press behind the modal: this later post is answered, and the
+    // first press, had it posted, would have been answered before it, so exactly one is on the
+    // timeline.
     $page->keys(':focus', 'Meta+i');
     $page->assertSee('Heads up')->assertNoJavaScriptErrors();
     expect($page->script($posts))->toBe(1);

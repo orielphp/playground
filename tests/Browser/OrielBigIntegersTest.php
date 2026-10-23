@@ -30,8 +30,10 @@ const BIG_INTEGER_PROBE_JS = <<<'JS'
     };
     XMLHttpRequest.prototype.send = function (body) {
         if (this.__bigIntegerCall) {
-            this.__bigIntegerCall.body = typeof body === 'string' ? body : null;
-            window.__bigIntegerCalls.push(this.__bigIntegerCall);
+            var call = this.__bigIntegerCall;
+            call.body = typeof body === 'string' ? body : null;
+            this.addEventListener('loadend', function () { call.done = true; });
+            window.__bigIntegerCalls.push(call);
         }
         return send.apply(this, arguments);
     };
@@ -45,6 +47,9 @@ beforeEach(function (): void {
     User::factory()->create(['id' => BIG_INTEGER_REVIEWER, 'name' => 'Grace Hopper']);
     Project::factory()->create(['id' => BIG_INTEGER_PROJECT, 'name' => 'Big', 'status' => 'active', 'budget' => 1000, 'owner_id' => BIG_INTEGER_OWNER, 'reviewer_id' => null]);
 });
+
+/** The cell edit has been answered, so the row it wrote, or refused to write, can be read back. */
+const BIG_INTEGER_CELL_ANSWERED = "window.__bigIntegerCalls.some(function (call) { return call.url.indexOf('/cell') !== -1 && call.done === true; })";
 
 /** @return list<array{method: string, url: string, body: ?string}> the requests whose url contains `$needle` */
 function bigIntegerCalls(mixed $page, string $needle): array
@@ -67,8 +72,8 @@ it('draws a key past 2^53 in a select cell and edits it through the lazy list wi
         ->assertVisible('[role="option"]:has-text("Grace Hopper")')
         ->click('[role="option"]:has-text("Grace Hopper")')
         ->assertValue($input, 'Grace Hopper')
+        ->assertScript(BIG_INTEGER_CELL_ANSWERED, true)
         ->assertNoJavaScriptErrors();
-    $page->wait(0.3);
 
     $edits = bigIntegerCalls($page, '/oriel-select-cells/'.BIG_INTEGER_PROJECT.'/cell');
 
@@ -135,8 +140,8 @@ it('parses an options answer as Inertia does when the host leaves preserve_big_i
     $page->click($input)
         ->assertVisible('[role="option"]:has-text("Grace Hopper")')
         ->click('[role="option"]:has-text("Grace Hopper")')
+        ->assertScript(BIG_INTEGER_CELL_ANSWERED, true)
         ->assertNoJavaScriptErrors();
-    $page->wait(0.3);
 
     $edits = bigIntegerCalls($page, '/oriel-select-cells/'.BIG_INTEGER_PROJECT.'/cell');
 

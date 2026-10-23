@@ -28,7 +28,11 @@ const FSI_PROBE_JS = <<<'JS'
         const setHeader = XMLHttpRequest.prototype.setRequestHeader;
         const send = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
-            this.__fsi = { method: String(method).toUpperCase(), url: String(url), only: null, body: null };
+            const entry = { method: String(method).toUpperCase(), url: String(url), only: null, body: null };
+            this.__fsi = entry;
+            // Done a task after the request ends, past the microtasks that apply its answer, so a
+            // request that answer sets off is already in the list when this one reads done.
+            this.addEventListener('loadend', () => setTimeout(() => { entry.done = true; }));
             return open.apply(this, arguments);
         };
         XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
@@ -67,6 +71,9 @@ function fsiStartSampling(mixed $page, string $label): void
  */
 function fsiStopSampling(mixed $page): array
 {
+    // One more sample than now, so the settled state itself is in the recording.
+    $page->assertScript('window.__fsiSamples.length > '.(int) $page->script('window.__fsiSamples.length'), true);
+
     return array_map(
         static fn (mixed $sample): array => (array) $sample,
         (array) $page->script('(() => { clearInterval(window.__fsiTimer); window.__fsiTimer = null; return window.__fsiSamples; })()'),
@@ -82,6 +89,19 @@ function fsiReevaluations(mixed $page): array
         array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__fsi')),
         static fn (array $request): bool => $request['method'] === 'POST' && str_contains($request['url'], '/_oriel/reactive'),
     ));
+}
+
+/**
+ * Waits until the page has sent at least `$count` re-evaluations matching `$matching` and every
+ * request it sent has been answered: the request list is settled.
+ */
+function fsiAwaitSettled(mixed $page, int $count = 0, string $matching = ''): void
+{
+    $page->assertScript(sprintf(
+        "window.__fsi.filter((r) => r.method === 'POST' && r.url.includes('/_oriel/reactive') && (r.body || '').includes(%s)).length >= %d && window.__fsi.every((r) => r.done === true)",
+        json_encode($matching),
+        $count,
+    ), true);
 }
 
 /** The input a label names: Oriel's inputs are keyed by `useId()`, not by name. */
@@ -153,7 +173,7 @@ it('keeps a revealed field and what was typed in it through a table sort beside 
     fsiStartSampling($page, 'Why featured only?');
 
     $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
-    $page->wait(1);
+    fsiAwaitSettled($page, 2);
 
     $samples = fsiStopSampling($page);
 
@@ -181,7 +201,7 @@ it('asks for itself once, keeping the revealed field meanwhile, when the rebuild
 
     $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
     $page->assertSee('2 of 3 projects are featured.');
-    $page->wait(1);
+    fsiAwaitSettled($page, 2);
 
     $samples = fsiStopSampling($page);
 
@@ -202,7 +222,7 @@ it('keeps a revealed field through a deferred section outside the form arriving'
     // this form did not send, rebuilding it beside the section it fills.
     $page->script('document.querySelector("[data-oriel-withheld]").scrollIntoView()');
     $page->assertSee('Open tasks');
-    $page->wait(1);
+    fsiAwaitSettled($page, 2);
 
     $samples = fsiStopSampling($page);
 
@@ -224,8 +244,10 @@ it('adopts a rebuild at once, asking nothing, when the form still holds what the
 
     // The positive control for the re-ask above: a form the reader has not
     // moved away from its seed takes the rebuilt node as it is.
-    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget');
-    $page->wait(1);
+    // The settled signal for the negative: the sort's own visit has been answered and applied.
+    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget')
+        ->assertScript("window.__fsi.some((r) => r.method === 'GET' && r.done === true)", true);
+    fsiAwaitSettled($page);
 
     expect(fsiReevaluations($page))->toBe([])
         ->and($page->script('document.querySelector(\'[data-slot="table-body"] tr td:nth-child(2)\').innerText'))->toBe('Docs sweep');
@@ -250,14 +272,14 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
         ->click('[role="option"] >> text="Company"');
     $page->assertSee('Company name');
     $page->fill(fsiInput($page, 'Company name'), 'Ada Computing Ltd');
-    $page->wait(1);
+    fsiAwaitSettled($page, 1, '"updated":"type"');
 
     fsiStartSampling($page, 'Company name');
 
     // A live change in a DIFFERENT form on the same page.
     $page->click('[data-slot="toggle-buttons"] label:has-text("Person")')
         ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false);
-    $page->wait(1);
+    fsiAwaitSettled($page, 1, 'assignable_type');
 
     $samples = fsiStopSampling($page);
 
@@ -287,6 +309,7 @@ it('settles in a bounded number of round trips when a rebuild finds several form
     Task::factory()->create(['project_id' => Project::factory()->create()->id]);
 
     $page = withoutMotion(visit('/oriel-reactive')->inLightMode())->assertSee('When a rule outlives its field');
+    $page->script(FSI_PROBE_JS);
 
     // Two forms the reader moves away from their seeds, then a refused submit in a third: its
     // redirect rebuilds the page, and both diverged forms ask for themselves. Each one's post goes
@@ -297,11 +320,12 @@ it('settles in a bounded number of round trips when a rebuild finds several form
     $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
     $page->fill(fsiInput($page, 'Description'), 'Consulting');
     $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');
-    $page->wait(1);
+    fsiAwaitSettled($page, 1, '"updated":"filer"');
 
     $page->script(FSI_PROBE_JS);
-    $page->click('button[type="submit"] >> text=Save filing');
-    $page->wait(3);
+    $page->click('button[type="submit"] >> text=Save filing')
+        ->assertScript("window.__fsi.some((r) => r.method === 'POST' && !r.url.includes('/_oriel/reactive') && r.done === true)", true);
+    fsiAwaitSettled($page, 1);
 
     $reactive = fsiReevaluations($page);
 

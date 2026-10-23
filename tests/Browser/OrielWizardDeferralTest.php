@@ -120,7 +120,7 @@ it('asks for the step on arrival, holds Next on it until the fields are here, th
 
     // Arrived at the step: its follow-up went out, and is held. The placeholder is still drawn and
     // Next is disabled, so nothing is validated against fields the reader does not hold.
-    $page->wait(0.5)
+    $page->assertScript('window.__wdHeld.length > 0', true)
         ->assertPresent('[data-oriel-wizard-panel="billing"] [data-oriel-withheld]')
         ->assertScript('document.querySelector(\'form [data-slot="wizard-next"]\').disabled', true)
         ->assertNoAccessibilityIssues();
@@ -129,8 +129,7 @@ it('asks for the step on arrival, holds Next on it until the fields are here, th
     expect($held)->toBeGreaterThan(0);
 
     $page->script('window.__wdRelease()');
-    $page->wait(1)
-        ->assertPresent('input[placeholder="4242424242424242"]')
+    $page->assertPresent('input[placeholder="4242424242424242"]')
         ->assertMissing('[data-oriel-wizard-panel="billing"] [data-oriel-withheld]');
 
     // The fields are here: Next enables, and the gate names the step's fields, refusing an empty card.
@@ -154,7 +153,7 @@ it('places the order once every step is filled', function () {
     $page = wizardDeferralPage();
 
     $page->type('input[placeholder="ada@example.com"]', 'ada@example.com')->click(WD_NEXT)
-        ->wait(1)
+        ->assertPresent('input[placeholder="4242424242424242"]')
         ->type('input[placeholder="4242424242424242"]', '4242424242424242')
         ->click(WD_NEXT)
         ->click('form [data-slot="wizard-submit"]')

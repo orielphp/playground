@@ -59,7 +59,10 @@ const DFF_PROBE_JS = <<<'JS'
             return abort.apply(this, arguments);
         };
         XMLHttpRequest.prototype.open = function (method, url) {
-            this.__df = { method: String(method).toUpperCase(), url: String(url), loaded: null, body: null, held: false, sent: false };
+            const entry = { method: String(method).toUpperCase(), url: String(url), loaded: null, body: null, held: false, sent: false };
+            this.__df = entry;
+            // Done a task after the request ends, past the microtasks that apply its answer.
+            this.addEventListener('loadend', () => setTimeout(() => { entry.done = true; }));
             return open.apply(this, arguments);
         };
         XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
@@ -88,6 +91,15 @@ JS;
 function deferredFormRequests(mixed $page): array
 {
     return array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__df'));
+}
+
+/** A reactive post naming `$updated` has been answered and applied, and every request sent since has too. */
+function deferredFormAnswered(string $updated): string
+{
+    return sprintf(
+        "window.__df.some((r) => (r.body || '').includes(%s) && r.done === true) && window.__df.every((r) => !r.sent || r.done === true)",
+        json_encode('"updated":"'.$updated.'"'),
+    );
 }
 
 /**
@@ -288,8 +300,8 @@ it('keeps a condition that reads the withheld budget answering from the record\'
     $page = openDeferredFormDemo(hold: false, height: 420);
     $page->assertSee('Budgets above 100,000 need a second approver.');
 
-    $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Planned"');
-    $page->wait(0.5);
+    $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Planned"')
+        ->assertScript(deferredFormAnswered('status'), true);
 
     // The observed property is the note the reader sees.
     expect($page->script('document.querySelectorAll("[data-oriel-withheld]").length'))->toBe(1)
@@ -303,8 +315,9 @@ it('builds the arriving section against the status the reader chose', function (
 
     $page = openDeferredFormDemo(hold: false, height: 420);
 
-    $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Done"');
-    $page->wait(0.5);
+    // The settled signal for the negative: the status's own round trip has been answered.
+    $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Done"')
+        ->assertScript(deferredFormAnswered('status'), true);
     $page->assertDontSee('A finished project keeps its budget for the record.');
 
     $page->script('document.querySelector("[data-oriel-withheld]").scrollIntoView()');
