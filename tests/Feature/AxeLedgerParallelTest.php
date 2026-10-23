@@ -271,3 +271,40 @@ it('judges the builder\'s refuse-to-narrow check over the merged count of every 
     expect($build->exitCode())->toBe(1)
         ->and($build->errorOutput())->toContain('this run covers 15');
 });
+
+it('lets every worker of a run clear the same stale ledgers at once without a warning', function (): void {
+    // Every worker reaches its first browser test together, so they glob and unlink the same stale
+    // files. Laravel turns the loser's "No such file" warning into an exception in a browser test.
+    $directory = axeDirectory();
+
+    foreach (range(1, 2000) as $i) {
+        touch("{$directory}/axe-gate-r0-{$i}_z.jsonl");
+    }
+
+    $workers = array_map(
+        static fn (int $token) => Process::path(base_path())
+            ->env(['ORIEL_AXE_DIR' => $directory, ...worker('r1', $token, 'w')])
+            ->start([PHP_BINARY, '-r', 'require "vendor/autoload.php"; App\Support\AxeGateRecorder::startRun();']),
+        range(1, 6),
+    );
+    $errors = implode('', array_map(static fn ($process): string => $process->wait()->errorOutput().$process->wait()->output(), $workers));
+
+    expect($errors)->not->toContain('No such file')
+        ->and(glob("{$directory}/axe-gate-r0-*") ?: [])->toBe([]);
+
+    removeAxeDirectory($directory);
+});
+
+it('starts afresh once per ledger rather than once per process, so a start against one directory does not skip the next', function (): void {
+    $first = axeDirectory();
+    $second = axeDirectory();
+    file_put_contents("{$second}/axe-gate.jsonl", "{\"n\":0}\n");
+
+    $result = recorderProcess($first, [], '$_SERVER["ORIEL_AXE_DIR"] = "'.$first.'"; AxeGateRecorder::startRun(); $_SERVER["ORIEL_AXE_DIR"] = "'.$second.'"; AxeGateRecorder::startRun(); AxeGateRecorder::record(["n" => 1]);');
+
+    expect($result->successful())->toBeTrue($result->errorOutput())
+        ->and(ledgerLines($second))->toBe(['axe-gate.jsonl 1']);
+
+    removeAxeDirectory($first);
+    removeAxeDirectory($second);
+});

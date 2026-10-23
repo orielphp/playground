@@ -83,32 +83,35 @@ it('keeps the last run\'s ledger when another Pest process boots, and starts afr
     $directory = sys_get_temp_dir().'/axe-evidence-boot-'.getmypid();
     @mkdir($directory);
     $_SERVER['ORIEL_AXE_DIR'] = $directory;
-    $path = AxeGateRecorder::path();
-    file_put_contents($path, "{\"probe\":1}\n");
-    file_put_contents("{$directory}/axe-gate-r0-1_a.jsonl", "{\"probe\":0}\n");
 
-    // Any Pest process boots `tests/Pest.php`. It used to delete the ledger there, so a Feature run
-    // started while the browser suite ran erased every record written before it. A --parallel
-    // process boots it in the parent too, where it names the run and must delete nothing.
-    $child = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
-    $parallel = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--parallel', '--processes=2', '--testsuite=Feature', '--filter=permits a first write']);
+    try {
+        $path = AxeGateRecorder::path();
+        file_put_contents($path, "{\"probe\":1}\n");
+        file_put_contents("{$directory}/axe-gate-r0-1_a.jsonl", "{\"probe\":0}\n");
 
-    expect($child->successful())->toBeTrue($child->output().$child->errorOutput())
-        ->and($parallel->successful())->toBeTrue($parallel->output().$parallel->errorOutput())
-        ->and(file_get_contents($path))->toBe("{\"probe\":1}\n")
-        ->and(file_get_contents("{$directory}/axe-gate-r0-1_a.jsonl"))->toBe("{\"probe\":0}\n");
+        // Any Pest process boots `tests/Pest.php`. It used to delete the ledger there, so a Feature run
+        // started while the browser suite ran erased every record written before it. A --parallel
+        // process boots it in the parent too, where it names the run and must delete nothing.
+        $child = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
+        $parallel = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--parallel', '--processes=2', '--testsuite=Feature', '--filter=permits a first write']);
 
-    AxeGateRecorder::startRun();
+        expect($child->successful())->toBeTrue($child->output().$child->errorOutput())
+            ->and($parallel->successful())->toBeTrue($parallel->output().$parallel->errorOutput())
+            ->and(file_get_contents($path))->toBe("{\"probe\":1}\n")
+            ->and(file_get_contents("{$directory}/axe-gate-r0-1_a.jsonl"))->toBe("{\"probe\":0}\n");
 
-    expect(is_file($path))->toBeFalse();
+        AxeGateRecorder::startRun();
 
-    // Once per process: every later browser test appends to the same ledger.
-    file_put_contents($path, "{\"probe\":2}\n");
-    AxeGateRecorder::startRun();
+        expect(is_file($path))->toBeFalse();
 
-    expect(file_get_contents($path))->toBe("{\"probe\":2}\n");
+        // Once per process: every later browser test appends to the same ledger.
+        file_put_contents($path, "{\"probe\":2}\n");
+        AxeGateRecorder::startRun();
 
-    unset($_SERVER['ORIEL_AXE_DIR']);
+        expect(file_get_contents($path))->toBe("{\"probe\":2}\n");
+    } finally {
+        unset($_SERVER['ORIEL_AXE_DIR']);
+    }
     array_map('unlink', glob("{$directory}/*") ?: []);
     rmdir($directory);
 });
