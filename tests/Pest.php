@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Project;
+use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -395,4 +397,44 @@ function findFirstNodeOfType(array $node, string $type): ?array
     }
 
     return null;
+}
+
+// Seeders two browser files share. A helper lives here rather than in the file that first needed
+// it: under --parallel a worker loads only the files it runs, so a function declared in another
+// test file is undefined there.
+
+/**
+ * A project with five collaborators, so limit(3) has a genuine overflow of 2,
+ * and a known checklist so the item layouts have rows.
+ */
+function tunersProject(): Project
+{
+    $project = Project::factory()->create([
+        'name' => 'Wire protocol v2',
+        'budget' => 125_000,
+        'metadata' => ['region' => 'eu-west', 'source' => 'seed', 'retainer_cents' => 450_000],
+        // A plain array: the model's cast encodes it. json_encode() here would double-encode and
+        // the repeatables would render empty.
+        'checklist' => [
+            'meta' => ['Owner' => 'Ada'],
+            'items' => [
+                ['label' => 'Draft the protocol', 'state' => 'Done'],
+                ['label' => 'Review with the team', 'state' => 'In progress'],
+            ],
+        ],
+    ]);
+
+    $project->collaborators()->attach(
+        User::factory()->count(5)->create()->pluck('id')->all(),
+        ['role' => 'member'],
+    );
+
+    return $project;
+}
+
+function seedThreeBrowserUsers(): void
+{
+    User::factory()->create(['name' => 'Alice Adams', 'email' => 'alice@example.com', 'created_at' => now()->subDays(3)]);
+    User::factory()->create(['name' => 'Bob Brown', 'email' => 'bob@example.com', 'created_at' => now()->subDays(2)]);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'created_at' => now()->subDay()]);
 }

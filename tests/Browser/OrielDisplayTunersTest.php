@@ -7,37 +7,7 @@
 // (painted positions, resolved track counts) and never as presence. Presence passes on a stack
 // that paints its three avatars in a column.
 
-use App\Models\Project;
 use App\Models\User;
-
-/**
- * A project with five collaborators, so limit(3) has a genuine overflow of 2,
- * and a known checklist so the item layouts have rows.
- */
-function tunersProject(): Project
-{
-    $project = Project::factory()->create([
-        'name' => 'Wire protocol v2',
-        'budget' => 125_000,
-        'metadata' => ['region' => 'eu-west', 'source' => 'seed', 'retainer_cents' => 450_000],
-        // A plain array: the model's cast encodes it. json_encode() here would double-encode and
-        // the repeatables would render empty.
-        'checklist' => [
-            'meta' => ['Owner' => 'Ada'],
-            'items' => [
-                ['label' => 'Draft the protocol', 'state' => 'Done'],
-                ['label' => 'Review with the team', 'state' => 'In progress'],
-            ],
-        ],
-    ]);
-
-    $project->collaborators()->attach(
-        User::factory()->count(5)->create()->pluck('id')->all(),
-        ['role' => 'member'],
-    );
-
-    return $project;
-}
 
 // ---- the styled tooltip, on hover and on focus ----
 

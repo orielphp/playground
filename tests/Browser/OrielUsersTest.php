@@ -12,13 +12,6 @@ use App\Models\User;
 // the name is the third. Row navigation and the name assertions target it.
 const FIRST_NAME_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(3)';
 
-function seedThreeBrowserUsers(): void
-{
-    User::factory()->create(['name' => 'Alice Adams', 'email' => 'alice@example.com', 'created_at' => now()->subDays(3)]);
-    User::factory()->create(['name' => 'Bob Brown', 'email' => 'bob@example.com', 'created_at' => now()->subDays(2)]);
-    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'created_at' => now()->subDay()]);
-}
-
 it('renders the users table with headers and the default descending order', function () {
     seedThreeBrowserUsers();
 
