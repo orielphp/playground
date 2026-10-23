@@ -66,8 +66,8 @@ function openProjectExport(string $query = '', string $mode = 'light'): mixed
     $page = withoutMotion(visit('/oriel-projects?as=ada@example.com'.$query)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
     $page->script(EXPORT_PROBE_JS);
 
-    return $page->click('button:has-text("Export projects")')
-        ->assertVisible('[data-slot="dialog-content"] >> text="Columns"');
+    return awaitDialogOpen($page->click('button:has-text("Export projects")')
+        ->assertVisible('[data-slot="dialog-content"] >> text="Columns"'));
 }
 
 it('lists the exporter\'s columns, ticked as declared, each with its label', function () {
@@ -138,8 +138,9 @@ it('passes accessibility with the export modal open, in both modes', function (s
 it('passes accessibility with the completed notification up, in both modes', function (string $mode) {
     exportFixture();
 
-    openProjectExport('', $mode)
+    $page = openProjectExport('', $mode)
         ->click('[data-slot="dialog-content"] >> text="Export"')
-        ->assertSee('Download .csv')
-        ->assertNoAccessibilityIssues();
+        ->assertSee('Download .csv');
+
+    awaitDialogClosed($page)->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);

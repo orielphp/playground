@@ -35,7 +35,23 @@
 
                 const run = window.axe.run.bind(window.axe);
 
+                // What a scan saw of the dialog lifecycle, shared with the tests that wait on it:
+                // whether a dialog is in the DOM, and whether chrome outside every dialog is still
+                // hidden from assistive tech (reka's hideOthers() writes aria-hidden) while holding
+                // something focusable, which is what `aria-hidden-focus` inspects.
+                window.__orielScanState = function () {
+                    const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')];
+
+                    return {
+                        modalOpen: dialogs.length > 0,
+                        chromeHidden: [...document.querySelectorAll('[aria-hidden="true"], [inert]')].some((element) =>
+                            !dialogs.some((dialog) => dialog.contains(element) || element.contains(dialog))
+                            && element.querySelector('a[href], button, input, select, textarea, [tabindex]') !== null),
+                    };
+                };
+
                 window.axe.run = async function (...args) {
+                    const startedWith = window.__orielScanState();
                     const result = await run(...args);
 
                     try {
@@ -48,10 +64,13 @@
                                 theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                                 background: getComputedStyle(document.body).backgroundColor,
                                 scoped: args.length > 0,
-                                // The live control for the focus-trap exception: axe raises
-                                // `focusable-modal-open` only while it believes a modal is open, and
-                                // that exception may not cover a scan where none actually was.
-                                modalOpen: !!document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]'),
+                                // `modalOpen` is the live control for the focus-trap exception: axe
+                                // raises `focusable-modal-open` only while it believes a modal is
+                                // open, and that exception may not cover a scan where none was.
+                                ...window.__orielScanState(),
+                                // A scan that straddled a dialog's teardown recorded nothing true of
+                                // either state, and this is what names it.
+                                startedWith,
                                 violations: result.violations.map((v) => v.impact + ' ' + v.id),
                                 incomplete: result.incomplete.map((finding) => ({
                                     id: finding.id,

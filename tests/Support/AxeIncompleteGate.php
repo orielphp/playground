@@ -195,6 +195,8 @@ final class AxeIncompleteGate
                             'url' => $record['url'] ?? '',
                             'theme' => $record['theme'] ?? '',
                             'modalOpen' => (bool) ($record['modalOpen'] ?? false),
+                            'chromeHidden' => $record['chromeHidden'] ?? null,
+                            'startedWith' => (array) ($record['startedWith'] ?? []),
                         ];
                     }
                 }
@@ -250,17 +252,31 @@ final class AxeIncompleteGate
             $unexcused[] = sprintf(
                 '%s %s [%s] on %s
     node: %s
-    %s',
+    %s
+    dialog open: %s at scan start, %s at its end; chrome aria-hidden: %s, %s',
                 $finding['impact'],
                 $finding['rule'],
                 $finding['messageKey'],
                 $finding['url'],
                 mb_substr((string) $finding['target'], 0, 120),
                 $finding['message'],
+                self::yesNo($finding['startedWith']['modalOpen'] ?? null),
+                self::yesNo($finding['modalOpen']),
+                self::yesNo($finding['startedWith']['chromeHidden'] ?? null),
+                self::yesNo($finding['chromeHidden']),
             );
         }
 
         return array_values(array_unique($unexcused));
+    }
+
+    private static function yesNo(mixed $value): string
+    {
+        return match ($value) {
+            true => 'yes',
+            false => 'no',
+            default => 'unrecorded',
+        };
     }
 
     /**
