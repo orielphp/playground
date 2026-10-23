@@ -37,7 +37,12 @@ final class AxeGateRecorder
         self::$cursor = $lines;
     }
 
-    private static bool $started = false;
+    /**
+     * The ledger this process last started, so a start is once per ledger rather than once per
+     * process: a test that starts one in a temporary directory must not make the browser tests
+     * after it skip the real one.
+     */
+    private static ?string $started = null;
 
     /**
      * Start a fresh ledger on the first browser test of a process, so a run's ledger is its own
@@ -50,24 +55,25 @@ final class AxeGateRecorder
      */
     public static function startRun(): void
     {
-        if (self::$started) {
+        $path = self::path();
+
+        if (self::$started === $path) {
             return;
         }
 
-        $path = self::path();
         $run = self::run();
-        self::$started = true;
+        self::$started = $path;
         self::$cursor = 0;
 
+        // Silenced: every worker of a run clears the same stale ledgers at once, and a file another
+        // worker removed first is the outcome wanted, not an error.
         foreach (self::ledgers() as $ledger) {
             if ($run === null || ! str_starts_with(basename($ledger), "axe-gate-{$run}-")) {
-                unlink($ledger);
+                @unlink($ledger);
             }
         }
 
-        if (is_file($path)) {
-            unlink($path);
-        }
+        @unlink($path);
     }
 
     /**

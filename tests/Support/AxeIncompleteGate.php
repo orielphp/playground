@@ -326,12 +326,12 @@ final class AxeIncompleteGate
 
     /**
      * Whether regenerating a ledger over `$scans` scans would replace a wider record with a
-     * narrower one. The ledgers in `storage/framework/testing` hold the last run only, so regenerating after a
-     * single-mode pass rewrites a two-mode measurement as a one-mode one, halving every node-hit
-     * count while the finding set stays identical, which is why the loss is invisible in the
-     * diff's shape and has to be caught on the count.
+     * narrower one. The ledgers in `storage/framework/testing` hold the last run only, one mode,
+     * so regenerating after a narrower run (a partial one, or one mode where the committed record
+     * measured two) drops every node-hit count while the finding set stays identical, which is
+     * why the loss is invisible in the diff's shape and has to be caught on the count.
      *
-     * Equal is not narrower: a re-run of the same modes is the ordinary case.
+     * Equal is not narrower: a re-run of the same suite is the ordinary case.
      */
     public static function narrowsLedger(string $ledger, int $scans): bool
     {

@@ -110,15 +110,13 @@ if (AxeIncompleteGate::narrowsLedger($file, $scans)) {
     fwrite(STDERR, <<<TXT
     Refusing to narrow the ledger: the committed record covers {$recorded} scans and this run covers {$scans}.
 
-    The axe-gate ledgers hold the LAST run only, so regenerating after a single-mode
-    pass silently rewrites a two-mode measurement as a one-mode one. Every node-hit
-    count halves while the finding SET stays identical, which is why the loss does
-    not show up in the diff's shape.
+    The axe-gate ledgers hold the LAST run only, which is one mode: `composer test:browser`
+    runs light and then dark, so after it they hold the dark run. Regenerating from a run
+    with fewer scans than the committed record rewrites the measurement as a narrower one,
+    every node-hit count dropping while the finding SET stays identical, which is why the
+    loss does not show up in the diff's shape.
 
-    Run the full set of modes before regenerating, for example both of:
-
-        composer test:browser
-        ORIEL_AXE_MODE=dark composer test:browser
+    Regenerate after a whole run of the mode the committed record measured.
 
     TXT);
 
