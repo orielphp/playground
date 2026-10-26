@@ -78,6 +78,7 @@ use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielSelectCellsPage;
 use App\Pages\OrielSliderPage;
+use App\Pages\OrielTableRegionsPage;
 use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
 use App\Pages\OrielTeamMembershipPage;
@@ -332,6 +333,10 @@ Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-re
 
 // v5's ColumnGroup: headings over runs of columns, narrowed by the manager and the viewport.
 Page::route('oriel-column-groups', OrielColumnGroupsPage::class, 'oriel-column-groups');
+
+// A table's own regions, a placed filter, saved view shortcuts, chrome bags and column state kept
+// in the session.
+Page::route('oriel-table-regions', OrielTableRegionsPage::class, 'oriel-table-regions');
 Route::post('oriel-column-groups/views', [ColumnGroupViewController::class, 'store'])->name('oriel-column-groups.views');
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
