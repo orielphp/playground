@@ -67,7 +67,9 @@ it('is axe-clean in dark mode too', function () {
 });
 
 it('gives every icon-only toolbar button an accessible name, and the toolbar ONE tab stop', function () {
-    $page = editMarkdown(seedMarkdownProject());
+    // The page mounts after `load`, which is where visit() returns, so the read waits for the
+    // toolbar to be drawn (a read straight after the visit found none on CI under --parallel).
+    $page = editMarkdown(seedMarkdownProject())->assertPresent(MARKDOWN_TOOLBAR.' button');
 
     $names = $page->script(
         'Array.from(document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button\')).map(b => b.getAttribute("aria-label"))',
@@ -87,7 +89,7 @@ it('gives every icon-only toolbar button an accessible name, and the toolbar ONE
 });
 
 it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not check', function () {
-    $page = editMarkdown(seedMarkdownProject());
+    $page = editMarkdown(seedMarkdownProject())->assertPresent(MARKDOWN_TOOLBAR.' button');
 
     $sizes = $page->script(
         'Array.from(document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button\')).map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })',
