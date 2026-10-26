@@ -90,7 +90,7 @@ it('serves the re-evaluation from the page itself', function () {
         ->getByName('oriel-reactive.oriel-reactive');
 
     expect($route)->not->toBeNull()
-        ->and($route->getActionName())->toBe(OrielReactivePage::class)
+        ->and($route->getActionName())->toBe(OrielReactivePage::class.'@__invoke')
         ->and($route->methods())->toContain('POST');
 });
 
