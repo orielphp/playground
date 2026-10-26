@@ -16,14 +16,15 @@ function managerPinsPage(int $width, string $query = '', string $mode = 'light')
     Task::factory()->create(['project_id' => $project->id, 'title' => 'Done mine', 'done' => true]);
 
     $page = withoutMotion(visit("/oriel-manager-pins/{$project->id}{$query}")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
-    $page->resize($width, 900);
+    resizeAndSettle($page, $width);
     $page->assertSee('Open mine');
 
     return $page;
 }
 
 it('stacks the manager table below sm and is a table again above it', function (int $width, string $rowDisplay, int $headCells): void {
-    $geometry = managerPinsPage($width)->script(<<<'JS'
+    $page = managerPinsPage($width);
+    $read = static fn (): array => $page->script(<<<'JS'
         (function () {
             var row = document.querySelector('tbody tr[data-oriel-row-key]');
             return {
@@ -33,6 +34,17 @@ it('stacks the manager table below sm and is a table again above it', function (
             };
         })()
         JS);
+
+    // The table restacks on the viewport's media query change, which lands in a rendering step
+    // after the resize, so the read waits on the row's display (it raced the restack on a
+    // --parallel run before resizeAndSettle()).
+    $geometry = eventually(function () use ($read, $rowDisplay): array {
+        $geometry = $read();
+
+        expect($geometry['rowDisplay'])->toBe($rowDisplay);
+
+        return $geometry;
+    });
 
     expect($geometry['rowDisplay'])->toBe($rowDisplay)
         ->and($geometry['heads'] > 0)->toBe($headCells > 0)
