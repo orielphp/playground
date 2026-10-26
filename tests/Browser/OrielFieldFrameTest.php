@@ -122,7 +122,7 @@ it('keeps a composite control named by its visible label, not by a copy of it', 
     // against the field's label, so that id must exist wherever the frame draws the label.
     // Substituting `aria-label` reads the same to a screen reader and silently drops the
     // programmatic link the visible label has to the control.
-    $page = visit('/oriel-profile');
+    $page = awaitMounted(visit('/oriel-profile'));
 
     $linked = $page->script(<<<'JS'
         (function () {

@@ -11,7 +11,7 @@ declare(strict_types=1);
 const SECTION_TRIGGER = '[data-slot="card-title"] h2 button';
 
 it('renders the profile grid two columns wide at desktop width', function () {
-    $page = visit('/oriel-profile')->resize(1280, 900);
+    $page = awaitMounted(visit('/oriel-profile')->resize(1280, 900));
 
     $tracks = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"dates\"] .grid')).gridTemplateColumns.split(' ').length"
@@ -21,7 +21,7 @@ it('renders the profile grid two columns wide at desktop width', function () {
 });
 
 it('stacks the profile grid at a narrow width', function () {
-    $page = visit('/oriel-profile')->resize(390, 844);
+    $page = awaitMounted(visit('/oriel-profile')->resize(390, 844));
 
     $tracks = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"dates\"] .grid')).gridTemplateColumns.split(' ').length"
@@ -33,7 +33,7 @@ it('stacks the profile grid at a narrow width', function () {
 it('spans a full-width field across the whole grid', function () {
     // The full-span assertion rides the skills field inside the Expertise tab, which stays mounted
     // (unmountOnHide is off) and so has resolved styles even while another tab is active.
-    $page = visit('/oriel-profile')->resize(1280, 900);
+    $page = awaitMounted(visit('/oriel-profile')->resize(1280, 900));
 
     $gridColumn = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"expertise\"] .grid > div')).gridColumn"

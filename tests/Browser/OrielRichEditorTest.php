@@ -265,6 +265,7 @@ it('renders benign stored content as real markup on the view page, which is the 
         '<h2>Kickoff</h2><p class="oriel-align-center">Ship <strong>early</strong>.</p>'
         .'<table><tbody><tr><th>Phase</th></tr><tr><td>One</td></tr></tbody></table>',
     ));
+    awaitMounted($page);
 
     $rendered = $page->script(<<<'JS'
         (() => {

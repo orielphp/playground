@@ -137,12 +137,32 @@ expect()->extend('toBeOne', function () {
 });
 
 /**
+ * Waits until the Inertia app has drawn its first tree into `#app`. visit() returns on `load`, and
+ * the app mounts 10 to 40ms after it (measured on every page, 2026-10-26: the page component
+ * resolves asynchronously), so a script() read straight after a visit races the mount; one lost
+ * it on the two vCPU runner under --parallel. The assertions retry and wait by themselves;
+ * script() reads once.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function awaitMounted($page)
+{
+    $page->assertPresent('#app > *');
+
+    return $page;
+}
+
+/**
  * Zeroes CSS animation and transition durations on a browser page, so an axe
  * pass on a freshly-opened overlay measures the settled colours rather than a
  * mid-animation frame. A reka dropdown or dialog fades in over ~100ms, and axe
  * honours the transient ancestor opacity, reading correct dark tokens as a
  * washed-out low-contrast colour if it samples that frame. Injecting this before
  * the overlay opens keeps the accessibility check on the real resting state.
+ * It waits for the drawn app first, since the page it hands back is read at once.
  *
  * @template T
  *
@@ -151,6 +171,8 @@ expect()->extend('toBeOne', function () {
  */
 function withoutMotion($page)
 {
+    awaitMounted($page);
+
     $page->script(
         "(() => { const s = document.createElement('style');"
         ." s.textContent = '*,*::before,*::after{animation-duration:0s !important;animation-delay:0s !important;transition-duration:0s !important;transition-delay:0s !important}';"

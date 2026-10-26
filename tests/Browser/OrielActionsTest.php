@@ -443,7 +443,7 @@ it('dispatches a window event the page can listen for, exactly once', function (
     // listener actually receives. Counting rather than checking presence is the idempotence pin:
     // an effect consumed twice fires this listener twice, which nothing about the DOM would
     // otherwise reveal.
-    $page = visit('/oriel-actions')->inLightMode();
+    $page = awaitMounted(visit('/oriel-actions')->inLightMode());
 
     $page->script(<<<'JS'
         window.__heard = [];

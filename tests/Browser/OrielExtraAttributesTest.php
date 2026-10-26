@@ -20,7 +20,7 @@ use App\Models\User;
  * belongs, rather than by painting an event handler onto a demo page.
  */
 it('puts an author bag on a field wrapper and not on its control', function () {
-    $page = visit('/oriel-form')->inLightMode();
+    $page = awaitMounted(visit('/oriel-form')->inLightMode());
 
     $probe = $page->script(<<<'JS'
         (() => {
@@ -48,7 +48,7 @@ it('puts an author bag on a field wrapper and not on its control', function () {
 it('puts an author bag on an entry wrapper and not on its value', function () {
     $project = Project::factory()->create(['name' => 'Bagged project', 'status' => 'active']);
 
-    $page = visit("/oriel-projects/{$project->getKey()}")->inLightMode();
+    $page = awaitMounted(visit("/oriel-projects/{$project->getKey()}")->inLightMode());
 
     $probe = $page->script(<<<'JS'
         (() => {
@@ -171,7 +171,7 @@ it('puts an image bag on each drawn <img> of a column and of an entry, and on ne
     $project = Project::factory()->create(['name' => 'Imaged project', 'owner_id' => $owner->getKey()]);
     $project->collaborators()->sync(User::factory()->count(2)->create()->modelKeys());
 
-    $page = visit('/oriel-projects')->inLightMode();
+    $page = awaitMounted(visit('/oriel-projects')->inLightMode());
 
     $table = $page->script(<<<'JS'
         (() => {
@@ -195,7 +195,7 @@ it('puts an image bag on each drawn <img> of a column and of an entry, and on ne
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 
-    $view = visit("/oriel-projects/{$project->getKey()}")->inLightMode();
+    $view = awaitMounted(visit("/oriel-projects/{$project->getKey()}")->inLightMode());
 
     $entry = $view->script(<<<'JS'
         (() => {
@@ -308,7 +308,7 @@ it('puts a date picker bag on the button that opens the calendar and not on the 
 it('puts the table record link bag on each row anchor and not on the row or its other cells', function () {
     Project::factory()->count(3)->create();
 
-    $page = visit('/oriel-projects')->inLightMode();
+    $page = awaitMounted(visit('/oriel-projects')->inLightMode());
 
     $probe = $page->script(<<<'JS'
         (() => {
@@ -337,7 +337,7 @@ it('puts the table record link bag on each row anchor and not on the row or its 
 });
 
 it('puts the input bag on the control and not on the wrapper, and keeps the label bound to it', function () {
-    $page = visit('/oriel-form')->inLightMode();
+    $page = awaitMounted(visit('/oriel-form')->inLightMode());
 
     $probe = $page->script(<<<'JS'
         (() => {

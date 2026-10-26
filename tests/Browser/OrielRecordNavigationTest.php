@@ -48,8 +48,8 @@ it('carries the table\'s own state on a row link so the record page can resolve 
     // The anchor the reader clicks has to carry the set, or the record page has nothing to
     // resolve. Read off the href rather than off the resulting page, because a record page renders
     // the same form either way.
-    $href = visit('/oriel-projects?'.navActiveSetQuery())
-        ->inLightMode()
+    $href = awaitMounted(visit('/oriel-projects?'.navActiveSetQuery())
+        ->inLightMode())
         ->script('document.querySelector(\'[data-slot="table-body"] tr:first-child a[href*="/oriel-projects/"]\')?.getAttribute("href") ?? ""');
 
     expect($href)->toContain('sort=name')
@@ -100,7 +100,7 @@ it('disables the unreachable side at each edge rather than wrapping', function (
     $first = navProjectId('Alpha survey');
     $last = navProjectId('Echo rewrite');
 
-    $firstPage = visit("/oriel-projects/{$first}/edit?".navActiveSetQuery())->inLightMode();
+    $firstPage = awaitMounted(visit("/oriel-projects/{$first}/edit?".navActiveSetQuery())->inLightMode());
 
     // An edge is a real disabled <button>, not an anchor: the consumer this
     // capability comes from wraps at both ends, and Oriel deliberately does not,
@@ -234,8 +234,8 @@ it('gives both controls a target no smaller than the accessibility minimum', fun
 
     // WCAG 2.5.8 asks for 24x24 CSS px. Measured rather than asserted from the
     // class, because a class can be present on a box that collapsed.
-    $sizes = visit("/oriel-projects/{$charlie}/edit?".navActiveSetQuery())
-        ->inLightMode()
+    $sizes = awaitMounted(visit("/oriel-projects/{$charlie}/edit?".navActiveSetQuery())
+        ->inLightMode())
         ->script('JSON.stringify(["previous","next"].map(s => { const r = document.querySelector(`[data-record-nav="${s}"]`).getBoundingClientRect(); return [r.width, r.height]; }))');
 
     foreach (json_decode((string) $sizes, true, flags: JSON_THROW_ON_ERROR) as $box) {
