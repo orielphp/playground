@@ -58,7 +58,7 @@ function resourceHeaderBoxes(mixed $page, string $actionLabel): array
 it('draws the list page Create action beside the heading from sm and under it on a phone', function () {
     seedResourceHeaderDemo();
 
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 1280, 900);
     $page->assertSee('Apollo relaunch');
 
     $wide = resourceHeaderBoxes($page, 'New project');
@@ -74,7 +74,7 @@ it('draws the list page Create action beside the heading from sm and under it on
     // The table toolbar does not carry it: the header's is the only one on the page.
     expect($page->script('[...document.querySelectorAll("a, button")].filter((el) => el.textContent.trim() === "New project").length'))->toBe(1);
 
-    $page->resize(390, 844);
+    resizeAndSettle($page, 390, 844);
 
     $narrow = resourceHeaderBoxes($page, 'New project');
 
@@ -88,7 +88,7 @@ it('draws the list page Create action beside the heading from sm and under it on
 it('places the header widgets between the header and the table and the footer widget after it', function () {
     seedResourceHeaderDemo();
 
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 1280, 900);
     $page->assertSee('Apollo relaunch');
 
     $boxes = resourceHeaderBoxes($page, 'New project');
@@ -131,7 +131,7 @@ it('moves the header counts with a search the reader types into the table', func
 it('draws the view page Edit action beside the heading and the record counts under it', function () {
     $apollo = seedResourceHeaderDemo();
 
-    $page = withoutMotion(visit("/oriel-projects/{$apollo->id}")->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$apollo->id}")->inLightMode()), 1280, 900);
     $page->assertSee('View Apollo relaunch');
 
     $boxes = resourceHeaderBoxes($page, 'Edit');
@@ -157,7 +157,7 @@ it('passes axe on the list and view headers in both modes', function () {
 // The docs/pages/overview.mdx recipe, rendered: the dashboard carries it verbatim, so this pins the docs.
 // A wrong recipe splits the row in half and paints its button mid-page.
 it('draws the docs page-header recipe with its action at the row edge and the subheading under the heading', function () {
-    $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-dashboard')->inLightMode()), 1280, 900);
     $page->assertSee('Everything your team is working on.');
 
     $boxes = resourceHeaderBoxes($page, 'View projects');
@@ -169,7 +169,7 @@ it('draws the docs page-header recipe with its action at the row edge and the su
         ->and($subheading['top'])->toBeGreaterThan($boxes['h1']['bottom'])
         ->and(abs($subheading['left'] - $boxes['h1']['left']))->toBeLessThan(1.0);
 
-    $page->resize(390, 844);
+    resizeAndSettle($page, 390, 844);
 
     $narrow = resourceHeaderBoxes($page, 'View projects');
 

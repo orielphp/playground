@@ -1029,7 +1029,7 @@ it('renders the view page cleanly in dark mode', function () {
 it('lays the view page entries out in the declared two-column grid', function () {
     $project = seedViewableProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()), 1280, 900);
 
     // Resolved track count, not the presence of a grid class. The demo declares Grid::make(2), so
     // two sections sit side by side at desktop.
@@ -1042,7 +1042,7 @@ it('lays the view page entries out in the declared two-column grid', function ()
     // The positive control for the assertion above: the same grid collapses to
     // one track at a narrow width, which proves the probe reads a real resolved
     // value rather than always reporting two.
-    $page->resize(390, 844);
+    resizeAndSettle($page, 390, 844);
 
     $narrow = $page->script(
         "getComputedStyle(document.querySelector('[data-slot=\"infolist\"] .grid')).gridTemplateColumns.split(' ').length"
@@ -1078,8 +1078,7 @@ it('shows the placeholder for an empty value rather than a blank gap', function 
 it('keeps the projects toolbar inside the viewport at 390', function () {
     seedTwoProjects();
 
-    $extent = withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->resize(390, 844)
+    $extent = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 390, 844)
         ->script('(() => { const d = document.documentElement;'
             .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()');
 
@@ -1089,8 +1088,7 @@ it('keeps the projects toolbar inside the viewport at 390', function () {
 it('keeps the projects toolbar inside the viewport at desktop width', function () {
     seedTwoProjects();
 
-    $extent = withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->resize(1280, 900)
+    $extent = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 1280, 900)
         ->script('(() => { const d = document.documentElement;'
             .' return { scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }; })()');
 
@@ -1573,7 +1571,7 @@ it('keeps the create affordance in the cell without growing the row', function (
     User::factory()->count(40)->create();
     Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
 
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 1280, 900);
 
     // Visible with nothing opened at all.
     $page->assertVisible('[data-slot="table-edit-select-create"]');

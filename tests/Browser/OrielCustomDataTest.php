@@ -94,7 +94,7 @@ it('reserves titles ticked on two pages together, through the resolver', functio
 });
 
 it('keeps the table inside the page at a phone width', function () {
-    $page = withoutMotion(visit('/oriel-custom-data')->inLightMode())->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-custom-data')->inLightMode()), 390, 844);
     $page->assertSee('A Wizard of Earthsea');
 
     $widths = (array) $page->script('({ scroll: document.documentElement.scrollWidth, width: innerWidth })');

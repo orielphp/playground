@@ -757,7 +757,7 @@ const TOGGLE_GEOMETRY_JS = <<<'JS'
 JS;
 
 it('fills columns down by default and across under row, and buttons hug their word until fullWidth', function () {
-    $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-profile?tab=preferences')->inLightMode()), 1280, 900);
 
     $geometry = $page->script(TOGGLE_GEOMETRY_JS);
 

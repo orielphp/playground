@@ -254,7 +254,7 @@ it('paints the trigger in the gap, not inside the block above it', function () {
     // asserted.
     $project = seedContentProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())->resize(1440, 900);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 1440, 900);
 
     $geometry = $page->script(<<<'JS'
     (function () {
@@ -603,8 +603,7 @@ it('scans the block picker open, in both modes', function () {
 it('keeps the builder inside its column at a narrow width', function () {
     $project = seedContentProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 390, 844);
 
     $overflow = $page->script(<<<'JS'
         (function () {

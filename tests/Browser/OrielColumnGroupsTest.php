@@ -26,7 +26,7 @@ function columnGroupsPage(int $width, string $mode = 'light')
     seedColumnGroupProjects();
 
     $page = withoutMotion(visit('/oriel-column-groups')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
-    $page->resize($width, 900);
+    resizeAndSettle($page, $width, 900);
 
     return $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 }
@@ -176,7 +176,7 @@ it('steps an ungrouped column past a group whose member the phone took off', fun
     });
 
     // Back at desktop width the due date returns inside its group, not stranded beside it.
-    $page->resize(1280, 900);
+    resizeAndSettle($page, 1280, 900);
     $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($page->script(COLUMN_GROUPS_GEOMETRY)['groups'][0])->toBe(['label' => 'Schedule', 'colspan' => 2, 'members' => ['status', 'due_date'], 'spans' => true]);
@@ -279,7 +279,7 @@ it('moves a group whose member the phone took off, the member keeping its place 
 
     expect($page->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'status']);
 
-    $page->resize(1280, 900);
+    resizeAndSettle($page, 1280, 900);
     $page->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     // The due date returns inside Schedule, after its sibling, rather than stranded beside it.
@@ -323,7 +323,7 @@ it('applies a saved view that moved a group, and falls back to the declared orde
     [, $whole] = columnGroupViewFixture(['name', 'budget', 'code', 'status', 'due_date', 'description']);
 
     $applied = withoutMotion(visit('/oriel-column-groups?as=owner@example.com&view='.$whole->id)->inLightMode());
-    $applied->resize(1280, 900);
+    resizeAndSettle($applied, 1280, 900);
     $applied->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($applied->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'budget', 'code', 'status', 'due_date', 'description']);
@@ -339,7 +339,7 @@ it('applies a saved view that moved a group, and falls back to the declared orde
     ]);
 
     $fallback = withoutMotion(visit('/oriel-column-groups?as=owner@example.com&view='.$split->id)->inLightMode());
-    $fallback->resize(1280, 900);
+    resizeAndSettle($fallback, 1280, 900);
     $fallback->assertScript(COLUMN_GROUPS_DERIVED, true);
 
     expect($fallback->script(COLUMN_GROUP_LEAF_ORDER))->toBe(['name', 'status', 'due_date', 'budget', 'code', 'description'])
