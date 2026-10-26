@@ -64,7 +64,7 @@ it('renders the list dark and axe-clean', function () {
 it('gives the table scroll container a light color-scheme in light mode', function () {
     seedTwoProjects();
 
-    $scheme = visit('/oriel-projects')->inLightMode()->script(
+    $scheme = awaitMounted(visit('/oriel-projects')->inLightMode())->script(
         "getComputedStyle(document.querySelector('[data-slot=\"table-container\"]')).colorScheme"
     );
 
@@ -77,7 +77,7 @@ it('gives the table scroll container a dark color-scheme in dark mode, matching 
     // The positive control for the assertion above: the same container
     // resolves to the OTHER value under the other mode, which is what proves
     // this reads a real resolved style rather than a value that never changes.
-    $scheme = visit('/oriel-projects')->inDarkMode()->script(
+    $scheme = awaitMounted(visit('/oriel-projects')->inDarkMode())->script(
         "getComputedStyle(document.querySelector('[data-slot=\"table-container\"]')).colorScheme"
     );
 
@@ -668,7 +668,7 @@ it('keeps the row a single line high with inputs in the cells', function () {
     // height plus padding; a wrapping or double-height row is exactly what presence would miss.
     seedEditableProject();
 
-    $page = visit('/oriel-projects')->inLightMode()->resize(1280, 900);
+    $page = awaitMounted(visit('/oriel-projects')->inLightMode()->resize(1280, 900));
 
     $height = $page->script(
         "document.querySelector('[data-slot=\"table-body\"] tr').getBoundingClientRect().height"
@@ -757,7 +757,7 @@ it('aligns each summary cell under the column it summarizes', function () {
     // match its header cell's.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->resize(1400, 900));
 
     $offsets = $page->script(<<<'JS'
         (() => {
@@ -784,7 +784,7 @@ it('spans the summary heading across the leading unsummarized columns', function
     // wrong is what shifts every cell sideways.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->resize(1400, 900));
 
     $span = $page->script(
         "document.querySelector('[data-oriel-summary-heading]').getAttribute('colspan')"
@@ -800,7 +800,7 @@ it('gives the footer row the same painted width as a body row', function () {
     // when each individual cell looks fine.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->resize(1400, 900));
 
     $widths = $page->script(<<<'JS'
         (() => {
@@ -857,7 +857,7 @@ it('paints a ring around a swatch that matches the table background', function (
     // swatch is invisible, and neither axe nor a presence assertion can tell.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->inLightMode()->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->inLightMode()->resize(1400, 900));
 
     $ring = $page->script(<<<'JS'
         (() => {
@@ -893,7 +893,7 @@ it('right-aligns an alignEnd column header with its own cells', function () {
     // share a right edge.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->resize(1400, 900));
 
     $edges = $page->script(<<<'JS'
         (() => {
@@ -940,7 +940,7 @@ it('centers an alignCenter column header over its own cells', function () {
     // then confirm the label and the switch really do line up.
     seedBudgetedProjects();
 
-    $page = visit('/oriel-projects')->resize(1400, 900);
+    $page = awaitMounted(visit('/oriel-projects')->resize(1400, 900));
 
     $centres = $page->script(<<<'JS'
         (() => {

@@ -283,7 +283,7 @@ it('paints an above-content filter form between the header region and the toolba
     // A placement is a layout claim, so the assertion is a painted position rather than the
     // block's presence. Presence passes just as happily on a filter form rendered in the wrong
     // region entirely.
-    $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
+    $geometry = awaitMounted(visit('/oriel-filter-placement')->inLightMode())->script(
         <<<'JS'
         (function () {
             var block = document.querySelector('[data-slot="table-filters-block"][data-placement="above-content"]');
@@ -325,7 +325,7 @@ it('paints an after-content filter form below the pagination bar, not between th
     // below-content. v5 puts below-content inside the content container after the pager and
     // after-content outside it altogether, so after-content is last. An ordering assertion against
     // the table alone, not the pager, cannot see this.
-    $geometry = visit('/oriel-filter-placement')->inLightMode()->script(
+    $geometry = awaitMounted(visit('/oriel-filter-placement')->inLightMode())->script(
         <<<'JS'
         (function () {
             var block = document.querySelector('[data-slot="table-filters-block"][data-placement="after-content"]');
