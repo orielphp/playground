@@ -107,10 +107,15 @@ it('paints the toolbar regions at the two ends of the search row and the others 
 it('keeps the end region trailing when the toolbar wraps at a phone width', function (): void {
     seedTableRegionsCrew();
 
-    $page = resizeAndSettle(withoutMotion(visit(TR_URL)->inLightMode()), 390);
+    $page = resizeAndSettle(withoutMotion(visit(TR_URL)->inLightMode()), 390)
+        ->assertSee('Synced nightly from the directory.');
     $g = $page->script(TR_GEOMETRY);
 
-    expect(abs($g['end']['right'] - $g['toolbar']['right']))->toBeLessThanOrEqual(1)
+    // The row wrapped: the start region, the full-width search and the trailing group each take a
+    // line, and the end region stays at the end edge of the last.
+    expect($g['start']['bottom'])->toBeLessThanOrEqual($g['search']['top'])
+        ->and($g['end']['top'])->toBeGreaterThanOrEqual($g['search']['bottom'])
+        ->and(abs($g['end']['right'] - $g['toolbar']['right']))->toBeLessThanOrEqual(1)
         ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 
     $page->assertNoAccessibilityIssues();
@@ -149,10 +154,14 @@ it('stages the placed filter until its own Apply, then applies it through the ta
     recordTableRegionsRequests($page);
 
     $page->click('[data-region="toolbar-start"] [data-slot="table-filter-role"] [role="combobox"]')
-        ->click('[role="option"] >> text=Member');
+        ->click('[role="option"] >> text=Member')
+        ->assertSeeIn('[data-region="toolbar-start"] [role="combobox"]', 'Member');
 
-    // The change is staged: the Apply below is what sends it, and the chip row still names nothing.
-    $page->assertDontSee('Role: Member')
+    // Staged, which the control now showing Member settles: nothing filtered was sent, and the
+    // rows still include an admin.
+    expect($page->script('window.__trSent.some((r) => decodeURIComponent(r.url).includes("filter[role]"))'))->toBeFalse();
+
+    $page->assertSee('Ada Admin')
         ->click('[data-region="toolbar-start"] [data-slot="table-filters-apply"]');
 
     eventually(fn () => expect($page->script('window.__trSent.some((r) => r.method === "GET" && decodeURIComponent(r.url).includes("filter[role][value]=member") && r.done)'))->toBeTrue());
@@ -177,11 +186,13 @@ it('posts the reader\'s column layout to the page and draws it again on the next
     $body = json_decode($page->script('window.__trSent.find((r) => r.method === "POST").body'), true);
 
     expect($body['columns']['hidden'])->toEqualCanonicalizing(['email', 'created_at'])
-        ->and($page->script('localStorage.length'))->toBe(0);
+        ->and($page->script('Object.keys(localStorage).some((key) => key.startsWith("oriel:columns:"))'))->toBeFalse();
 
     // The session holds it, so a fresh visit draws the table without the column.
     $page->refresh()
         ->assertSee('Ada Admin')
         ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="email"]\').length', 0)
-        ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="name"]\').length', 1);
+        ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="name"]\').length', 1)
+        ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="role"]\').length', 1)
+        ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="created_at"]\').length', 0);
 });
