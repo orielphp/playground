@@ -150,7 +150,7 @@ function fsiRevealReason(): mixed
 {
     fsiSeedDeferLoading();
 
-    $page = withoutMotion(visit('/oriel-defer-loading')->inLightMode())->resize(1280, 900)->assertSee('Wire protocol v2');
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-defer-loading')->inLightMode()), 1280, 900)->assertSee('Wire protocol v2');
 
     $page->script(FSI_PROBE_JS);
 
@@ -238,7 +238,7 @@ it('keeps a revealed field through a deferred section outside the form arriving'
 it('adopts a rebuild at once, asking nothing, when the form still holds what the page drew', function () {
     fsiSeedDeferLoading();
 
-    $page = withoutMotion(visit('/oriel-defer-loading')->inLightMode())->resize(1280, 900)->assertSee('Wire protocol v2');
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-defer-loading')->inLightMode()), 1280, 900)->assertSee('Wire protocol v2');
 
     $page->script(FSI_PROBE_JS);
 

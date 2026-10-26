@@ -530,7 +530,7 @@ it('passes accessibility in its default state in both modes', function () {
 it('keeps the dashboard inside the viewport at 390 and stacks its tiles', function () {
     seedDashboard();
 
-    $page = withoutMotion(visit('/oriel-dashboard')->inLightMode())->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-dashboard')->inLightMode()), 390, 844);
 
     // Resolved geometry, not the presence of a grid class. A bare columns(3) means three tracks
     // from lg up and one below, so a stats row stacks on a phone rather than crushing three cards
@@ -548,7 +548,7 @@ it('keeps the dashboard inside the viewport at 390 and stacks its tiles', functi
 
     // The positive control for the track count above: the same grid resolves to
     // three at desktop, so the probe reads a real value rather than always one.
-    $page->resize(1280, 900);
+    resizeAndSettle($page, 1280, 900);
 
     $wide = $page->script(
         "getComputedStyle(document.querySelector('[data-slot=\"stat\"]').closest('.grid')).gridTemplateColumns.split(' ').length"

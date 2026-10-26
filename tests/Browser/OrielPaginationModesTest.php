@@ -126,7 +126,7 @@ it('starts the cursor over when the reader sorts', function () {
 it('keeps both controls inside the section at a phone width', function () {
     seedPaginationModesDemo();
 
-    $page = withoutMotion(visit('/oriel-pagination?activity%5Bpage%5D=2')->inLightMode())->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-pagination?activity%5Bpage%5D=2')->inLightMode()), 390, 844);
     $page->assertSee('Step 3');
 
     $boxes = (array) $page->script('(() => { const s = '.paginationCard('Recent tasks').'; const b = s.querySelector(\'[data-slot="table-pagination-previous"]\').getBoundingClientRect(); return { right: b.right, section: s.getBoundingClientRect().right, scroll: document.documentElement.scrollWidth, width: innerWidth }; })()');

@@ -97,16 +97,14 @@ function documentScrollExtent(): string
 }
 
 it('keeps the demo nav inside the viewport at a narrow width', function () {
-    $extent = withoutMotion(visit('/oriel-check')->inLightMode())
-        ->resize(390, 844)
+    $extent = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844)
         ->script(documentScrollExtent());
 
     expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
 });
 
 it('keeps the demo nav inside the viewport at desktop width', function () {
-    $extent = withoutMotion(visit('/oriel-check')->inLightMode())
-        ->resize(1280, 900)
+    $extent = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1280, 900)
         ->script(documentScrollExtent());
 
     expect($extent['scrollWidth'])->toBe($extent['clientWidth']);

@@ -457,7 +457,7 @@ function tailTop($page, string $selector): float
 }
 
 it('holds the toolbar under the offset while the document scrolls, and the open panel beneath it', function () {
-    $page = tailPage()->resize(1280, 700);
+    $page = resizeAndSettle(tailPage(), 1280, 700);
 
     tailTall($page, TAIL_SURFACE);
     $page->click(tailButton('Text colour'));
@@ -478,7 +478,7 @@ it('holds the toolbar under the offset while the document scrolls, and the open 
 });
 
 it('lets the toolbar of a field that did not ask for sticky scroll away, which is the control', function () {
-    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode())->resize(1280, 700);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-projects/create')->inLightMode()), 1280, 700);
     $page->assertPresent('.oriel-rich-field .ProseMirror');
 
     tailTall($page, '.oriel-rich-field .ProseMirror');
@@ -513,7 +513,7 @@ it('sizes the lead and the headings, and paints highlight and small', function (
 });
 
 it('lays the displayed grid out in columns from its breakpoint and stacks it below', function () {
-    $page = tailPage()->resize(1280, 900);
+    $page = resizeAndSettle(tailPage(), 1280, 900);
 
     $tracks = fn (): int => count(array_filter(explode(' ', (string) $page->script('getComputedStyle(document.querySelector(".oriel-prose:not(.ProseMirror) .oriel-grid")).gridTemplateColumns'))));
 
@@ -535,7 +535,7 @@ it('lays the displayed grid out in columns from its breakpoint and stacks it bel
 });
 
 it('applies every breakpoint at its own width, and `default` at every width', function () {
-    $page = tailPage()->resize(1280, 900);
+    $page = resizeAndSettle(tailPage(), 1280, 900);
 
     $page->script(<<<'JS'
         (() => {

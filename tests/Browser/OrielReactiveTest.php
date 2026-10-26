@@ -208,7 +208,7 @@ it('lays the revealed fields out inside the form rather than merely present', fu
 });
 
 it('keeps the revealed fields inside the viewport at 390', function () {
-    $page = withoutMotion(visit('/oriel-reactive'))->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-reactive')), 390, 844);
 
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="Company"');

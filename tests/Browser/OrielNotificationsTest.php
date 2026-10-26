@@ -177,7 +177,7 @@ it('reflows the split side by side at wide and stacked at narrow', function () {
     // Computed geometry, never presence. from('sm') is 640px, so the same markup has to paint two
     // different layouts either side of it. There is no header to align against in this mode, so
     // the assertion targets the row's own internal axis.
-    $page = withoutMotion(visit('/oriel-notifications')->inLightMode())->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-notifications')->inLightMode()), 390, 844);
 
     $narrow = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-container=\"split\"]')).flexDirection"
@@ -185,7 +185,7 @@ it('reflows the split side by side at wide and stacked at narrow', function () {
 
     expect($narrow)->toBe('column');
 
-    $page->resize(1280, 900);
+    resizeAndSettle($page, 1280, 900);
 
     $wide = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-container=\"split\"]')).flexDirection"
@@ -197,7 +197,7 @@ it('reflows the split side by side at wide and stacked at narrow', function () {
 it('paints the stack rhythm its space() tier asks for', function () {
     seedNotificationDemo();
 
-    $page = withoutMotion(visit('/oriel-notifications')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-notifications')->inLightMode()), 1280, 900);
 
     $gaps = $page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-oriel-container="split"]:first-of-type [data-oriel-container="stack"]'))
@@ -212,7 +212,7 @@ it('paints the stack rhythm its space() tier asks for', function () {
 it('keeps the trailing stack at its natural width so the title block takes the slack', function () {
     seedNotificationDemo();
 
-    $page = withoutMotion(visit('/oriel-notifications')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-notifications')->inLightMode()), 1280, 900);
 
     $widths = $page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-oriel-container="split"]:first-of-type > [data-oriel-container="stack"]'))

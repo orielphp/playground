@@ -438,8 +438,7 @@ it('sizes the add control to its own label rather than the whole field', functio
 it('keeps the repeater inside its column at a narrow width', function () {
     $project = seedChecklistProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 390, 844);
 
     $overflow = $page->script(<<<'JS'
         (function () {

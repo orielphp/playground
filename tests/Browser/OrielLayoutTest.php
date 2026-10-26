@@ -245,7 +245,7 @@ it('reflows the flex row from stacked to side by side across two widths', functi
 
     expect($narrow)->toBe('column');
 
-    $page->resize(1280, 900);
+    resizeAndSettle($page, 1280, 900);
 
     $wide = $page->script(
         "getComputedStyle(document.querySelector('[data-oriel-tab-panel=\"preferences\"] [data-slot=\"flex\"]')).flexDirection"
@@ -330,7 +330,7 @@ function sectionBoxes(): string
 it('leaves the tab list unscrollable on its vertical axis when the tabs fit', function () {
     // The list fits horizontally, so the y axis must not scroll by the trigger underline's 1px,
     // which would paint a full-height scrollbar down the side of a 32px strip.
-    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(1280, 900);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-profile')->inLightMode()), 1280, 900);
 
     $scroll = $page->script(tabListScroll());
 
@@ -346,7 +346,7 @@ it('leaves the tab list unscrollable on its vertical axis when the tabs fit', fu
 it('still scrolls the tab list horizontally when it genuinely overflows', function () {
     // A narrow viewport rather than an extra-tabs fixture, so the honest case is
     // the shipped demo at a width a phone actually reaches.
-    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(280, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-profile')->inLightMode()), 280, 844);
 
     $scroll = $page->script(tabListScroll());
 
@@ -364,7 +364,7 @@ it('reaches every tab with the arrow keys while the list is overflowing', functi
     // The keyboard contract has to survive the scroll treatment: with the chrome hidden, the arrow
     // keys are the accessible way across, so the last tab must both activate and be scrolled
     // inside the list's box.
-    $page = withoutMotion(visit('/oriel-profile')->inLightMode())->resize(280, 844);
+    $page = resizeAndSettle(withoutMotion(visit('/oriel-profile')->inLightMode()), 280, 844);
 
     $page->keys(TAB_DATES, ['ArrowRight'])
         ->assertAttribute('[data-oriel-tab-trigger="preferences"]', 'aria-selected', 'true')

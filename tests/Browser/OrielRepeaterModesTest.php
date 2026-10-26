@@ -312,8 +312,7 @@ it('empties exactly the conditional cell while its heading stays', function () {
 it('scrolls the squeezed table in its OWN box at 390, never the page', function () {
     $project = seedModesProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->resize(390, 844);
+    $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 390, 844);
 
     // The settle beat: geometry is read after the reflow, not during it.
     $page->assertVisible(MODES_TABLE.' >> [data-slot="oriel-repeater-table"]');

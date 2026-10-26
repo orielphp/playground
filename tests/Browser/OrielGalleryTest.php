@@ -104,7 +104,7 @@ const GALLERY_JS = <<<'JS'
 function galleryPage(int $width = 1400, string $mode = 'light', string $query = '')
 {
     $page = withoutMotion(visit('/oriel-gallery'.$query)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
-    $page->resize($width, 1000);
+    resizeAndSettle($page, $width, 1000);
     $page->script(GALLERY_JS);
 
     return $page;
