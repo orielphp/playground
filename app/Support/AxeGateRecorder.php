@@ -67,8 +67,12 @@ final class AxeGateRecorder
 
         // Silenced: every worker of a run clears the same stale ledgers at once, and a file another
         // worker removed first is the outcome wanted, not an error.
+        // The other mode's run is kept, so a light run and the dark run after it can be built into
+        // one ledger; a ledger with no mode predates the field and is stale whatever it measured.
         foreach (self::ledgers() as $ledger) {
-            if ($run === null || ! str_starts_with(basename($ledger), "axe-gate-{$run}-")) {
+            $other = self::modeOf($ledger);
+
+            if (($run === null || ! str_starts_with(basename($ledger), "axe-gate-{$run}-")) && ($other === null || $other === self::mode())) {
                 @unlink($ledger);
             }
         }
@@ -139,6 +143,54 @@ final class AxeGateRecorder
         return preg_replace('/[^A-Za-z0-9]/', '', $run);
     }
 
+    /**
+     * The theme this process scans in, as `tests/Pest.php` reads `ORIEL_AXE_MODE`: light unless dark
+     * is asked for.
+     */
+    public static function mode(): string
+    {
+        return self::env('ORIEL_AXE_MODE') ?? 'light';
+    }
+
+    /**
+     * The mode a ledger was written in, read off its first line, or null for a ledger written
+     * before records carried one, which no script can attribute to either mode.
+     */
+    public static function modeOf(string $ledger): ?string
+    {
+        $handle = @fopen($ledger, 'r');
+        $line = $handle === false ? false : fgets($handle);
+
+        if ($handle !== false) {
+            fclose($handle);
+        }
+
+        $decoded = is_string($line) ? json_decode($line, true) : null;
+
+        return is_array($decoded) && is_string($decoded['mode'] ?? null) ? $decoded['mode'] : null;
+    }
+
+    /**
+     * Every mode a set of ledgers' lines carry, records and markers alike, with `null` for a line
+     * that carries none.
+     *
+     * @param  list<string>  $ledgers
+     * @return list<string|null>
+     */
+    public static function modesIn(array $ledgers): array
+    {
+        $modes = [];
+
+        foreach ($ledgers as $ledger) {
+            foreach (file($ledger, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                $decoded = json_decode($line, true);
+                $modes[] = is_array($decoded) && is_string($decoded['mode'] ?? null) ? $decoded['mode'] : null;
+            }
+        }
+
+        return array_values(array_unique($modes));
+    }
+
     private static function env(string $name): ?string
     {
         $value = $_SERVER[$name] ?? $_ENV[$name] ?? getenv($name);
@@ -159,8 +211,16 @@ final class AxeGateRecorder
 
         file_put_contents(
             $path,
-            json_encode($payload + ['pid' => getmypid()], JSON_UNESCAPED_SLASHES)."\n",
+            json_encode($payload + ['pid' => getmypid(), 'mode' => self::mode()], JSON_UNESCAPED_SLASHES)."\n",
             FILE_APPEND | LOCK_EX,
         );
+    }
+
+    /**
+     * Closes a test's window in the ledger: its scans precede the marker, which names its class.
+     */
+    public static function marker(string $name, string $class): void
+    {
+        self::record(['marker' => 'test', 'name' => $name, 'class' => $class]);
     }
 }

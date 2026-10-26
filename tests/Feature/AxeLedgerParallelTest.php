@@ -167,11 +167,13 @@ function exceptionScans(array $only): array
 }
 
 /**
+ * Every line carries the mode the recorder stamps, light unless named.
+ *
  * @param  list<array<string, mixed>>  $lines
  */
-function writeLedger(string $path, array $lines): void
+function writeLedger(string $path, array $lines, string $mode = 'light'): void
 {
-    file_put_contents($path, implode('', array_map(static fn (array $line): string => json_encode($line, JSON_UNESCAPED_SLASHES)."\n", $lines)));
+    file_put_contents($path, implode('', array_map(static fn (array $line): string => json_encode($line + ['mode' => $mode], JSON_UNESCAPED_SLASHES)."\n", $lines)));
 }
 
 /**
@@ -263,13 +265,14 @@ it('judges the builder\'s refuse-to-narrow check over the merged count of every 
     $directory = axeDirectory();
     writeLedger("{$directory}/axe-gate-r1-1_a.jsonl", [...array_fill(0, 10, ['url' => 'x', 'incomplete' => []]), ['marker' => 'test', 'name' => 'a test', 'class' => 'ATest']]);
     writeLedger("{$directory}/axe-gate-r1-2_b.jsonl", [...array_fill(0, 5, ['url' => 'x', 'incomplete' => []]), ['marker' => 'test', 'name' => 'a test', 'class' => 'BTest']]);
+    writeLedger("{$directory}/axe-gate-r2-1_a.jsonl", [...array_fill(0, 4, ['url' => 'x', 'incomplete' => []]), ['marker' => 'test', 'name' => 'a test', 'class' => 'ATest']], 'dark');
 
     $build = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'bin/build-axe-ledger.php']);
 
     removeAxeDirectory($directory);
 
     expect($build->exitCode())->toBe(1)
-        ->and($build->errorOutput())->toContain('this run covers 15');
+        ->and($build->errorOutput())->toContain('these runs cover 19 (15 light, 4 dark)');
 });
 
 it('lets every worker of a run clear the same stale ledgers at once without a warning', function (): void {

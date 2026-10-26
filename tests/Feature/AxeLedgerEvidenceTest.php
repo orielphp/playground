@@ -28,12 +28,12 @@ function evidenceLedger(array $lines): string
 
 function scan(): array
 {
-    return ['url' => 'http://127.0.0.1/x', 'incomplete' => []];
+    return ['url' => 'http://127.0.0.1/x', 'incomplete' => [], 'mode' => 'light'];
 }
 
 function marker(string $class): array
 {
-    return ['marker' => 'test', 'name' => 'a test', 'class' => $class];
+    return ['marker' => 'test', 'name' => 'a test', 'class' => $class, 'mode' => 'light'];
 }
 
 it('names every scanning file a ledger holds no scan for, which is how a lost head reads', function (): void {

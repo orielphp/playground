@@ -114,12 +114,7 @@ pest()->extend(TestCase::class)
             AxeIncompleteGate::read($path, AxeGateRecorder::cursor()),
         );
 
-        file_put_contents($path, json_encode([
-            'marker' => 'test',
-            'name' => $this->name(),
-            'class' => class_basename($this),
-            'pid' => getmypid(),
-        ], JSON_UNESCAPED_SLASHES)."\n", FILE_APPEND | LOCK_EX);
+        AxeGateRecorder::marker($this->name(), class_basename($this));
 
         AxeGateRecorder::advance(count($lines) + 1);
 

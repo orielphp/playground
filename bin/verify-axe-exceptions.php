@@ -27,6 +27,27 @@ if ($ledgers === []) {
     exit(1);
 }
 
+// A ledger with no mode predates the field, so it cannot be told for this mode's run or the other's.
+$unmoded = array_values(array_filter($ledgers, static fn (string $ledger): bool => AxeGateRecorder::modeOf($ledger) === null));
+
+if ($unmoded !== []) {
+    fwrite(STDERR, "These axe ledgers carry no mode, so they cannot be judged as a light or a dark run:\n\n  - "
+        .implode("\n  - ", array_map('basename', $unmoded))."\n\n"
+        ."Run the whole browser suite again.\n");
+
+    exit(1);
+}
+
+// `composer test:browser` leaves the light run beside the dark one, so this judges its own mode's.
+$mode = AxeGateRecorder::mode();
+$ledgers = array_values(array_filter($ledgers, static fn (string $ledger): bool => AxeGateRecorder::modeOf($ledger) === $mode));
+
+if ($ledgers === []) {
+    fwrite(STDERR, "No axe ledger of the {$mode} mode in ".AxeGateRecorder::directory().". Run the {$mode} browser suite first.\n");
+
+    exit(1);
+}
+
 // Under --parallel each worker writes its own ledger and the run is their union. A run's first
 // browser test clears every other run's ledgers, so two runs side by side are leftovers, and
 // merging them would let a stale run's scans stand in for this one's.
@@ -36,6 +57,17 @@ if (count($runs) > 1) {
     fwrite(STDERR, 'The axe ledgers hold more than one run ('.implode(', ', $runs)."):\n\n  - "
         .implode("\n  - ", array_map('basename', $ledgers))."\n\n"
         ."Merging them would judge this run on another's scans, so it is refused rather than passed.\n"
+        ."Run the whole browser suite again.\n");
+
+    exit(1);
+}
+
+// One run is one mode. A run whose lines disagree was written by two processes that each took
+// it for their own, and its scans cannot all be this mode's.
+$modes = AxeGateRecorder::modesIn($ledgers);
+
+if (count($modes) > 1) {
+    fwrite(STDERR, 'The axe ledgers of this run carry more than one mode ('.implode(', ', array_map(static fn (?string $m): string => $m ?? 'none', $modes))."), so its scans are not all one theme's.\n"
         ."Run the whole browser suite again.\n");
 
     exit(1);

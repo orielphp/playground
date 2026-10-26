@@ -7,10 +7,10 @@ use Tests\Support\AxeIncompleteGate;
 /*
  * The refuse-to-narrow guard on `bin/build-axe-ledger.php`.
  *
- * The axe-gate ledgers in `storage/framework/testing` hold the last run only, one mode, so
- * regenerating the ledger after a narrower run would rewrite a wider measurement as a narrower one.
- * Every node-hit count drops while the finding set stays identical, so the loss is invisible in the
- * diff's shape and has to be caught on the scan count. Accumulating across runs is not built.
+ * The builder counts one light run and one dark run (`AxeLedgerModeTest`), so regenerating after
+ * a narrower pair would still rewrite a wider measurement as a narrower one. Every node-hit count
+ * drops while the finding set stays identical, so the loss is invisible in the diff's shape and has
+ * to be caught on the scan count.
  */
 
 function ledgerFixture(string $intro): string
