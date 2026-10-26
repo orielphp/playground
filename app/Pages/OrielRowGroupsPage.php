@@ -3,6 +3,7 @@
 namespace App\Pages;
 
 use App\Models\Project;
+use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
@@ -46,6 +47,10 @@ class OrielRowGroupsPage extends Page
                             ->schema([
                                 TextInput::make('note')->label('Note')->live()->afterStateUpdated(fn (): null => null),
                             ]),
+                        // A url read off the row's record rather than its key, resolved per row.
+                        Action::make('Highlight')
+                            ->key('highlight')
+                            ->url(fn (Project $record): string => '/oriel-row-groups?highlight='.Str::slug($record->name)),
                     ])
                         ->key('note-menu')
                         ->label('Notes')

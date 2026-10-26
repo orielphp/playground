@@ -90,3 +90,14 @@ it('sizes a labelled row group trigger to its label rather than the icon square'
     expect($box['width'])->toBeGreaterThan(28)
         ->and($box['scroll'])->toBeLessThanOrEqual($box['client']);
 });
+
+it('visits the url a member resolves from the record of its row', function () {
+    rowGroupsSeed();
+
+    $page = withoutMotion(visit('/oriel-row-groups')->inLightMode())->assertSee('Alpha live');
+
+    $page->click('button:has-text("Notes")')
+        ->click('[role="menuitem"]:has-text("Highlight")')
+        ->assertQueryStringHas('highlight', 'alpha-live')
+        ->assertNoJavaScriptErrors();
+});
