@@ -276,8 +276,10 @@ it('bulk detaches the selected collaborators', function () {
         ->assertVisible('[data-slot="alert-dialog-content"]')
         ->click('[data-slot="alert-dialog-action"]');
 
-    expect($project->fresh()->collaborators()->count())->toBe(1)
-        ->and(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
+    // The click returns before the detach request lands, so the count waits on the write.
+    eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(1));
+
+    expect(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
 });
 
 it('edits the pivot role through the row action, writing the pivot and not the user', function () {
@@ -605,18 +607,24 @@ it('posts a selection no larger than the cap, which is the property the client i
         ->assertVisible('[data-slot="alert-dialog-content"]')
         ->click('[data-slot="alert-dialog-action"]');
 
-    $bodies = $page->script('window.__orielBodies')[0];
-    $detach = collect($bodies)->first(fn (string $body): bool => str_contains($body, 'records'));
+    // The confirm click returns before the request is sent, and the write lands after it, so both
+    // reads wait on what they assert.
+    $detach = eventually(function () use ($page): string {
+        $detach = collect($page->script('window.__orielBodies'))->first(fn (string $body): bool => str_contains($body, 'records'));
 
-    expect($detach)->not->toBeNull();
+        expect($detach)->not->toBeNull();
 
-    $payload = json_decode((string) $detach, true);
+        return (string) $detach;
+    });
+
+    $payload = json_decode($detach, true);
 
     expect($payload['mode'])->toBe('explicit')
-        ->and($payload['records'])->toHaveCount(2)
-        // And the server agreed: one pivot survives, so the two keys the body
-        // carried are the two the write acted on.
-        ->and($project->fresh()->collaborators()->count())->toBe(1);
+        ->and($payload['records'])->toHaveCount(2);
+
+    // And the server agreed: one pivot survives, so the two keys the body carried are the two the
+    // write acted on.
+    eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(1));
 });
 
 it('submits a row action from its NEW leading cell, carrying the same row key it always did', function () {
