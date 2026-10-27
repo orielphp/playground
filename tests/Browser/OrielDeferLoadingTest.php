@@ -321,7 +321,12 @@ it('fetches a deferred tab when it is chosen', function () {
     // Nothing has named the tab yet: the positive control for the ask below.
     expect(implode(',', array_column(deferLoadingRequests($page), 'loaded')))->not->toContain('budget');
 
-    $page->click('[data-oriel-tab-trigger="budget"]')->assertSee('Largest budget');
+    // The withheld read below is an absence, so it waits for the settled list first (rule 13): the
+    // viewport-deferred section beside the tab sends its own follow-ups around the click, and one
+    // sent before the click does not name the tab.
+    $page->click('[data-oriel-tab-trigger="budget"]')
+        ->assertSee('Largest budget')
+        ->assertScript(DEFER_LOADING_SETTLED, true);
 
     // At least one: once the key is in the loaded set every later follow-up
     // names it too, which is the memory working rather than a second ask.
