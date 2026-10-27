@@ -8,7 +8,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
  * One rule over the whole address value, the shape the live consumer's server uses (`['array', new
- * AddressRule(...)]` on one field name). It ships beside the per-part rules: this one reports
+ * <its address rule>(...)]` on one field name). It ships beside the per-part rules: this one reports
  * under the field's own key, those under dotted child keys, and the field aggregates both, so the
  * demo proves both halves of the error contract.
  */

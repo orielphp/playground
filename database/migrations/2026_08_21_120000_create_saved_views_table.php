@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 // edit, the reorder or the non-navigating save; core validates and shapes, and the app's
 // controller writes.
 //
-// The shape follows the consumer, the consumer's `searches`: an owner, a name, a `shared` flag, a JSON
+// The shape follows the trial consumer's saved-search table: an owner, a name, a `shared` flag, a JSON
 // `params` blob and a JSON `columns` list in one row. `table_key` is explicit because Oriel's unit
 // is a table rather than a screen, and `is_default` exists (the consumer has none) because a default view
 // is what ships in place of session persistence.

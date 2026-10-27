@@ -249,7 +249,7 @@ describe('the value contract each ADR-0076 field declares', function (): void {
             ->post(route('oriel-form.store'), validContact(['phone' => '+6421234567']))
             ->assertSessionHasNoErrors();
 
-        // the consumer emits '+<dial><national>' with the reader's spaces still in it on
+        // The trial consumer emits '+<dial><national>' with the reader's spaces still in it on
         // one of its two submission paths, so the same number reaches its server
         // in two shapes. Oriel goes past the consumer here deliberately, and this
         // is the assertion that says so.
