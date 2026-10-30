@@ -327,7 +327,7 @@ Page::route('oriel-select-cells', OrielSelectCellsPage::class, 'oriel-select-cel
 Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell');
 Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options');
 
-// ADR-0126: a table a phone and a desktop both read, and the records as a grid of cards.
+// A table a phone and a desktop both read, and the records as a grid of cards.
 Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
 Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-responsive-cards');
 
@@ -468,7 +468,7 @@ Route::post('oriel-locked-tasks', [OrielRelationshipController::class, 'storeLoc
 
 // The item-container flags, one field per state. Nothing asserts the store's response.
 Route::get('oriel-item-flags', OrielItemFlagsPage::class)->name('oriel-item-flags');
-// ADR-0113: nested actions reading their parent modal's state. Routed through Page::route() for the
+// Nested actions reading their parent modal's state. Routed through Page::route() for the
 // re-evaluation twin the nested modal's prefix asks.
 Page::route('oriel-parent-data', OrielParentDataPage::class, 'oriel-parent-data');
 Route::post('oriel-parent-data/plan', [OrielParentDataController::class, 'plan'])->name('oriel-parent-data.plan');
@@ -478,7 +478,7 @@ Route::post('oriel-parent-data/review', [OrielParentDataController::class, 'revi
 Route::post('oriel-parent-data/share', [OrielParentDataController::class, 'share'])->name('oriel-parent-data.share');
 Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
 
-// ADR-0119: actions drawn in every item of a repeater and a builder. The store writes nothing.
+// Actions drawn in every item of a repeater and a builder. The store writes nothing.
 Route::get('oriel-item-actions', OrielItemActionsPage::class)->name('oriel-item-actions');
 Route::post('oriel-item-actions', fn () => back())->name('oriel-item-actions.store');
 Route::post('oriel-item-actions/invite', [OrielItemActionsController::class, 'invite'])->name('oriel-item-actions.invite');
@@ -491,13 +491,13 @@ Route::post('oriel-item-actions/roster-copy', [OrielItemActionsController::class
 Route::post('oriel-item-actions/roster-drop', [OrielItemActionsController::class, 'rosterDrop'])->name('oriel-item-actions.roster-drop');
 Route::post('oriel-item-actions/roster-first', [OrielItemActionsController::class, 'rosterFirst'])->name('oriel-item-actions.roster-first');
 
-// ADR-0127: the whole file upload. The gallery's own upload route validates before it stores a byte
+// The whole file upload. The gallery's own upload route validates before it stores a byte
 // (an edited image meets the same rules), and the save claims the tokens onto the disk.
 Route::get('oriel-gallery', OrielGalleryPage::class)->name('oriel-gallery');
 Route::post('oriel-gallery/upload', [OrielGalleryController::class, 'upload'])->middleware('throttle:30,1')->name('oriel-gallery.upload');
 Route::post('oriel-gallery', [OrielGalleryController::class, 'store'])->name('oriel-gallery.store');
 
-// The rich editor's tail (ADR-0128). Kept in the session and read back through the display door.
+// The rich editor's tail. Kept in the session and read back through the display door.
 Route::get('oriel-rich-tail', OrielRichTailPage::class)->name('oriel-rich-tail');
 Route::post('oriel-rich-tail', [OrielRichTailController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
