@@ -19,9 +19,10 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
  * The inlineLabel() cascade: one call on the section, every field under it draws its label in a
- * column beside the control, and one field opts out. A checkbox list and a repeatable entry draw it;
- * a repeater keeps its label above, and its own setting is not sent to the renderer. Each field carries a data-testid so the
- * browser suite can measure where its label and control actually sit.
+ * column beside the control, and one field opts out. A checkbox list and a repeatable entry
+ * draw it; a repeater keeps its label above, and its own setting is not sent to the renderer.
+ * Each field carries a data-testid so the browser suite can measure where its label and control
+ * actually sit.
  */
 class OrielInlineLabelPage extends Page
 {

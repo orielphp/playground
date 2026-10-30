@@ -12,11 +12,11 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * ADR-0128: the rich editor's tail on one form. Text colours with a palette of the page's own and a
- * custom picker, the heading levels, highlight, small, lead, details and columns, resizable images
- * with alt editing, and a sticky toolbar and panels. Nothing here touches the database: a save
- * keeps the content in the session, and the section beneath shows it through `html()`, the display
- * door, with the same palette.
+ * The rich editor's tail on one form. Text colours with a palette of the page's own and a
+ * custom picker, the heading levels, highlight, small, lead, details and columns, resizable
+ * images with alt editing, and a sticky toolbar and panels. Nothing here touches the database:
+ * a save keeps the content in the session, and the section beneath shows it through `html()`,
+ * the display door, with the same palette.
  */
 class OrielRichTailPage extends Page
 {

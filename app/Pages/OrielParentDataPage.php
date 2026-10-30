@@ -15,10 +15,10 @@ class OrielParentDataPage extends Page
     protected static ?string $title = 'Oriel Parent Data';
 
     /**
-     * ADR-0113: actions nested inside a modal read what the reader has typed there. One reads it
-     * as its own modal opens, one validates it before writing, and one fills a field back.
-     * ADR-0114: one validates it before its own modal opens, in mountUsing(), and so does a
-     * confirmation, which has no form of its own.
+     * Actions nested inside a modal read what the reader has typed there. One reads it as its own
+     * modal opens, one validates it before writing, and one fills a field back. One validates it
+     * before its own modal opens, in mountUsing(), and so does a confirmation, which has no form of
+     * its own.
      *
      * @return array<Component>
      */

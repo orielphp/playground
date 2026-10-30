@@ -18,10 +18,10 @@ class OrielItemActionsPage extends Page
     protected static ?string $title = 'Oriel Item Actions';
 
     /**
-     * ADR-0119: actions drawn in every item of a repeater and a builder. Each posts the list's rows
-     * and its own position to a handler, which reads the item it was clicked in and may hand back
-     * the rows the list should hold. Nothing is stored: the lists live in the form until it is
-     * submitted, and the submit writes nothing.
+     * Actions drawn in every item of a repeater and a builder. Each posts the list's rows and its
+     * own position to a handler, which reads the item it was clicked in and may hand back the rows
+     * the list should hold. Nothing is stored: the lists live in the form until it is submitted,
+     * and the submit writes nothing.
      *
      * @return array<Component>
      */
@@ -117,7 +117,7 @@ class OrielItemActionsPage extends Page
             ]);
     }
 
-    /** ADR-0120: the flags hold on an item action's answer. */
+    /** The flags hold on an item action's answer. */
     public static function roster(): Repeater
     {
         return Repeater::make('roster')

@@ -12,10 +12,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * ADR-0126: a table that answers a phone and a desktop. The code is there for the phone alone and
- * leaves at md, where the project name becomes the row's link; the status, due date and budget
- * arrive at sm, md and lg; the description arrives at xl and the column manager lists it too. Below
- * sm every row stacks into labelled pairs.
+ * A table that answers a phone and a desktop. The code is there for the phone alone and leaves
+ * at md, where the project name becomes the row's link; the status, due date and budget arrive
+ * at sm, md and lg; the description arrives at xl and the column manager lists it too. Below sm
+ * every row stacks into labelled pairs.
  */
 class OrielResponsivePage extends Page
 {

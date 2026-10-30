@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 
 /**
- * ADR-0120: a wizard step that defers its fields. The Billing step keeps its place in the progress
- * list and sends its card field when the reader arrives at it; Next waits on it until then, and the
+ * A wizard step that defers its fields. The Billing step keeps its place in the progress list
+ * and sends its card field when the reader arrives at it; Next waits on it until then, and the
  * submit still runs every step's rules, withheld or not.
  */
 class OrielWizardDeferralPage extends Page

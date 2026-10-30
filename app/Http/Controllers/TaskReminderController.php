@@ -9,9 +9,9 @@ use Illuminate\Http\RedirectResponse;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The confirmed "Schedule a reminder" in a task row's edit modal (ADR-0114 amendment). The row
- * arrives through the content link's {key}, parent-scoped as the cell edit is, and nothing is
- * written: the demo only reports the date it would remind on.
+ * The confirmed "Schedule a reminder" in a task row's edit modal. The row arrives through the
+ * content link's {key}, parent-scoped as the cell edit is, and nothing is written: the demo
+ * only reports the date it would remind on.
  */
 class TaskReminderController extends Controller
 {

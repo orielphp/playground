@@ -91,7 +91,7 @@ class UserResource extends Resource
                     ]),
                 // The header group takes the dropdown geometry. Its two items are links to
                 // unrelated destinations, not a row of peer commands, so it stays a menu rather
-                // than a button group (ADR-0148).
+                // than a button group.
                 ActionGroup::make([
                     Action::make('Export CSV')
                         ->url('/oriel-users?export=csv')
@@ -262,7 +262,7 @@ class UserResource extends Resource
                     Action::make('Send reminder')->action('/oriel-users/{key}/remind'),
                     // The workspace owner cannot be deactivated, so the one action in this submenu
                     // hides on that row alone; with nothing left, the row drops the whole submenu
-                    // rather than draw a trigger onto an empty menu (ADR-0120). A key names each
+                    // rather than draw a trigger onto an empty menu. A key names each
                     // thing a row can hide.
                     ActionGroup::make([
                         Action::make('Deactivate')

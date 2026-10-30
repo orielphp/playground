@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * ADR-0120: a scope on the table's own query. Every read the table makes sits inside it, the
- * search included, so a project the scope leaves out cannot be reached by typing its name.
+ * A scope on the table's own query. Every read the table makes sits inside it, the search
+ * included, so a project the scope leaves out cannot be reached by typing its name.
  */
 class OrielTableScopePage extends Page
 {

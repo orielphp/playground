@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * ADR-0126: the records of a layout table as cards in a grid, one column on a phone, two from md
- * and three from xl. The status stack leaves the card below lg, which carries the same two keys a
+ * The records of a layout table as cards in a grid, one column on a phone, two from md and
+ * three from xl. The status stack leaves the card below lg, which carries the same two keys a
  * column does.
  */
 class OrielResponsiveCardsPage extends Page

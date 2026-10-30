@@ -11,9 +11,9 @@ use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
 /**
- * ADR-0119: the handlers of the item actions on /oriel-item-actions. Each names its field as the
- * page builds it and reads the item it was clicked in; the ones that change the list answer the
- * rows it should hold under `state`. Nothing is stored.
+ * The handlers of the item actions on /oriel-item-actions. Each names its field as the page
+ * builds it and reads the item it was clicked in; the ones that change the list answer the rows
+ * it should hold under `state`. Nothing is stored.
  */
 class OrielItemActionsController extends Controller
 {

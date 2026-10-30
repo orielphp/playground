@@ -24,7 +24,6 @@ class ProjectFactory extends Factory
             'description' => $this->faker->sentence(12),
             'tags' => $this->faker->randomElements(['sdui', 'laravel', 'vue', 'wire', 'demo', 'internal'], $this->faker->numberBetween(0, 3)),
             'stack' => $this->faker->randomElements(array_keys(StackOptions::POPULAR), $this->faker->numberBetween(0, 3)),
-            // Editable-column demo columns.
             'is_featured' => $this->faker->boolean(30),
             'code' => strtoupper((string) $this->faker->unique()->bothify('??-###')),
             // budget is null one row in five, so the Average visibly skips holes rather than

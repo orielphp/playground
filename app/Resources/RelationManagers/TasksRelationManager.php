@@ -239,11 +239,11 @@ class TasksRelationManager extends RelationManager
                     // task with no SAVED due date declines, painted on the modal's own Due date
                     // field, since the reminder is scheduled from the stored task.
                     ->modalContent([
-                        // In a Flex, as v5's Actions::make() lays actions out: side by side at their
-                        // own width, since a Flex child grows unless told not to.
+                        // In a Flex, as v5's Actions::make() lays actions out: side by side at
+                        // their own width, since a Flex child grows unless told not to.
                         Flex::make([
-                            // A content modal with no form naming its row on its mount pass
-                            // (ADR-0116): it draws the stored task and submits nothing.
+                            // A content modal with no form naming its row on its mount pass: it
+                            // draws the stored task and submits nothing.
                             Action::make('Preview the reminder')
                                 ->key('preview-reminder')
                                 ->color('gray')
@@ -313,13 +313,15 @@ class TasksRelationManager extends RelationManager
                                                 ->color('gray')
                                                 ->mountUsing(fn (?Project $record): null => null)
                                                 ->modalContent([Text::make()->content(fn (?Project $record): string => sprintf('%s has %d tasks.', $record?->name, $record?->tasks()->count() ?? 0))]),
-                                            // Fetches nothing of its own, but its live field round-trips
-                                            // under "Compare projects", whose visible() reads the task, so
-                                            // it names its row for the page to lend that task.
+                                            // Fetches nothing of its own, but its live field
+                                            // round-trips under "Compare projects", whose visible()
+                                            // reads the task, so it names its row for the page to
+                                            // lend that task.
                                             Action::make('Draft a pitch')
                                                 ->key('pitch-project')
                                                 ->color('gray')
-                                                // Its live field validates here on blur; no submit is drawn.
+                                                // Its live field validates here on blur; no submit
+                                                // is drawn.
                                                 ->action('/oriel-projects/{key}/pitch')
                                                 ->modalSubmitAction(false)
                                                 ->schema([

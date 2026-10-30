@@ -20,10 +20,10 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * A table's own chrome placed the way the trial consumer places it: host actions at the end of the search
- * row, a filter at its start, saved views as a shortcut bar, notes above and below the records and
- * a footer, attribute bags on the table, toolbar and pagination, and a column layout the server
- * keeps in the reader's session.
+ * A table's own chrome placed the way the trial consumer places it: host actions at the end of
+ * the search row, a filter at its start, saved views as a shortcut bar, notes above and below
+ * the records and a footer, attribute bags on the table, toolbar and pagination, and a column
+ * layout the server keeps in the reader's session.
  */
 class OrielTableRegionsPage extends Page
 {

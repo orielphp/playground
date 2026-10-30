@@ -161,7 +161,6 @@ class OrielReactivePage extends Page
                     ->required()
                     ->live(),
 
-                // The company branch.
                 TextInput::make('company_name')
                     ->label('Company name')
                     ->placeholder('Ada Computing Ltd')

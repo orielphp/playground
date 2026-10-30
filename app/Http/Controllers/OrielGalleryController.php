@@ -16,8 +16,8 @@ use Oriel\Oriel\Uploads\Upload;
 
 /**
  * The gallery's own upload route and save. The upload validates before it stores a byte, so an
- * edited image from the editor meets exactly the rules a file from the disk does (ADR-0127 T1),
- * and the field is chosen from a whitelist, never trusted from the body.
+ * edited image from the editor meets exactly the rules a file from the disk does, and the field
+ * is chosen from a whitelist, never trusted from the body.
  */
 class OrielGalleryController extends Controller
 {
@@ -63,8 +63,9 @@ class OrielGalleryController extends Controller
         foreach (self::FIELDS as $field => $definition) {
             $tokens = $field === 'photos' ? ($data['photos'] ?? []) : array_filter([$data[$field] ?? null]);
 
-            // A single field's directory holds its one file, so the old one goes when it is replaced.
-            // A retained token claims to its own path, so an untouched field writes nothing.
+            // A single field's directory holds its one file, so the old one goes when it is
+            // replaced. A retained token claims to its own path, so an untouched field writes
+            // nothing.
             $paths = array_values(array_map(
                 static fn (mixed $token): string => Upload::claim((string) $token, $field, $definition['disk'], OrielGalleryPage::DIRECTORY.'/'.$field),
                 $tokens,

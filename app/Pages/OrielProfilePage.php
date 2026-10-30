@@ -185,7 +185,7 @@ class OrielProfilePage extends Page
                                                 ->multiple()
                                                 ->inline()
                                                 ->default(['mon', 'fri']),
-                                            // The three layouts under v5.9.0's levers. columns(2)
+                                            // The three layouts under v5's levers. columns(2)
                                             // fills down each column and every button is as wide
                                             // as its word; the long word truncates at its track.
                                             ToggleButtons::make('priority')
@@ -302,9 +302,10 @@ class OrielProfilePage extends Page
                                                         ->placeholder('grace@example.com'),
                                                 ])
                                                 ->columnSpanFull(),
-                                            // The locked shape: the keys are the application's, so the reader edits
-                                            // values only. A locked key is readonly rather than disabled, so it keeps
-                                            // its place in the tab order.
+                                            // The locked shape: the keys are the application's, so
+                                            // the reader edits values only. A locked key is
+                                            // readonly rather than disabled, so it keeps its place
+                                            // in the tab order.
                                             KeyValue::make('limits')
                                                 ->label('Limits')
                                                 ->keyLabel('Setting')

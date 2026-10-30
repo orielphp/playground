@@ -46,9 +46,8 @@ class OrielActionsPage extends Page
     protected function content(): array
     {
         return [
-            // sticky(), on the composition that replaced v5's Actions node. The page is long
-            // enough that the row is out of view for most of it, the only case the member can be
-            // seen in.
+            // sticky(), on the composition that replaced v5's Actions node. The page is long enough
+            // that the row is out of view for most of it, the only case the member can be seen in.
             Flex::make([
                 // A label of its own: the page pins several actions by name, and a second button
                 // with the same name makes those selectors ambiguous.
@@ -108,7 +107,7 @@ class OrielActionsPage extends Page
                         ])->label('Danger zone')->extraAttributes(['data-testid' => 'bagged-submenu', 'data-demo-bag' => 'submenu']),
                     ])->label('More actions')->extraAttributes(['data-testid' => 'bagged-group', 'data-demo-bag' => 'group']),
                 ]),
-            // v5's arguments (ADR-0117): one route and one handler for every instance, each button
+            // v5's arguments: one route and one handler for every instance, each button
             // carrying its own channel, sealed to the route so a reader cannot point it elsewhere.
             // The note's second submit posts its own arguments over the modal's.
             Section::make('Arguments')
@@ -127,7 +126,6 @@ class OrielActionsPage extends Page
                     )),
                     self::newNote(),
                 ]),
-            // The notification breadth, where the other notification demos live.
             Section::make('Notifications')
                 ->description('The ADR-0035 breadth: actions in a toast, a persistent toast, an icon, and a predictable id')
                 ->schema([
@@ -174,7 +172,6 @@ class OrielActionsPage extends Page
                 ->description('A slide-over, an arbitrary body, extra footer actions, and the two dismissal opt-outs')
                 ->schema([
                     Text::make('Every control here rides the one modal prop and the existing dialog lifecycle. The slide-over swaps the vendored dialog for the vendored sheet, which wraps the same primitive, so the focus trap and the close transition are shared rather than reimplemented.'),
-                    // The same form modal, drawn as an edge panel.
                     Action::make('Open a slide-over')
                         ->action(route('oriel-actions.notify', absolute: false))
                         ->slideOver()
@@ -269,10 +266,10 @@ class OrielActionsPage extends Page
                     // elements, and the demo asserts they do not cross (a window key must not
                     // appear on the overlay).
                     //
-                    // The keys are `data-` hooks, what an author reaches for this channel to
-                    // write. The channel is raw and would carry an `onclick` as happily;
-                    // docs/advanced/extra-attributes.mdx states the one pattern that abuses it (a key
-                    // computed from reader-controlled state).
+                    // The keys are `data-` hooks, what an author reaches for this channel to write.
+                    // The channel is raw and would carry an `onclick` as happily;
+                    // docs/advanced/extra-attributes.mdx states the one pattern that abuses it (a
+                    // key computed from reader-controlled state).
                     Action::make('Open a modal wearing author attributes')
                         ->color('gray')
                         ->modalHeading('Attributes all the way down')
@@ -293,7 +290,6 @@ class OrielActionsPage extends Page
                             Text::make('The trigger, this card and the dimmed backdrop each carry their own author-supplied attributes. Inspect any of them and look for data-demo-bag.'),
                         ]),
                 ]),
-            // The two members that took the effects channel past modals.
             Section::make('Effects that are not about modals')
                 ->schema([
                     Text::make('A notification the server can take back (ADR-0065 D3). Send it under an id you chose, and a later request can close that exact toast. It is persistent, because a toast that dismisses itself gives the server nothing to close.'),

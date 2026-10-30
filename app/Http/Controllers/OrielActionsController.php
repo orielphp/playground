@@ -27,8 +27,8 @@ class OrielActionsController extends Controller
     }
 
     /**
-     * Every "Notify by" button posts here. The channel is its sealed argument (ADR-0117), read
-     * through the action the page builds; a changed or borrowed seal is refused before this runs.
+     * Every "Notify by" button posts here. The channel is its sealed argument, read through the
+     * action the page builds; a changed or borrowed seal is refused before this runs.
      */
     public function notifyBy(Request $request): RedirectResponse
     {

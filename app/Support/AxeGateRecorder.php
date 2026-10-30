@@ -48,7 +48,7 @@ final class AxeGateRecorder
      * Start a fresh ledger on the first browser test of a process, so a run's ledger is its own
      * and `bin/verify-axe-exceptions.php` reads exactly what this run produced. Not at bootstrap:
      * every Pest process boots `tests/Pest.php`, so a Feature run started beside the browser suite
-     * used to delete the ledger mid-run and every record before it was lost.
+     * would delete the ledger mid-run and lose every record before it.
      *
      * A worker clears every ledger but its own run's, so workers of one run never erase each
      * other, and a serial run clears them all.
@@ -144,8 +144,8 @@ final class AxeGateRecorder
     }
 
     /**
-     * The theme this process scans in, as `tests/Pest.php` reads `ORIEL_AXE_MODE`: light unless dark
-     * is asked for.
+     * The theme this process scans in, as `tests/Pest.php` reads `ORIEL_AXE_MODE`: light unless
+     * dark is asked for.
      */
     public static function mode(): string
     {

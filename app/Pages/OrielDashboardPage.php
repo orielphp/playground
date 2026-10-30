@@ -49,8 +49,7 @@ class OrielDashboardPage extends Page
     protected function content(): array
     {
         return [
-            // A plain page composes its header; this is the docs/pages/overview.mdx recipe verbatim, the
-            // row the resource pages build.
+            // A plain page composes its header; this is the row the resource pages build.
             Flex::make([
                 Stack::make()->gap(2)->schema([
                     Heading::make('Dashboard')->level(1),

@@ -10,10 +10,11 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 
 /**
- * ADR-0127: the whole file upload on one form. An avatar with the image editor and a circle, a
+ * The whole file upload on one form. An avatar with the image editor and a circle, a
  * reorderable grid of photos that can be opened and downloaded, a banner that must be 16:9 and
- * opens the editor when it is not, and a private contract PDF delivered by a signed URL. Nothing
- * here touches the database: the claimed files are the state, and the form is filled from the disk.
+ * opens the editor when it is not, and a private contract PDF delivered by a signed URL.
+ * Nothing here touches the database: the claimed files are the state, and the form is filled
+ * from the disk.
  */
 class OrielGalleryPage extends Page
 {
