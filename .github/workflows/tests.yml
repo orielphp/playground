@@ -12,34 +12,29 @@ on:
 permissions:
   contents: read
 
-# VERIFIED ON REAL DEPENDABOT RUNS (PRs #3 and #7): the secret is present from the
-# Dependabot store, the guard skips, and the siblings are checked out at main.
-# STILL UNVERIFIED: the job skipping whole on a fork PR, and the guard failing
-# loudly when the PAT lapses. Expected behaviour: the job SKIPS whole on a fork
-# PR, runs the full lane on push and on a Dependabot PR, and fails at the guard
-# if the PAT ever lapses. The renderer's ci.yml carries the full truth table.
+# Checked on real Dependabot runs: the secret is present from the Dependabot store, the guard
+# skips, and the siblings are checked out at main. Still unverified: the job skipping whole on a
+# fork PR, and the guard failing loudly when the PAT lapses. The renderer's ci.yml carries the
+# full truth table.
 
 jobs:
   ci:
     timeout-minutes: 60
     runs-on: ubuntu-latest
 
-    # SKIPPED WHOLE ON A FORK PULL REQUEST, and this repo's gate is shaped
-    # differently from the renderer's for a measured reason. The renderer can run
-    # a REDUCED lane without the private siblings, because only three of its test
-    # files read them. This one cannot run at all: the playground resolves
-    # `oriel/oriel` through a composer `path` repo at `../oriel` and `@oriel/vue3`
-    # through `file:../oriel-vue3`, so both are INSTALL-time requirements. Without
-    # the siblings composer stops at repository loading, before dependency
-    # resolution, with "The `url` supplied for the path (../oriel) repository does
-    # not exist" (verified directly, 2026-09-07). A gated-step version of this job
-    # would therefore report GREEN having run nothing, which is worse than a red.
-    # A skipped job says what actually happened.
+    # Skipped whole on a fork pull request, and shaped unlike the renderer's gate. The renderer
+    # can run a reduced lane without the private siblings, since only three of its test files
+    # read them. This job cannot run at all: `oriel/oriel` resolves through a composer `path`
+    # repo at `../oriel` and `@oriel/vue3` through `file:../oriel-vue3`, so both are install-time
+    # requirements, and without them composer stops at repository loading with "The `url`
+    # supplied for the path (../oriel) repository does not exist". A gated-step version would
+    # report green having run nothing, which is worse than a red; a skipped job says what
+    # happened.
     #
-    # A fork PR is the one context where no secret can exist and no honest lane
-    # is available, so it is skipped here. A DEPENDABOT PR is not covered by this
-    # condition and must not be: its branch lives in this repo, so `head.repo.fork`
-    # is false for it, and it gets the full lane from the Dependabot secrets store.
+    # A fork PR is the one context where no secret can exist and no honest lane is available.
+    # A Dependabot PR is not covered by this condition and must not be: its branch lives in this
+    # repo, so `head.repo.fork` is false for it, and it gets the full lane from the Dependabot
+    # secrets store.
     if: github.event.pull_request.head.repo.fork != true
 
     # See the renderer's ci.yml for why a secret is mapped to `env` rather than
@@ -48,12 +43,10 @@ jobs:
       SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
 
     steps:
-      # NO REDUCED LANE MEANS NO QUIET SKIP. Fork PRs are already skipped at the
-      # job level above, so any absence reaching this point is a real fault —
-      # most likely the fine-grained PAT lapsing, which ADR-0023 records as
-      # breaking CI "silently". Failing first, with the reason, beats failing four
-      # steps later with `fatal: repository ... not found`, which is how the
-      # Dependabot lane read for weeks before anyone traced it to the context.
+      # No reduced lane means no quiet skip. Fork PRs are skipped at the job level above, so any
+      # absence reaching this point is a real fault, most likely the fine-grained PAT lapsing.
+      # Failing first, with the reason, beats failing four steps later with
+      # `fatal: repository ... not found`.
       - name: Sibling token missing (this lane cannot degrade)
         if: env.SIBLING_TOKEN == ''
         run: |
@@ -65,21 +58,18 @@ jobs:
           echo "the Actions and the Dependabot secrets stores."
           exit 1
 
-      # The three repos are laid out as sibling subdirectories of the workspace,
-      # exactly as they sit locally (ADR-0001 topology). This lets the committed
-      # composer `path` repo (../oriel) and the npm `file:../oriel-vue3` link
-      # resolve on CI with no manifest changes and no composer.local.json.
+      # The three repos sit as sibling subdirectories of the workspace, as they do locally, so the
+      # committed composer `path` repo (../oriel) and the npm `file:../oriel-vue3` link resolve on
+      # CI with no manifest changes and no composer.local.json.
       - name: Checkout playground
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           path: oriel-playground
           persist-credentials: false
 
-      # Cross-repo note: the default GITHUB_TOKEN is scoped to THIS repo only and
-      # cannot read a different private repo. orielphp/oriel and orielphp/vue3 are
-      # private, so the token fallback below resolves to the ORIEL_CHECKOUT_TOKEN
-      # secret (a fine-grained read-only PAT). See the CI section of the playground
-      # CLAUDE.md (ADR-0023 amendment).
+      # The default GITHUB_TOKEN is scoped to this repo and cannot read a different private repo.
+      # orielphp/oriel and orielphp/vue3 are private, so the token fallback below resolves to the
+      # ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT).
       - name: Checkout oriel (core package)
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -110,9 +100,8 @@ jobs:
         with:
           node-version: '22'
 
-      # The renderer is consumed as its built dist (never src), so build it before
-      # the playground resolves the file: link (playground CLAUDE.md linked-package
-      # quirk).
+      # The renderer is consumed as its built dist (never src), so build it before the playground
+      # resolves the file: link.
       - name: Build renderer
         working-directory: oriel-vue3
         run: |
@@ -154,7 +143,7 @@ jobs:
         run: npx playwright install --with-deps
 
       # Parallel, one worker per vCPU (Paratest's default count), each with its own in-memory
-      # database, HTTP server and axe ledger (ADR-0009, the 2026-10-23 amendment).
+      # database, HTTP server and axe ledger.
       - name: Browser tests
         working-directory: oriel-playground
         run: php artisan test --testsuite=Browser --parallel

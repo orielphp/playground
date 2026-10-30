@@ -12,29 +12,19 @@ on:
 permissions:
   contents: read
 
-# UNTESTED PATH, NAMED RATHER THAN ASSUMED (added 2026-09-07 with the gate below).
-# The session that added this gate could not trigger a Dependabot-context run
-# (that needs an outbound `@dependabot rebase`, which a session does not post) and
-# `act` was not available, so GitHub never evaluated these `if:` expressions.
-# Verified instead: actionlint clean, with negative controls confirming the context
-# rules the gate is built on; and the composer path-repo failure that rules out a
-# reduced lane here, reproduced directly. Expected behaviour: job SKIPS whole on a
-# fork PR; runs the full lane on push and on a Dependabot PR (secret from the
-# Dependabot store); fails loudly at the guard if the PAT ever lapses. The
-# renderer's ci.yml carries the full truth table.
-# TRIGGER for closing this debt: the next Dependabot PR or scan on this repo.
+# Checked on real Dependabot runs: the job runs the full lane from the Dependabot secrets store.
+# Still unverified: the job skipping whole on a fork PR, and the guard failing loudly when the
+# PAT lapses. The renderer's ci.yml carries the full truth table.
 
 jobs:
   quality:
     runs-on: ubuntu-latest
 
-    # Skipped whole on a fork pull request, and the loud-guard step below covers
-    # every other absence. See tests.yml in this directory for the full reasoning:
-    # this repo has no reduced lane, because both siblings are install-time
-    # requirements, so a gated-step version of this job would report green having
-    # run nothing. A Dependabot PR is deliberately NOT skipped here — its branch
-    # is in this repo, so `head.repo.fork` is false, and it takes the full lane
-    # from the Dependabot secrets store.
+    # Skipped whole on a fork pull request, and the loud-guard step below covers every other
+    # absence. This repo has no reduced lane, because both siblings are install-time
+    # requirements (see tests.yml), so a gated-step version would report green having run
+    # nothing. A Dependabot PR is not skipped: its branch is in this repo, so `head.repo.fork`
+    # is false, and it takes the full lane from the Dependabot secrets store.
     if: github.event.pull_request.head.repo.fork != true
 
     env:
