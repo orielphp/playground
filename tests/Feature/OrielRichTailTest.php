@@ -3,9 +3,9 @@
 use App\Pages\OrielRichTailPage;
 use Inertia\Testing\AssertableInertia;
 
-// The rich editor's tail at the server (ADR-0128): the editor's props on the wire, the save that
-// keeps exactly what the editor sent, and the display door that reads it back through the belts.
-// findFirstNodeOfType() comes from Feature/OrielFormTest.php.
+// The rich editor's tail at the server: the editor's props on the wire, the save that keeps
+// exactly what the editor sent, and the display door that reads it back through the belts.
+// findFirstNodeOfType() comes from tests/Pest.php.
 
 /** @return list<array<string, mixed>> */
 function tailNodesOfType(array $tree, string $type): array

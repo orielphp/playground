@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
 /**
- * The gallery's upload route and save (ADR-0127). The route is the one door bytes enter by, which
- * is the whole trust story of the image editor: an edited image is an ordinary upload, so it meets
- * the same rules, in the same order, as a file chosen from the disk. These are the pins.
+ * The gallery's upload route and save. The route is the one door bytes enter by, which is the
+ * whole trust story of the image editor: an edited image is an ordinary upload, so it meets the
+ * same rules, in the same order, as a file chosen from the disk.
  */
 beforeEach(function (): void {
     Storage::fake('local', ['serve' => true]);
@@ -169,7 +169,8 @@ it('keeps an untouched file, reorders on a second save, and drops what the reade
         ->and($reordered[0])->toStartWith('gallery/photos/01-')
         ->and(substr($reordered[0], 18))->toBe(substr(Storage::disk('public')->files('gallery/photos')[0], 18));
 
-    // A token is read off the page after every save, as the browser does: a rename retires the old one.
+    // A token is read off the page after every save, as the browser does: a rename retires the old
+    // one.
     $fresh = array_values(array_filter(galleryFind(test()->get(route('oriel-gallery'), galleryInertiaHeaders())->json('props.envelope'), 'default'), static fn (mixed $value): bool => is_array($value) && array_is_list($value) && $value !== []))[0] ?? [];
 
     gallerySave(['photos' => [$fresh[0]]])->assertRedirect();
@@ -215,7 +216,7 @@ it('delivers a private file through a signed, expiring URL and a public one thro
     }
 
     // The fake disk's own temporary URL carries an expiry and no signature; the real signed URL is
-    // read live (ADR-0127 rule 6). What is pinned here is which file gets one.
+    // read live. What is pinned here is which file gets one.
     $private = array_values(array_filter($urls, static fn (string $url): bool => str_contains($url, 'expiration=')));
     $public = array_values(array_filter($urls, static fn (string $url): bool => ! str_contains($url, 'expiration=')));
 

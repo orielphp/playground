@@ -59,11 +59,9 @@ it('draws the group row over an empty table, which keeps its groups', function (
         ->and(array_column($props['columnGroups'], 'label'))->toBe(['Schedule', 'Money', 'Notes']);
 });
 
-// ---- a saved view that carries a moved group ----
-//
 // The order is the flat list of column keys with each group's members side by side, so a moved
-// group needs no field of its own. The write route is app-owned and the boundary refuses an order
-// that would split a group, the way the label's own validation refuses a bad name.
+// group needs no field of its own. The write route is app-owned and the boundary refuses an
+// order that would split a group, the way the label's own validation refuses a bad name.
 
 const COLUMN_GROUP_VIEWS_TABLE = 'grouped-projects';
 

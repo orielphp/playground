@@ -19,10 +19,6 @@ beforeEach(function (): void {
     Storage::fake('public');
 });
 
-// ---------------------------------------------------------------------------
-// The editor reaches the page
-// ---------------------------------------------------------------------------
-
 it('renders the description as a markdown editor carrying both endpoints', function () {
     $project = Project::factory()->create();
 
@@ -41,10 +37,6 @@ it('renders the description as a markdown editor carrying both endpoints', funct
                 ->and($json)->toContain('"attachFiles":"Attach a file"');
         });
 });
-
-// ---------------------------------------------------------------------------
-// The preview endpoint, and the hostile matrix on it
-// ---------------------------------------------------------------------------
 
 it('renders benign markdown to formatted HTML', function () {
     // THE POSITIVE CONTROL for every suppression assertion below.
@@ -83,10 +75,6 @@ it('never returns executable markup from the preview endpoint', function (string
         expect($html)->not->toContain($needle);
     }
 })->with('hostile previews');
-
-// ---------------------------------------------------------------------------
-// What the client submits is a markdown string
-// ---------------------------------------------------------------------------
 
 it('stores the submitted markdown verbatim, as a string', function () {
     $markdown = "# Release notes\n\n- shipped **markdown**\n- see [docs](https://example.test)";
@@ -129,10 +117,6 @@ it('ROUND-TRIPS A HOSTILE PAYLOAD AS TEXT, storing it unexecuted and unmangled',
     expect($html)->not->toContain('<script')
         ->and($html)->not->toContain('javascript:');
 });
-
-// ---------------------------------------------------------------------------
-// The attachment endpoint
-// ---------------------------------------------------------------------------
 
 it('stores an attachment and answers with a URL the markdown can embed', function () {
     $url = $this->post(

@@ -22,8 +22,8 @@ it('refuses a draft with no parent open', function (): void {
 });
 
 /*
- * ADR-0114: "Request a review" validates the parent in mountUsing(), on the mount pass its click
- * sends before its modal opens.
+ * "Request a review" validates the parent in mountUsing(), on the mount pass its click sends
+ * before its modal opens.
  */
 function reviewMountPass(mixed $test, array $parentState): mixed
 {

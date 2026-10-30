@@ -67,8 +67,6 @@ function reEvaluate(array $state, ?string $updated = null): array
     return reactiveFieldNames($response->json('props.envelope.schema'));
 }
 
-// THE ENDPOINT, and that it is the page's own handler.
-
 it('rebuilds the schema for the branch the posted state names', function () {
     expect(reEvaluate(['type' => 'company']))
         ->toContain('company_name')

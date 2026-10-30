@@ -496,8 +496,8 @@ it('ORs the owner search across the declared columns, name and email (ADR-0061 V
 
     $alan = User::query()->where('name', 'Alan Turing')->firstOrFail();
 
-    // "alan@" is in Alan's EMAIL and in nobody's name, so this result can only
-    // come from the second declared column. The mutation staging, at the route.
+    // "alan@" is in Alan's EMAIL and in nobody's name, so this result can only come from the
+    // second declared column.
     $this->getJson('/oriel-projects/options/owner_id?search=alan%40')
         ->assertOk()
         ->assertExactJson([['value' => $alan->id, 'label' => 'Alan Turing']]);
@@ -547,8 +547,6 @@ it('stores owner and stack when they pass the FormRequest', function () {
     expect($project->owner_id)->toBe($owner->id)
         ->and($project->stack)->toBe(['laravel', 'vue']);
 });
-
-// ---- editable columns, the dispatch, and the security doctrine ----
 
 it('emits the editable block only for columns the author declared editable', function (): void {
     Project::factory()->create();
@@ -652,7 +650,7 @@ it('persists a toggle edit through the same one endpoint', function (): void {
     expect($project->fresh()->is_featured)->toBeTrue();
 });
 
-// SECURITY PIN 1: a column the table never declared.
+// A column the table never declared.
 it('rejects an edit naming a column the table does not declare', function (): void {
     $project = Project::factory()->create();
 
@@ -666,9 +664,9 @@ it('rejects an edit naming a column the table does not declare', function (): vo
     expect($project->fresh()->getAttributes())->not->toHaveKey('password');
 });
 
-// SECURITY PIN 2: a declared column that is not editable. The column name is real and writable at
-// the database level, which is exactly why the check has to be against the declared editable set,
-// not the schema.
+// A declared column that is not editable. The column name is real and writable at the database
+// level, which is exactly why the check has to be against the declared editable set, not the
+// schema.
 it('rejects an edit naming a declared but non-editable column', function (): void {
     $project = Project::factory()->create(['name' => 'Untouched']);
 
@@ -681,7 +679,7 @@ it('rejects an edit naming a declared but non-editable column', function (): voi
     expect($project->fresh()->name)->toBe('Untouched');
 });
 
-// SECURITY PIN 3: a select value outside the declared options.
+// A select value outside the declared options.
 it('rejects a select value the column never offered', function (): void {
     $project = Project::factory()->create(['status' => 'planned']);
 
@@ -694,9 +692,8 @@ it('rejects a select value the column never offered', function (): void {
     expect($project->fresh()->status)->toBe('planned');
 });
 
-// SECURITY PIN 4: an unknown record key. Route model binding is the gate here,
-// which is worth pinning so a future refactor away from binding cannot quietly
-// drop it.
+// An unknown record key. Route model binding is the gate here, which is worth pinning so a
+// future refactor away from binding cannot quietly drop it.
 it('rejects an edit against a record key that does not exist', function (): void {
     $this->patchJson('/oriel-projects/999999/cell', [
         'key' => '999999',
@@ -742,17 +739,16 @@ it('keeps the inline bag out of the flash channel, so the two paths cannot doubl
 });
 
 /**
- * ---- The CSRF blind spot ----
- *
  * Laravel disables CSRF verification for the whole testing environment
  * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
- * in-process under the CLI SAPI, so both suites are inside that exemption: a renderer sending no
- * token at all would ship green and 419 on the first real click.
+ * in-process under the CLI SAPI, so both suites are inside that exemption: a renderer sending
+ * no token at all would ship green and 419 on the first real click.
  *
- * These two re-enable the middleware for one request by binding a subclass that reports it is not
- * running unit tests, which is the only mechanism here that exercises the real check. They prove
- * the endpoint's requirement, not the renderer's compliance: the client half is asserted in the
- * renderer's own suite (tests/cellEdit.test.ts), and only live verification covers both at once.
+ * These two re-enable the middleware for one request by binding a subclass that reports it is
+ * not running unit tests, which is the only mechanism here that exercises the real check. They
+ * prove the endpoint's requirement, not the renderer's compliance: the client half is asserted
+ * in the renderer's own suite (tests/cellEdit.test.ts), and only live verification covers both
+ * at once.
  */
 function projectEnforceCsrf(): void
 {
@@ -805,22 +801,21 @@ it('accepts the same edit when it carries the token the renderer sends', functio
 });
 
 /**
- * ---- Closing the Sec-Fetch-Site hole in the proof above ----
- *
  * Laravel 13's PreventRequestForgery::handle() passes a request when any of isReading,
  * runningUnitTests, inExceptArray, hasValidOrigin, or tokensMatch says yes, in that order.
- * hasValidOrigin() returns true for a `Sec-Fetch-Site: same-origin` header, which is exactly what
- * a browser sends on the cell edit's own same-origin request, so in a real browser the token is
- * never the thing that admits the call. The two tests above send no Sec-Fetch-Site header at all,
- * so they reach tokensMatch by accident of the test client rather than by construction.
+ * hasValidOrigin() returns true for a `Sec-Fetch-Site: same-origin` header, which is exactly
+ * what a browser sends on the cell edit's own same-origin request, so in a real browser the
+ * token is never the thing that admits the call. The two tests above send no Sec-Fetch-Site
+ * header at all, so they reach tokensMatch by accident of the test client rather than by
+ * construction.
  *
  * These two send `Sec-Fetch-Site: cross-site`, which cannot satisfy hasValidOrigin() under this
- * app's configuration (the framework defaults $allowSameSite and $originOnly to false, and nothing
- * here calls allowSameSite() or useOriginOnly()), so the short-circuit is provably out of the way
- * and tokensMatch() alone decides the outcome.
+ * app's configuration (the framework defaults $allowSameSite and $originOnly to false, and
+ * nothing here calls allowSameSite() or useOriginOnly()), so the short-circuit is provably out
+ * of the way and tokensMatch() alone decides the outcome.
  *
- * The limit that remains: this proves the endpoint's requirement, not the renderer's compliance.
- * Only live verification covers both halves at once.
+ * The limit that remains: this proves the endpoint's requirement, not the renderer's
+ * compliance. Only live verification covers both halves at once.
  */
 function projectCrossSiteCellEdit(Project $project): TestResponse
 {
@@ -867,8 +862,6 @@ it('archives through the cell action as an ordinary Inertia visit', function ():
 
     expect($project->fresh()->archived_at)->not->toBeNull();
 });
-
-// ---- summaries, and the invariant that makes them trustworthy ----
 
 /** The table node's summaries block for a given index URL. */
 function projectSummaries(string $url = '/oriel-projects'): array
@@ -1003,8 +996,6 @@ it('searches the projects table through a relation path', function () {
         ->toBe([(string) $hers->id]);
 });
 
-// ---- the per-row boundary, over HTTP ----
-
 /**
  * Two projects whose reviewer sets differ, because each excludes its own owner.
  * A boundary test against rows that offered the same thing would pass with the
@@ -1120,8 +1111,6 @@ it('names the current reviewer on the cell without serving the list', function (
         'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']],
     ]);
 });
-
-// ---- the editable-column lifecycle hooks ----
 
 // The before hook's veto, asserted at the request and at the database, including the sibling
 // column the after-hook would have written had it run.

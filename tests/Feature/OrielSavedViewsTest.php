@@ -67,8 +67,6 @@ function makeSavedView(User $owner, array $overrides = []): SavedView
     ]);
 }
 
-// ---- The wire ----
-
 it('renders the picker with the app-owned endpoints and no stored parameters', function (): void {
     ['owner' => $owner] = savedViewFixture();
     makeSavedView($owner);
@@ -113,8 +111,6 @@ it('shows a reader their own views plus everything shared, and nobody else priva
                 ->and($json)->not->toContain('Theirs private');
         });
 });
-
-// ---- Applying a view: the server expands it ----
 
 it('expands an applied view into the table state', function (): void {
     ['owner' => $owner] = savedViewFixture();
@@ -164,8 +160,6 @@ it('applies the default view on arrival, which is what ships instead of session 
         });
 });
 
-// ---- the drift contract's surface ----
-
 it('surfaces a stored sort naming a column this table does not have', function (): void {
     ['owner' => $owner] = savedViewFixture();
     $view = makeSavedView($owner, ['label' => 'Legacy scoring', 'parameters' => ['sort' => '-score']]);
@@ -208,8 +202,6 @@ it('reports a view key that names nothing, without falling back to the default',
                 ->and($json)->not->toContain('"active"');
         });
 });
-
-// ---- The capture ----
 
 it('captures the resolved state, and cannot store what the dialect refuses', function (): void {
     ['owner' => $owner] = savedViewFixture();
@@ -272,8 +264,6 @@ it('refuses two of the reader own views sharing a name', function (): void {
         ->assertSessionHasErrors('label');
 });
 
-// ---- authorization, on the non-navigating save's pattern ----
-
 it('refuses a save from a signed-out reader, because the closure answers null', function (): void {
     savedViewFixture();
 
@@ -310,8 +300,6 @@ it('refuses to delete a view this table never served', function (): void {
 
     expect(SavedView::query()->whereKey($foreign->id)->exists())->toBeTrue();
 });
-
-// ---- The select-all ride-along survives a view ----
 
 it('resolves a bulk action riding ?view= against the view own matching set', function (): void {
     ['owner' => $owner] = savedViewFixture();

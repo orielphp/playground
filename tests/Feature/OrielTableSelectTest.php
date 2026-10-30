@@ -95,8 +95,6 @@ it('refuses an empty pick, since the field is required', function (): void {
     expect($task->fresh()?->project_id)->toBe($home->id);
 });
 
-// ---- the sync fields beside the picker ----
-
 /** @return array{0: Task, 1: Project, 2: list<Label>, 3: list<User>} */
 function mtsSyncSeed(): array
 {

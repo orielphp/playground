@@ -7,14 +7,12 @@ use Illuminate\Support\Facades\Process;
 use Tests\Support\AxeIncompleteGate;
 
 /*
- * The axe ledger under Pest's --parallel.
- *
- * Serially the ledger is one file that the first browser test of a run deletes. Under --parallel
- * every worker is its own process with its own first browser test, so a single file would be
- * deleted once per worker and each worker would erase the records the others had already written.
- * The ledger is therefore one file per worker, named for the run and the worker, and the whole-run
- * scripts read the union. These run real processes, because the token and the run are environment
- * a worker inherits, not state one process can fake for another.
+ * The axe ledger under Pest's --parallel. Serially the ledger is one file that the first browser
+ * test of a run deletes. Every worker is its own process with its own first browser test, so a
+ * single file would be deleted once per worker, each erasing the records the others had written.
+ * The ledger is one file per worker, named for the run and the worker, and the whole-run scripts
+ * read the union. Real processes, because the token and the run are environment a worker
+ * inherits, not state one process can fake for another.
  */
 
 function axeDirectory(): string
@@ -218,8 +216,9 @@ it('judges evidence per worker ledger, so a scan a crashed worker left without i
     $files = AxeIncompleteGate::scanningFiles(base_path('tests/Browser'));
     $orphaned = array_pop($files);
 
-    // Worker 1 crashed mid-test: its last scans have no marker. Worker 2's ledger opens with a marker
-    // for the file that worker 1 was running. Read as one stream, the orphans would evidence it.
+    // Worker 1 crashed mid-test: its last scans have no marker. Worker 2's ledger opens with a
+    // marker for the file that worker 1 was running. Read as one stream, the orphans would evidence
+    // it.
     writeLedger("{$directory}/axe-gate-r1-1_a.jsonl", [['url' => 'x', 'incomplete' => []]]);
     writeLedger("{$directory}/axe-gate-r1-2_b.jsonl", [['marker' => 'test', 'name' => 'a test', 'class' => $orphaned]]);
 

@@ -7,14 +7,12 @@ use Illuminate\Support\Facades\Process;
 use Tests\Support\AxeIncompleteGate;
 
 /*
- * The mode on the axe ledger.
- *
- * `composer test:browser` runs the suite light and then dark into the same directory, and the
- * committed ledger counts both. Every record and marker therefore carries the mode it was written
- * in, a run starting in one mode leaves the other mode's run alone, the verifier judges its own
- * mode's run only and refuses a run whose lines disagree on the mode, and the builder accepts
- * exactly one light run beside one dark run, so a two-mode count can only be replaced by another
- * two-mode count. Real processes and temporary directories throughout, through ORIEL_AXE_DIR.
+ * The mode on the axe ledger. `composer test:browser` runs the suite light and then dark into
+ * the same directory, and the committed ledger counts both, so every record and marker carries
+ * its mode. A run in one mode leaves the other mode's run alone, the verifier judges its own
+ * mode's run only and refuses lines that disagree, and the builder accepts exactly one light
+ * run beside one dark run, so a two-mode count can only be replaced by another two-mode count.
+ * Real processes and temporary directories, through ORIEL_AXE_DIR.
  */
 
 function modeDirectory(): string

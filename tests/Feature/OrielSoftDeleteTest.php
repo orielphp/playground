@@ -18,8 +18,6 @@ function trashedProject(string $name = 'Retired'): Project
     return $project;
 }
 
-// --- The single-record endpoints ----------------------------------------
-
 it('restores a trashed project and flashes Restored', function () {
     $project = trashedProject();
 
@@ -44,8 +42,6 @@ it('force deletes a trashed project, leaving no row at all', function () {
     expect(Project::query()->withTrashed()->find($project->id))->toBeNull();
 });
 
-// --- The resolution override ---------------------------------------------
-
 it('opens a trashed project, which is the whole of what the resolution override buys', function () {
     $project = trashedProject('Mothballed');
 
@@ -60,8 +56,6 @@ it('opens a trashed project, which is the whole of what the resolution override 
 it('still 404s a key that never existed, so the override widened only the trash', function () {
     $this->get('/oriel-projects/999999/edit')->assertNotFound();
 });
-
-// --- The table's own scoping and the per-record keys ---------------------
 
 it('hides a trashed project from the default list and shows it under the filter', function () {
     $live = Project::factory()->create(['name' => 'Running']);
@@ -97,21 +91,17 @@ it('names the trash-only actions on a live row and delete on a trashed one', fun
         ->and($rows['Mothballed']['_hiddenActions'])->toBe(['delete']);
 });
 
-// --- The bulk twins and the processing report ---------------------------
-//
-// Each request below uses the verb its action declares, not the verb its route happens to accept:
-// a test that posts where the action puts cannot catch a route registered with the wrong verb.
-// tests/Feature/OrielToolbarActionRoutesTest.php pins that structurally, resolving each action's
-// own declared method and url through the router.
+// Each request below uses the verb its action declares, not the verb its route happens to
+// accept: a test that posts where the action puts cannot catch a route registered with the
+// wrong verb. tests/Feature/OrielToolbarActionRoutesTest.php pins that structurally, resolving
+// each action's own declared method and url through the router.
 
 it('restores a selection and reports how many it processed', function () {
     $first = trashedProject('One');
     $second = trashedProject('Two');
 
-    // The filter state rides the URL, exactly as it does on the button the
-    // reader clicks: without it selectedKeys() re-resolves against the default
-    // live-only query and nothing survives. That is the interplay this feature
-    // surfaced, so it is asserted rather than worked around.
+    // The filter state rides the URL, exactly as it does on the button the reader clicks: without
+    // it selectedKeys() re-resolves against the default live-only query and nothing survives.
     $response = $this->put('/oriel-projects/bulk-restore?filter[trashed][value]=0', [
         'mode' => 'explicit',
         'records' => [(string) $first->id, (string) $second->id],

@@ -7,12 +7,9 @@ use Illuminate\Support\Facades\Process;
 use Tests\Support\AxeIncompleteGate;
 
 /*
- * The evidence guard on `bin/verify-axe-exceptions.php`.
- *
- * A dark-mode ledger once held 240 scans to the light run's 411: every record before the 31st
- * test file was gone, and the 200-scan floor let it through, so lost evidence read as fewer
- * findings. A count cannot tell a short suite from a ledger that lost its head. A per-file check
- * can: every browser test file that scans must have at least one scan attributed to it.
+ * The evidence guard on `bin/verify-axe-exceptions.php`. A count cannot tell a short suite from
+ * a ledger that lost its head, so every browser test file that scans must have at least one
+ * scan attributed to it.
  */
 
 function evidenceLedger(array $lines): string
@@ -89,9 +86,9 @@ it('keeps the last run\'s ledger when another Pest process boots, and starts afr
         file_put_contents($path, "{\"probe\":1}\n");
         file_put_contents("{$directory}/axe-gate-r0-1_a.jsonl", "{\"probe\":0}\n");
 
-        // Any Pest process boots `tests/Pest.php`. It used to delete the ledger there, so a Feature run
-        // started while the browser suite ran erased every record written before it. A --parallel
-        // process boots it in the parent too, where it names the run and must delete nothing.
+        // Any Pest process boots `tests/Pest.php`, so a Feature run started while the browser suite
+        // ran must not erase its records. A --parallel process boots it in the parent too, where it
+        // names the run and must delete nothing.
         $child = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--filter=permits a first write']);
         $parallel = Process::path(base_path())->env(['ORIEL_AXE_DIR' => $directory])->run([PHP_BINARY, 'artisan', 'test', '--parallel', '--processes=2', '--testsuite=Feature', '--filter=permits a first write']);
 

@@ -174,10 +174,8 @@ function findCreateOptionSelect(array $node): ?array
     return null;
 }
 
-// ---------------------------------------------------------------------------
 // The edit half, server side. One url and two verbs, which is what the field's
 // editOptionUrl('/oriel-teams/{key}') describes.
-// ---------------------------------------------------------------------------
 
 it('answers the modal prefill GET with the option values, FLAT and keyed by field name', function () {
     // The shape is the one the prefill seam already speaks, which is what the row action's own

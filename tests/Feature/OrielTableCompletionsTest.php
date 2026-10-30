@@ -74,8 +74,6 @@ function completionsProject(): Project
     ]);
 }
 
-// The header region on the wire.
-
 it('serves the header region on the users table, with both action shapes', function () {
     $table = completionsPageNodes('/oriel-users', 'table')[0];
 
@@ -249,8 +247,6 @@ it('flashes nothing on a handler that never reconciles, which is the short-circu
 
     expect(session('oriel.selection.users'))->toBeNull();
 });
-
-// The repeatable's table presentation.
 
 it('serves the checklist as a headed table on the view page', function () {
     $project = completionsProject();

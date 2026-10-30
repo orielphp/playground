@@ -48,10 +48,6 @@ function collabRegionRows(string $url, string $region): array
     return $captured['regions'][$region][0]['props']['rows'];
 }
 
-// ---------------------------------------------------------------------------
-// BelongsToMany: CollaboratorsRelationManager (`role` pivot).
-// ---------------------------------------------------------------------------
-
 it('attaches a collaborator with the pivot role and redirects like every other mutation', function () {
     $project = collabSeedProject();
     $user = User::factory()->create(['name' => 'Nadia Newcomer']);
@@ -270,10 +266,6 @@ it('round-trips the pivot edit: show exposes the flat role, and update writes th
         ->and(User::find($user->id)->name)->toBe('Original Name');
 });
 
-// ---------------------------------------------------------------------------
-// MorphToMany: ProjectLabelsRelationManager (`note` pivot).
-// ---------------------------------------------------------------------------
-
 it('attaches a label with the pivot note and redirects', function () {
     $project = collabSeedProject();
     $label = Label::create(['name' => 'Alpha']);
@@ -386,10 +378,8 @@ it('cannot detach a label pivot row belonging to a different project', function 
     expect($theirs->labels()->count())->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
 // Duplicates regime: a small subclass declared for this file alone, managing the same `tags`
 // relationship with $allowsDuplicates = true.
-// ---------------------------------------------------------------------------
 
 /**
  * Not registered on any route: the assertions below drive its static methods

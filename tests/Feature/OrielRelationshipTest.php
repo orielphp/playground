@@ -141,10 +141,9 @@ it('creates NO phantom row from a cross-parent claim, asserted at the rows alone
     // Deliberately asserts nothing about the response, so the damage stays visible even when the
     // refusal itself is what broke.
     //
-    // Measured under the mutation check, and it is worse than a phantom insert: with membership
-    // resolved against the model instead of the relation the claim is accepted, so the two rows
-    // the submit did not name are deleted as absent and the foreign claim creates a row here,
-    // leaving two rows where three stood. The refusal is what keeps all three.
+    // With membership resolved against the model instead of the relation the claim is accepted, so
+    // the two rows the submit did not name are deleted as absent and the foreign claim creates a
+    // row here, leaving two rows where three stood. The refusal is what keeps all three.
     $this->post('/oriel-relationship', ['tasks' => [
         relRow($a->id, 'Renamed'),
         relRow($foreign->id, 'Stolen'),

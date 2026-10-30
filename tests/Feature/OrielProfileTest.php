@@ -3,8 +3,7 @@
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
-// envelopeTreeHasType() and findFirstNodeOfType() are declared in
-// Feature/OrielFormTest.php and are global under Pest; they are reused here.
+// envelopeTreeHasType() and findFirstNodeOfType() are declared in tests/Pest.php.
 
 it('renders the profile form envelope with all five new fields', function () {
     $this->get(route('oriel-profile'))

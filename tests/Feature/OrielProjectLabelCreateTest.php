@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Creating a label from the project page writes the label's own name to the label and the `note`
- * to the pivot row of its attachment, the split v5's CreateAction makes on a BelongsToMany manager.
- * Label's `$fillable` is `['name']`, so before the split the note was dropped silently by mass
- * assignment, with no error to say so.
+ * Creating a label from the project page writes the label's own name to the label and the
+ * `note` to the pivot row of its attachment, the split v5's CreateAction makes on a
+ * BelongsToMany manager. Label's `$fillable` is `['name']`, so without the split the note would
+ * be dropped silently by mass assignment, with no error to say so.
  *
  * Helpers carry a labelcreate prefix because Pest loads test files independently.
  */

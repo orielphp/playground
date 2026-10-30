@@ -4,8 +4,8 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Oriel\Oriel\Actions\SealedArguments;
 
 /*
- * ADR-0117: v5's arguments on /oriel-actions. Every "Notify by" button is one action built per
- * channel, posting to one handler that reads the channel back through the action; the note modal's
+ * v5's arguments on /oriel-actions. Every "Notify by" button is one action built per channel,
+ * posting to one handler that reads the channel back through the action; the note modal's
  * second submit posts its own arguments over the modal's. The seal is sealed to the route, so a
  * changed or borrowed one is refused before the handler reads it.
  */

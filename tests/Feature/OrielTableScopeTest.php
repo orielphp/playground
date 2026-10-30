@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 
-// A scope on the table's query (ADR-0120), on the real demo page: the rows, their count and the
-// search all sit inside it, and the positive control is the same names read without the scope.
+// A scope on the table's query, on the real demo page: the rows, their count and the search all
+// sit inside it, and the positive control is the same names read without the scope.
 
 /** @return array<string, mixed> */
 function scopeDemoTable(string $query = ''): array

@@ -600,8 +600,6 @@ it('resolves the table chrome through the app locale at serialization (ADR-0014)
     ]);
 });
 
-// Bulk actions.
-
 it('carries the create, keepOpen, bulk deactivate, bulk change-role form, and grouped bulk toolbar actions (ADR-0019 D1, ADR-0021 keepOpen, ADR-0026 bulk form, ADR-0015 grouped bulk)', function () {
     User::factory()->create();
 
@@ -742,8 +740,6 @@ it('flashes a warning notification carrying the validated count on a bulk deacti
                 && str_contains($notifications[0]['title'], '2 users deactivated');
         });
 });
-
-// Select all matching.
 
 /** 38 members and 12 admins: a page of 50 whose member subset is a real filter. */
 function seedFiftyUsers(): void
@@ -1182,8 +1178,6 @@ it('updates the team through the modal edit round-trip', function () {
 
     expect($user->refresh()->team_id)->toBe($team->id);
 });
-
-// Per-row selectability, and the half that carries the security.
 
 it('marks the workspace owner unselectable on the wire and leaves every other row silent', function () {
     User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);

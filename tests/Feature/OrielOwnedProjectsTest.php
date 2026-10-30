@@ -11,10 +11,10 @@ use Oriel\Oriel\Notifications\Notification;
 
 /**
  * The soft-delete family on a relation manager, over the one playground manager whose related
- * model soft deletes: a user's owned projects. Every write route gets the rule 6 matrix: the CSRF
- * pair under the real middleware, a 404 for another owner's trashed project and a missing one, a
- * 422 for a forged selection, and a policy that refuses the ability, each negative beside the
- * positive control that proves the request can land.
+ * model soft deletes: a user's owned projects. Every write route gets the CSRF pair under the
+ * real middleware, a 404 for another owner's trashed project and a missing one, a 422 for a
+ * forged selection, and a policy that refuses the ability, each negative beside the positive
+ * control that proves the request can land.
  *
  * Helpers carry an owned prefix because Pest loads test files independently.
  */
@@ -161,8 +161,6 @@ function ownedPolicies(): void
     Gate::policy(User::class, OwnedUsersPolicy::class);
 }
 
-// (a) The 419 pair.
-
 it('refuses each soft-delete write that carries no CSRF token once the middleware is really running, and accepts the token', function (string $route): void {
     ownedEnforceCsrf();
     $seed = ownedSeed();
@@ -175,8 +173,6 @@ it('refuses each soft-delete write that carries no CSRF token once the middlewar
     ownedSend($route, $seed['owner'], $seed['mine'])->assertRedirect();
     expect($landed($seed['mine']))->toBeTrue();
 })->with(array_merge(OWNED_SINGLE, OWNED_BULK));
-
-// (b) Another owner's trashed project, and one that does not exist.
 
 it('answers 404 for another owner\'s trashed project and for one that does not exist, writing nothing', function (string $route): void {
     $seed = ownedSeed();
@@ -203,7 +199,7 @@ it('answers 404 for another owner\'s trashed project and for one that does not e
     expect($landed($seed['mine']))->toBeTrue();
 })->with(array_merge(OWNED_SINGLE, OWNED_BULK));
 
-// (e) The same, read the other way round: the other owner's route cannot reach this owner's row.
+// The same, read the other way round: the other owner's route cannot reach this owner's row.
 
 it('cannot restore or force delete a trashed project through the other owner\'s route', function (string $route): void {
     $seed = ownedSeed();
@@ -215,8 +211,6 @@ it('cannot restore or force delete a trashed project through the other owner\'s 
     ownedSend($route, $seed['other'], $seed['theirs'])->assertRedirect();
     expect($landed($seed['theirs']))->toBeTrue()->and(ownedTrashed($seed['mine']))->toBeTrue();
 })->with(array_merge(OWNED_SINGLE, OWNED_BULK));
-
-// (c) A forged or malformed selection.
 
 it('answers 422 to a malformed bulk selection and writes nothing, beside a valid one', function (string $route): void {
     $seed = ownedSeed();
@@ -243,8 +237,6 @@ it('answers 404, not a write, to a forged related key shaped like a key on the s
     ownedSend($route, $seed['owner'], $seed['mine'])->assertRedirect();
     expect(ownedRoutes()[$route][3]($seed['mine']))->toBeTrue();
 })->with(OWNED_SINGLE);
-
-// (d) The policy.
 
 it('asks the ability the route names and answers 403 with nothing written when it is refused', function (string $route): void {
     ownedPolicies();
@@ -275,8 +267,6 @@ it('refuses every soft-delete write when the owner\'s own update is refused, wha
     expect(ownedRoutes()[$route][3]($seed['mine']))->toBeTrue();
 })->with(array_merge(OWNED_SINGLE, OWNED_BULK));
 
-// The page the actions live on.
-
 it('draws the manager page with the live project, the trashed ones behind the filter, and the actions', function (): void {
     $seed = ownedSeed();
     $rows = static function (string $url): array {
@@ -303,7 +293,8 @@ it('says what a bulk restore did, from the server\'s own count', function (): vo
     expect(array_column(Notification::flashed(), 'title'))->toContain('Processed 2 records');
 });
 
-// (f) A live project is not a candidate: the two permanent routes delete a trashed row and only that.
+// A live project is not a candidate: the two permanent routes delete a trashed row and only
+// that.
 
 it('never force deletes a live project, single or bulk, explicit or select all, with the real CSRF check running', function (string $mode): void {
     ownedEnforceCsrf();
@@ -325,7 +316,8 @@ it('never force deletes a live project, single or bulk, explicit or select all, 
 
     expect(ownedGone($seed['live']))->toBeFalse()->and(ownedTrashed($seed['live']))->toBeFalse();
 
-    // Positive control: the same route removes the owner's trashed project, the bulk ones in the same request.
+    // Positive control: the same route removes the owner's trashed project, the bulk ones in the
+    // same request.
     if ($mode === 'single') {
         ownedWithToken();
         test()->deleteJson($base.$seed['mine']->id.'/force')->assertRedirect();

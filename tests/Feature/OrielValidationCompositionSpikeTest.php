@@ -279,7 +279,6 @@ it('measures the validation-composition checkpoint prices', function () {
             $lines[] = sprintf('  %-52s median %8.1f us   p95 %8.1f us %s', $label, $t['median_us'], $t['p95_us'], $extra);
         };
 
-        // ---- the reactive form (conditions + a repeater with a per-row condition)
         foreach ([2, 6, 50] as $rows) {
             $payload = spikeReactivePayload($rows);
             $lines[] = sprintf('[reactive form, %d rows]', $rows);
@@ -323,7 +322,6 @@ it('measures the validation-composition checkpoint prices', function () {
                 ->and(array_filter($ex['hidden'], static fn (string $k): bool => str_starts_with($k, 'lines.')))->toHaveCount(intdiv(min($rows, 6), 2));
         }
 
-        // ---- the largest form (ProjectResource, no conditions, three repeaters + a builder)
         $payload = spikeProjectPayload();
         $lines[] = '[largest form: ProjectResource, 6+5+8 rows + 6 blocks]';
 

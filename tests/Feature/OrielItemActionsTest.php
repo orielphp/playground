@@ -3,9 +3,9 @@
 use Oriel\Oriel\Actions\MountedItem;
 
 /**
- * ADR-0119 through the application: the handlers of /oriel-item-actions read the item a click came
- * from and answer the rows a list should hold. These run under Laravel's testing kernel, which
- * exempts CSRF, so the tokened path is proven live (rule 6), never here.
+ * The handlers of /oriel-item-actions read the item a click came from and answer the rows a
+ * list should hold. These run under Laravel's testing kernel, which exempts CSRF, so the
+ * tokened path is proven live, never here.
  *
  * @param  list<mixed>  $rows
  * @return array{_oriel_item: array{field: string, index: int, state: list<mixed>}}
@@ -124,7 +124,7 @@ it('stores nothing: the handlers write no row', function (): void {
     expect(DB::table('tasks')->count() + DB::table('projects')->count())->toBe($before);
 });
 
-// ADR-0120: the roster is addable(false) and deletable(false), and its handlers answer through
+// The roster is addable(false) and deletable(false), and its handlers answer through
 // fillState(), which holds both flags. The Accept header is what the renderer sends; without it
 // Laravel answers a refusal with a redirect.
 function rosterRows(): array

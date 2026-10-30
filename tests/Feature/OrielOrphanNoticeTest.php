@@ -9,11 +9,6 @@ declare(strict_types=1);
  * like a 422 onto the visible fields alone, so the keys are asserted at the response, where they
  * are observable, and the notice is asserted in the browser suite, where it is.
  */
-
-// ---------------------------------------------------------------------------
-// Each form is answered against its own schema.
-// ---------------------------------------------------------------------------
-
 it('answers the saved order form against its OWN schema, not the account form', function (): void {
     $response = $this->postJson('/oriel-reactive/order', [
         'reference' => 'ORD-1024',
@@ -43,10 +38,6 @@ it('still refuses the saved order form on a rule its own schema declares', funct
     // ...and not the account form's key.
     expect(array_keys($response->json('errors')))->not->toContain('type');
 });
-
-// ---------------------------------------------------------------------------
-// The notice's own demo: a request that outlives one of its fields.
-// ---------------------------------------------------------------------------
 
 it('returns a key with no field on the page when the request overrides a derived exclude', function (): void {
     $response = $this->postJson('/oriel-reactive/orphan', ['filer' => 'individual']);

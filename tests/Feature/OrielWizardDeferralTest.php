@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Http\Middleware\HandleInertiaRequests;
 use Oriel\Oriel\Page;
 
-// A wizard step deferred inside a page form (ADR-0120), at the request, on the real demo page. What
-// the renderer does while the step is withheld (holds Next) is the browser suite's; this pins what
+// A wizard step deferred inside a page form, at the request, on the real demo page. What the
+// renderer does while the step is withheld (holds Next) is the browser suite's; this pins what
 // each response carries and what the server does with a request that never saw the step.
 
 /**

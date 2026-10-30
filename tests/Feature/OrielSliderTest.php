@@ -4,7 +4,7 @@ use Inertia\Testing\AssertableInertia;
 
 // The slider at the server: the page's five sliders on the wire, and the composed request deriving
 // v5's rules, the list shape, and the author's own rule. envelopeTreeHasType() and
-// findFirstNodeOfType() come from Feature/OrielFormTest.php.
+// findFirstNodeOfType() come from tests/Pest.php.
 
 /** @return list<array<string, mixed>> */
 function sliderNodes(array $tree): array

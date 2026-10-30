@@ -132,11 +132,10 @@ expect()->extend('toBeOne', function () {
 });
 
 /**
- * Waits until the Inertia app has drawn its first tree into `#app`. visit() returns on `load`, and
- * the app mounts 10 to 40ms after it (measured on every page, 2026-10-26: the page component
- * resolves asynchronously), so a script() read straight after a visit races the mount; one lost
- * it on the two vCPU runner under --parallel. The assertions retry and wait by themselves;
- * script() reads once.
+ * Waits until the Inertia app has drawn its first tree into `#app`. visit() returns on `load`,
+ * and the app mounts 10 to 40ms after it (the page component resolves asynchronously), so a
+ * script() read straight after a visit races the mount; one lost it on the two vCPU runner
+ * under --parallel. The assertions retry and wait by themselves; script() reads once.
  *
  * @template T
  *
@@ -248,30 +247,31 @@ function awaitDialogClosed($page)
  * Axe over a page whose open overlay has suppressed the rest of the document, which
  * `assertNoAccessibilityIssues()` cannot scan.
  *
- * THE MECHANISM (measured at reka-ui 2.10.1, axe-core 4.10.3). `SelectContentImpl` calls the
- * shared `useHideOthers(content)`, which delegates to the `aria-hidden` package's `hideOthers()`,
- * the variant that writes `aria-hidden="true"` and nothing else, where its sibling
- * `suppressOthers()` would prefer `inert`. So every element outside the open listbox is hidden
- * from assistive tech while staying in the tab order, and axe's `aria-hidden-focus` (serious)
- * fails on whatever focusable chrome sits underneath: on `/oriel-form` that is 17 nodes, the host
- * nav anchors, the global-search input, the appearance toggle and `<main>`. The failing check is
- * `focusable-not-tabbable`, and it fails rather than passing because axe's `isModalOpen()`
- * heuristic looks for `dialog, [role=dialog], [aria-modal=true]` and a listbox is none of them.
+ * THE MECHANISM. `SelectContentImpl` calls the shared `useHideOthers(content)`, which delegates
+ * to the `aria-hidden` package's `hideOthers()`, the variant that writes `aria-hidden="true"`
+ * and nothing else, where its sibling `suppressOthers()` would prefer `inert`. So every element
+ * outside the open listbox is hidden from assistive tech while staying in the tab order, and
+ * axe's `aria-hidden-focus` (serious) fails on whatever focusable chrome sits underneath: on
+ * `/oriel-form` that is 17 nodes, the host nav anchors, the global-search input, the appearance
+ * toggle and `<main>`. The failing check is `focusable-not-tabbable`, and it fails rather than
+ * passing because axe's `isModalOpen()` heuristic looks for `dialog, [role=dialog],
+ * [aria-modal=true]` and a listbox is none of them.
  *
  * WHY EXCLUDING IT IS HONEST RATHER THAN A CONCESSION. The finding is a false positive here:
  * `SelectContentImpl` calls `preventDefault()` on Tab unconditionally, so no user reaches the
  * suppressed region by keyboard, and the region is `aria-hidden`, so no screen-reader rotor
  * reaches it either. That is measured, not assumed: the two assertions below re-measure it on
- * every call, so this helper fails loudly if the premise ever stops holding. axe's own maintainers
- * describe this as a recurring rule-heuristic gap across widget libraries rather than an authoring
- * bug (axe-core #1482, #3430, #4832), and the upstream fix is pending as reka-ui #2922 / PR #2923.
+ * every call, so this helper fails loudly if the premise ever stops holding. axe's own
+ * maintainers describe this as a recurring rule-heuristic gap across widget libraries rather
+ * than an authoring bug (axe-core #1482, #3430, #4832), and the upstream fix is pending as
+ * reka-ui #2922 / PR #2923.
  *
  * THE EXCLUSION IS KEYED ON REKA'S OWN MARKER, not on the rule id, so its scope is the defect's
- * own footprint and cannot outlive it. `hideOthers()` stamps `data-aria-hidden="true"` on exactly
- * what it suppressed; `suppressOthers()` stamps `data-inert-ed` instead. So when upstream lands,
- * this exclusion matches nothing, the whole page is scanned again, and no test here needs editing.
- * Every other rule stays enabled everywhere, and the suppressed region itself is scanned by each
- * surface's own closed-state test.
+ * own footprint and cannot outlive it. `hideOthers()` stamps `data-aria-hidden="true"` on
+ * exactly what it suppressed; `suppressOthers()` stamps `data-inert-ed` instead. So when
+ * upstream lands, this exclusion matches nothing, the whole page is scanned again, and no test
+ * here needs editing. Every other rule stays enabled everywhere, and the suppressed region
+ * itself is scanned by each surface's own closed-state test.
  *
  * @template T
  *

@@ -260,8 +260,6 @@ it('auto-shares the flashed notification to Inertia after an action', function (
             ->where('oriel.notifications.0.status', 'success'));
 });
 
-// ---- the notification breadth on the wire ----
-
 it('flashes a persistent notification carrying two action nodes', function () {
     $this->from(route('oriel-actions'))
         ->post(route('oriel-actions.notify-with-actions'))

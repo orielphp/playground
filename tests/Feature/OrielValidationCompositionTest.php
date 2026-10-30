@@ -32,10 +32,6 @@ function compositionAccountPayload(array $overrides = []): array
     ];
 }
 
-// ---------------------------------------------------------------------------
-// THE PER-ROW SCOPING.
-// ---------------------------------------------------------------------------
-
 it('answers exactly the rows whose hours field is on screen, and no others', function (): void {
     $response = $this->postJson('/oriel-reactive/submit', [
         'type' => 'company',
@@ -204,10 +200,8 @@ it('renders the ordinary shape when no submit was refused', function (): void {
         ->and($names)->toContain('type');
 });
 
-// ---------------------------------------------------------------------------
-// PRECOGNITION. The same composed rules, one key at a time, which is where a per-row scoped rule
-// either works or silently does not, because the pattern names a concrete row.
-// ---------------------------------------------------------------------------
+// The same composed rules, one key at a time, which is where a per-row scoped rule either works
+// or silently does not, because the pattern names a concrete row.
 
 it('validates one row of the repeater precognitively, per row', function (): void {
     $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'lines.0.hours'];
@@ -232,10 +226,8 @@ it('validates one row of the repeater precognitively, per row', function (): voi
         ->assertHeader('Precognition-Success', 'true');
 });
 
-// ---------------------------------------------------------------------------
-// THE BUILDER, whose rules depend on each block's own type. The discriminator itself is derived
+// The builder's rules depend on each block's own type. The discriminator itself is derived
 // (Builder::itemRules()).
-// ---------------------------------------------------------------------------
 
 it('refuses an undeclared block type at the block that carries it', function (): void {
     $response = $this->postJson('/oriel-projects', [
@@ -286,10 +278,8 @@ it('accepts both block shapes when each satisfies its own type', function (): vo
     expect(Project::query()->count())->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
-// THE MERGE DIRECTION. A request key REPLACES the derived one, and the proof is a
-// rule the schema does not contain anywhere.
-// ---------------------------------------------------------------------------
+// A request key REPLACES the derived one, and the proof is a rule the schema does not contain
+// anywhere.
 
 it('lets the FormRequest overrule the field it composes', function (): void {
     // `name` declares required() and nothing else, so the derived rules would

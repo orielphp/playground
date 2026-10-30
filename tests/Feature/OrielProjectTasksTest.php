@@ -340,10 +340,6 @@ it('renders the relation table read-only on the view page', function () {
         ->and(array_column($view['rows'], 'title'))->toBe(array_column($edit['rows'], 'title'));
 });
 
-// ---------------------------------------------------------------------------
-// The tasks relation manager as a region.
-// ---------------------------------------------------------------------------
-
 it('serves the relation table in the regions prop, with only a placeholder in the envelope', function () {
     $project = taskSeedProject();
 
@@ -588,9 +584,9 @@ function taskOrderingFixture(): Project
 it('orders the tasks by the fallback chain, so an undated task sits by its age', function () {
     $project = taskOrderingFixture();
 
-    // coalesce(due_date, created_at) ascending: the undated task falls back to
-    // its 2026-01 creation and leads, then the two dated ones by due date. A
-    // plain due_date sort could not place the undated row here at all.
+    // coalesce(due_date, created_at) ascending: the undated task falls back to its creation and
+    // leads, then the two dated ones by due date. A plain due_date sort could not place the undated
+    // row here at all.
     expect(taskTitles($project))->toBe(['No due date', 'Due soon', 'Due later']);
 });
 

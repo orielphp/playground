@@ -5,15 +5,14 @@ use App\Models\User;
 
 /**
  * The table search, playground half: the users table (App\Resources\UserResource) carries
- * per-column search on name and email, an individual-only column (role), and a table-level extra
- * target with no column (team.name). This asserts the server's resolved rows for a given query
- * string: the behaviour under test is what the server does with `column_search[...]`/`search`, not
- * only what the DOM shows.
+ * per-column search on name and email, an individual-only column (role), and a table-level
+ * extra target with no column (team.name). This asserts the server's resolved rows for a given
+ * query string, not only what the DOM shows.
  *
- * Reuses usersTableProps()/tableProps()/findNode() from OrielUsersTest.php: Pest runs this suite
- * in one process (`artisan test`, no --parallel), so a top-level function declared in one Feature
- * test file is already in scope for every other one loaded in the same run. Redeclaring any of
- * them here would be a fatal redeclare; this file declares no seeding helper with a name any
+ * Reuses usersTableProps()/tableProps()/findNode() from OrielUsersTest.php: Pest runs this
+ * suite in one process (`artisan test`, no --parallel), so a top-level function declared in one
+ * Feature test file is in scope for every other one loaded in the same run. Redeclaring any of
+ * them here would be a fatal redeclare, so this file declares no seeding helper with a name an
  * existing Feature test already uses.
  */
 it('narrows the rows to a column_search[name] term', function () {
@@ -24,13 +23,11 @@ it('narrows the rows to a column_search[name] term', function () {
         ->toBe(['Alice Amaro']);
 });
 
-// The staging that matters: "nova" is a substring of row 1's NAME and, wholly
-// independently, of row 2's EMAIL. A "search all columns regardless of which key
-// was asked for" bug would pull row 2 into a column_search[name] result too,
-// because "nova" really does appear somewhere in that row. Scoping to the
-// SEARCHED column is what a column_search[name] narrows on must prove, and the
-// mirrored column_search[email] assertion is the same fixture's other half: it
-// isolates on row 2 alone, showing the scoping holds in both directions.
+// "nova" is a substring of row 1's NAME and, wholly independently, of row 2's EMAIL. A "search
+// all columns regardless of which key was asked for" bug would pull row 2 into a
+// column_search[name] result too, because "nova" really does appear somewhere in that row. The
+// mirrored column_search[email] assertion is the same fixture's other half: it isolates on row
+// 2 alone, showing the scoping holds in both directions.
 it('scopes column_search[name] to the name column, not to a DIFFERENT row whose email happens to match the same term', function () {
     User::factory()->create(['name' => 'Nova Adams', 'email' => 'adams@example.com']);
     User::factory()->create(['name' => 'Priya Kapoor', 'email' => 'nova@example.com']);

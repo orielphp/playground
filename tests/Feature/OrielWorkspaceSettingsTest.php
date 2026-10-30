@@ -41,8 +41,6 @@ function workspaceBody(array $overrides = []): array
     ];
 }
 
-// ---- The wire: the endpoint reaches the page ----
-
 it('renders the save endpoint and both triggers on the form node', function (): void {
     workspaceFixture();
 
@@ -58,8 +56,6 @@ it('renders the save endpoint and both triggers on the form node', function (): 
                 ->and($json)->not->toContain('authorize');
         });
 });
-
-// ---- the authorization boundary ----
 
 it('writes when the acting reader owns the record', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
@@ -120,8 +116,6 @@ it('applies the same check to the ordinary submit, not only to the save', functi
     expect($setting->fresh()->visibility)->toBe('team');
 });
 
-// ---- the scope bound ----
-
 it('refuses the whole write for a key naming no field, and writes nothing', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 
@@ -158,8 +152,6 @@ it('answers with the server-decided value the page writes back', function (): vo
     expect($response->json('state.saved_at'))->toBe($setting->fresh()->updated_at?->format('H:i:s'));
 });
 
-// ---- one validation authority for both transports ----
-
 it('validates the save through the same FormRequest the submit uses', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 
@@ -189,8 +181,6 @@ it('accepts a body that omits a field the client legitimately did not render', f
         ->and($setting->visibility)->toBe('private');
 });
 
-// ---- The construction guards, reached through the real page ----
-
 it('builds the demo form without tripping any construction guard', function (): void {
     ['setting' => $setting] = workspaceFixture();
 
@@ -200,8 +190,6 @@ it('builds the demo form without tripping any construction guard', function (): 
         ->and($form->declaredFieldNames())->toBe(['notifications_enabled', 'visibility', 'seat_limit', 'saved_at'])
         ->and($form->isSavableWithoutNavigating())->toBeTrue();
 });
-
-// ---- The demo viewer's own gate ----
 
 it('resolves the acting reader from the session, armed from a GET', function (): void {
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
@@ -249,16 +237,14 @@ it('does impersonate under the testing environment, which is this gate\'s positi
 });
 
 /**
- * ---- the CSRF posture ----
- *
  * Laravel disables CSRF verification for the whole testing environment
  * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
- * in-process, so both suites sit inside that exemption: an endpoint can ship green while 419ing on
- * every real click.
+ * in-process, so both suites sit inside that exemption: an endpoint can ship green while 419ing
+ * on every real click.
  *
- * These two re-enable the middleware for one request. They prove the endpoint's requirement; the
- * renderer's compliance is proven in its own suite, and only live verification covers both at
- * once.
+ * These two re-enable the middleware for one request. They prove the endpoint's requirement;
+ * the renderer's compliance is proven in its own suite, and only live verification covers both
+ * at once.
  */
 function workspaceEnforceCsrf(): void
 {

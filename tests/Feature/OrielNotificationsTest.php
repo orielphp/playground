@@ -64,10 +64,9 @@ function notificationTable(string $url = '/oriel-notifications'): array
 }
 
 it('lists only the demo notifiable rows, never another notifiable one', function () {
-    // ---- THE SECURITY PIN ----
-    // A notifications table holds every recipient's rows in one place. A reader
-    // that queries the table instead of the relation shows one person another
-    // person's notifications, which is exactly the leak the docs warn about.
+    // A notifications table holds every recipient's rows in one place. A reader that queries the
+    // table instead of the relation shows one person another person's notifications, which is
+    // exactly the leak the docs warn about.
     $demo = notificationDemoUser();
     $other = notificationOtherUser();
 
@@ -345,8 +344,8 @@ it('orders the read rows by when they ARRIVED, which a tiebreaker could not reac
             ->forceFill(['created_at' => $createdAt, 'read_at' => $readAt])->save();
     }
 
-    // By arrival, newest first. "Read last" was received later (2026-07-24) and read later; "Read
-    // first" arrived earlier and was read earlier.
+    // By arrival, newest first. "Read last" was received later and read later; "Read first" arrived
+    // earlier and was read earlier.
     expect(array_column(notificationTable()['props']['rows'], 'data.title'))
         ->toBe(['Read last', 'Read first']);
 });
@@ -423,7 +422,6 @@ it('keeps the ordering through an active filter', function () {
 });
 
 it('cannot reach another notifiable row through the search either', function () {
-    // ---- THE SCOPING PIN FOR SEARCH ----
     // The search appends an OR set across every searchable column. Ungrouped, it would OR past the
     // relation's morph constraint, and one reader's search would surface another reader's
     // notifications: the same leak as querying the table instead of the relation, arriving through

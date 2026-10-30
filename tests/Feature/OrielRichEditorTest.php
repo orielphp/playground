@@ -36,10 +36,6 @@ dataset('hostile rich payloads', [
     'a host utility class' => '<p class="fixed inset-0 z-50 bg-red-500">overlay</p>',
 ]);
 
-// ---------------------------------------------------------------------------
-// The editor reaches the page
-// ---------------------------------------------------------------------------
-
 it('renders the body as a rich editor carrying its attachment endpoint', function () {
     $project = Project::factory()->create();
 
@@ -78,10 +74,6 @@ it('carries no toolbar on the wire, because the demo leaves it at the v5 default
         });
 });
 
-// ---------------------------------------------------------------------------
-// What the client submits is an HTML string
-// ---------------------------------------------------------------------------
-
 it('stores the submitted HTML verbatim, as a string', function () {
     $html = '<h2>Release notes</h2><p class="oriel-align-center">Shipped <strong>rich text</strong>.</p>';
 
@@ -112,9 +104,7 @@ it('ROUND-TRIPS A HOSTILE PAYLOAD, storing it unexecuted and unmangled', functio
     expect($project->body)->toBe($payload);
 })->with('hostile rich payloads');
 
-// ---------------------------------------------------------------------------
-// The display path is the door, and it is the only one
-// ---------------------------------------------------------------------------
+// The display path is the door, and it is the only one.
 
 it('renders a stored hostile payload inert on the view page', function (string $payload) {
     $project = Project::factory()->create(['body' => $payload]);
@@ -170,10 +160,6 @@ it('renders the cell under the markup key rather than as a value', function () {
         });
 });
 
-// ---------------------------------------------------------------------------
-// The attachment endpoint
-// ---------------------------------------------------------------------------
-
 it('stores a private attachment and answers a signed URL plus the id the image keeps', function () {
     $answer = $this->post(
         '/oriel-projects/rich/attachments',
@@ -192,10 +178,6 @@ it('stores a private attachment and answers a signed URL plus the id the image k
     Storage::disk('public')->assertMissing($attachment['path']);
 });
 
-// ---------------------------------------------------------------------------
-// Private attachments are re-signed wherever the content is filled or shown
-// ---------------------------------------------------------------------------
-
 it('re-signs a stored private image on the edit page and the view page', function () {
     Storage::disk('local')->put('rich-attachments/a.png', 'png');
     $id = FileAttachmentId::encode('local', 'rich-attachments/a.png', 'private');
@@ -211,10 +193,6 @@ it('re-signs a stored private image on the edit page and the view page', functio
         });
     }
 });
-
-// ---------------------------------------------------------------------------
-// Merge tags: the vocabulary on the editor, the values on the view page
-// ---------------------------------------------------------------------------
 
 it('carries the vocabulary to the editor, labels only', function () {
     $project = Project::factory()->create();
