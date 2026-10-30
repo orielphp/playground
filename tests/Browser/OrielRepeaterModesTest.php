@@ -129,8 +129,6 @@ function modesSubmittedBody($page, string $key): array
     return $decoded;
 }
 
-// ---- simple(): the flat submitted body ----
-
 it('submits a simple repeater as a FLAT list of scalars, in painted order', function () {
     $project = seedModesProject();
 
@@ -212,8 +210,6 @@ it('passes accessibility in simple mode, in both modes', function (string $mode)
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
 
-// ---- table(): submit-neutrality, semantics, geometry ----
-
 it('submits table-mode rows byte-identical to what the stacked rendering would send', function () {
     $project = seedModesProject();
 
@@ -265,13 +261,12 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
 
     expect($amountCellAlign)->toBe('end');
 
-    // verticalAlignment() has no assertion here because the demo does not set it: `center` is
-    // wrong on a table whose every cell holds a one-line control (see ProjectResource). The prop's
-    // own geometry is pinned at the renderer, where a fixture can give a column an unequal height
-    // without a demo having to fake one: `repeater.test.ts` asserts the class per cell, exactly
-    // one `align-*` per cell, and that the header keeps none of it. What is asserted here is the
-    // default: every cell paints top, the positive control for the omitted `start`, as a computed
-    // value rather than a class.
+    // verticalAlignment() has no assertion here because the demo does not set it: `center` is wrong
+    // on a table whose every cell holds a one-line control. The prop's own geometry is pinned at
+    // the renderer, where a fixture can give a column an unequal height without a demo having to
+    // fake one: the renderer asserts the class per cell, exactly one `align-*` per cell, and that
+    // the header keeps none of it. What is asserted here is the default: every cell paints top, the
+    // positive control for the omitted `start`, as a computed value rather than a class.
     $cellVerticalAligns = $page->script(
         'Array.from(document.querySelectorAll(\'[data-slot="oriel-repeater-table"] tbody tr\')[0]'
         .'.querySelectorAll(\'[data-slot="oriel-repeater-cell"]\')).map(td => getComputedStyle(td).verticalAlign)'

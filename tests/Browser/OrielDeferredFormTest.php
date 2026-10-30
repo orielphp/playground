@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// A layout deferred inside a page form.
-//
 // The pre-arrival decision is about which requests the client makes, so the load-bearing
 // assertions are made at the request. Above all, the submit that is not sent while the budget
 // section is withheld, then the one that is, carrying the budget. The DOM is read for what the
 // reader sees in between: the held button, the placeholder's geometry, the notes each condition
 // draws, and the error beside the arrived field.
 //
-// The CSRF-bearing submit cannot be proven by either Pest layer, so it is clicked live on the Yerd
-// site.
+// The CSRF-bearing submit cannot be proven by either Pest layer, so it is clicked live.
 
 function seedDeferredFormBrowserDemo(): Project
 {
@@ -93,7 +90,10 @@ function deferredFormRequests(mixed $page): array
     return array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__df'));
 }
 
-/** A reactive post naming `$updated` has been answered and applied, and every request sent since has too. */
+/**
+ * A reactive post naming `$updated` has been answered and applied, and every request sent since has
+ * too.
+ */
 function deferredFormAnswered(string $updated): string
 {
     return sprintf(
@@ -141,7 +141,10 @@ function openDeferredFormDemo(bool $hold, int $height = 900): mixed
     return $page;
 }
 
-/** The input a label names, as an explicit selector: Oriel's inputs are keyed by `useId()`, not by name. */
+/**
+ * The input a label names, as an explicit selector: Oriel's inputs are keyed by `useId()`, not by
+ * name.
+ */
 function deferredFormInput(mixed $page, string $label): string
 {
     $id = $page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === '.json_encode($label).'); return l ? l.htmlFor : null; })()');
@@ -150,15 +153,11 @@ function deferredFormInput(mixed $page, string $label): string
 }
 
 // The section's arrival: the placeholder leaves in the render that draws the field, so the count
-// reaching 0 is the property to wait on. A visible heading is not, since the placeholder carries the
-// section's own chrome.
+// reaching 0 is the property to wait on. A visible heading is not, since the placeholder carries
+// the section's own chrome.
 const DFF_WITHHELD_COUNT_JS = 'document.querySelectorAll("[data-oriel-withheld]").length';
 
 const DFF_SUBMIT_DISABLED_JS = 'document.querySelector(\'form button[type="submit"]\').disabled';
-
-// ---------------------------------------------------------------------------
-// The pre-arrival submit: held, the section asked for, then sent whole
-// ---------------------------------------------------------------------------
 
 it('holds a submit pressed before the budget section arrives, and sends it carrying the budget once it does', function () {
     $project = seedDeferredFormBrowserDemo();
@@ -239,10 +238,6 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     $page->assertNoAccessibilityIssues();
 });
 
-// ---------------------------------------------------------------------------
-// The placeholder: geometry and accessibility while the section is withheld
-// ---------------------------------------------------------------------------
-
 it('paints the section\'s own chrome and a skeleton inside it while withheld, above the submit', function () {
     seedDeferredFormBrowserDemo();
 
@@ -287,10 +282,6 @@ it('paints the section\'s own chrome and a skeleton inside it while withheld, ab
     $page->assertSee('Budget');
     $page->assertNoAccessibilityIssues();
 });
-
-// ---------------------------------------------------------------------------
-// Conditions while the section is withheld, and on arrival
-// ---------------------------------------------------------------------------
 
 it('keeps a condition that reads the withheld budget answering from the record\'s value', function () {
     // A short viewport keeps the section below the fold, so nothing has asked

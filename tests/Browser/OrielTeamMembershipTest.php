@@ -6,11 +6,10 @@ use App\Models\Team;
 use App\Models\User;
 
 // A Fieldset bound to the member's BelongsTo team. The team's field is posted nested under its
-// path, because Laravel's validator cannot reach a flat dotted key. The rest is read back from the
-// database, which is where a relation write lands.
+// path, because Laravel's validator cannot reach a flat dotted key. The rest is read back from
+// the database, which is where a relation write lands.
 //
-// The CSRF-bearing PUT cannot be proven by either Pest layer, so it is clicked live on the Yerd
-// site.
+// The CSRF-bearing PUT cannot be proven by either Pest layer, so it is clicked live.
 
 const TMS_PROBE_JS = <<<'JS'
     window.__tms = [];

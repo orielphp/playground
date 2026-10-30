@@ -7,15 +7,14 @@ use App\Models\Task;
 use App\Models\User;
 use App\Models\WorkspaceSetting;
 
-// Deferred regions.
-//
 // A deferred region decides which requests the client makes and when, and the server renders a
-// page whose settled DOM is identical either way once everything has arrived, so a DOM assertion
-// alone cannot tell a deferred region from an eager one. Every claim here is therefore made at the
-// request, with the DOM used only to say what the reader saw while those requests were in flight.
+// page whose settled DOM is identical either way once everything has arrived, so a DOM
+// assertion alone cannot tell a deferred region from an eager one. Every claim here is
+// therefore made at the request, with the DOM used only to say what the reader saw while those
+// requests were in flight.
 //
 // The server half (that a deferred region's queries do not run on the first paint) is pinned in
-// tests/Feature/OrielDeferredRegionTest.php. This is the client half.
+// the Feature suite. This is the client half.
 
 function seedDeferredRegionDemo(): Project
 {
@@ -84,10 +83,6 @@ function recordDeferredPartials(): string
     JS;
 }
 
-// ---------------------------------------------------------------------------
-// The load trigger: nothing before the paint, exactly one after it
-// ---------------------------------------------------------------------------
-
 it('asks for a load-deferred region exactly once, and only after the page has painted', function () {
     seedDeferredRegionDemo();
 
@@ -118,10 +113,9 @@ it('asks for a load-deferred region exactly once, and only after the page has pa
 it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', function () {
     seedDeferredRegionDemo();
 
-    // The skeleton is a window rather than a resting state, so it is sampled
-    // rather than read: a live read after the region lands would race it and
-    // pass vacuously on a page that never painted a skeleton at all. The sampler
-    // is the documented standard for asserting a transient in this repo.
+    // The skeleton is a window rather than a resting state, so it is sampled rather than read: a
+    // live read after the region lands would race it and pass vacuously on a page that never
+    // painted a skeleton at all.
     $page = withoutMotion(visit('/oriel-check')->inLightMode())->assertSee('Oriel link check');
 
     $page->script(<<<'JS'
@@ -189,10 +183,6 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
     expect($remaining)->toHaveCount(1);
 });
 
-// ---------------------------------------------------------------------------
-// The visible trigger: nothing until the reader looks at it
-// ---------------------------------------------------------------------------
-
 it('does NOT ask for a visible-deferred region until it comes into view, then asks once', function () {
     seedDeferredRegionDemo();
 
@@ -226,10 +216,6 @@ it('does NOT ask for a visible-deferred region until it comes into view, then as
         ->and($page->script('window.__orielDeferred'))->toContain('regions.breakdown');
 });
 
-// ---------------------------------------------------------------------------
-// The poll composes on top of the defer, and inherits every stop
-// ---------------------------------------------------------------------------
-
 it('begins polling only after the deferred region has resolved, and polls only itself', function () {
     seedDeferredRegionDemo();
 
@@ -247,10 +233,6 @@ it('begins polling only after the deferred region has resolved, and polls only i
     // the poll. Same path, one timer, and nothing wider: the whole lifecycle in one array.
     eventually(fn () => expect($page->script('window.__orielDeferred'))->toBe(['regions.live', 'regions.live']), 10_000);
 });
-
-// ---------------------------------------------------------------------------
-// The interplay cells
-// ---------------------------------------------------------------------------
 
 it('applies a saved view to a table inside a deferred region, on the region\'s own request', function () {
     seedDeferredRegionDemo();
@@ -322,15 +304,11 @@ it('saves without navigating from a form inside a deferred region', function () 
     expect($page->script('window.location.href'))->toBe($url);
 });
 
-// ---------------------------------------------------------------------------
-// Accessibility: every state, not just the one a settled page happens to show
-// ---------------------------------------------------------------------------
-//
 // The axe gate scans the open, settled state of a widget. A deferred region has four states and
 // three of them are transient or conditional, so a default-only scan would see exactly one of
-// them. Each is scanned in both modes deliberately: the skeleton is the one surface whose entire
-// content is a muted-on-muted shimmer, which is precisely the contrast shape a light-only scan
-// misses.
+// them. Each is scanned in both modes deliberately: the skeleton is the one surface whose
+// entire content is a muted-on-muted shimmer, which is precisely the contrast shape a
+// light-only scan misses.
 
 it('passes accessibility while a region is still loading, in both modes', function (string $mode) {
     seedDeferredRegionDemo();
@@ -380,9 +358,7 @@ it('passes accessibility on the interplay page, where three regions arrive at on
         ->assertNoJavaScriptErrors();
 })->with(['inLightMode', 'inDarkMode']);
 
-// ---------------------------------------------------------------------------
-// The failure state, and it needs no test-only affordance to reach
-// ---------------------------------------------------------------------------
+// The failure state needs no test-only affordance to reach.
 
 it('paints a contained, announced, retryable error when a load-deferred region throws', function (string $mode) {
     // Deliberately seeds nothing. The save region reads the lowest workspace row with

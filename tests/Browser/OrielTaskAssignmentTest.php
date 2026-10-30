@@ -7,8 +7,8 @@ use App\Models\User;
 
 /*
  * The polymorphic picker with a server-searched type. What the client does here is send the url
- * the server wrote, so every behaviour is asserted on the REQUESTS the page made (rule 9): the
- * Person search carries the chosen type as `type`, and the embedded Team type makes none.
+ * the server wrote, so every behaviour is asserted on the REQUESTS the page made: the Person
+ * search carries the chosen type as `type`, and the embedded Team type makes none.
  */
 
 /**

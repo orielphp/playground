@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-// The layout vocabulary. Covers the profile grid's computed column count at a desktop and a narrow
-// viewport (real resolved tracks, so a class-table typo or a Tailwind generation break reds here),
-// the full-width fieldset span, and the users page's collapsible section: toggle, aria, the
-// client-only state surviving a table sort's partial reload, and axe over the collapsed and
-// expanded settled states in both color modes.
-
 const SECTION_TRIGGER = '[data-slot="card-title"] h2 button';
 
 it('renders the profile grid two columns wide at desktop width', function () {
@@ -59,7 +53,6 @@ it('toggles the users about-section and keeps its state across a table sort', fu
         ->assertQueryStringHas('sort', 'name')
         ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'true')
         ->assertSee('all driven by the wire envelope')
-        // And it closes again.
         ->click(SECTION_TRIGGER)
         ->assertAttribute(SECTION_TRIGGER, 'aria-expanded', 'false')
         ->assertDontSee('all driven by the wire envelope')
@@ -70,10 +63,10 @@ it('passes accessibility with the section collapsed and expanded in light mode',
     seedThreeBrowserUsers();
 
     withoutMotion(visit('/oriel-users')->inLightMode())
-        ->assertNoAccessibilityIssues() // collapsed settled state
+        ->assertNoAccessibilityIssues()
         ->click(SECTION_TRIGGER)
         ->assertSee('all driven by the wire envelope')
-        ->assertNoAccessibilityIssues() // expanded settled state
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
 
@@ -98,13 +91,6 @@ it('renders the profile layout dark without regressions', function () {
         ->assertNoJavaScriptErrors();
 });
 
-/*
- * Tabs. The centrepiece is the hidden-tab error contract: an invalid submit whose only failure
- * sits in a tab the user is not looking at must activate that tab, mark its trigger, and show the
- * field's error. Alongside it: tab keyboard navigation per the APG pattern, the URL and
- * localStorage persistence surfaces, the flex row's reflow, and the reordered grid.
- */
-
 const TAB_EXPERTISE = '[data-oriel-tab-trigger="expertise"]';
 
 const TAB_DATES = '[data-oriel-tab-trigger="dates"]';
@@ -125,7 +111,6 @@ it('activates and marks the erroring tab on an invalid submit (ADR-0032 T2)', fu
         // A valid birthday, so skills is the only thing wrong.
         ->fill('input[type="date"]', '1990-05-01')
         ->submit()
-        // The contract, in three parts.
         ->assertAttribute(TAB_EXPERTISE, 'aria-selected', 'true')
         ->assertVisible(TAB_EXPERTISE.' [data-oriel-tab-error]')
         ->assertSee('30 characters')

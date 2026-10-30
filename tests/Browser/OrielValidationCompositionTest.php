@@ -5,16 +5,15 @@ declare(strict_types=1);
 /**
  * Validation composition at the layer a reader actually stands in.
  *
- * The feature layer proves which keys a composed FormRequest refuses
- * (tests/Feature/OrielValidationCompositionTest.php). What only a browser can say is where those
- * refusals are drawn, and that is the whole reason the rules are scoped: the forms contract is
- * that "a form may never hide a validation failure", so a `required` that fired on a field with
- * nothing on screen would be a message no reader could act on.
+ * The feature layer proves which keys a composed FormRequest refuses. What only a browser can
+ * say is where those refusals are drawn, and that is the whole reason the rules are scoped: the
+ * forms contract is that "a form may never hide a validation failure", so a `required` that
+ * fired on a field with nothing on screen would be a message no reader could act on.
  *
- * The two halves are asserted together and neither is enough alone. Row zero charges by the hour
- * and carries the message; row one charges a fixed price and has no Hours field at all, so it can
- * carry neither the field nor a message about it. That is the positive-control pairing, since "no
- * message on row one" would pass just as happily on rules that never ran anywhere.
+ * The two halves are asserted together and neither is enough alone. Row zero charges by the
+ * hour and carries the message; row one charges a fixed price and has no Hours field at all, so
+ * it can carry neither the field nor a message about it. That is the positive-control pairing,
+ * since "no message on row one" would pass just as happily on rules that never ran anywhere.
  */
 
 /** Every row of the `lines` repeater: its labels verbatim, its inputs, its own messages. */

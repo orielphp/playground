@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// The form's initial render, inline validation, the live email field, the portalled select (mouse
-// and keyboard), the toggle, and the valid submit path whose success toast is the toaster
-// regression net.
-
 it('renders all five fields and the submit button', function () {
     $page = visit('/oriel-form');
 
@@ -40,14 +36,12 @@ it('validates the live email field on blur without submitting', function () {
     $page = visit('/oriel-form');
 
     $page->fill('[placeholder="ada@example.com"]', 'not-an-email')
-        ->click('[placeholder="Ada Lovelace"]') // blur the email field
+        ->click('[placeholder="Ada Lovelace"]')
         ->assertVisible('[data-slot="field-error"]')
         ->assertAttribute('[placeholder="ada@example.com"]', 'aria-invalid', 'true')
-        // an untouched field carries no aria-invalid attribute at all
         ->assertAttributeMissing('[placeholder="How can we help?"]', 'aria-invalid')
         ->assertDontSee('Message sent');
 
-    // correcting the value clears the email error
     $page->fill('[placeholder="ada@example.com"]', 'ada@example.com')
         ->click('[placeholder="Ada Lovelace"]')
         ->assertAttributeMissing('[placeholder="ada@example.com"]', 'aria-invalid')
@@ -73,7 +67,6 @@ it('selects a topic with the keyboard from the portalled listbox', function () {
     $page->keys('[data-slot="select-trigger"]', ['Enter'])
         ->keys('[data-slot="select-content"]', ['ArrowDown'])
         ->keys('[data-slot="select-content"]', ['Enter'])
-        // The result, not merely the absence of a thrown error.
         ->assertSeeIn('[data-slot="select-trigger"]', 'Sales')
         ->assertNoJavaScriptErrors();
 })->skip('reka-ui portalled listbox: keyboard selection does not route through the Pest browser plugin\'s key presses. RE-VERIFIED 2026-08-17 at pest-plugin-browser 4.3.1 / playwright 1.61.1 / reka-ui 2.10.1, by BOTH paths (typeahead and ArrowDown/Enter) and under withoutMotion, which is what unskipped the portalled-menu sibling. The body now asserts the selected value rather than only the absence of a JS error, so a future re-attempt measures the thing instead of passing vacuously. The mouse path covers portal selection; keyboard is verified in the agent-browser visual review.');
@@ -244,8 +237,6 @@ it('renders the form in dark mode on the initial state', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
-
-// ---- the async options fetch reports a failure ----
 
 it('says the session expired when an options fetch comes back 401', function () {
     // The realistic non-visit failure on this surface: an options endpoint behind an expired

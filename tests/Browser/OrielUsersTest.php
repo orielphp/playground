@@ -6,7 +6,7 @@ use App\Models\Team;
 use App\Models\User;
 
 // Factory-seeds a deterministic dataset per scenario; the whole Browser suite runs under
-// RefreshDatabase (see tests/Pest.php). The first body cell selector pins row order.
+// RefreshDatabase. The first body cell selector pins row order.
 
 // The selection checkbox column is the first cell and avatar is fixed() so it pins to the second;
 // the name is the third. Row navigation and the name assertions target it.
@@ -48,10 +48,7 @@ it('renders the display columns: a role badge, a boolean icon per row, and an av
         ->click(COLUMN_MANAGER_APPLY)
         ->assertSee('Subscribed')
         ->assertSee('Avatar')
-        // role renders as a badge pill carrying the role text
         ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(5) [data-slot="badge"]', 'admin')
-        // subscribed renders the true icon on the subscribed row and the false icon on the
-        // unsubscribed one (the boolean IconColumn)
         ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(6) .lucide-circle-check')
         ->assertVisible('[data-slot="table-body"] tr:nth-child(2) td:nth-child(6) .lucide-circle-x')
         // avatar is pinned to the start (fixed()), so its image cell is column 2
@@ -232,7 +229,6 @@ it('cycles the nullable ternary through its three states (ADR-0030 D3)', functio
     User::factory()->create(['name' => 'Vera Verified']);
     User::factory()->unverified()->create(['name' => 'Ursula Unverified']);
 
-    // True: verified users only.
     visit('/oriel-users')
         ->click('[data-slot="table-filters-trigger"]')
         ->click('[aria-label="Verified"]')
@@ -240,14 +236,12 @@ it('cycles the nullable ternary through its three states (ADR-0030 D3)', functio
         ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Vera Verified')
         ->assertDontSee('Ursula Unverified')
-        // False: the whereNull branch.
         ->click('[data-slot="table-filters-trigger"]')
         ->click('[aria-label="Verified"]')
         ->click('Not verified users')
         ->click('[data-slot="table-filters-apply"]')
         ->assertSeeIn(FIRST_NAME_CELL, 'Ursula Unverified')
         ->assertDontSee('Vera Verified')
-        // Blank: back to every row.
         ->click('[data-slot="table-filters-trigger"]')
         ->click('[aria-label="Verified"]')
         ->click('All users')
@@ -526,9 +520,9 @@ it('does not navigate the row when clicking the row-actions kebab trigger', func
         ->assertNoJavaScriptErrors();
 });
 
-// ADR-0120: the workspace owner cannot be deactivated, so its row's menu loses the "Danger zone"
-// submenu (its only entry hides for that row) while the rest of the menu stays. The other row is
-// the positive control, drawn from the same serialized actions.
+// The workspace owner cannot be deactivated, so its row's menu loses the "Danger zone" submenu
+// (its only entry hides for that row) while the rest of the menu stays. The other row is the
+// positive control, drawn from the same serialized actions.
 it('draws the owner row\'s menu without the Danger zone submenu the other rows keep', function () {
     User::factory()->create(['name' => 'Ola Owner', 'email' => User::WORKSPACE_OWNER_EMAIL, 'created_at' => now()->subDay()]);
     User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'created_at' => now()]);
@@ -565,8 +559,7 @@ it('fires a menu item\'s own action without navigating the row it lives in', fun
 it('renders relative registration dates, worded by the client rather than by Carbon', function () {
     // since() hands the phrase to the client after mount, and Intl.RelativeTimeFormat with
     // numeric:"auto" says "yesterday" where Carbon says "1 day ago". So this does not assert
-    // Carbon's wording through a rendered-DOM read; the wire-level pin lives in
-    // Feature/OrielUsersTest.
+    // Carbon's wording through a rendered-DOM read; the wire-level pin lives in the Feature suite.
     seedThreeBrowserUsers();
 
     visit('/oriel-users')
@@ -627,7 +620,6 @@ it('cancels the grouped deactivate confirmation without making a request', funct
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -636,9 +628,9 @@ it('cancels the grouped deactivate confirmation without making a request', funct
         ->assertDontSee('was deactivated')
         ->assertNoJavaScriptErrors();
 
-    // Review round one of the ADR-0114 amendment, F8, pre-existing since ADR-0015: the hoisted dialog
-    // has no trigger of its own, so focus used to fall to the page body; it returns to the menu's.
-    // Read once the close has run, bounded, since the dialog leaves before its focus hand-off.
+    // The hoisted dialog has no trigger of its own, so focus used to fall to the page body; it
+    // returns to the menu's. Read once the close has run, bounded, since the dialog leaves before
+    // its focus hand-off.
     expect($page->script('new Promise((resolve) => { const started = performance.now(); const trigger = document.querySelector(\'[data-slot="table-body"] tr:first-child [aria-label="Open menu"]\'); (function poll() { if (document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 2000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
 });
 
@@ -647,7 +639,6 @@ it('deactivates from the group after confirming and shows a warning toast', func
 
     visit('/oriel-users')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -768,12 +759,10 @@ it('preserves the filtered, searched, paginated state after a plain grouped row 
     User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
 
     visit('/oriel-users?filter[role][values][]=member&search=example.com&page=2')
-        // Arrival sanity: the scenario is genuinely filtered, searched, on page 2.
         ->assertQueryStringHas('search', 'example.com')
         ->assertQueryStringHas('page', '2')
         ->assertSee('Team Member')
         ->assertDontSee('Zoe Admin')
-        // Fire the plain "Send reminder" action from the row action group.
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Send reminder')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
@@ -797,9 +786,7 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertQueryStringHas('page', '2')
         ->assertSee('Team Member')
         ->assertDontSee('Zoe Admin')
-        // Fire the confirmed "Deactivate" action and confirm the dialog.
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        // Deactivate lives in the "Danger zone" submenu.
         ->hover('[data-slot="dropdown-menu-sub-trigger"]')
         ->click('Deactivate')
         ->assertSee('Deactivate this user?')
@@ -890,8 +877,6 @@ it('renders the open edit modal in dark mode without accessibility issues', func
         ->assertNoJavaScriptErrors();
 });
 
-// Bulk actions.
-
 const SELECT_PAGE = '[data-slot="table-select-page"]';
 const SELECTION_COUNT = '[data-slot="table-selection-count"]';
 const FIRST_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]';
@@ -952,14 +937,14 @@ it('deactivates after confirming, toasts the count, and keeps the selection (ADR
         ->assertNoJavaScriptErrors();
 });
 
-// v5's `fi-selected` (tables/resources/css/row.css, the `.fi-selected` block): a ticked record row
-// carries a fill and a 2px start edge on its first cell. Read off the resolved paint, because a
-// `data-state` attribute passes on a utility Tailwind never generated. The pointer is moved off
-// the row first, since a clickable row's hover fill would otherwise stand in for it.
+// v5's `fi-selected`: a ticked record row carries a fill and a 2px start edge on its first
+// cell. Read off the resolved paint, because a `data-state` attribute passes on a utility
+// Tailwind never generated. The pointer is moved off the row first, since a clickable row's
+// hover fill would otherwise stand in for it.
 //
-// `mutedContrast` is the muted-foreground pair against the row's fill composited over the surface
-// beneath it, because a gray column is exactly that token (`lib/colorVariant.ts`) and the vendored
-// `bg-muted` takes it to 4.31:1.
+// `mutedContrast` is the muted-foreground pair against the row's fill composited over the
+// surface beneath it, because a gray column is exactly that token and the vendored `bg-muted`
+// takes it to 4.31:1.
 function selectedRowPaint(object $page): array
 {
     return json_decode((string) $page->script(<<<'JS'
@@ -1292,8 +1277,6 @@ it('has no accessibility issues with a submenu open, in both modes (ADR-0050 D4)
         ->assertNoAccessibilityIssues();
 });
 
-// Select all matching.
-
 const SELECT_ALL_MATCHING = '[data-slot="table-select-all-matching"]';
 
 /** 38 members and 12 admins, so a member filter resolves a real 38 across pages. */
@@ -1460,8 +1443,6 @@ it('renders the selection affordances in dark mode without accessibility issues'
         ->assertNoJavaScriptErrors();
 });
 
-// Column manager.
-
 const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
 // The manager stages its toggles behind this control by default, which is v5's shape.
 const COLUMN_MANAGER_APPLY = '[data-slot="table-column-manager-apply"]';
@@ -1486,7 +1467,6 @@ it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)',
         ->assertSee('Moved Name to position 2 of 4')
         ->keys($nameHandle, 'Space')
         ->assertSee('Dropped Name at position 2 of 4')
-        // email now leads the run, name follows; avatar still pinned at col 2.
         ->assertSeeIn('[data-slot="table-head"]:nth-child(2)', 'Avatar')
         ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
         ->assertSeeIn('[data-slot="table-head"]:nth-child(4)', 'Name')
@@ -1503,7 +1483,6 @@ it('cancels a keyboard reorder with Escape, restoring the original order (ADR-00
         ->keys($nameHandle, 'ArrowRight')
         ->keys($nameHandle, 'Escape')
         ->assertSee('Reordering cancelled. Name returned to position 1 of 4')
-        // name is back leading the run, at col 3 behind the pinned avatar.
         ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Name')
         ->assertNoJavaScriptErrors();
 });
@@ -1566,7 +1545,6 @@ it('hides a column from the manager, persists it across a reload, and resets (AD
         // reload: the localStorage preference rehydrates, so role stays hidden.
         ->refresh()
         ->assertMissing(ROLE_HEADER)
-        // reset restores the declared defaults.
         ->click(COLUMN_MANAGER_TRIGGER)
         ->click('[data-slot="table-column-manager-reset"]')
         ->assertVisible(ROLE_HEADER)
@@ -1613,8 +1591,6 @@ it('reorders a column by real pointer drag', function () {
         ->assertNoJavaScriptErrors();
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
 
-// Bulk form modals.
-
 const CHANGE_ROLE_SUBMIT = '[data-slot="dialog-content"] button[type="submit"]';
 
 // The form prefills from the selection, so a set that agrees would open on a value and the "blank
@@ -1631,12 +1607,9 @@ it('opens the Change role form modal, keeps it open on a blank submit, then chan
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Change role')
         ->assertVisible('[data-slot="dialog-content"]')
-        // :count interpolates against the live selection.
         ->assertSee('Set the role of the 3 selected users')
-        // a blank submit fails validation and keeps the modal open.
         ->click(CHANGE_ROLE_SUBMIT)
         ->assertVisible('[data-slot="dialog-content"]')
-        // choosing a role and submitting closes the modal and toasts the count.
         ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
         ->click('Admin')
         ->click(CHANGE_ROLE_SUBMIT)
@@ -1702,8 +1675,6 @@ it('shows the prefilled team label in the edit modal with zero option fetches (A
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Edit')
         ->assertVisible('[data-slot="dialog-content"]')
-        // The team select trigger shows the prefilled team's label, mapped
-        // client-side from the preloaded options.
         ->assertSeeIn('[data-slot="dialog-content"]', 'Platform')
         // The prefill GET hit the record url, but nothing fetched options.
         ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /options/.test(e.name); }).length", 0)
@@ -1720,7 +1691,6 @@ it('changes the team through the modal, saves, and shows the new team on reopen 
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Edit')
         ->assertVisible('[data-slot="dialog-content"]')
-        // The plain listbox select: open the team trigger and pick Design.
         ->click('[data-slot="dialog-content"] [data-slot="select-trigger"] >> nth=1')
         ->click('[data-slot="select-content"] >> text=Design')
         ->click('Save changes')
@@ -1730,7 +1700,6 @@ it('changes the team through the modal, saves, and shows the new team on reopen 
 
     expect($user->refresh()->team->name)->toBe('Design');
 
-    // Reopen: the fresh prefill carries the new team and its label renders.
     withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
         ->click('Edit')

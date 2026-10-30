@@ -9,10 +9,9 @@ use Oriel\Oriel\Page;
 /**
  * A row action's modal drawn against its row's record, on a project's tasks relation manager.
  *
- * The title's helper text reads `$record`, so the table sends the Edit modal without its fields and
- * opening it asks the page for them. That request is something the client does, so its url and
- * payload are asserted, not only the fields that come back. The round trip is a CSRF-bearing POST,
- * which neither Pest layer can see, so it is also clicked live against the .test site.
+ * The title's helper text reads `$record`, so the table sends the Edit modal without its fields
+ * and opening it asks the page for them. That request is something the client does, so its url
+ * and payload are asserted, not only the fields that come back.
  */
 const ROW_RECORD_PROBE_JS = <<<'JS'
 (function () {
@@ -115,10 +114,11 @@ it('passes accessibility with the record-drawn modal open, in both modes', funct
 })->with(['light', 'dark']);
 
 /*
- * ADR-0114 amendment: an action in the row modal's CONTENT takes the row too. "Schedule a reminder"
- * is a confirmation there whose mountUsing() reads the row's task: one with no due date declines,
- * painted on the modal's own Due date field, and one with a due date asks, then posts to its row's
- * own url. The mount pass naming the row is something the client does, so it is read off the wire.
+ * An action in the row modal's CONTENT takes the row too. "Schedule a reminder" is a
+ * confirmation there whose mountUsing() reads the row's task: one with no due date declines,
+ * painted on the modal's own Due date field, and one with a due date asks, then posts to its
+ * row's own url. The mount pass naming the row is something the client does, so it is read off
+ * the wire.
  */
 const REMINDER_DIALOG = '[role="alertdialog"]:has-text("Schedule a reminder?")';
 
@@ -171,11 +171,11 @@ it('passes accessibility with a content action\'s confirmation open over the row
 })->with(['light', 'dark']);
 
 /*
- * ADR-0116: "Preview the reminder" is a content modal with no form in the same row modal's content.
- * Its mount reads the row, so it names the row on its mount pass, and `formless` tells it from a
+ * "Preview the reminder" is a content modal with no form in the same row modal's content. Its
+ * mount reads the row, so it names the row on its mount pass, and `formless` tells it from a
  * withheld form, which also arrives as a record and no fields. The defect the bit settles was a
- * content modal drawn as an empty form with a submit, so the pins read what the reader sees: the
- * row's stored task and no submit.
+ * content modal drawn as an empty form with a submit, so the pins read what the reader sees:
+ * the row's stored task and no submit.
  */
 const PREVIEW_DIALOG = '[data-slot="dialog-content"]:has([data-slot="dialog-title"]:text-is("Reminder preview"))';
 
@@ -234,7 +234,8 @@ it('lays the row modal\'s two content actions out side by side at their own widt
         })
         JS);
 
-    // Adjacent on one line, the second starting within a gap of the first's end, not half a row away.
+    // Adjacent on one line, the second starting within a gap of the first's end, not half a row
+    // away.
     expect($boxes[1]['top'])->toBe($boxes[0]['top'])
         ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeGreaterThan(0)
         ->and($boxes[1]['left'] - $boxes[0]['right'])->toBeLessThan(24);
@@ -251,12 +252,12 @@ it('passes accessibility with a formless content modal open over the row modal, 
 })->with(['light', 'dark']);
 
 /*
- * The actions residue. Member 1: "About the project" holds the parent project as its own record, so
- * what its modal draws takes the project, not the task row, as v5's prepareModalAction() lends it;
- * its closures are typed to the project, so a task would fail. Member 2: "Follow up" reads the task
- * it is lent in its visible(), so "Draft a follow-up" under it names the task's row on its mount
- * pass. Member 3: a table of projects inside the "Compare projects" row modal names the outer task
- * row beside its own. Member 5: the reminder's confirmation draws its content off its mount answer.
+ * "About the project" holds the parent project as its own record, so what its modal draws takes
+ * the project, not the task row, as v5's prepareModalAction() lends it; its closures are typed
+ * to the project, so a task would fail. "Follow up" reads the task it is lent in its visible(),
+ * so "Draft a follow-up" under it names the task's row on its mount pass. A table of projects
+ * inside the "Compare projects" row modal names the outer task row beside its own. The
+ * reminder's confirmation draws its content off its mount answer.
  */
 function dialogTitled(string $title): string
 {
@@ -340,8 +341,8 @@ it('names the outer task row beside the inner project row from a table inside th
     ]);
 });
 
-// ADR-0118's F2: a row action of the inner table that fetches nothing, but whose live field
-// round-trips under an opener reading the task, names both rows, so the page can lend the task.
+// A row action of the inner table that fetches nothing, but whose live field round-trips under
+// an opener reading the task, names both rows, so the page can lend the task.
 it('answers a live field of a non-fetching row action in the inner table, naming the outer task row', function () {
     [$project, $open] = rowRecordProject();
 

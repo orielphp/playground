@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * buttonGroup() (ADR-0148): v5 draws the group's actions inline as one segmented run. The docs
- * gallery's "Post actions" group is the surface the screenshot pipeline photographs.
+ * v5 draws the group's actions inline as one segmented run. The docs gallery's "Post actions"
+ * group is the surface the screenshot pipeline photographs.
  */
 const OBG_TOOLBAR = '[role="toolbar"][aria-label="Post actions"]';
 

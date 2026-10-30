@@ -12,8 +12,6 @@ const MARKDOWN_GET = 'document.querySelector(".CodeMirror").CodeMirror.getValue(
 use App\Models\Project;
 use App\Models\Task;
 
-// The relation manager on the project's edit page, and read-only on its view page.
-
 /** The Tasks section, since the page holds three tables. */
 const TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
 
@@ -100,8 +98,6 @@ it('writes only its own namespaced parameters on a nested state change', functio
         ->and($url)->toContain('per_page=50');
 });
 
-// The mutation set through the modal machinery.
-
 it('creates a task from the relation toolbar modal and shows the new row', function () {
     $project = seedProjectWithTasks(2);
 
@@ -170,10 +166,8 @@ it('renders the relation table read-only on the view page', function () {
     $project = seedProjectWithTasks(3);
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        // It renders and it reads...
         ->assertSee('Tasks')
         ->assertSee('Task 01')
-        // ...and offers nothing that mutates.
         ->assertMissing('[data-slot="table-row-actions"]')
         ->assertDontSee('New task')
         ->assertDontSee('Delete selected')
@@ -199,8 +193,6 @@ it('still paginates the read-only table under its own namespace', function () {
     expect($page->script('window.location.search'))->toContain('tasks%5Bpage%5D=2');
 });
 
-// The key-value and repeatable entries, with data to read.
-
 it('renders the key-value and repeatable entries on the view page', function () {
     $project = Project::factory()->create([
         'name' => 'Wire protocol v2',
@@ -215,11 +207,9 @@ it('renders the key-value and repeatable entries on the view page', function () 
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
         ->assertSee('At a glance')
-        // The KeyValueEntry pairs.
         ->assertSee('Owner')
         ->assertSee('Platform team')
         ->assertSee('Fortnightly')
-        // The RepeatableEntry rows, each carrying its own badged child entry.
         ->assertSee('Steps')
         ->assertSee('Draft the protocol delta')
         ->assertSee('Land the renderer adapters')
@@ -300,10 +290,6 @@ it('renders the view page with its read-only relation table cleanly in dark mode
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
-
-// ---------------------------------------------------------------------------
-// The tasks relation manager as a region, in a real browser.
-// ---------------------------------------------------------------------------
 
 // The no-remount pin, one layer stronger than the dirty-state pin above. That one proves the typed
 // value survives; this one proves the parent's DOM was not rebuilt at all, by stamping a property
@@ -429,11 +415,9 @@ it('sends the region partial header and nothing wider when the region reloads', 
     expect($page->script('window.__orielPartials'))->toBe(['regions.tasks']);
 });
 
-// ---------------------------------------------------------------------------
-// The code entry on the same view page. The highlighting is the server's, so what these assert is
-// that the markup arrives live (real elements with real colours, not escaped text), that both
-// themes work off the one payload, and that the surface passes axe in each.
-// ---------------------------------------------------------------------------
+// The highlighting is the server's, so what these assert is that the markup arrives live (real
+// elements with real colours, not escaped text), that both themes work off the one payload, and
+// that the surface passes axe in each.
 
 function projectWithPayload(): Project
 {
@@ -556,22 +540,21 @@ it('scrolls a long line inside the code block rather than widening the page', fu
         ->assertNoJavaScriptErrors();
 });
 
-// The pagination bar at one page: the numbered pager and the previous/next controls have nothing
-// to draw and disappear, while the per-page control stays, as the way back out. v5 gates exactly
-// that way: `@if ((! $isSimple) && $paginator->hasPages())` wraps the whole <ol> of numbered
-// items, and the per-page select sits outside that gate, on `count($pageOptions) > 1` (v5.7.6,
-// packages/support/resources/views/components/pagination/index.blade.php :118 and :60). A bar
-// mounted on `total > 0` would draw a solitary "1" beside a previous and a next that could not go
-// anywhere.
+// The pagination bar at one page: the numbered pager and the previous/next controls have
+// nothing to draw and disappear, while the per-page control stays, as the way back out. v5
+// gates exactly that way: `@if ((! $isSimple) && $paginator->hasPages())` wraps the whole <ol>
+// of numbered items, and the per-page select sits outside that gate, on
+// `count($pageOptions) > 1`. A bar mounted on `total > 0` would draw a solitary "1" beside a
+// previous and a next that could not go anywhere.
 //
-// Both halves ship together: an assertion that the pager is absent passes just as happily when the
-// pager is broken, so the two-page case asserts it is drawn under the conditions that should
-// produce it.
+// Both halves ship together: an assertion that the pager is absent passes just as happily when
+// the pager is broken, so the two-page case asserts it is drawn under the conditions that
+// should produce it.
 //
 // The scoping is JS-side rather than TASKS_CARD, because `:has-text()` is a Playwright selector
-// and querySelectorAll refuses it. Locating the card by a seeded task title and returning -1 when
-// no card matches keeps a page that stopped rendering the tasks table failing loudly instead of
-// counting zero.
+// and querySelectorAll refuses it. Locating the card by a seeded task title and returning -1
+// when no card matches keeps a page that stopped rendering the tasks table failing loudly
+// instead of counting zero.
 function tasksCardCount(string $slot): string
 {
     return <<<JS

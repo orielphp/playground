@@ -99,13 +99,11 @@ it('builds a nested OR group in the UI and sends it as a disjunction', function 
 
     addNameContainsApi($page)
         ->click(QB_ADD_GROUP)
-        // First alternative: budget is minimum 90000.
         ->click('[data-alternative="0"] '.QB_ADD_RULE)
         // The menu is portalled to the body, so the ITEM is scoped by
         // nothing but the fact that one menu is open at a time.
         ->click('[data-constraint="budget"]')
         ->type('[data-alternative="0"] [data-slot="oriel-rule-row"] input', '90000')
-        // Second alternative: status is planned.
         ->click('[data-alternative="1"] '.QB_ADD_RULE)
         ->click('[data-constraint="status"]')
         ->click('[data-alternative="1"] [data-slot="oriel-rule-row"] [data-slot="select-trigger"]')
@@ -303,7 +301,6 @@ it('is accessible in every tree state, in both modes', function () {
             ? visit('/oriel-query-builder')->inLightMode()
             : visit('/oriel-query-builder')->inDarkMode());
 
-        // Empty.
         $page->assertNoAccessibilityIssues();
 
         // The picker, open and settled.
@@ -320,16 +317,13 @@ it('is accessible in every tree state, in both modes', function () {
     }
 });
 
-// --------------------------------------------------------------------------
-// The relationship family, client half: RelationshipConstraint's count operators and picker, and
-// the relationship aggregate NumberConstraint grows. These are new constraint shapes, not new node
-// types, so the rule-builder renderer needed no changes and what is new here is coverage of
-// building them.
+// RelationshipConstraint's count operators and picker, and the relationship aggregate
+// NumberConstraint grows. These are new constraint shapes, not new node types, so the
+// rule-builder renderer needed no changes and what is new here is coverage of building them.
 //
 // The staging is `QueryBuilderSeeder`'s: QB-001 carries three tasks, QB-002 one, QB-003 zero,
-// QB-004 two, chosen so `hasMin 2`, its inverse, `equals 1` and `isEmpty` each return a different
-// row set (see the seeder's docblock).
-// --------------------------------------------------------------------------
+// QB-004 two, chosen so `hasMin 2`, its inverse, `equals 1` and `isEmpty` each return a
+// different row set.
 
 it('narrows by a relationship count rule, and its inverse returns the complementary set', function () {
     seedQueryBuilderProjects();
@@ -404,10 +398,9 @@ it('narrows by a relationship aggregate over the related estimate column', funct
     $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
         ->waitForText('API gateway');
 
-    // "Is minimum" is `isMin`'s direct reading and `NumberConstraint`'s first
-    // declared operator, already selected once the constraint is picked. The
-    // aggregate select carries no default (Aggregate's own class docblock:
-    // v5 leaves it blank, Oriel requires it), so it has to be chosen.
+    // "Is minimum" is `isMin`'s direct reading and `NumberConstraint`'s first declared operator,
+    // already selected once the constraint is picked. The aggregate select carries no default (v5
+    // leaves it blank, Oriel requires it), so it has to be chosen.
     $page->click(QB_ADD_RULE)
         ->click('[data-constraint="task_estimate"]')
         ->type('[data-slot="oriel-rule-row"] input', '50')
@@ -525,8 +518,7 @@ it('is accessible with the relationship picker open over its own options, in bot
     // `assertNoAccessibilityIssues()` below is used rather than the exclusion helper the Select
     // surface needs.
     //
-    // The wall itself is real and lives on `SelectContentImpl`; see `OrielProjectsTest.php` for
-    // the surface that reproduces it and the helper that scans it honestly.
+    // The wall itself is real and lives on `SelectContentImpl` (OrielProjectsTest reproduces it).
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'light'
             ? visit('/oriel-query-builder')->inLightMode()
@@ -562,8 +554,6 @@ it('is accessible with a settled aggregate rule row, in both modes', function ()
     }
 });
 
-// ---- striped() ----
-//
 // The stripe is a painted background, and a class assertion passes on a utility Tailwind never
 // generated (the `check:classes` guard in the renderer exists for that), so this reads the
 // resolved background off alternating rows instead.
@@ -619,7 +609,6 @@ it('keeps every cell readable on the tinted rows in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- extremePaginationLinks() ----
 it('draws jump-to-first and jump-to-last beside the pager, and each asks for the page it names', function () {
     seedQueryBuilderProjects();
     // The seeder is sized for the query-builder assertions, which need a
@@ -660,7 +649,6 @@ it('names both controls, since neither carries visible text', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- recordClasses() ----
 it('applies the authors per-record classes to the rows the condition picks, and to no others', function () {
     seedQueryBuilderProjects();
     // Explicit staging, for the same reason QueryBuilderSeeder's own docblock
@@ -765,10 +753,6 @@ it('paints a declared icon size at the size it declares, and leaves an unsized i
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
-
-// --------------------------------------------------------------------------
-// The constraint picker's layout levers.
-// --------------------------------------------------------------------------
 
 /**
  * The painted geometry of the open constraint picker, on the Builder picker's precedent: a

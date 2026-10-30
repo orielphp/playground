@@ -3,15 +3,13 @@
 declare(strict_types=1);
 
 /**
- * The container chrome, and the callout built on it.
+ * axe cannot see a missing aria relationship, so for the first test a presence check is not the
+ * check: it asserts the name a browser actually computes, with the icon on the page rather than
+ * assumed.
  *
- * The first test here is the one this page exists for. axe cannot see a missing aria relationship,
- * so a presence check is not the check: this asserts the name a browser actually computes, with
- * the icon on the page rather than assumed.
- *
- * A node's `key()` is not a DOM attribute, so every container here is located by its own heading.
- * That is fragile if the page is reworded and the page is ours, which is the trade taken rather
- * than painting test-only attributes onto a demo.
+ * A node's `key()` is not a DOM attribute, so every container here is located by its own
+ * heading. That is fragile if the page is reworded and the page is ours, which is the trade
+ * taken rather than painting test-only attributes onto a demo.
  */
 
 /**
@@ -175,11 +173,11 @@ it('announces a callout status to a screen reader and to nobody else', function 
 });
 
 /**
- * Filament's `footerActions()` plus `footerActionsAlignment()` is a `Flex` around the actions
- * here, and this is the assertion that composition owes. Without `grow(false)` the lone action
- * fills the row and `alignment('end')` has no free space to move it through, while every unit suite,
- * fixture and browser presence assertion stays green, because the wire is right and the layout is
- * not. Nothing short of resolved geometry catches that.
+ * Filament's `footerActions()` plus `footerActionsAlignment()` is a `Flex` around the actions here,
+ * and this is the assertion that composition owes. Without `grow(false)` the lone action fills the
+ * row and `alignment('end')` has no free space to move it through, while every unit suite, fixture
+ * and browser presence assertion stays green, because the wire is right and the layout is not.
+ * Nothing short of resolved geometry catches that.
  */
 it('aligns an action in a footer region, in both the section and the callout', function () {
     $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());

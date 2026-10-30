@@ -67,10 +67,6 @@ function chips($page): array
     return $page->script('Array.from(document.querySelectorAll(\'.oriel-rich-editor .ProseMirror span[data-type="mergeTag"]\')).map((c) => [c.getAttribute("data-id"), c.textContent])');
 }
 
-// ---------------------------------------------------------------------------
-// The panel
-// ---------------------------------------------------------------------------
-
 it('opens the panel from the toolbar and inserts a tag at the caret, storing the span without its label', function () {
     $project = mergeProject();
     $page = editMerge($project);
@@ -149,10 +145,6 @@ it('inserts a tag dropped from the panel, and refuses a drop naming an undeclare
     $drop('status');
     expect(chips($page))->toBe([['status', '{{ Status }}']]);
 });
-
-// ---------------------------------------------------------------------------
-// The {{ list
-// ---------------------------------------------------------------------------
 
 it('opens the {{ list after a space, as v5 does, filters it, and inserts from the keyboard, announcing through the textbox', function () {
     $page = editMerge(mergeProject());
@@ -234,10 +226,6 @@ it('is axe-clean with the panel open and with the list open, in both modes', fun
         $page->assertPresent('[role="listbox"]')->assertNoAccessibilityIssues();
     }
 });
-
-// ---------------------------------------------------------------------------
-// Private attachments
-// ---------------------------------------------------------------------------
 
 it('serves a private attachment through a freshly signed URL on the view and edit pages, and not a forged one', function () {
     $path = 'rich-attachments/browser-probe.png';

@@ -9,11 +9,10 @@ use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 
 /**
- * ADR-0113 on /oriel-parent-data: actions nested inside a modal read what the reader typed there.
+ * Actions nested inside a modal read what the reader typed there.
  *
- * Carrying the parent's state is something the client does, so every request is read back off the
- * wire, not only the page it produced. Both Pest layers run inside Laravel's CSRF exemption, so the
- * accepted requests are also driven live against the .test site (rule 6), recorded in the ADR.
+ * Carrying the parent's state is something the client does, so every request is read back off
+ * the wire, not only the page it produced.
  */
 const PARENT_DATA_PROBE_JS = <<<'JS'
 (function () {
@@ -113,7 +112,7 @@ it('reports an invalid parent on the parent\'s own field, and writes nothing', f
         ->assertNoJavaScriptErrors();
 
     // The failure is painted on the parent's own title field, and the footer click did not also
-    // submit the parent form (a pre-existing defect this record fixed).
+    // submit the parent form.
     $errors = (array) $page->script('[...[...document.querySelectorAll(\'[role="dialog"]\')].find((dialog) => dialog.textContent.includes("added to the Renderer audit project")).querySelectorAll(\'[data-slot="field-error"]\')].map((node) => node.textContent.trim())');
 
     expect($errors)->toHaveCount(1)
@@ -122,8 +121,8 @@ it('reports an invalid parent on the parent\'s own field, and writes nothing', f
         ->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_ends_with($url, '/oriel-parent-data/plan')))->toBeEmpty();
 });
 
-// Pre-existing (ADR-0102), found live: a modal's re-evaluation answer was read on success, and
-// after a failed visit Inertia reports the page's kept errors instead, so every answer was dropped.
+// After a failed visit Inertia reports the page's kept errors instead of the answer, which
+// dropped every modal re-evaluation answer.
 it('still answers the nested modal after a failed visit left errors on the page', function () {
     $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
 
@@ -164,10 +163,10 @@ it('passes axe with the parent and the nested modal open, in both modes', functi
 })->with(['light', 'dark']);
 
 /*
- * ADR-0114: "Request a review" validates the parent in mountUsing(), on a mount pass its click sends
- * before any modal. The maintainer elected v5's exact feel: no modal until the check answers. That
- * is a window, so it is sampled every 40ms across a round trip SlowSubmits holds open, and the
- * samples prove they were taken while the trigger was busy.
+ * "Request a review" validates the parent in mountUsing(), on a mount pass its click sends
+ * before any modal. As in v5, no modal opens until the check answers. That is a window, so it
+ * is sampled every 40ms across a round trip SlowSubmits holds open, and the samples prove they
+ * were taken while the trigger was busy.
  */
 const REVIEW_DIALOG = '[role="dialog"]:has-text("A reviewer is asked")';
 
@@ -265,8 +264,8 @@ it('opens the review modal only once the page mounted it, its subject right at f
     ]);
 });
 
-// Review round one, F1: the answer opened the review modal alone over nothing, and its submit
-// posted the dismissed parent's state.
+// The answer opened the review modal alone over nothing, and its submit posted the dismissed
+// parent's state.
 it('opens no review modal when the reader dismisses the parent while the check is in flight', function () {
     $page = openPlanModal(withoutMotion(visit('/oriel-parent-data?slow=1200')->inLightMode()));
 
@@ -323,8 +322,8 @@ it('passes axe with the review modal open over its parent, in both modes', funct
 })->with(['light', 'dark']);
 
 /*
- * ADR-0114 amendment on the same page: "Share the plan" is a confirmation, a modal with no form,
- * and it checks the plan's title the same way before it asks.
+ * "Share the plan" is a confirmation, a modal with no form, and it checks the plan's title the
+ * same way before it asks.
  */
 const SHARE_DIALOG = '[role="alertdialog"]:has-text("Share this plan?")';
 
@@ -365,7 +364,8 @@ it('asks for no confirmation while the parent is invalid, and paints the parent\
     expect($samples->where('busy', true))->not->toBeEmpty()
         ->and($samples->where('open', true))->toBeEmpty();
 
-    // The mount pass is the request the client makes: no form, so nothing seeded and nothing opening.
+    // The mount pass is the request the client makes: no form, so nothing seeded and nothing
+    // opening.
     $mount = collect((array) $page->script('window.__parentCalls'))->filter(fn (array $call): bool => str_contains($call['url'], '/oriel-parent-data/'.Page::REACTIVE_SEGMENT));
 
     expect($mount)->toHaveCount(1)
@@ -404,9 +404,9 @@ it('asks for the confirmation only once the page mounted it, and the confirmed s
         MountedAction::REQUEST_KEY => [['key' => 'plan-task', 'state' => ['title' => 'Quarterly render report', 'code' => '']]],
     ]);
 
-    // Review round two of the ADR-0114 amendment, R2-5, pre-existing: the trigger is disabled while
-    // the confirmed visit is in flight, so focus fell to the page body and stayed there; it returns
-    // to the trigger once the visit frees it. Read bounded, since that is after the visit lands.
+    // The trigger is disabled while the confirmed visit is in flight, so focus fell to the page
+    // body and stayed there; it returns to the trigger once the visit frees it. Read bounded, since
+    // that is after the visit lands.
     expect($page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { const trigger = [...document.querySelectorAll(\'button\')].find((b) => b.textContent.trim() === "Share the plan"); if (trigger !== undefined && document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 3000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
 });
 

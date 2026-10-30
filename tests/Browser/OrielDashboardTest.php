@@ -59,10 +59,6 @@ function recordPartials(): string
     JS;
 }
 
-// ---------------------------------------------------------------------------
-// The stats, and the composition
-// ---------------------------------------------------------------------------
-
 it('renders the stat values the server computed, in a grid with no container above them', function () {
     seedDashboard();
 
@@ -133,10 +129,6 @@ it('marks the sparkline canvas decorative, as v5 marks its own', function () {
     expect($page->script("document.querySelector('[data-slot=\"stat-chart\"] canvas').getAttribute('aria-hidden')"))
         ->toBe('true');
 });
-
-// ---------------------------------------------------------------------------
-// The chart, asserted at its fallback
-// ---------------------------------------------------------------------------
 
 it('names the chart canvas and carries the same numbers in a real table', function () {
     seedDashboard();
@@ -259,10 +251,6 @@ it('opens the opted-in chart\'s data table on demand and leaves it out of the wa
         ->and($after['painted'])->toBeGreaterThan(1);
 });
 
-// ---------------------------------------------------------------------------
-// The poll: a request on a timer, and its stop conditions
-// ---------------------------------------------------------------------------
-
 it('reloads only its own region on the declared interval, and nothing wider', function () {
     seedDashboard();
 
@@ -352,10 +340,6 @@ it('recounts the polled stat against the database rather than replaying the firs
     // render would still say two.
     eventually(fn () => expect($page->script($openTasks))->toBe('4'), 10_000);
 });
-
-// ---------------------------------------------------------------------------
-// The canvas actually paints (one level past a layout flag)
-// ---------------------------------------------------------------------------
 
 // A canvas that is present, correctly named, axe-clean and sitting beside a data table full of the
 // right numbers can still be blank, because presence never implies paint: a first draw from an
@@ -493,10 +477,6 @@ it('repaints the chart when the reader flips the theme', function () {
         ->and(array_sum($dark))->toBeGreaterThan(0);
 });
 
-// ---------------------------------------------------------------------------
-// Accessibility and geometry
-// ---------------------------------------------------------------------------
-
 it('passes accessibility with the chart and its data table open, in light mode', function () {
     seedDashboard();
 
@@ -572,8 +552,6 @@ it('keeps the chart canvas inside its declared box', function () {
     expect($box)->toBe(224);
 });
 
-// The chart's collapse and its empty state. Both assert geometry or a resolved state rather than
-// presence.
 it('folds a collapsible chart away and names the control from its heading', function () {
     $page = withoutMotion(visit('/oriel-dashboard')->inLightMode());
 

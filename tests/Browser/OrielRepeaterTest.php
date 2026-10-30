@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// The Repeater's browser layer: the deleted-row fallback firing only on a real orphan and quoting
-// the right message, the drag binding surviving the list element, and an item's heading resolving
-// against its row.
-//
-// The surface is the project create/edit form's Checklist section, a repeater over the same JSON
-// column the view page reads read-only.
+// The surface is the project create/edit form's Checklist section, a repeater over the same
+// JSON column the view page reads read-only.
 
 /** The one repeater on the page, and the parts of it a test addresses. */
 // Scoped to the checklist field: the form holds two more repeaters (the simple and table mode
@@ -147,8 +143,6 @@ function seedChecklistProject(): Project
     ]);
 }
 
-// ---- The round trip ----
-
 it('adds, removes and reorders rows, and submits them in the order they are painted', function () {
     $project = seedChecklistProject();
 
@@ -200,8 +194,6 @@ it('adds, removes and reorders rows, and submits them in the order they are pain
         ['label' => 'Alpha', 'state' => 'Todo', 'meta' => []],
     ]);
 });
-
-// ---- Index-stable error routing, the point of the whole design ----
 
 it('keeps a returned error on its own row after the reader reorders', function () {
     $project = seedChecklistProject();
@@ -285,8 +277,6 @@ it('clears a row error once the reader edits that row', function () {
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- The item heading ----
-
 it('falls back to a position when a closure label cannot resolve, and renumbers', function () {
     // A create page seeds one blank row, and the playground's closure returns
     // null for a blank row, so nothing resolves and the position is drawn.
@@ -302,8 +292,6 @@ it('falls back to a position when a closure label cannot resolve, and renumbers'
 
     $page->assertNoJavaScriptErrors();
 });
-
-// ---- The drag ----
 
 it('reorders on a real pointer drag, with Vue and the DOM agreeing afterwards', function () {
     $project = seedChecklistProject();
@@ -370,8 +358,6 @@ it('leaves focus on the grip of the row the keyboard just moved', function () {
 
     $page->assertNoJavaScriptErrors();
 });
-
-// ---- Geometry ----
 
 it('lines the grip up with the heading it sits beside, at a real hit target size', function () {
     $project = seedChecklistProject();
@@ -458,13 +444,10 @@ it('keeps the repeater inside its column at a narrow width', function () {
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ---- Accessibility, settled, in both modes and in all three states ----
-
 it('scans an empty, a populated, and an erroring repeater in both modes', function () {
     $project = seedChecklistProject();
 
     foreach (['light', 'dark'] as $mode) {
-        // Populated.
         $populated = withoutMotion($mode === 'dark'
             ? visit("/oriel-projects/{$project->id}/edit")->inDarkMode()
             : visit("/oriel-projects/{$project->id}/edit")->inLightMode());
@@ -507,12 +490,10 @@ it('scans a collapsed row, whose header is all that is left of it', function () 
     }
 });
 
-// ---- A repeater inside a relation manager modal ----
-//
 // The tasks relation manager is both at once: its create and edit forms belong to a relation
 // manager, and they open in modals, so one surface answers both. What is not covered here is a
-// repeater in a modal that is not a relation manager's; the seam is the same OrielForm either way,
-// but that is an argument, not a test.
+// repeater in a modal that is not a relation manager's; the seam is the same OrielForm either
+// way, but that is an argument, not a test.
 
 it('grows, routes an error, and persists a repeater inside a relation manager modal', function () {
     $project = Project::factory()->create(['name' => 'Relation host']);
@@ -694,8 +675,6 @@ it('drops the header divider and its padding when a row is collapsed', function 
     $page->assertNoJavaScriptErrors();
 });
 
-// ---- The invalid state a removal leaves behind ----
-
 /**
  * A row fails, the reader removes it, and every surviving row must still render clean: the
  * container's own destructive colour must not be inherited by rows that have not failed. Message
@@ -711,7 +690,6 @@ function assertSurvivingRowsPaintClean(string $mode): void
     $visit = visit("/oriel-projects/{$project->id}/edit");
     $page = withoutMotion($mode === 'dark' ? $visit->inDarkMode() : $visit->inLightMode());
 
-    // Break the SECOND row only, then submit.
     $page->fill(ITEM.' >> nth=1 >> [data-slot="input"]', '')
         ->click('form >> text="Save changes"')
         ->assertSee('The step field is required.');

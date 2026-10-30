@@ -217,9 +217,9 @@ it('excludes an already-attached collaborator from the picker, and offers one th
         // has to be wider than the default.
         ->assertSee('Olive Owner');
 
-    // The positive control sits beside the suppression, per the doctrine: Olive
-    // IS offered (so the picker is working) and Ada is NOT (so the exclusion is
-    // what is hiding her, rather than a picker that returned nothing).
+    // The positive control sits beside the suppression: Olive IS offered (so the picker is working)
+    // and Ada is NOT (so the exclusion is what is hiding her, rather than a picker that returned
+    // nothing).
     $page->assertVisible('[data-oriel-select-listbox] >> text="Olive Owner"')
         ->assertMissing('[data-oriel-select-listbox] >> text="Ada Lovelace"');
 });
@@ -303,8 +303,6 @@ it('edits the pivot role through the row action, writing the pivot and not the u
         ->and($ada->fresh()->name)->toBe('Ada Lovelace');
 });
 
-// The MorphToMany half, on the same page.
-
 it('attaches a label over a morph pivot and shows its note', function () {
     $project = collaboratorProject();
 
@@ -352,8 +350,6 @@ it('renders the collaborators table in dark mode', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- modifyUngroupedRecordActionsUsing() ----
-//
 // The labels relation manager gives every ungrouped row action the same house style through the
 // modifier. What is asserted is the rendered variant, because that is the visible thing the
 // modifier changed; asserting that the closure ran would pass on a closure whose effect never
@@ -396,13 +392,9 @@ it('applies a house style to every ungrouped row action, and reaches the grouped
         ->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// Three table-level members, dogfooded on the two pivot tables this file already drives.
-//
 // The position assertions read a left edge and a cell index rather than a presence, because the
-// property under test is painted position: presence passes on a renderer that puts the cell at the
-// other end of the row.
-// ---------------------------------------------------------------------------
+// property under test is painted position: presence passes on a renderer that puts the cell at
+// the other end of the row.
 
 /**
  * The labels table's first body row, cell by cell: what each cell holds and
@@ -538,10 +530,9 @@ it('refuses the checkbox past the collaborators cap, and says why on the control
         // Untelling is still allowed: a click that only removes cannot exceed a
         // maximum, and refusing it would trap a reader who overshot.
         ->assertEnabled($rows.' >> nth=0')
-        // And select-all-on-page is refused ALL OR NOTHING rather than ticking
-        // as many as fit, which is Filament's shape: three rows on this page
-        // and a cap of two, so the control never becomes usable here. This is
-        // where this table's select-page coverage now lives.
+        // And select-all-on-page is refused ALL OR NOTHING rather than ticking as many as fit,
+        // which is Filament's shape: three rows on this page and a cap of two, so the control never
+        // becomes usable here.
         ->assertDisabled(COLLABORATORS.' >> [data-slot="table-select-page"]')
         ->assertAttribute(COLLABORATORS.' >> [data-slot="table-select-page"]', 'aria-label', 'Selection limit reached, 2 maximum')
         ->assertNoJavaScriptErrors();
@@ -638,7 +629,7 @@ it('submits a row action from its NEW leading cell, carrying the same row key it
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
     $page->script(RECORD_ATTACH_BODIES_JS);
 
-    // Reached through the LEADING cell, which is where this table now puts it.
+    // Reached through the LEADING cell, where this table puts it.
     $page->click(LABELS_CARD.' >> [data-slot="table-row-actions"] >> text="Edit note"')
         ->assertVisible('[data-slot="dialog-content"]')
         ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Rewritten from the leading cell')

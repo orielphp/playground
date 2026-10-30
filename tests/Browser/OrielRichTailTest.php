@@ -6,9 +6,9 @@ use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 
 /**
- * The rich editor's tail in a real ProseMirror (ADR-0128): the colour, columns and image panels,
- * every new tool, the sticky toolbar, the stylesheet's grid and colour rules measured as geometry
- * and paint, and the form's submit as the request it makes. Every assertion that something is
+ * The rich editor's tail in a real ProseMirror: the colour, columns and image panels, every new
+ * tool, the sticky toolbar, the stylesheet's grid and colour rules measured as geometry and
+ * paint, and the form's submit as the request it makes. Every assertion that something is
  * absent sits beside one that it appears under the conditions that should produce it.
  */
 const TAIL_SURFACE = '.oriel-rich-editor .ProseMirror';
@@ -75,10 +75,6 @@ function tailInput($page, string $selector, string $value, string $event = 'inpu
 {
     $page->script('(() => { const el = document.querySelector(\''.$selector.'\'); el.value = '.json_encode($value, JSON_THROW_ON_ERROR).'; el.dispatchEvent(new Event("'.$event.'", { bubbles: true })); return true; })()');
 }
-
-// ---------------------------------------------------------------------------
-// Text colours
-// ---------------------------------------------------------------------------
 
 it('colours the selection from the palette, stores the exact style, and removes it again', function () {
     $page = tailPage();
@@ -155,10 +151,6 @@ it('draws the picker\'s custom colour control only when the field asked for cust
     $page->assertPresent('[data-slot="rich-custom-color"]');
 });
 
-// ---------------------------------------------------------------------------
-// The headings, marks and blocks
-// ---------------------------------------------------------------------------
-
 it('toggles h4 to h6, highlight, small and lead, each as the stored element the belt keeps', function () {
     $page = tailPage();
 
@@ -216,10 +208,6 @@ it('wraps the selection in details and takes it off again from inside', function
     expect($page->script('document.querySelector(\''.TAIL_SURFACE.' [data-type="detailsContent"]\').hasAttribute("hidden")'))->toBe(! $closed);
 });
 
-// ---------------------------------------------------------------------------
-// Columns
-// ---------------------------------------------------------------------------
-
 /** Sets the columns panel's first select (the preset) the way a reader's choice does. */
 function tailChoosePreset($page, string $preset): void
 {
@@ -265,7 +253,8 @@ it('inserts an asymmetric layout, and caps the widths at the twelve tracks by th
 
     expect(tailHtml($page))->toContain('data-cols="3"')->toContain('data-col-span="1"')->toContain('data-col-span="2"');
 
-    // 10 and 10 do not fit twelve tracks, so the width changed last keeps its value and caps the other.
+    // 10 and 10 do not fit twelve tracks, so the width changed last keeps its value and caps the
+    // other.
     tailSet($page, '<p>x</p>');
     $page->click(tailButton('Columns'));
     // The preset above left the panel asymmetric: toggle only when it is not.
@@ -308,10 +297,6 @@ it('offers deleting a layout only from inside one, and removes it', function () 
 
     expect(tailHtml($page))->not->toContain('oriel-grid')->toContain('outside');
 });
-
-// ---------------------------------------------------------------------------
-// Images: resize and alt text
-// ---------------------------------------------------------------------------
 
 function tailSelectImage($page, string $html = '<img src="/favicon.svg" alt="old" width="96" height="96">'): void
 {
@@ -442,10 +427,6 @@ it('keeps a private attachment\'s signed id through a resize and re-signs it whe
     }
 });
 
-// ---------------------------------------------------------------------------
-// The sticky toolbar and panels
-// ---------------------------------------------------------------------------
-
 function tailTall($page, string $selector): void
 {
     $page->script('(() => { const editor = document.querySelector(\''.$selector.'\').editor; editor.commands.setContent(Array.from({ length: 80 }, (_, i) => "<p>Line " + i + "</p>").join("")); return true; })()');
@@ -487,10 +468,6 @@ it('lets the toolbar of a field that did not ask for sticky scroll away, which i
 
     eventually(fn () => expect(tailTop($page, '.oriel-rich-field [role="toolbar"]'))->toBeLessThan(0.0));
 });
-
-// ---------------------------------------------------------------------------
-// What the display door's stylesheet paints
-// ---------------------------------------------------------------------------
 
 it('paints a stored colour in each mode from the two custom properties', function () {
     $light = tailPage();
@@ -584,10 +561,6 @@ it('opens and closes a displayed details block natively', function () {
     expect($page->script('document.querySelector(".oriel-prose:not(.ProseMirror) details").open'))->toBeTrue();
 });
 
-// ---------------------------------------------------------------------------
-// The submit, as the request the client makes (rule 9)
-// ---------------------------------------------------------------------------
-
 it('submits exactly the HTML the editor holds, through the CSRF-bearing request the framework makes', function () {
     $page = tailPage();
 
@@ -635,10 +608,6 @@ it('submits exactly the HTML the editor holds, through the CSRF-bearing request 
         ->and($sent[0]['headers'])->toHaveKey('x-xsrf-token')
         ->and($sent[0]['headers']['x-xsrf-token'])->not->toBe('');
 });
-
-// ---------------------------------------------------------------------------
-// Accessibility: every new control, open and settled, in both modes
-// ---------------------------------------------------------------------------
 
 it('is axe-clean with each panel open, in light and in dark', function () {
     foreach (['inLightMode', 'inDarkMode'] as $mode) {

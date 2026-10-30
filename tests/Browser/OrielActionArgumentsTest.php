@@ -3,10 +3,10 @@
 use Oriel\Oriel\Actions\SealedArguments;
 
 /*
- * ADR-0117: v5's arguments on /oriel-actions. The seal rides the action's own request, which is
- * something the client does, so the pins read the request bodies (rule 9) beside what the reader
- * sees: the handler's notification naming the channel, and the note modal staying open for the
- * next entry only after its second submit.
+ * Action arguments, as in v5. The seal rides the action's own request, which the client builds,
+ * so the pins read the request bodies beside what the reader sees: the handler's notification
+ * naming the channel, and the note modal staying open for the next entry only after its second
+ * submit.
  */
 
 const ARGUMENTS_PROBE_JS = <<<'JS'

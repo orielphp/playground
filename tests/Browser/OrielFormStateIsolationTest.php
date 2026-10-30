@@ -145,7 +145,9 @@ function fsiAssertTheFormAskedForItselfOnce(mixed $page): void
         ]);
 }
 
-/** The defer-loading demo with "Featured only" chosen and a reason typed into the field it revealed. */
+/**
+ * The defer-loading demo with "Featured only" chosen and a reason typed into the field it revealed.
+ */
 function fsiRevealReason(): mixed
 {
     fsiSeedDeferLoading();
@@ -162,10 +164,6 @@ function fsiRevealReason(): mixed
 
     return $page;
 }
-
-// ---------------------------------------------------------------------------
-// (a) A request the form did not send leaves what the reader revealed alone
-// ---------------------------------------------------------------------------
 
 it('keeps a revealed field and what was typed in it through a table sort beside the form', function () {
     $page = fsiRevealReason();
@@ -255,9 +253,7 @@ it('adopts a rebuild at once, asking nothing, when the form still holds what the
     $page->assertDontSee('Why featured only?');
 });
 
-// ---------------------------------------------------------------------------
-// (b) One form's re-evaluation never answers another form's conditions
-// ---------------------------------------------------------------------------
+// One form's re-evaluation never answers another form's conditions.
 
 it('keeps one form\'s revealed field while another form on the page re-evaluates', function () {
     User::factory()->create(['name' => 'Ada Lovelace']);
@@ -299,9 +295,7 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
         ->and(json_decode((string) $assign[0]['body'], true)['_oriel_reactive']['form'])->toBe('/oriel-reactive/assign');
 });
 
-// ---------------------------------------------------------------------------
-// Several forms round-tripping at once never feed each other
-// ---------------------------------------------------------------------------
+// Several forms round-tripping at once never feed each other.
 
 it('settles in a bounded number of round trips when a rebuild finds several forms diverged', function () {
     User::factory()->create(['name' => 'Ada Lovelace']);
@@ -313,10 +307,9 @@ it('settles in a bounded number of round trips when a rebuild finds several form
 
     // Two forms the reader moves away from their seeds, then a refused submit in a third: its
     // redirect rebuilds the page, and both diverged forms ask for themselves. Each one's post goes
-    // to another path, which Inertia before 3.7 answered by cancelling every async request in
-    // flight, so two forms re-asking on each other's responses would cancel each other without end.
-    // It now cancels only the requests aimed at the page itself, and the page's lane still bounds
-    // the round trips.
+    // to another path. Inertia cancels only the requests aimed at the page itself (before 3.7 it
+    // cancelled every async request in flight, so two forms re-asking on each other's responses
+    // would cancel each other without end), and the page's lane still bounds the round trips.
     $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
     $page->fill(fsiInput($page, 'Description'), 'Consulting');
     $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');

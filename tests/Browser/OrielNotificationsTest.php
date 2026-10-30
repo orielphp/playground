@@ -112,7 +112,6 @@ it('cycles the read-state ternary filter through all three states', function () 
 
     // Deferred by default, so each state needs its own Apply.
     withoutMotion(visit('/oriel-notifications')->inLightMode())
-        // Blank: every row.
         ->assertSee('Weekly digest')
         ->assertSee('Deployment failed')
         // True: read only, which is whereNotNull('read_at').
@@ -129,7 +128,6 @@ it('cycles the read-state ternary filter through all three states', function () 
         ->click('[data-slot="table-filters-apply"]')
         ->assertSee('Deployment failed')
         ->assertDontSee('Weekly digest')
-        // Blank again.
         ->click('[data-slot="table-filters-trigger"]')
         ->click('[aria-label="Read state"]')
         ->click('All notifications')
@@ -138,8 +136,6 @@ it('cycles the read-state ternary filter through all three states', function () 
         ->assertSee('Deployment failed')
         ->assertNoJavaScriptErrors();
 });
-
-// ---- columns-layout mode ----
 
 it('renders a record list with no header row and no column manager', function () {
     seedNotificationDemo();
@@ -319,7 +315,6 @@ it('sorts from the control that replaced the header', function () {
         ->assertQueryStringHas('sort', 'created_at')
         ->assertNoJavaScriptErrors();
 
-    // And the direction select appears only once a column is chosen.
     $page->assertVisible('[data-slot="table-sort-direction"]');
 });
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-// A wizard step that defers its fields (ADR-0120). Which requests the client makes is the point, so
-// the load-bearing assertions read them (rule 9): the step's follow-up is sent when the reader
-// arrives at it, Next on the step before its fields are here sends nothing, and the gate on the
-// step names the step's own fields. The DOM is read for what the reader sees between: the
-// placeholder in the panel and the held control.
+// A wizard step that defers its fields. Which requests the client makes is the point, so the
+// load-bearing assertions read them: the step's follow-up is sent when the reader arrives at
+// it, Next on the step before its fields are here sends nothing, and the gate on the step names
+// the step's own fields. The DOM is read for what the reader sees between: the placeholder in
+// the panel and the held control.
 
 const WD_PAGE = '/oriel-wizard-deferral';
 
@@ -132,7 +132,8 @@ it('asks for the step on arrival, holds Next on it until the fields are here, th
     $page->assertPresent('input[placeholder="4242424242424242"]')
         ->assertMissing('[data-oriel-wizard-panel="billing"] [data-oriel-withheld]');
 
-    // The fields are here: Next enables, and the gate names the step's fields, refusing an empty card.
+    // The fields are here: Next enables, and the gate names the step's fields, refusing an empty
+    // card.
     $page->assertScript('document.querySelector(\'form [data-slot="wizard-next"]\').disabled', false)
         ->click(WD_NEXT)
         ->assertSee('field is required.')

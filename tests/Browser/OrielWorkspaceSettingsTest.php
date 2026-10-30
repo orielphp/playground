@@ -6,16 +6,13 @@ use App\Models\WorkspaceSetting;
 /**
  * The non-navigating save, client half.
  *
- * A non-navigating save leaves the page looking exactly as it did whether the request carried the
- * whole form state, one field, or nothing at all, so the body is the behaviour under test. Both
- * transports are captured, because Inertia's client rides XHR and other surfaces here ride fetch.
+ * A non-navigating save leaves the page looking exactly as it did whether the request carried
+ * the whole form state, one field, or nothing at all, so the body is the behaviour under test.
+ * Both transports are captured, because Inertia's client rides XHR and other surfaces here ride
+ * fetch.
  *
- * Both Pest layers run inside Laravel's CSRF exemption, so nothing here can prove the token is
- * really sent; the endpoint's requirement is pinned in the Feature suite and the pair is closed by
- * live verification.
- *
- * The probe globals are prefixed `__ws` deliberately: a probe-name collision makes one test read
- * another's captures.
+ * The probe globals are prefixed `__ws` deliberately: a probe-name collision makes one test
+ * read another's captures.
  */
 const WS_TOGGLE = '[data-slot="switch"]';
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// A table with a query scope (ADR-0120). The scope is server-side, so the page shows what it
-// keeps and nothing else; the search box is the reader's route to the rows, and it stays inside.
+// A table with a query scope. The scope is server-side, so the page shows what it keeps and
+// nothing else; the search box is the reader's route to the rows, and it stays inside.
 
 function seedScopeBrowserDemo(): void
 {

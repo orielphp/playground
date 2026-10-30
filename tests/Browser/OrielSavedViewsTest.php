@@ -7,14 +7,11 @@ use App\Models\User;
  * Saved views, the client half.
  *
  * Applying a view is a navigation, so the URL is the behaviour under test and the DOM is the
- * consequence; saving one is a write, so the request body is the behaviour and the refreshed list
- * is the consequence.
+ * consequence; saving one is a write, so the request body is the behaviour and the refreshed
+ * list is the consequence.
  *
- * Both Pest layers run inside Laravel's CSRF exemption, so nothing here can prove a token is
- * really sent on the save; that is verified live.
- *
- * The probe globals are prefixed `__sv` deliberately: a probe-name collision makes one test read
- * another's captures.
+ * The probe globals are prefixed `__sv` deliberately: a probe-name collision makes one test
+ * read another's captures.
  */
 const SV_TRIGGER = '[data-slot="table-saved-views-trigger"]';
 
@@ -117,8 +114,6 @@ function captureSavedViewRequests(mixed $page): void
     JS);
 }
 
-// ---- The picker ----
-
 it('lists the reader views with their scope badges', function (): void {
     ['views' => $views] = seedSavedViews();
 
@@ -174,8 +169,6 @@ it('does not make the page scroll sideways at a narrow viewport', function (): v
     expect($measured['scroll'])->toBe($measured['client']);
 });
 
-// ---- Applying a view is a navigation ----
-
 it('applies a view by naming it in the URL, and narrows the result set', function (): void {
     ['views' => $views] = seedSavedViews();
 
@@ -220,8 +213,6 @@ it('keeps the reader edit and marks the view modified', function (): void {
         ->assertQueryStringHas('sort', '-name');
 });
 
-// ---- the column payload ----
-
 it('applies a view column layout, visibly', function (): void {
     ['views' => $views] = seedSavedViews();
 
@@ -244,8 +235,6 @@ it('applies a view column layout, visibly', function (): void {
 
     expect($registered)->toBeLessThan($email);
 });
-
-// ---- the drift contract's surface ----
 
 it('tells the reader which parts of a view no longer apply', function (): void {
     ['views' => $views] = seedSavedViews();
@@ -275,8 +264,6 @@ it('reports a view that no longer exists rather than silently showing something 
         ->assertPresent(SV_NOTICE)
         ->assertSee('99999');
 });
-
-// ---- Saving is a write: assert the request ----
 
 it('sends the name with the table live query string riding along', function (): void {
     seedSavedViews();
@@ -331,8 +318,6 @@ it('deletes a view its owner owns', function (): void {
 
     expect(SavedView::query()->whereKey($views['legacy']->id)->exists())->toBeFalse();
 });
-
-// ---- Accessibility, in both modes and on the non-default states ----
 
 it('passes accessibility with the picker closed, in both modes', function (): void {
     seedSavedViews();

@@ -9,8 +9,6 @@
 
 use App\Models\User;
 
-// ---- the styled tooltip, on hover and on focus ----
-
 it('opens the column tooltip on hover and on keyboard focus', function () {
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
 
@@ -66,8 +64,6 @@ it('passes accessibility with a tooltip open and settled, in both modes', functi
             ->assertNoJavaScriptErrors();
     }
 });
-
-// ---- copyable, asserted as the client behaviour ----
 
 it('writes the full cell value to the clipboard, not the truncated display text', function () {
     // The email is 40+ characters and the column limits the DISPLAY to 30, so
@@ -131,8 +127,6 @@ it('reports rather than silently no-ops when the clipboard refuses', function ()
         ->assertNoJavaScriptErrors();
 });
 
-// ---- since() stays fresh ----
-
 it('hands the phrase to the client, which words it differently from Carbon', function () {
     // The freshness proof. The wire carries Carbon's "1 day ago" (pinned at the wire layer in
     // Feature/OrielUsersTest). The DOM shows "yesterday", because Intl.RelativeTimeFormat with
@@ -191,8 +185,6 @@ it('keeps the phrase following the clock rather than freezing at mount', functio
     expect($before)->toContain('minutes ago')
         ->and($after)->not->toBe($before);
 });
-
-// ---- the stacked geometry, measured ----
 
 it('paints the stacked avatars overlapping in a row, with the overflow count', function () {
     tunersProject();
@@ -257,8 +249,6 @@ it('names every stacked avatar from its own collaborator', function () {
         ->and(array_unique($alts))->toHaveCount(3);
 });
 
-// ---- the repeatable item layouts, measured ----
-
 it('lays contained items out in a two-track grid and the uncontained one in a single column', function () {
     $project = tunersProject();
 
@@ -303,8 +293,6 @@ it('draws contained items with their own resolved padding and border', function 
     expect($boxes['padding'])->toBeGreaterThan(0)
         ->and($boxes['border'])->toBeGreaterThan(0);
 });
-
-// ---- the leaf fields round-trip through a real form ----
 
 it('round-trips all four leaf fields through a real submit', function () {
     $page = withoutMotion(visit('/oriel-form')->inLightMode());
@@ -376,8 +364,6 @@ it('passes accessibility on the form with all four leaf fields, in both modes', 
     }
 });
 
-// ---- money() renders its own currency, per column ----
-
 it('renders each money column in its own currency', function () {
     // The staging is the point. A money() that ignored its currency argument and
     // always formatted USD would leave the budget column completely correct, so a
@@ -399,11 +385,8 @@ it('renders each money column in its own currency', function () {
         ->and($money['budget'])->toContain('125,000')
         ->and($money['retainer'])->toContain('€')
         ->and($money['retainer'])->not->toContain('$')
-        // divideBy: 100 turned 450000 minor units into 4,500.00.
         ->and($money['retainer'])->toContain('4,500');
 });
-
-// ---- a coloured badge stays readable ----
 
 it('keeps a coloured badge readable, its text never the colour of its own pill', function () {
     // The observed property: an `admin` badge painted as a solid green pill with no readable text.

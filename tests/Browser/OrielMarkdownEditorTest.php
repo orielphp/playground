@@ -18,7 +18,9 @@ use App\Models\Project;
 const MARKDOWN_FIELD = '.oriel-markdown';
 const PREVIEW_PANE = '.oriel-markdown-preview';
 
-/** Scoped to this field, because the edit page's rich editor has a toolbar also named "Formatting". */
+/**
+ * Scoped to this field, because the edit page's rich editor has a toolbar also named "Formatting".
+ */
 const MARKDOWN_TOOLBAR = '.oriel-markdown-field [role="toolbar"]';
 
 function seedMarkdownProject(string $description = ''): Project
@@ -35,10 +37,6 @@ function editMarkdown(Project $project)
 {
     return visit("/oriel-projects/{$project->getKey()}/edit");
 }
-
-// ---------------------------------------------------------------------------
-// The editor mounts, and it is EasyMDE
-// ---------------------------------------------------------------------------
 
 it('mounts the lazily imported editor and renders Oriels own toolbar, axe-clean in light', function () {
     $project = seedMarkdownProject("# Hello\n\nSome **bold** text.");
@@ -103,10 +101,6 @@ it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not 
     }
 });
 
-// ---------------------------------------------------------------------------
-// The toolbar drives the editor
-// ---------------------------------------------------------------------------
-
 it('wraps the selection when a toolbar button is pressed', function () {
     $page = editMarkdown(seedMarkdownProject('plain words here'));
 
@@ -119,10 +113,6 @@ it('wraps the selection when a toolbar button is pressed', function () {
     expect($page->script('document.querySelector(".CodeMirror").CodeMirror.getValue()'))
         ->toBe('plain **words** here');
 });
-
-// ---------------------------------------------------------------------------
-// THE SECURITY INTERLOCK: EasyMDE's own preview stays unbound
-// ---------------------------------------------------------------------------
 
 it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () {
     // This is the interlock, asserted rather than argued. Installed from npm,
@@ -162,10 +152,6 @@ it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () 
         // The property that actually matters: nothing ran.
         ->and($state['executed'])->toBeFalse();
 });
-
-// ---------------------------------------------------------------------------
-// The server-rendered preview, and the hostile matrix on the DOM
-// ---------------------------------------------------------------------------
 
 it('renders benign markdown through the server preview, formatted', function () {
     // THE POSITIVE CONTROL for the suppression assertions below: if the preview
@@ -244,10 +230,6 @@ it('is axe-clean with the preview open, in both modes', function () {
         ->assertPresent(PREVIEW_PANE.' h1')
         ->assertNoAccessibilityIssues();
 });
-
-// ---------------------------------------------------------------------------
-// The request the client makes
-// ---------------------------------------------------------------------------
 
 it('posts the markdown STRING to the preview endpoint', function () {
     $page = editMarkdown(seedMarkdownProject('# Recorded'));

@@ -439,8 +439,6 @@ it('finds an owner by the second declared search column and labels it by name (A
         ->assertNoJavaScriptErrors();
 });
 
-// ---- editable columns, cell links, and cell actions ----
-
 /**
  * One project with every editable column in a known state, so an assertion can
  * name the value it expects rather than whatever the factory rolled.
@@ -493,7 +491,7 @@ it('commits a text cell on blur and reverts an uncommitted edit on Escape', func
 
     $page = visit('/oriel-projects')->inLightMode();
 
-    // Blur commits (the verified v5 x-model.lazy semantic).
+    // Blur commits, as v5's x-model.lazy does.
     $page->fill('[data-slot="table-edit-input"] >> nth=0', 'ZZ-999')
         ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
         ->assertNoJavaScriptErrors();
@@ -525,8 +523,6 @@ it('shows a toast and reverts the cell when an edit is rejected', function () {
     expect($project->fresh()->code)->toBe('AB-123');
     $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'AB-123');
 });
-
-// ---- the lifecycle hooks, at the reader's end ----
 
 /**
  * An active project with one task, so the before-hook's condition is the thing
@@ -656,7 +652,6 @@ it('fires a cell action through its confirmation without navigating the row', fu
 it('hides an editable column from the column manager', function () {
     seedEditableProject();
 
-    // Editable columns are ordinary column manager citizens.
     withoutMotion(visit('/oriel-projects')->inLightMode())
         ->assertVisible('[data-slot="table-edit-toggle"]')
         ->assertNoJavaScriptErrors();
@@ -715,8 +710,6 @@ it('renders an OPEN select cell axe-clean in both modes', function () {
             ->assertVisible('[role="listbox"]')
     )->assertNoJavaScriptErrors();
 });
-
-// ---- the summary footer, and the swatch ----
 
 /**
  * Seeds a set whose totals are known, so the footer can be asserted against real
@@ -883,8 +876,6 @@ it('renders the swatch axe-clean in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- a header follows its column's alignment ----
-
 it('right-aligns an alignEnd column header with its own cells', function () {
     // Computed geometry, not presence. An alignEnd column must not paint a right-aligned number
     // and total under a left-aligned header; presence and axe both pass on that. Filament v5
@@ -969,9 +960,6 @@ it('centers an alignCenter column header over its own cells', function () {
         ->and(abs($headerLabel - $bodyControl))->toBeLessThanOrEqual(2);
 });
 
-// The view page itself. Coverage for every shipped entry type, the layout containers they sit in
-// as computed geometry, and axe over both colour modes on the settled page.
-
 /** A project rich enough to feed every entry type the demo infolist declares. */
 function seedViewableProject(): Project
 {
@@ -995,19 +983,14 @@ it('renders every entry type on the view page, axe-clean in light', function () 
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
         ->assertSee('View Wire protocol v2')
-        // Text, plain and badged.
         ->assertSee('Wire protocol v2')
         ->assertSee('active')
-        // date() formatted server side, and numeric().
         ->assertSee('Sep 15, 2026')
         ->assertSee('1,200')
-        // The dot path through the relation.
         ->assertSee('Ada Lovelace')
-        // The bulleted array, truncated to three with its expander.
         ->assertSee('sdui')
         ->assertPresent('[data-slot="entry-list"]')
         ->assertPresent('[data-slot="entry-list-toggle"]')
-        // Icon, image, and colour swatch.
         ->assertPresent('[data-slot="table-color"]')
         // Scoped rather than a bare `img`: the demo nav has no image, but a
         // bare tag selector resolves oddly through the browser plugin, and the
@@ -1094,8 +1077,6 @@ it('keeps the projects toolbar inside the viewport at desktop width', function (
 
     expect($extent['scrollWidth'])->toBe($extent['clientWidth']);
 });
-
-// ---- the per-row options, where the listbox really opens ----
 
 /** One row's reviewer create affordance, scoped by the row it sits in. */
 function reviewerCreateIn(string $project): string
@@ -1389,8 +1370,6 @@ it('surfaces the refusal in the cell when the row moved under a stale list', fun
     expect($project->fresh()->status)->toBe('done');
 });
 
-// ---- the searchable cell (v5's searchableOptions) ----
-
 it('names the value it holds before anyone touches it', function () {
     // The property a reader sees. reka re-runs a combobox input's displayValue only from
     // resetSearchTerm, which fires on a selection or a close and never at mount, so a cell that
@@ -1456,9 +1435,9 @@ it('says nothing matched, which is not the same as offering nothing', function (
         ->assertSee('No results found')
         ->assertNoJavaScriptErrors();
 
-    // The positive control the doctrine requires beside that suppression: the
-    // SAME open cell, with the term cleared, lists a real candidate again. So the
-    // message above is the term rather than a cell that had nothing all along.
+    // The positive control beside that suppression: the SAME open cell, with the term cleared,
+    // lists a real candidate again. So the message above is the term rather than a cell that had
+    // nothing all along.
     $page->fill(REVIEWER_CELL, '')
         ->assertVisible('[role="option"]:has-text("Grace Hopper")')
         ->assertDontSee('No results found');
@@ -1503,7 +1482,7 @@ it('scans clean while the searchable cell is open, in both modes', function () {
     }
 });
 
-// ---- a cell that mints its own option (past v5) ----
+// Past v5: a cell that mints its own option.
 
 it('creates a reviewer from inside the cell and commits the new option', function () {
     // One user, who owns the project, so the row starts with nothing to choose: the create

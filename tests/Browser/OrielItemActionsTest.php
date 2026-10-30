@@ -3,9 +3,9 @@
 use Oriel\Oriel\Actions\MountedItem;
 
 /*
- * ADR-0119: actions drawn in every item of a repeater and a builder. A click is a non-navigating
- * write carrying the list's rows and the item's position, which is something the client does, so
- * the pins read the request bodies (rule 9) beside what the reader sees.
+ * Actions drawn in every item of a repeater and a builder. A click is a non-navigating write
+ * carrying the list's rows and the item's position, which is something the client does, so the
+ * pins read the request bodies beside what the reader sees.
  */
 
 const ITEM_PAGE = '/oriel-item-actions';
@@ -169,9 +169,9 @@ it('acts in a simple list, a table list and a builder', function () {
     expect(itemValues($page, 'blocks'))->toBe(['Retro notes', 'Kick-off notes']);
 });
 
-// ADR-0120: the roster is addable(false) and deletable(false). A handler answering with a longer or
-// shorter list is refused by fillState() as a 422 naming the field, and the field paints the reason
-// with the list unchanged. The request is what the client sent (rule 9); the moved answer is the
+// The roster is addable(false) and deletable(false). A handler answering with a longer or
+// shorter list is refused by fillState() as a 422 naming the field, and the field paints the
+// reason with the list unchanged. The request is what the client sent; the moved answer is the
 // positive control that the same route family still answers.
 it('refuses a roster answer that grows or shrinks the list, and paints the reason on the field', function (string $mode) {
     $page = itemPage($mode)->click(itemAction('roster', 0, 'Copy'))

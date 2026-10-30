@@ -65,8 +65,6 @@ function completionsSeedUsers(): void
     User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com', 'role' => 'member']);
 }
 
-// THE HEADER REGION.
-
 it('draws the header region above the table, and its actions fire', function () {
     completionsSeedUsers();
 
@@ -154,8 +152,6 @@ it('keeps the header region beside an empty table', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// THE RECONCILIATION.
-
 it('drops every phantom key after a bulk delete, and the banner stops counting them', function () {
     $project = completionsProjectWithTasks();
 
@@ -242,8 +238,6 @@ it('empties the banner when the action moves every selected row out of the filte
         ->assertNoJavaScriptErrors();
 });
 
-// THE REPEATABLE TABLE.
-
 it('renders the checklist as a headed table on the view page', function () {
     $project = completionsProjectWithTasks();
 
@@ -316,8 +310,6 @@ it('stacks the checklist rows at a narrow width, with every cell still labelled'
         ->assertSee('Draft the brief')
         ->assertNoJavaScriptErrors();
 });
-
-// ACCESSIBILITY, both modes, on the settled surfaces these three added.
 
 it('passes accessibility on the users table with its header region, in both modes', function () {
     completionsSeedUsers();

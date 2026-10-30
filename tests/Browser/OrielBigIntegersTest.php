@@ -6,9 +6,9 @@ use App\Models\Project;
 use App\Models\User;
 
 /*
- * Inertia's `preserve_big_integers` on, with record keys past 2^53 that a JavaScript Number cannot
- * hold: the renderer receives them as BigInt and must draw, pick, edit and send them with every
- * digit. Each pin reads the request the client makes (rule 9) and the row the server wrote.
+ * Inertia's `preserve_big_integers` on, with record keys past 2^53 that a JavaScript Number
+ * cannot hold: the renderer receives them as BigInt and must draw, pick, edit and send them
+ * with every digit. Each pin reads the request the client makes and the row the server wrote.
  */
 
 const BIG_INTEGER_OWNER = 9007199254740993;

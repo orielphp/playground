@@ -140,8 +140,6 @@ it('renders every filter placement, axe-clean in dark', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- where the filter form's reset paints ----
-
 // The default is v5's header, so an inline placement with a heading puts the
 // reset on the heading's row at its far end; the modal ignores the position and
 // puts it after Apply, as v5's modal does. Both are geometry claims, so both are
@@ -231,8 +229,6 @@ it('removes only the field a keyed chip names, and counts the badge per chip', f
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
-
-// ---- the filters chrome family ----
 
 it('replaces the trigger word and glyph, and the two words around the form', function () {
     seedCrossMatchingUsers();

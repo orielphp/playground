@@ -6,16 +6,13 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 
-// Deferred loading without a region.
-//
 // A deferred node decides which requests the client makes and when, and once everything has
-// arrived the settled DOM is the same as an eager page's, so every load-bearing claim is made at
-// the request: the partial each follow-up names, the loaded set it carries, and how many there
-// are. The DOM is used for what the reader sees while those requests are in flight, which is the
-// loader window, held open by SlowSubmits' `slow_load` arm.
+// arrived the settled DOM is the same as an eager page's, so every load-bearing claim is made
+// at the request: the partial each follow-up names, the loaded set it carries, and how many
+// there are. The DOM is used for what the reader sees while those requests are in flight, which
+// is the loader window, held open by SlowSubmits' `slow_load` arm.
 //
-// The server half (no rows and no table SQL on the first paint) is pinned in
-// tests/Feature/OrielDeferLoadingTest.php.
+// The server half (no rows and no table SQL on the first paint) is pinned in the Feature suite.
 
 function seedDeferLoadingBrowserDemo(): void
 {
@@ -184,10 +181,6 @@ function openDeferLoadingDemo(string $query = '', string $mode = 'light'): mixed
     return $page;
 }
 
-// ---------------------------------------------------------------------------
-// The load trigger: one follow-up per scope, after the paint, naming the set
-// ---------------------------------------------------------------------------
-
 it('fetches a deferred table on ONE follow-up per scope after the first paint, naming each key', function () {
     seedDeferLoadingBrowserDemo();
 
@@ -287,10 +280,6 @@ it('passes accessibility on the loader and on arrival, in dark mode', function (
     $page->assertSee('Wire protocol v2')->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// The viewport trigger: a section and a tab
-// ---------------------------------------------------------------------------
-
 it('fetches a deferred section only once it scrolls into view', function () {
     seedDeferLoadingBrowserDemo();
 
@@ -321,7 +310,7 @@ it('fetches a deferred tab when it is chosen', function () {
     // Nothing has named the tab yet: the positive control for the ask below.
     expect(implode(',', array_column(deferLoadingRequests($page), 'loaded')))->not->toContain('budget');
 
-    // The withheld read below is an absence, so it waits for the settled list first (rule 13): the
+    // The withheld read below is an absence, so it waits for the settled list first: the
     // viewport-deferred section beside the tab sends its own follow-ups around the click, and one
     // sent before the click does not name the tab.
     $page->click('[data-oriel-tab-trigger="budget"]')
@@ -338,10 +327,6 @@ it('fetches a deferred tab when it is chosen', function () {
     expect(count($asked))->toBeGreaterThanOrEqual(1)
         ->and($page->script('document.querySelector(\'[data-oriel-tab-panel="budget"] [data-oriel-withheld]\')'))->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// The interplay cells
-// ---------------------------------------------------------------------------
 
 it('lets a sort pressed before the records arrive fill the table, and the stale follow-up never reverts it', function () {
     seedDeferLoadingBrowserDemo();
@@ -507,9 +492,9 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
     $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
 
     // Both follow-ups are held. The reactive post goes to another path, so Inertia cancels the
-    // async requests aimed at the page it leaves, and both follow-ups are owed. The post asks for the form alone, so the form's
-    // answer lands while the tables are still waiting: filling them is the re-asked follow-ups'
-    // job, not the form's.
+    // async requests aimed at the page it leaves, and both follow-ups are owed. The post asks for
+    // the form alone, so the form's answer lands while the tables are still waiting: filling them
+    // is the re-asked follow-ups' job, not the form's.
     $page->click('[data-oriel-select="scope"]')
         ->click('[role="option"] >> text="Featured only"')
         ->assertSee('Why featured only?')
@@ -645,7 +630,8 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
     expect($held()[0]['aborted'] ?? false)->toBeTrue()
         ->and($held()[0]['sent'] ?? false)->toBeFalse();
 
-    // The poll resumes once the page change has landed, on the newer URL: a tick after the held one.
+    // The poll resumes once the page change has landed, on the newer URL: a tick after the held
+    // one.
     $ticks = count(deferLoadingFollowUps($page, 'regions.feed'));
 
     eventually(function () use ($page, $ticks): void {

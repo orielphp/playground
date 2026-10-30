@@ -57,10 +57,6 @@ const HOSTILE_BODY = '<p>visible text</p>'
     .'<p style="position:fixed;inset:0;background:red">overlay</p>'
     .'<p class="fixed inset-0 z-50 bg-red-500">utility overlay</p>';
 
-// ---------------------------------------------------------------------------
-// The editor mounts, and it is Tiptap
-// ---------------------------------------------------------------------------
-
 it('mounts the lazily imported editor and renders Oriels own toolbar, axe-clean in light', function () {
     $project = seedRichProject('<h2>Hello</h2><p>Some <strong>bold</strong> text.</p>');
 
@@ -126,10 +122,6 @@ it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not 
             ->and($height)->toBeGreaterThanOrEqual(24);
     }
 });
-
-// ---------------------------------------------------------------------------
-// The toolbar drives the editor
-// ---------------------------------------------------------------------------
 
 it('marks the selection bold and reports the button as pressed', function () {
     $page = editRich(seedRichProject('<p>plain words here</p>'));
@@ -206,10 +198,6 @@ it('is axe-clean with the table toolbar showing, in both modes', function () {
         $page->assertNoAccessibilityIssues();
     }
 });
-
-// ---------------------------------------------------------------------------
-// THE HOSTILE MATRIX, surface one: the VIEW page
-// ---------------------------------------------------------------------------
 
 it('RENDERS A HOSTILE PAYLOAD INERT on the view page, and nothing executes', function () {
     $page = viewRich(seedRichProject(HOSTILE_BODY));
@@ -300,10 +288,6 @@ it('is axe-clean on the view page with rich content rendered, in both modes', fu
     }
 });
 
-// ---------------------------------------------------------------------------
-// THE HOSTILE MATRIX, surface two: the EDIT page
-// ---------------------------------------------------------------------------
-
 it('LOADS A HOSTILE PAYLOAD BACK INTO THE EDITOR INERT, where no server sanitizer runs', function () {
     // This is the path verbatim storage creates and the one the server never sees
     // again: the raw column value is prefilled into the form and handed to Tiptap.
@@ -337,10 +321,6 @@ it('LOADS A HOSTILE PAYLOAD BACK INTO THE EDITOR INERT, where no server sanitize
         ->and($inspection['unsafeHrefs'])->toBe(0)
         ->and($inspection['executed'])->toBeFalse();
 });
-
-// ---------------------------------------------------------------------------
-// The link fidelity pin
-// ---------------------------------------------------------------------------
 
 it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one it renders', function () {
     // The editor's Link allow-list is narrowed to the display belt's three schemes (http, https
@@ -383,10 +363,6 @@ it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one
     $page->assertSee('the office')->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// What the client submits
-// ---------------------------------------------------------------------------
-
 it('submits an HTML STRING, not a document, and the alignment travels as a class', function () {
     $project = seedRichProject('<p>starting text</p>');
 
@@ -408,9 +384,7 @@ it('submits an HTML STRING, not a document, and the alignment travels as a class
         ->and($submitted)->not->toContain('style=');
 });
 
-// ---------------------------------------------------------------------------
-// A document v5 wrote
-// ---------------------------------------------------------------------------
+// A document v5 wrote.
 
 it('migrates v5 class names to the oriel ones in the request the editor sends on the first edit', function () {
     $v5 = '<div class="lead"><p>intro</p></div>'

@@ -7,10 +7,10 @@ use App\Models\User;
 
 /*
  * The polymorphic picker whose type half is a plain searchable select, disabled on edit. The
- * reader cannot change the kind, so the record selector's search takes its type from the record's
- * stored one: the request still carries `type`, and the path carries the record. What the client
- * does is send the url the server wrote, so each behaviour is asserted on the REQUESTS the page
- * made (rule 9). The database is refreshed per test, so every row seeded here is gone with it.
+ * reader cannot change the kind, so the record selector's search takes its type from the
+ * record's stored one: the request still carries `type`, and the path carries the record. What
+ * the client does is send the url the server wrote, so each behaviour is asserted on the
+ * REQUESTS the page made.
  */
 
 const LOCKED_TYPE = '[data-oriel-select="assignable_type"] input';

@@ -2,15 +2,10 @@
 
 declare(strict_types=1);
 
-// The form field wave. Covers the profile form's render, the native date picker, the tags
-// add/remove keyboard model, the key-value add/remove rows, radio selection, server-side date
-// bounds, the aggregated child-key error under a compound field, a live compound field, and axe in
-// both modes.
-//
-// The form is grouped under Tabs, so a field sits in a panel that is rendered but hidden until its
-// tab is active (unmountOnHide is off). Tests that drive a field outside the default Dates tab
-// open its panel through the ?tab= parameter persistTabInQueryString() provides, which keeps the
-// interaction on a visible control and exercises the restore path for free.
+// The form is grouped under Tabs, so a field sits in a panel that is rendered but hidden until
+// its tab is active (unmountOnHide is off). Tests that drive a field outside the default Dates
+// tab open its panel through the ?tab= parameter persistTabInQueryString() provides, which
+// keeps the interaction on a visible control and exercises the restore path for free.
 
 it('renders all five new fields and the submit button', function () {
     $page = withoutMotion(visit('/oriel-profile'));
@@ -59,7 +54,6 @@ it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping 
 
     $skills = '[placeholder="Add a skill and press Enter"]';
 
-    // Focus the input so the suggestion list appears, then click a suggestion.
     $page->click($skills)
         ->assertVisible('[data-oriel-tag-suggestion="PHP"]')
         ->click('[data-oriel-tag-suggestion="PHP"]')
@@ -187,7 +181,6 @@ it('scopes a duplicate key to the offending row and leaves the field otherwise n
 it('selects a contact preference by clicking its option', function () {
     $page = visit('/oriel-profile?tab=preferences');
 
-    // The default (email) starts checked; clicking another option moves it.
     $page->assertPresent('[data-slot="radio-group-item"][data-state="checked"]')
         ->click('Phone')
         ->assertPresent('[data-slot="radio-group-item"][data-state="checked"]')
@@ -324,8 +317,6 @@ it('renders the profile form in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// DatePicker: native() polarity and the dark calendar.
-
 it('renders the native input by default and the vendored calendar for native(false) (ADR-0027 D4 polarity)', function () {
     $page = visit('/oriel-profile');
 
@@ -348,8 +339,6 @@ it('renders the native input by default and the vendored calendar for native(fal
         // placeholder-less empty trigger is never a blank outline button; the accessible name
         // stays the label.
         ->assertScript("document.querySelector('[aria-label=\"Reminder date\"] svg').getAttribute('aria-hidden')", 'true')
-        // Opening the trigger reveals the vendored calendar, confirming native(false)
-        // elected it rather than the input.
         ->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
         ->assertNoJavaScriptErrors();
@@ -434,7 +423,6 @@ it('keeps the selected calendar day legible on hover and passes axe with the cal
 
     $page->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
-        // Axe on the open, settled calendar in dark mode.
         ->assertNoAccessibilityIssues()
         // Select today, then hover the selected day: it must keep the light primary
         // surface under its dark text, not fall to the dark ghost-hover fill.
@@ -450,7 +438,6 @@ it('reaches a far-past date through the month and year dropdowns in three intera
     // away: open the calendar, pick the year, pick a day, instead of hundreds of
     // prev-month presses. The year <select> is the one holding a 1990 option.
     withoutMotion(visit('/oriel-profile')->inLightMode())
-        // 1: open the calendar.
         ->click('[aria-label="Reminder date"]')
         ->assertVisible('[data-slot="calendar"]')
         // 2: jump to 1990 through the year dropdown (the second caption select;
@@ -458,7 +445,6 @@ it('reaches a far-past date through the month and year dropdowns in three intera
         ->select('[data-slot="calendar"] [data-slot="native-select"] >> nth=1', '1990')
         // 3: pick a day (15 is always in-month, never an adjacent-month spill).
         ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("15")')
-        // the form received a 1990 Y-m-d, shown formatted on the trigger.
         ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').textContent.includes('1990')", true)
         ->assertNoJavaScriptErrors();
 });
@@ -482,8 +468,6 @@ it('scopes color-scheme onto the native date input so its picker follows the the
         ->assertScript($inputScheme, 'light')
         ->assertNoJavaScriptErrors();
 });
-
-// ---- The key-value drag binding ----
 
 /**
  * Named for this file rather than shared with OrielRepeaterTest's sortableBoundTo(): Pest loads
@@ -536,9 +520,8 @@ it('binds the key-value drag to the rows container, and to nothing else', functi
         ->click('Add row')
         ->assertScript(keyValueRowsSortableBoundTo('Metadata'), true);
 
-    // The positive control the doctrine requires, twice over. The same probe
-    // reads false on the group wrapper one level up, which never had a
-    // Sortable, so the assertion above is not passing on a probe that answers
+    // The positive control, twice over. The same probe reads false on the group wrapper one level
+    // up, which never had a Sortable, so the assertion above is not passing on a probe that answers
     // true to anything...
     $page->assertScript(keyValueRowsSortableBoundTo('Metadata', rowsContainer: false), false)
         // ...and false on Limits, the same component on the same tab rendered without
@@ -547,8 +530,6 @@ it('binds the key-value drag to the rows container, and to nothing else', functi
 
     $page->assertNoJavaScriptErrors();
 });
-
-// ---- the calendar tuners ----
 
 // Scoped by the trigger's accessible name, which is how this file already
 // identifies a picker (see the reminder assertion above). The calendar itself
@@ -599,8 +580,6 @@ it('scans the tuned calendar in both modes, because a disabled cell is new paint
     }
 });
 
-// ---- the TagsInput breadth ----
-
 it('paints the tuned chips and leaves the untuned ones alone on the same page', function () {
     // `skills` above is a plain tags field and `labels` carries all five
     // members, so one page holds the contrast. A test that only looked at the
@@ -647,8 +626,6 @@ it('scans the tuned chips in both modes, because a success surface is new paint'
             ->assertNoJavaScriptErrors();
     }
 });
-
-// ---- the segmented choice field ----
 
 it('renders both toggle-button shapes with the semantics each one announces', function () {
     foreach (['light', 'dark'] as $mode) {
@@ -711,7 +688,7 @@ it('submits the value the reader clicked, not the one that was drawn', function 
         ->assertNoJavaScriptErrors();
 });
 
-// v5.9.0's layout members are layout claims, so each is a painted position or size, never a class.
+// v5's layout members are layout claims, so each is a painted position or size, never a class.
 const TOGGLE_GEOMETRY_JS = <<<'JS'
     (function () {
         function box(value) {
@@ -782,8 +759,7 @@ it('fills columns down by default and across under row, and buttons hug their wo
 });
 
 it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip', function () {
-    // v5's own behaviour (ToggleButtons.php:118). The tooltip is a non-default state, so it is its
-    // own axe target.
+    // As in v5. The tooltip is a non-default state, so it is its own axe target.
     $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inDarkMode());
 
     $page->hover('[data-oriel-toggle-button="public"]')

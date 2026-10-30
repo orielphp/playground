@@ -117,9 +117,8 @@ it('excludes a record the scope drops, and the SAME record appears once the scop
         ->assertDontSee('Novaline Archive')
         ->assertNoJavaScriptErrors();
 
-    // The POSITIVE CONTROL the doctrine requires: un-archive it and the very
-    // same record appears. The absence above is therefore a scope doing work,
-    // not a record that was never reachable.
+    // The positive control: un-archive it and the very same record appears. The absence above is
+    // therefore a scope doing work, not a record that was never reachable.
     Project::where('name', 'Novaline Archive')->update(['archived_at' => null]);
 
     visit('/oriel-check')->inLightMode()
@@ -156,8 +155,6 @@ it('says so when a term matches nothing, rather than showing an empty panel', fu
         ->waitForText('No search results found.')
         ->assertNoJavaScriptErrors();
 });
-
-// --- Accessibility, all three panel states, both modes -------------------
 
 it('is axe-clean with the palette open on results, in light', function () {
     seedGlobalSearchDemo();
@@ -208,7 +205,6 @@ it('is axe-clean on the loading state, both modes', function () {
         ->assertNoAccessibilityIssues();
 });
 
-// ---- the field suffix ----
 it('draws the derived shortcut hint inside the field, without letting it cover the text a reader types', function () {
     $page = visit('/oriel-check')->inLightMode();
 
@@ -261,8 +257,6 @@ it('draws the hint legibly in dark mode too', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
-
-// ---- actions on a result -----------------------------------------------
 
 const SEARCH_ACTION = '[data-slot="global-search-result-action"]';
 const SEARCH_ACTION_CONTROL = '[data-slot="global-search-result-action-control"]';

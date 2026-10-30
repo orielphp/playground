@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * FusedGroup, drawn. A bordered control is not one that reads as a single box: presence and axe both
- * pass on three separate inputs under one label, so the geometry assertions measure the borders each
- * member really paints, where the members sit against one another and where the one error lands.
+ * FusedGroup, drawn. A bordered control is not one that reads as a single box: presence and axe
+ * both pass on three separate inputs under one label, so the geometry assertions measure the
+ * borders each member really paints, where the members sit against one another and where the one
+ * error lands.
  */
 const FG_GEOMETRY = <<<'JS'
     (function () {
@@ -114,7 +115,6 @@ it('draws each group as one bordered box: the group owns the border and no membe
             expect($shadow)->toBe('none', "$key member $i paints its own ring");
         }
 
-        // Every control sits inside the one box.
         foreach ($g[$key]['controls'] as $i => $c) {
             expect($c['left'])->toBeGreaterThanOrEqual($g[$key]['region']['left'] - 0.5, "$key $i")
                 ->and($c['right'])->toBeLessThanOrEqual($g[$key]['region']['right'] + 0.5, "$key $i")
@@ -136,7 +136,8 @@ it('stacks the members one above the other by default and separates them with on
     expect($g['controls'])->toHaveCount(2)
         ->and($g['controls'][1]['top'])->toBeGreaterThanOrEqual($g['controls'][0]['bottom'] - 1.5)
         ->and(abs($g['controls'][0]['left'] - $g['controls'][1]['left']))->toBeLessThan(1)
-        // The second cell carries the rule above it; the first's is clipped under the group's border.
+        // The second cell carries the rule above it; the first's is clipped under the group's
+        // border.
         ->and($g['cellRules'][1]['t'])->toEqual(1)
         ->and($g['cellRules'][1]['s'])->toEqual(1);
 });

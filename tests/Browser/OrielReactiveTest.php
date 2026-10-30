@@ -8,15 +8,6 @@ use App\Models\Team;
 use App\Models\User;
 use Oriel\Oriel\Page;
 
-/**
- * The reactive form in a browser.
- *
- * The re-evaluation POST rides the page's own route inside the web group, so CSRF is in its path,
- * and Laravel disables CSRF under the testing environment with Pest's browser server running the
- * kernel in-process. Neither Pest layer can prove the request is accepted by a real server, so
- * that is verified by hand on the live site; what these tests prove is everything else.
- */
-
 /** The one place the reactive request's shape is described, so a drift fails loudly. */
 const REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 
@@ -219,13 +210,13 @@ it('keeps the revealed fields inside the viewport at 390', function () {
     JS))->toBeLessThanOrEqual(0);
 });
 
-// The submission half is asserted at the feature layer instead
-// (tests/Feature/OrielReactiveTest.php). A `live()` select fires a Precognition validate alongside
-// the re-evaluation, and Precognition answers by `abort(204)`, which Pest's in-process HTTP server
-// surfaces as an uncaught HttpException rather than as a 204. That makes any browser test which
-// both reacts and submits unreliable for reasons that have nothing to do with the behaviour under
-// test. What a hidden field does to the submitted payload is a server-side fact, so it is asserted
-// server-side, where it is deterministic; the request the client makes is asserted above.
+// The submission half is asserted at the feature layer instead. A `live()` select fires a
+// Precognition validate alongside the re-evaluation, and Precognition answers by `abort(204)`,
+// which Pest's in-process HTTP server surfaces as an uncaught HttpException rather than as a
+// 204. That makes any browser test which both reacts and submits unreliable for reasons that
+// have nothing to do with the behaviour under test. What a hidden field does to the submitted
+// payload is a server-side fact, so it is asserted server-side, where it is deterministic; the
+// request the client makes is asserted above.
 
 // Accessibility on the settled revealed state, in both modes. The revealed state is its own axe
 // target: a default-only scan never sees it.
@@ -250,8 +241,6 @@ it('is accessible with a revealed branch in dark mode', function () {
     $page->assertNoAccessibilityIssues();
 });
 
-// The server-side hook reaching the client.
-
 it('fills a field from a server side afterStateUpdated hook', function () {
     $page = withoutMotion(visit('/oriel-reactive'));
 
@@ -274,13 +263,9 @@ it('fills a field from a server side afterStateUpdated hook', function () {
     JS))->toBe('EUR');
 });
 
-// ---------------------------------------------------------------------------
-// The per-row conditional.
-//
-// The field appears in the row whose own state revealed it, and in no other. Asserting only that
-// it appears somewhere would pass on a renderer that revealed it in every row, which is the exact
-// failure a template-described collection would produce.
-// ---------------------------------------------------------------------------
+// The field appears in the row whose own state revealed it, and in no other. Asserting only
+// that it appears somewhere would pass on a renderer that revealed it in every row, which is
+// the exact failure a template-described collection would produce.
 
 /**
  * The label texts inside each row of the `lines` repeater, in row order.
@@ -289,12 +274,12 @@ it('fills a field from a server side afterStateUpdated hook', function () {
  * one, the saved-order demo, and a global `[data-slot="oriel-repeater-item"]` counts both.
  */
 /*
- * The required marker is stripped, and that is not cosmetic. The `hours` field's required() is the
- * source of its rule as well as its asterisk, so the label's own text is "Hours *". Left in, the
- * negative control below ("row one did not gain the field") would pass on a row that had gained
- * it, because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
- * tests/Browser/OrielValidationCompositionTest.php, where it is the property under test rather
- * than noise in this one.
+ * The required marker is stripped, and that is not cosmetic. The `hours` field's required() is
+ * the source of its rule as well as its asterisk, so the label's own text is "Hours *". Left
+ * in, the negative control below ("row one did not gain the field") would pass on a row that
+ * had gained it, because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
+ * OrielValidationCompositionTest, where it is the property under test rather than noise in this
+ * one.
  */
 const ROW_LABELS_JS = <<<'JS'
     JSON.stringify(
@@ -368,18 +353,14 @@ it('passes accessibility with a row conditional revealed, in both modes', functi
     }
 });
 
-// ---------------------------------------------------------------------------
-// The first-render seed.
+// Everything above chooses a value and then waits for the round trip that answers it. This is
+// the opposite property and it needs its own pins: a form filled from a record must already be
+// the right shape when it paints, with nothing sent.
 //
-// Everything above chooses a value and then waits for the round trip that answers it. This is the
-// opposite property and it needs its own pins: a form filled from a record must already be the
-// right shape when it paints, with nothing sent.
-//
-// The whole point is a transient. "The Hours field is on screen" passes just as happily on a page
-// that painted the wrong shape and then corrected itself a round trip later. So the shape
+// The whole point is a transient. "The Hours field is on screen" passes just as happily on a
+// page that painted the wrong shape and then corrected itself a round trip later. So the shape
 // assertion ships beside a zero-request assertion, and the two together say the shape was right
 // before anything could have fixed it.
-// ---------------------------------------------------------------------------
 
 /** The label texts inside each SAVED row, in row order. */
 const SAVED_ROW_LABELS_JS = <<<'JS'
@@ -454,8 +435,6 @@ it('still re-evaluates a prefilled row when the reader changes it', function () 
 
     $page->assertNoJavaScriptErrors();
 });
-
-// ---- the polymorphic picker ----
 
 it('re-scopes the record selector from the kind selector, over one round trip', function () {
     // This page runs under RefreshDatabase, so the picker's candidates are made

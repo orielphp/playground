@@ -157,10 +157,6 @@ function reorderModeUrl(Project $project, string $extra = ''): string
     return "/oriel-projects/{$project->id}/edit?tasks%5Breordering%5D=1{$extra}";
 }
 
-// ---------------------------------------------------------------------------
-// The mode itself
-// ---------------------------------------------------------------------------
-
 it('offers a reorder toggle, and switching it on swaps the checkbox column for the handle', function () {
     $project = reorderSeedTasks();
 
@@ -184,8 +180,8 @@ it('offers a reorder toggle, and switching it on swaps the checkbox column for t
 });
 
 it('suppresses the header sort control while the mode is on, and gives it back when it is off', function () {
-    // v5 does the same (index.blade.php:1749 gates isColumnSortable on the mode),
-    // and the positive control is the same table one navigation later.
+    // v5 does the same (it gates isColumnSortable on the mode), and the positive control is the
+    // same table one navigation later.
     $project = reorderSeedTasks();
 
     $on = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
@@ -217,10 +213,6 @@ it('hides the selection-carrying controls while reordering, and gives them back 
 
     $on->assertNoJavaScriptErrors();
 });
-
-// ---------------------------------------------------------------------------
-// The two input paths (assert the request)
-// ---------------------------------------------------------------------------
 
 it('posts the full ordered key list when a POINTER moves a row, and persists it', function () {
     $project = reorderSeedTasks();
@@ -322,10 +314,6 @@ it('announces each phase into a live region that existed before the text did', f
     $page->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// The permute, and the refusal
-// ---------------------------------------------------------------------------
-
 it('leaves the positions of rows an active filter hid exactly where they were', function () {
     // The permute's observable property, asserted on the database. The reader filters to the two
     // done tasks (02 and 04, holding 20 and 40) and moves one. v5 would renumber those two to 1
@@ -389,10 +377,6 @@ it('surfaces the 422 and rolls the rows back when the claim names a row the view
     expect($outOfScope->fresh()->position)->toBe(10);
 });
 
-// ---------------------------------------------------------------------------
-// Accessibility, all four states, both modes
-// ---------------------------------------------------------------------------
-
 it('passes axe in every drag state, in both modes', function () {
     $project = reorderSeedTasks();
     $firstId = $project->tasks()->orderBy('id')->first()->id;
@@ -403,20 +387,17 @@ it('passes axe in every drag state, in both modes', function () {
 
         $handle = '[data-oriel-row-key="'.$firstId.'"] [data-oriel-row-reorder-handle]';
 
-        // 1. IDLE: the mode is on and nothing is lifted.
         $page->assertNoAccessibilityIssues();
 
-        // 2. LIFTING: a row is grabbed and the keyboard owns it. A bg-muted lift indicator takes
-        // the destructive row action's contrast to 4.17:1, so the indicator is an outline, which
+        // A row is grabbed and the keyboard owns it. A bg-muted lift indicator takes the
+        // destructive row action's contrast to 4.17:1, so the indicator is an outline, which
         // changes no computed contrast at all.
         $page->keys($handle, 'Space')->assertSee('Grabbed');
         $page->assertNoAccessibilityIssues();
 
-        // 3. MOVED MID-LIFT: the row has changed slot while still grabbed.
         $page->keys($handle, 'ArrowDown')->assertSee('Moved');
         $page->assertNoAccessibilityIssues();
 
-        // 4. DROPPED: the commit has settled.
         $page->keys($handle, 'Space')->assertSee('Dropped');
         $page->assertNoAccessibilityIssues();
 
@@ -424,10 +405,8 @@ it('passes axe in every drag state, in both modes', function () {
     }
 });
 
-// ---------------------------------------------------------------------------
-// reorderRecordsTriggerAction(). The toggle's own chrome, per state, and the aria-pressed Oriel
+// reorderRecordsTriggerAction(): the toggle's own chrome, per state, and the aria-pressed Oriel
 // keeps and Filament's icon button has nowhere in its rendering chain.
-// ---------------------------------------------------------------------------
 
 it('draws the authors label and icon per state, and keeps the pressed state through the swap', function () {
     $project = reorderSeedTasks();

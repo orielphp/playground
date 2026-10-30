@@ -201,10 +201,10 @@ it('says so, and offers no neighbour, when the record has left the set', functio
         ->assertDontSee('no longer in the list you came from');
 });
 
-// The nav-by-saved-view interplay is pinned server side, in
-// ../oriel/tests/RecordNavigationTest.php: `?view=` expands inside tableState(), which is upstream
-// of everything this file can observe, and the projects table declares no views (they live on the
-// users resource, which is index-only and has no record page).
+// The nav-by-saved-view interplay is pinned server side, in the core suite: `?view=` expands
+// inside tableState(), which is upstream of everything this file can observe, and the projects
+// table declares no views (they live on the users resource, which is index-only and has no
+// record page).
 
 it('is axe-clean in both modes, at both an edge and in the middle of the set', function () {
     seedInterleavedProjects();

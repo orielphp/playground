@@ -18,9 +18,8 @@ it('renders the three actions with the correct color surfaces', function () {
 it('shows an info toast when the success-colored action is fired', function () {
     $page = visit('/oriel-actions');
 
-    // The action carries a badge, a badge rides inside the trigger, and a count is information a
-    // screen reader wants, so it joins the button's accessible name. The selector says the whole
-    // name rather than reaching past it.
+    // The badge rides inside the trigger, and a count is information a screen reader wants, so it
+    // joins the button's accessible name. The selector spells out the whole name.
     $page->click('Send info notification new')
         ->assertVisible('[data-sonner-toast][data-type="info"]')
         ->assertSee('Heads up')
@@ -38,14 +37,13 @@ it('shows a success toast when the plain action is fired', function () {
         ->assertNoJavaScriptErrors();
 
     // The success toast is a solid fill driven by the --success token (not vue-sonner rich-colors,
-    // which measure ~2.2:1 in light mode). Read the actually rendered surface and text colours and
-    // compute the real WCAG ratio in-browser (canvas-normalised so it works whether the browser
-    // reports the computed colour as rgb() or oklch()). `green` pins that the fill is the status
-    // token, not a neutral popover surface that would pass the ratio gate by accident.
-    // Both the title (toast root colour) and the description must clear AA on the fill. The
-    // description is checked separately because vue-sonner hardcodes a fixed gray for it;
-    // oriel.css forces it to inherit the fill's foreground, and this assertion pins that the
-    // inherit actually wins the cascade (a regression there would drop the body text to ~2:1).
+    // which measure ~2.2:1 in light mode). Read the rendered surface and text colours and compute
+    // the WCAG ratio in-browser (canvas-normalised, so it works whether the computed colour is
+    // rgb() or oklch()). `green` pins that the fill is the status token, not a neutral popover
+    // surface that would pass the ratio gate by accident. The title and the description must both
+    // clear AA on the fill. The description is checked separately because vue-sonner hardcodes a
+    // fixed gray for it; oriel.css forces it to inherit the fill's foreground, and this pins that
+    // the inherit wins the cascade (a regression would drop the body text to ~2:1).
     $surface = $page->script(<<<'JS'
         (() => {
             const el = document.querySelector('[data-sonner-toast][data-type="success"]');
@@ -177,8 +175,6 @@ it('renders the actions page in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// ---- the notification breadth, in a real browser ----
-
 it('keeps a persistent toast up while a timed one leaves', function () {
     // The one property a persistent toast has that no presence assertion covers:
     // it is still there after the default duration has passed, while a plain one
@@ -290,8 +286,6 @@ it('keeps the toast action out of the tab order, inside the polite live region',
         ->and($aria[2])->toContain('Notifications');
 });
 
-// ---- the non-visit failure treatments ----
-
 it('says the session expired when a modal prefill comes back 401', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
@@ -314,8 +308,6 @@ it('says to wait when a modal prefill comes back 429', function () {
         ->assertSee('Too many requests')
         ->assertNoJavaScriptErrors();
 });
-
-// The modal breadth.
 
 it('opens a slide-over, traps focus in it, and closes it', function () {
     withoutMotion(visit('/oriel-actions')->inLightMode())
@@ -367,7 +359,6 @@ it('refuses Escape when the action turned that dismissal off, and shows its extr
     withoutMotion(visit('/oriel-actions')->inLightMode())
         ->click('Open an undismissable modal')
         ->assertVisible('[data-slot="dialog-content"]')
-        // An extra footer action sits beside the submit button.
         ->assertSee('Save as draft')
         ->keys('[data-slot="dialog-content"]', 'Escape')
         ->assertVisible('[data-slot="dialog-content"]')
@@ -390,11 +381,6 @@ it('still dismisses a modal that did not turn its dismissals off', function () {
         ->assertMissing('[data-slot="sheet-content"]')
         ->assertNoJavaScriptErrors();
 });
-
-// ---------------------------------------------------------------------------
-// The two effect members that are not about modals, and the prefill mode that is not about
-// fetching.
-// ---------------------------------------------------------------------------
 
 it('closes a notification the server sent, by the id the server named', function () {
     // The observed property: the toast the reader can see goes away. Asserting the effect arrived
@@ -494,7 +480,6 @@ it('opens a literally prefilled modal with NO prefill request', function () {
         ->assertVisible('[role="dialog"]')
         ->assertSee('Saved draft');
 
-    // The values are there...
     $page->assertValue('[data-slot="dialog-content"] >> input >> nth=0', 'Quarterly report')
         ->assertValue('[data-slot="dialog-content"] >> input >> nth=1', 'Numbers are up.');
 
@@ -515,21 +500,18 @@ it('passes axe with the sticky notice open, in both modes', function (string $mo
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
 
-// ---- toaster placement ----
-//
-// Placement is a layout flag, and presence passes on a toaster stuck in the wrong corner, so every
-// assertion here reads painted geometry off the toaster's own rect against the viewport, never the
-// data-x-position / data-y-position attributes, which the renderer's unit suite already pins and
-// which a broken stylesheet would leave perfectly correct.
+// Placement is a layout flag, and presence passes on a toaster stuck in the wrong corner, so
+// every assertion here reads painted geometry off the toaster's own rect against the viewport,
+// never the data-x-position / data-y-position attributes, which the renderer's unit suite
+// already pins and which a broken stylesheet would leave correct.
 /**
  * Waits for the toaster to settle before any centred-placement measurement.
  *
  * A toast is `position: absolute` inside its list, so the list has no height of its own and
- * vue-sonner publishes the front toast's measured height as `--front-toast-height`. The centring
- * rule in oriel.css reads that property, which means it is exact from the moment vue-sonner has
- * measured and a no-op for the frame before. That frame is inside the toast's own entry animation,
- * so it is not a state a reader rests on, but an assertion fired on `assertVisible` alone can race
- * it and measure 73px off.
+ * vue-sonner publishes the front toast's measured height as `--front-toast-height`. The
+ * centring rule in oriel.css reads it, so it is exact once vue-sonner has measured and a no-op
+ * for the frame before, which is inside the toast's entry animation. An assertion fired on
+ * `assertVisible` alone can race it and measure 73px off.
  */
 function settledToaster(object $page): void
 {
@@ -572,8 +554,7 @@ it('paints the toast in the top-right corner by default, which is v5s own defaul
 
     $box = toasterBox($page);
 
-    // Right half and top half of the viewport, measured rather than asserted by
-    // attribute. The gap to each edge is what the reader actually sees.
+    // Right half and top half of the viewport, measured rather than read from attributes.
     expect($box['left'])->toBeGreaterThan((int) ($box['vw'] / 2));
     expect($box['top'])->toBeLessThan((int) ($box['vh'] / 2));
 });
@@ -605,9 +586,8 @@ it('paints the toast at the bottom-left when the host places it there', function
 });
 
 it('paints the toast vertically centred, the one v5 case vue-sonner has no position for', function () {
-    // withoutMotion, because a toast ENTERS with a 400ms transform transition
-    // and every measurement taken during it is off by roughly the toast's own
-    // height. This is the same transient discipline the axe scans use.
+    // withoutMotion, because a toast ENTERS with a 400ms transform transition and every measurement
+    // taken during it is off by roughly the toast's own height.
     $page = withoutMotion(visit('/oriel-actions?verticalAlignment=center')->inLightMode());
 
     $page->click('Send test notification')
@@ -686,15 +666,13 @@ it('fires an action from its keyboard shortcut, draws its badge, and outlines it
         .' })()',
     );
 
-    // The badge rides inside the trigger rather than beside it.
     expect($trigger['badgeText'])->toBe('new');
 
-    // outlined() swaps the solid fill for a bordered surface, which is asserted
-    // against the SOLID sibling on the same page rather than against a literal:
-    // a colour literal would pin the theme, and what the member changes is the
-    // relationship between the two treatments. It rides "Notify with actions"
-    // rather than the success button, because two shipped pins measure that one
-    // by its solid surface and an outline is exactly what removes it.
+    // outlined() swaps the solid fill for a bordered surface, asserted against the SOLID sibling on
+    // the same page rather than a literal: a colour literal would pin the theme, and what the
+    // member changes is the relationship between the two treatments. It rides "Notify with actions"
+    // rather than the success button, because two shipped pins measure that one by its solid
+    // surface and an outline is exactly what removes it.
     expect($trigger['outlinedBackground'])->not->toBe($trigger['solidBackground']);
     expect($trigger['outlinedBorder'])->not->toBe($trigger['solidBorder']);
 
@@ -745,8 +723,9 @@ it('pins the modal heading and footer while the body scrolls', function () {
         ->click('Open a modal with pinned chrome')
         ->assertSee('Edit every field');
 
-    // Measured once the dialog is open, and in one synchronous read: the pin is CSS `sticky`, so the
-    // scroll's layout is resolved by the next geometry read and no pause is needed after it either.
+    // Measured once the dialog is open, and in one synchronous read: the pin is CSS `sticky`, so
+    // the scroll's layout is resolved by the next geometry read and no pause is needed after it
+    // either.
     awaitDialogOpen($page);
 
     $pinned = $page->script(
@@ -770,7 +749,6 @@ it('pins the modal heading and footer while the body scrolls', function () {
 
     // The scroll has to have happened, or every comparison below is vacuous.
     expect($pinned['scrolled'])->toBeTrue()
-        // Pinned means the painted position does not move with the content.
         ->and($pinned['headerTopAfter'])->toBe($pinned['headerTopBefore'])
         ->and($pinned['footerBottomAfter'])->toBe($pinned['footerBottomBefore']);
 
@@ -961,9 +939,9 @@ it('separates a trigger badge from its label in the accessible name', function (
     $page->assertNoJavaScriptErrors();
 });
 
-// The actions residue, member 6: a group item's key binding answers as selecting it would, with
-// the menu closed, as v5's grouped action binds its own list item. The toast only the request
-// produces is the assertion; the press lands on another button, as the binding is page-wide.
+// A group item's key binding answers as selecting it would, with the menu closed, as in v5. The
+// toast only the request produces is the assertion; the press lands on another button, as the
+// binding is page-wide.
 it('fires a group item from its key binding with the menu closed', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 
@@ -977,12 +955,12 @@ it('fires a group item from its key binding with the menu closed', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// Member 5: a confirmation draws its content and footer actions, here a group item's, and
-// confirming it is left alone, since it would reset the demo data. Not scanned by axe here: every
+// A confirmation draws its content and footer actions, here a group item's, and confirming it
+// is left alone, since it would reset the demo data. Not scanned by axe here: every
 // confirmation opened alone, a row's Delete included, raises aria-hidden-focus that the gate's
 // focus-trap exception covers only while axe sees a modal open, and it does not count a lone
-// alertdialog (pre-existing, filed with the actions residue). The same content is scanned in both
-// modes over the task Edit modal, in OrielRowRecordModalTest.
+// alertdialog. The same content is scanned in both modes over the task Edit modal, in
+// OrielRowRecordModalTest.
 it('draws a group item\'s confirmation content and footer action beside its question', function (string $mode) {
     $page = withoutMotion(visit('/oriel-actions')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
 

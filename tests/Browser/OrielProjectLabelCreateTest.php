@@ -6,10 +6,10 @@ use App\Models\Label;
 use App\Models\Project;
 
 /**
- * Creating a label from the project's Labels card: the modal's name makes the label and its note
- * is written to the pivot row of the attachment. The assertion that matters is the pivot value
- * landing, which Label's `$fillable` would have dropped silently before the split, so the table
- * showing the note and the database holding it are both asserted.
+ * Creating a label from the project's Labels card: the modal's name makes the label and its
+ * note is written to the pivot row of the attachment. The assertion that matters is the pivot
+ * value landing (Label's `$fillable` would drop it silently), so the table showing the note and
+ * the database holding it are both asserted.
  */
 const LABEL_CREATE_CARD = '[data-slot="card"]:has-text("Labels")';
 

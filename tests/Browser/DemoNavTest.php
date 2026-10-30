@@ -1,8 +1,5 @@
 <?php
 
-// The shared demo nav: navigation between pages, the active-link state, the consolidated
-// appearance toggle, and accessibility with the nav present in both modes.
-
 const NAV = '[aria-label="Demo pages"]';
 
 it('navigates between demo pages from the top-bar nav', function () {
@@ -28,9 +25,8 @@ it('navigates to the Profile page and marks it active', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// A page with a route and no link from any other page is unreachable, so the nav is the only way
-// in. The regression asserts reachability from the nav specifically, not merely that the route
-// responds (routes/web.php already proves that).
+// The nav is the only way in to a page no other page links to, so assert reachability from the
+// nav, not merely that the route responds.
 it('reaches the Reactive page from the top-bar nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->click(NAV.' >> text=Reactive')
@@ -47,7 +43,6 @@ it('reaches the Wizard page from the top-bar nav', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// The same property for the Filters and Query builder pages.
 it('reaches the Filters page from the top-bar nav', function () {
     withoutMotion(visit('/oriel-check')->inLightMode())
         ->click(NAV.' >> text=Filters')
@@ -84,12 +79,11 @@ it('passes accessibility with the nav present in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// Seven demo links plus the appearance toggle measure 696px in one non-wrapping row, so at 390px
-// the nav would overflow the viewport and hand every demo page a horizontal scrollbar. This is a
-// layout flag, so the assertion is computed geometry (the document's own scroll extent), never the
-// presence of a wrap class, which passes just as happily on a nav that still overflows. The 1280
-// case is the positive control: it proves the probe can observe an overflow-free document rather
-// than always reporting one.
+// Seven demo links plus the appearance toggle measure 696px in one non-wrapping row, so at
+// 390px the nav would overflow and give every demo page a horizontal scrollbar. Assert computed
+// geometry (the document's own scroll extent), not a wrap class, which passes on an overflowing
+// nav. The 1280 case is the positive control: it proves the probe can see an overflow-free
+// document rather than always reporting one.
 function documentScrollExtent(): string
 {
     return '(() => { const d = document.documentElement;'

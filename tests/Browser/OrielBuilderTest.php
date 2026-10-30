@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// The Builder's browser layer. It opens with the two pins a compound field most needs: an error
-// landing on the right item after a reorder, and every surviving item staying visually clean when
-// the one that failed is removed.
-//
-// The surface is the project edit form's "Page content" section, a Builder over the `content` JSON
-// column with three block types (heading, paragraph, quote).
+// The Builder's browser layer. The surface is the project edit form's "Page content" section, a
+// Builder over the `content` JSON column with three block types (heading, paragraph, quote).
 
 const BUILDER = '[data-slot="oriel-builder"]';
 
@@ -150,8 +146,6 @@ function submittedContent(mixed $page): mixed
         ->first(fn (mixed $decoded): bool => is_array($decoded) && array_key_exists('content', $decoded))['content'] ?? null;
 }
 
-// ---- The picker, pointer and keyboard ----
-
 it('adds two different block types through the picker, and submits them in painted order', function () {
     $project = seedContentProject();
 
@@ -185,9 +179,8 @@ it('adds two different block types through the picker, and submits them in paint
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    // Rule 9: the payload, not the DOM. The discriminator and the nesting under
-    // `data` are the client's own work, and the server renders either shape
-    // identically.
+    // The payload, not the DOM: the discriminator and the nesting under `data` are the client's own
+    // work, and the server renders either shape identically.
     $submitted = submittedContent($page);
 
     expect(array_column($submitted, 'type'))->toBe(['heading', 'paragraph', 'quote', 'heading'])
@@ -201,8 +194,6 @@ it('adds two different block types through the picker, and submits them in paint
     expect(array_column($project->fresh()->content, 'type'))
         ->toBe(['heading', 'paragraph', 'quote', 'heading']);
 });
-
-// ---- the between-item pickers ----
 
 it('inserts a chosen block into the gap it was chosen from', function () {
     $project = seedContentProject();
@@ -235,8 +226,8 @@ it('inserts a chosen block into the gap it was chosen from', function () {
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    // Rule 9: the payload is the behaviour, and the inserted block must carry its
-    // own data at its own index rather than the one it displaced.
+    // The payload is the behaviour, and the inserted block must carry its own data at its own index
+    // rather than the one it displaced.
     $submitted = submittedContent($page);
 
     expect(array_column($submitted, 'type'))->toBe(['heading', 'quote', 'paragraph'])
@@ -359,14 +350,11 @@ it('greys out a type that has reached its own per-block cap, while the others st
         ->toBeNull();
 });
 
-// ---- Index-stable routing at the deeper key, across mixed types ----
-
 it('keeps a returned error on its own block, of its own type, after a reorder', function () {
     $project = seedContentProject();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
 
-    // Break the SECOND block only, which is the paragraph, then submit.
     $page->fill(BLOCK.' >> nth=1 >> textarea', '')
         ->click('form >> text="Save changes"')
         ->assertScript('document.querySelectorAll(\''.BLOCK.' [data-slot="field-error"]\').length', 1);
@@ -416,8 +404,6 @@ it('marks only the block that failed, and paints every other one the page neutra
     expect($paint['blocks'][0]['aria'])->not->toContain('true')
         ->and($paint['blocks'][0]['invalid'])->not->toContain('true');
 });
-
-// ---- clean surviving blocks after a removal ----
 
 it('paints every surviving block clean after the block that failed is removed, in light mode', function () {
     assertSurvivorsClean('light');
@@ -488,8 +474,6 @@ it('keeps a genuine failure marked when the reader removes a CLEAN block', funct
     expect($page->script(BUILDER_FIELD_ERROR_JS))->toBe([]);
 });
 
-// ---- Tolerance for a stored type the schema no longer declares ----
-
 it('names a stored block whose type it no longer declares, and keeps the ones it does', function () {
     $project = Project::factory()->create([
         'name' => 'Outlived its schema',
@@ -518,8 +502,6 @@ it('names a stored block whose type it no longer declares, and keeps the ones it
 
     $page->assertNoJavaScriptErrors();
 });
-
-// ---- Collapse, and the geometry it changes ----
 
 it('drops the header divider and its padding when a block is collapsed', function () {
     $project = seedContentProject();
@@ -555,8 +537,6 @@ it('drops the header divider and its padding when a block is collapsed', functio
     expect($page->script('getComputedStyle(document.querySelectorAll(\''.BLOCK.'\')[0].querySelector(\'[data-slot="oriel-builder-item-header"]\').nextElementSibling).display'))
         ->toBe('none');
 });
-
-// ---- Accessibility, settled, in both modes and across the states ----
 
 it('scans an empty, a populated and an erroring builder in both modes', function () {
     $empty = Project::factory()->create(['name' => 'No blocks yet', 'content' => []]);
@@ -622,8 +602,6 @@ it('keeps the builder inside its column at a narrow width', function () {
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
-
-// ---- The picker levers ----
 
 /**
  * The painted geometry of the open picker. A resolved track-count and max-width assertion can pass
@@ -699,8 +677,6 @@ it('paints the derived-width panel and two usable tracks with the label above th
     assertPickerPaintsUsableTracks('dark');
 });
 
-// ---- the block picker's search (v5.9.0's searchable()) ----
-//
 // The profile form's page_sections builder is searchable; the projects builder above keeps the
 // menu, so both pickers stay covered. Searchable, the picker is a popover over a listbox: focus
 // stays in the filter and the arrow keys move the highlight.
@@ -745,7 +721,8 @@ it('walks only the entries a search left, by keyboard, and adds the highlighted 
         ->assertVisible(PICKER)
         ->keys(':focus', ['h', 'e']);
 
-    // "he" matches Hero banner and Heading only; typing highlights the first, as reka's filter does.
+    // "he" matches Hero banner and Heading only; typing highlights the first, as reka's filter
+    // does.
     expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Hero banner', 'Heading'], 'highlighted' => 'Hero banner', 'focused' => 'search']);
 
     $page->keys(':focus', ['ArrowDown']);

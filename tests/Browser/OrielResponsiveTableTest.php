@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Models\Project;
 
-// The responsive table (ADR-0126), measured rather than looked at. Every assertion about what a
-// width draws reads painted geometry: a hidden column's anchor is still in the DOM and still
-// passes a presence assertion, painted 0 by 0 and absent from the accessibility tree, which is the
-// failure this feature exists to rule out (ADR-0084).
+// The responsive table, measured rather than looked at. Every assertion about what a width
+// draws reads painted geometry: a hidden column's anchor is still in the DOM and still passes a
+// presence assertion, painted 0 by 0 and absent from the accessibility tree, which is the
+// failure this feature exists to rule out.
 
 function seedResponsiveProjects(): void
 {
@@ -29,7 +29,9 @@ function responsivePage(int $width, string $path = '/oriel-responsive', string $
     return resizeAndSettle(withoutMotion(visit($path)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()), $width);
 }
 
-/** The column keys a width draws, from the header cells or, stacked, from the first row's labels. */
+/**
+ * The column keys a width draws, from the header cells or, stacked, from the first row's labels.
+ */
 const RESPONSIVE_DRAWN_KEYS = <<<'JS'
     (function () {
         var headers = Array.from(document.querySelectorAll('th[data-oriel-col-key]')).map(function (th) { return th.getAttribute('data-oriel-col-key'); });

@@ -6,17 +6,13 @@ declare(strict_types=1);
  * The notice for an error the renderer can place on no field.
  *
  * A DOM cannot detect the absence of such a message: a message drawn nowhere looks, in the DOM,
- * exactly like a 422 onto the visible fields alone, which is why the keys are asserted at the raw
- * response in `tests/Feature/OrielOrphanNoticeTest.php`. What a DOM can detect is the presence of
- * the notice, which is the whole point of building it.
+ * exactly like a 422 onto the visible fields alone, which is why the keys are asserted at the
+ * raw response in the Feature suite. What a DOM can detect is the presence of the notice, which
+ * is the whole point of building it.
  *
- * Every suppression assertion carries its positive control in the same file, on the other branch
- * of the same form. The rule is identical on both branches; the only difference is whether the
- * field it names is on screen.
- *
- * The submit rides the web group, so CSRF is in its path and both Pest layers sit inside Laravel's
- * testing exemption; the live site is where the notice's role=alert and single appearance on a
- * page holding three forms are observed.
+ * Every suppression assertion carries its positive control in the same file, on the other
+ * branch of the same form. The rule is identical on both branches; the only difference is
+ * whether the field it names is on screen.
  */
 const NOTICE_SELECTOR = '[data-slot="oriel-form-orphan-errors"]';
 
@@ -31,9 +27,7 @@ function chooseFiler(string $label, bool $light = true)
     return $page;
 }
 
-// ---------------------------------------------------------------------------
 // The notice, and the branch that must NOT produce one.
-// ---------------------------------------------------------------------------
 
 it('draws the notice when the refused key has no field on the page', function () {
     $page = chooseFiler('Individual');
@@ -89,10 +83,6 @@ it('announces the notice, so a reader who cannot see it is still told', function
     expect($page->script('document.querySelector('.json_encode(NOTICE_SELECTOR).').getAttribute("role")'))
         ->toBe('alert');
 });
-
-// ---------------------------------------------------------------------------
-// Accessibility, on the settled state, in both modes.
-// ---------------------------------------------------------------------------
 
 it('is accessible with the notice showing in light mode', function () {
     $page = chooseFiler('Individual');

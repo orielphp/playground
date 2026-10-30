@@ -7,10 +7,8 @@ use Oriel\Oriel\Page;
 /**
  * The page's re-evaluation endpoint reaching an action's modal, on /oriel-reactive.
  *
- * The round trip is a CSRF-bearing POST, and both Pest layers run inside Laravel's testing
- * exemption, so the accepted request is verified live against the .test site. The modal's round
- * trip is something the client does, so its URL, payload and the prop it asks for are asserted,
- * not only the fields that come back.
+ * The modal's round trip is something the client does, so its URL, payload and the prop it asks
+ * for are asserted, not only the fields that come back.
  */
 const MODAL_REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 

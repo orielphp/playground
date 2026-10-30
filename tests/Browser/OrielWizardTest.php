@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Covers walking the steps forward and back, the gate refusing an invalid step, the submit-time
-// reveal of an earlier step, the multi-step modal end to end, the surviving effects chain, and axe
-// in both modes including mid-wizard rather than only on the first step.
-
 it('renders the first step, its progress list, and the read-only stepper', function () {
     $page = visit('/oriel-wizard');
 
@@ -131,8 +127,6 @@ it('scans an erroring step in dark mode, where the marker and the error text sit
         ->assertNoJavaScriptErrors();
 });
 
-// ---- the multi-step modal ----
-
 it('walks the multi-step modal end to end', function () {
     $page = withoutMotion(visit('/oriel-actions'));
 
@@ -168,8 +162,6 @@ it('scans the multi-step modal open and settled, in both modes', function () {
     }
 });
 
-// ---- The surviving effects chain, kept as the escape hatch ----
-
 it('still runs the effects chain, which picks its own second step', function () {
     $page = withoutMotion(visit('/oriel-actions'));
 
@@ -184,13 +176,11 @@ it('still runs the effects chain, which picks its own second step', function () 
         ->assertNoJavaScriptErrors();
 });
 
-// ---- a repeater inside a gated step ----
-//
 // A repeater's rule keys are three segments deep (`tasks.*.name`), and the `name` plus `name.*`
 // rule of thumb is two. So a step holding a repeater gates on nothing unless the repeater
 // contributes its template's own field names as patterns. Core pins the request; these pin what
-// the reader experiences when it is wrong: a Next that lets an invalid row past and a final submit
-// that fails on a step already left behind.
+// the reader experiences when it is wrong: a Next that lets an invalid row past and a final
+// submit that fails on a step already left behind.
 
 it('gates a step on a repeater row inside it, not just on the fields beside it', function () {
     $page = withoutMotion(visit('/oriel-wizard'));
@@ -244,8 +234,6 @@ it('reveals the step holding a repeater when the final submit names one of its r
         ->assertNoJavaScriptErrors();
 });
 
-// ---- the wizard's own label setters ----
-
 it('lets the wizard\'s own word beat the modal\'s on the last step', function () {
     $page = withoutMotion(visit('/oriel-wizard'));
 
@@ -298,8 +286,6 @@ it('scans the labelled wizard modal in both modes, on both of its steps', functi
     }
 });
 
-// ---- the two closers ----
-
 it('draws no step strip under hiddenHeader while every panel keeps a name', function () {
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'dark' ? visit('/oriel-wizard')->inDarkMode() : visit('/oriel-wizard')->inLightMode());
@@ -321,8 +307,6 @@ it('draws no step strip under hiddenHeader while every panel keeps a name', func
             ->assertNoJavaScriptErrors();
     }
 });
-
-// ---- the step's own hidden label ----
 
 it('takes a step label out of the picture and leaves it in the name', function () {
     // The geometry is the claim, not the class. `sr-only` clips an element to a 1px box and leaves

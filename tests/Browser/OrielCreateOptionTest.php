@@ -92,11 +92,9 @@ it('pops exactly one level: the create modal closes and the edit modal survives'
         ->click('Edit')
         ->assertVisible(EDIT_DIALOG)
         ->click('[data-oriel-select-create-for="team_id"]')
-        // Both are open: the stack is two deep.
         ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 2)
         ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability')
         ->click(CREATE_DIALOG.' >> button[type="submit"]')
-        // ...and exactly one left.
         ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 1)
         ->assertVisible(EDIT_DIALOG)
         ->assertSee('Edit user')
@@ -113,7 +111,6 @@ it('keeps the create modal open with its errors when the create form is invalid'
         ->assertVisible(CREATE_DIALOG)
         ->fill(CREATE_DIALOG.' >> input >> nth=0', 'x')
         ->click(CREATE_DIALOG.' >> button[type="submit"]')
-        // Both dialogs are still open, and the error is on the create one.
         ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 2)
         ->assertSee('The name field must be at least 2 characters.')
         ->assertNoJavaScriptErrors();
@@ -138,7 +135,6 @@ it('shows the NEW team selected in the parent, with the parent still dirty', fun
         // The property the reader describes is the visible selected label, so this asserts what
         // the select displays, not its state.
         ->assertSeeIn(TEAM_SELECT, 'Reliability')
-        // ...and the value typed before the nested create survived it.
         ->assertValue(EDIT_DIALOG.' >> input >> nth=0', 'Carol Edited')
         ->assertNoJavaScriptErrors();
 });
@@ -276,7 +272,6 @@ it('paints the option modal at the declared width and labels its submit button (
     $page = withoutMotion(visit('/oriel-projects/create')->inLightMode())
         ->click('[data-oriel-select-create-for="owner_id"]')
         ->assertVisible('[data-slot="dialog-content"]')
-        // The declared submit label replaces the localized "Create" default.
         ->assertSeeIn('[data-slot="dialog-content"] button[type="submit"]', 'Add person');
 
     // 2xl resolves to a 42rem cap. Measured against the twin below rather than against a literal,
@@ -285,7 +280,6 @@ it('paints the option modal at the declared width and labels its submit button (
     Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
     JS);
 
-    // The form modal's worded Cancel, last in its footer, dismisses it.
     $page->assertSeeIn('[data-slot="dialog-content"] [data-slot="modal-cancel"]', 'Cancel')
         ->click('[data-slot="dialog-content"] [data-slot="modal-cancel"]')
         ->assertMissing('[data-slot="dialog-content"]');
@@ -331,16 +325,12 @@ it('creates a team from inside a wizard step and gates that step on it', functio
         ->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// The pair reaches the right select.
-//
-// The staging is the whole point: a wrong-candidate mutation needs at least two candidates. So two
-// create-option selects on one page both hold outstanding tokens when the pair arrives. A token is
-// minted per open and released only on the next open or on unmount, so dismissing the first modal
-// without submitting leaves its token registered, which is exactly the state that makes "consume
-// the first pending handler" indistinguishable from "consume the token's handler" unless the pair
+// A wrong-candidate mutation needs at least two candidates, so two create-option selects on one
+// page both hold outstanding tokens when the pair arrives. A token is minted per open and
+// released only on the next open or on unmount, so dismissing the first modal without
+// submitting leaves its token registered, which is exactly the state that makes "consume the
+// first pending handler" indistinguishable from "consume the token's handler" unless the pair
 // is checked against the select that asked.
-// ---------------------------------------------------------------------------
 
 const OWNER_SELECT = '[data-oriel-select="owner_id"]';
 const REVIEWER_SELECT = '[data-oriel-select="reviewer_id"]';
@@ -381,13 +371,9 @@ it('routes a created option to the select that asked, not to the one still waiti
     expect(User::where('email', 'rhea@example.com')->exists())->toBeTrue();
 });
 
-// ---------------------------------------------------------------------------
-// The edit path.
-//
-// The staging is the two-select page the create routing pin already uses: both selects hold
-// outstanding tokens when the pair arrives, so "consume the token's handler" and "consume the
-// first pending handler" are distinguishable.
-// ---------------------------------------------------------------------------
+// The staging is the two-select page the create routing pin uses: both selects hold outstanding
+// tokens when the pair arrives, so "consume the token's handler" and "consume the first pending
+// handler" are distinguishable.
 
 it('opens the edit modal FILLED, from a GET the client makes on open', function () {
     // The fill is a request, so the request is what proves the mechanism. The filled input proves
@@ -585,8 +571,6 @@ it('leaves the control room for two affordances without overflowing at 390', fun
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
-
-// ---- "Create & create another" ----
 
 const LABEL_SELECT = '[data-oriel-select="label_ids"]';
 const LABEL_DIALOG = '[data-slot="dialog-content"]';

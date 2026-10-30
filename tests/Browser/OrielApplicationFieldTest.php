@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 // The application's own field, on a real page, inside a core form, beside core fields.
 //
-// The claim under test is a wire-shape claim: that an object-valued leaf posts one key holding the
-// whole value, and never a set of flat dotted siblings. The two shapes are indistinguishable on
-// screen (the reader sees four inputs either way), so every assertion below reads the body the
-// client actually sent, through the same XHR probe the depth tests and the leaf fields use.
+// The claim is a wire-shape claim: an object-valued leaf posts one key holding the whole value,
+// never a set of flat dotted siblings. The two shapes look identical on screen (four inputs
+// either way), so every assertion reads the body the client sent, through the same XHR probe
+// the depth tests and the leaf fields use.
 //
-// The probe's names carry a file-unique prefix on purpose: a shared `window.__orielBodies` and a
-// shared const name collide across the suite, and a collided probe reads another test's request
-// while looking perfectly green.
+// The probe's names carry a file-unique prefix: a shared `window.__orielBodies` or const name
+// collides across the suite, and a collided probe reads another test's request while looking
+// green.
 
 const ORIEL_ADDR_RECORD_BODIES_JS = <<<'JS'
     window.__orielAddrBodies = [];

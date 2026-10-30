@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
 
-// The whole file upload in a real browser (ADR-0127). Two things this harness cannot do shape the
+// The whole file upload in a real browser. Two things this harness cannot do shape the
 // layering. It cannot attach a local file (the Playwright client is not local), so each file is
 // made IN the page: a canvas for an image, a Blob for a PDF, put on the input through a
-// DataTransfer, which is what a reader's pick delivers. And its in-process server does not parse a
-// multipart body (an upload reaches the route with no `field`, measured), so the transport is
-// replaced in the page by a recorder that answers the way the route does. What these tests assert
-// is therefore the REQUEST the client makes (rule 9): which route, which field, and the bytes' type,
-// size and decoded dimensions, which is exactly what the edited file must be for the route's own
-// rules to pass. The route's refusals are pinned by tests/Feature/GalleryUploadTest.php, and the
-// real multipart, CSRF and disk round trip is read live (rule 6).
+// DataTransfer, which is what a reader's pick delivers. And its in-process server does not
+// parse a multipart body (an upload reaches the route with no `field`), so the transport is
+// replaced in the page by a recorder that answers the way the route does. What these tests
+// assert is therefore the REQUEST the client makes: which route, which field, and the bytes'
+// type, size and decoded dimensions, which is exactly what the edited file must be for the
+// route's own rules to pass. The route's refusals are pinned by the Feature suite.
 
 beforeEach(function (): void {
     Storage::fake('local', ['serve' => true]);
@@ -179,7 +178,7 @@ it('opens the editor for a banner that is not 16:9 and sends only what the edito
     galleryEditorReady($page)->script("document.querySelector('[data-slot=oriel-editor-save]').click(); true");
 
     // The edited file went to the same route, under the same field, as a new file in the 16:9 the
-    // route's dimensions rule demands (and that rule runs again there: T1).
+    // route's dimensions rule demands (and that rule runs again there).
     eventually(function () use ($page): void {
         $sent = gallerySent($page);
 

@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 // An action group's menu opens against its trigger, with and without a tooltip on the group. A
-// tooltip wrapped around the menu's trigger took the menu's popper anchor, and the menu opened
-// detached at the page's top left while every presence check still passed, so the claim here is
-// painted geometry: the menu's top edge sits the offset below the trigger and, end aligned, its
-// right edge on the trigger's.
+// tooltip around the trigger took the menu's popper anchor, so the menu opened detached at the
+// page's top left while every presence check passed. The claim is painted geometry: the menu's
+// top edge sits the offset below the trigger and, end aligned, its right edge on the trigger's.
 
 /**
  * The open menu's and its trigger's boxes, read once two frames agree, so the floating position

@@ -182,8 +182,6 @@ it('passes axe collapsed, open with its table loaded, and after a pick, in dark 
         ->assertNoJavaScriptErrors();
 });
 
-// ---- the sync fields: a multiple picker, a multiple select, a relationship checkbox list ----
-
 const MTS_BODIES_JS = <<<'JS'
     window.__mtsBodies = [];
     if (!window.__mtsBodiesProbe) {

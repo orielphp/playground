@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-// The check page is static, so this pins its content and the full badge palette, proves it renders
-// dark tokens under inDarkMode(), and gates the palette on axe-serious in both modes.
 it('renders the check page with both version lines and the full badge palette', function () {
     $page = visit('/oriel-check')->inLightMode();
 
@@ -110,9 +108,8 @@ it('renders markup in an application prop as text, never as markup', function ()
         ->toBe(0);
 
     // Read off the payload the client was actually given rather than off the DOM the server could
-    // have produced either way. Inertia v3 emits it as the text of a <script data-page> element
-    // (vendor/inertiajs/inertia-laravel/src/View/Components/App.php:29), so this is the literal
-    // wire, before the renderer has touched it.
+    // have produced either way. Inertia v3 emits it as the text of a <script data-page> element, so
+    // this is the literal wire, before the renderer has touched it.
     $callout = $page->script(<<<'JS'
         (() => {
             const payload = JSON.parse(document.querySelector('script[data-page]').textContent);

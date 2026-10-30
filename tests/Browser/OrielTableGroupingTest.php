@@ -92,10 +92,6 @@ const GROUPING_TITLES = <<<'JS'
 })()
 JS;
 
-// ---------------------------------------------------------------------------
-// The selector, and the query-string state it writes
-// ---------------------------------------------------------------------------
-
 it('opens ungrouped, and grouping appears only once the reader asks for it', function () {
     groupingSeedProjects();
 
@@ -210,9 +206,7 @@ it('says so when a run carries over from the previous page', function () {
     $second->assertNoJavaScriptErrors();
 });
 
-// ---------------------------------------------------------------------------
-// The fold (client state, so it must fire nothing)
-// ---------------------------------------------------------------------------
+// The fold is client state, so it must fire nothing.
 
 it('folds a group with no request at all, and says so through aria-expanded', function () {
     groupingSeedProjects();
@@ -260,10 +254,6 @@ it('measures the fold affordance against the 24 by 24 axe never checks', functio
     expect($box[0])->toBeGreaterThanOrEqual(24)
         ->and($box[1])->toBeGreaterThanOrEqual(24);
 });
-
-// ---------------------------------------------------------------------------
-// The interplay matrix
-// ---------------------------------------------------------------------------
 
 it('sorts WITHIN a group rather than across the table', function () {
     groupingSeedProjects();
@@ -447,10 +437,6 @@ it('stands grouping down while reordering, and gives it back afterwards', functi
 
     $reordering->assertNoJavaScriptErrors();
 });
-
-// ---------------------------------------------------------------------------
-// Accessibility, in every grouped state and both modes
-// ---------------------------------------------------------------------------
 
 it('passes axe grouped, folded, and mixed, in light', function () {
     groupingSeedProjects();

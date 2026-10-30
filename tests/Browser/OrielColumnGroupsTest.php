@@ -6,8 +6,8 @@ use App\Models\Project;
 use App\Models\SavedView;
 use App\Models\User;
 
-// Column groups (v5's ColumnGroup), measured rather than looked at. Each group heading is asserted
-// by painted geometry against the leaf headings it spans, so a heading whose colspan drifted from
+// Column groups, as in v5, measured rather than looked at. Each group heading is asserted by
+// painted geometry against the leaf headings it spans, so a heading whose colspan drifted from
 // what is drawn fails here even while every cell is present.
 
 function seedColumnGroupProjects(): void
@@ -222,8 +222,6 @@ it('passes axe at both widths in both modes', function (string $mode, int $width
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark'])->with([390, 1280]);
 
-// ---- Moving a whole group, and the manager's group toggle ----
-
 const COLUMN_GROUPS_LIVE = 'document.querySelector(\'[data-slot="table-reorder-live"]\').textContent';
 
 const COLUMN_GROUP_LEAF_ORDER = 'Array.from(document.querySelectorAll("th[data-oriel-col-key]")).map(function (th) { return th.getAttribute("data-oriel-col-key"); })';
@@ -289,9 +287,8 @@ it('moves a group whose member the phone took off, the member keeping its place 
 it('keeps the pointer drag bound to the group row, and writes the group move as the flat order', function () {
     $page = columnGroupsPage(1280);
 
-    // The pointer path cannot be driven by Playwright (SortableJS rides native drag and drop) and
-    // was driven live through agent-browser; this reads the binding, and the keyboard test above
-    // writes through the same applyBlockOrder.
+    // The pointer path cannot be driven by Playwright (SortableJS rides native drag and drop); this
+    // reads the binding, and the keyboard test above writes through the same applyBlockOrder.
     $page->assertScript('Object.keys(document.querySelector(\'[data-slot="table-header-groups-row"]\')).some(function (k) { return k.indexOf("Sortable") === 0; })', true);
 
     pressOn($page, 'Reorder Schedule', 'Dropped Schedule at position 3 of 4.', 'Space', 'ArrowRight', 'Space');

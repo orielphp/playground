@@ -36,8 +36,7 @@ it('stacks the manager table below sm and is a table again above it', function (
         JS);
 
     // The table restacks on the viewport's media query change, which lands in a rendering step
-    // after the resize, so the read waits on the row's display (it raced the restack on a
-    // --parallel run before resizeAndSettle()).
+    // after the resize, so the read waits on the row's display.
     $geometry = eventually(function () use ($read, $rowDisplay): array {
         $geometry = $read();
 
