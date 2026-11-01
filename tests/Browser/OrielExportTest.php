@@ -10,7 +10,8 @@ use Oriel\Oriel\Exports\Models\Export;
 /**
  * The projects list's export, v5's modal and its queued files, run synchronously by the testing
  * queue. The submit is something the client does, so the url it posts to (carrying the reader's
- * search) is asserted, not only the notification that comes back.
+ * search) is asserted, not only the notification that comes back. The CSRF-bearing export POST
+ * cannot be proven by either Pest layer, so it is clicked live.
  */
 const EXPORT_PROBE_JS = <<<'JS'
 (function () {

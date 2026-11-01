@@ -8,7 +8,8 @@ use Oriel\Oriel\Page;
  * The page's re-evaluation endpoint reaching an action's modal, on /oriel-reactive.
  *
  * The modal's round trip is something the client does, so its URL, payload and the prop it asks
- * for are asserted, not only the fields that come back.
+ * for are asserted, not only the fields that come back. The CSRF-bearing POST cannot be proven by
+ * either Pest layer, so it is clicked live.
  */
 const MODAL_REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Storage;
 // replaced in the page by a recorder that answers the way the route does. What these tests
 // assert is therefore the REQUEST the client makes: which route, which field, and the bytes'
 // type, size and decoded dimensions, which is exactly what the edited file must be for the
-// route's own rules to pass. The route's refusals are pinned by the Feature suite.
+// route's own rules to pass. The route's refusals are pinned by the Feature suite. The real
+// multipart, CSRF and disk round trip cannot be proven by either Pest layer, so it is clicked live.
 
 beforeEach(function (): void {
     Storage::fake('local', ['serve' => true]);

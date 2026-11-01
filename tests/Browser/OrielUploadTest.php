@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Storage;
 // client makes, its progress, its cancel and its failure classification are renderer unit tests
 // over a stubbed XMLHttpRequest, so Inertia's own client runs; and the stored-value render, the
 // remove path, keyboard reach and axe are driven here, below.
+//
+// The CSRF-bearing upload cannot be proven by either Pest layer, so it is clicked live.
 
 const BRIEF = __DIR__.'/fixtures/brief.pdf';
 
@@ -29,7 +31,8 @@ beforeEach(function (): void {
 
 it('uploads a chosen file, shows it, and persists it on submit', function () {
     // See the header: setInputFiles is refused by a non-local Playwright client. Held instead by
-    // ProjectUploadTest (endpoint plus persistence) and by the renderer's own request assertions.
+    // ProjectUploadTest (endpoint plus persistence) and by the renderer's own request assertions,
+    // and driven by hand in the live pass.
     User::factory()->create(['name' => 'Owner']);
 
     withoutMotion(visit('/oriel-projects/create')->inLightMode())

@@ -13,6 +13,9 @@ declare(strict_types=1);
  * Every suppression assertion carries its positive control in the same file, on the other
  * branch of the same form. The rule is identical on both branches; the only difference is
  * whether the field it names is on screen.
+ *
+ * The CSRF-bearing submit cannot be proven by either Pest layer, so the notice is also observed
+ * live.
  */
 const NOTICE_SELECTOR = '[data-slot="oriel-form-orphan-errors"]';
 

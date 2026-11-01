@@ -6,7 +6,8 @@ use App\Models\User;
  * A table's own regions, a filter placed in one, the saved view shortcut bar, the chrome bags
  * and the column state the session keeps. Placement is a geometry claim, so the regions are
  * asserted by painted position; the shortcut, the placed filter's Apply and the column save are
- * things the client does, so their requests are asserted.
+ * things the client does, so their requests are asserted. The CSRF-bearing column save cannot be
+ * proven by either Pest layer, so it is clicked live.
  */
 const TR_URL = '/oriel-table-regions';
 

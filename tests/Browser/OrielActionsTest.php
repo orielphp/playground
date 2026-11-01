@@ -939,9 +939,9 @@ it('separates a trigger badge from its label in the accessible name', function (
     $page->assertNoJavaScriptErrors();
 });
 
-// A group item's key binding answers as selecting it would, with the menu closed, as in v5. The
-// toast only the request produces is the assertion; the press lands on another button, as the
-// binding is page-wide.
+// A group item's key binding answers as selecting it would, with the menu closed, as v5's grouped
+// action binds its own list item. The toast only the request produces is the assertion; the
+// press lands on another button, as the binding is page-wide.
 it('fires a group item from its key binding with the menu closed', function () {
     $page = withoutMotion(visit('/oriel-actions')->inLightMode());
 

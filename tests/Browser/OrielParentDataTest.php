@@ -12,7 +12,8 @@ use Oriel\Oriel\Page;
  * Actions nested inside a modal read what the reader typed there.
  *
  * Carrying the parent's state is something the client does, so every request is read back off
- * the wire, not only the page it produced.
+ * the wire, not only the page it produced. The CSRF-bearing POSTs cannot be proven by either Pest
+ * layer, so they are clicked live.
  */
 const PARENT_DATA_PROBE_JS = <<<'JS'
 (function () {

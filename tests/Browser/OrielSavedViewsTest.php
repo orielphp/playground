@@ -8,7 +8,8 @@ use App\Models\User;
  *
  * Applying a view is a navigation, so the URL is the behaviour under test and the DOM is the
  * consequence; saving one is a write, so the request body is the behaviour and the refreshed
- * list is the consequence.
+ * list is the consequence. The CSRF-bearing save cannot be proven by either Pest layer, so it is
+ * clicked live.
  *
  * The probe globals are prefixed `__sv` deliberately: a probe-name collision makes one test
  * read another's captures.

@@ -11,7 +11,8 @@ use Oriel\Oriel\Page;
  *
  * The title's helper text reads `$record`, so the table sends the Edit modal without its fields
  * and opening it asks the page for them. That request is something the client does, so its url
- * and payload are asserted, not only the fields that come back.
+ * and payload are asserted, not only the fields that come back. The CSRF-bearing POST cannot be
+ * proven by either Pest layer, so it is clicked live.
  */
 const ROW_RECORD_PROBE_JS = <<<'JS'
 (function () {

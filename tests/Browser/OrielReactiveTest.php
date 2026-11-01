@@ -8,6 +8,9 @@ use App\Models\Team;
 use App\Models\User;
 use Oriel\Oriel\Page;
 
+// The CSRF-bearing re-evaluation POST cannot be proven by either Pest layer, so it is clicked
+// live; these tests prove everything else.
+
 /** The one place the reactive request's shape is described, so a drift fails loudly. */
 const REACTIVE_PATH = '/oriel-reactive/'.Page::REACTIVE_SEGMENT;
 

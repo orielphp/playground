@@ -9,7 +9,8 @@ use App\Models\WorkspaceSetting;
  * A non-navigating save leaves the page looking exactly as it did whether the request carried
  * the whole form state, one field, or nothing at all, so the body is the behaviour under test.
  * Both transports are captured, because Inertia's client rides XHR and other surfaces here ride
- * fetch.
+ * fetch. The CSRF-bearing save cannot be proven by either Pest layer: the Feature suite pins the
+ * endpoint's 419, and the save is clicked live.
  *
  * The probe globals are prefixed `__ws` deliberately: a probe-name collision makes one test
  * read another's captures.
