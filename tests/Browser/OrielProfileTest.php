@@ -759,8 +759,8 @@ it('fills columns down by default and across under row, and buttons hug their wo
 });
 
 it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip', function () {
-    // v5 marks an option with a tooltip aria-disabled rather than disabled, so its tooltip stays
-    // reachable. The tooltip is a non-default state, so it is its own axe target.
+    // v5 marks a disabled option that has a tooltip aria-disabled rather than disabled, so its
+    // tooltip stays reachable. The tooltip is a non-default state, so it is its own axe target.
     $page = withoutMotion(visit('/oriel-profile?tab=preferences')->inDarkMode());
 
     $page->hover('[data-oriel-toggle-button="public"]')
