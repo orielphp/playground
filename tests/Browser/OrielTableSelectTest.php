@@ -119,7 +119,7 @@ it('keeps the value on Cancel, beside Select that changes it', function () {
     expect($task->fresh()?->project_id)->toBe($home->id);
 });
 
-it('keeps one row ticked at a time, as v5\'s radio mode does', function () {
+it('keeps one row ticked at a time, where a tick replaces rather than adds', function () {
     mtsBrowserSeed();
 
     $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
