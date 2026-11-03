@@ -168,3 +168,31 @@ it('reads a locked type selector from the stored record when the reactive POST f
         ->and($forged['selectedOptions'])->toBe($honest['selectedOptions'])
         ->and($forged['selectedOptions'][0]['label'])->toBe('Ada Lovelace');
 });
+
+it('leaves a locked type selector open on create, and searches without a record once a type is chosen', function () {
+    $form = function (array $props) {
+        return collect($props['envelope']['schema']['children'])->firstWhere('type', 'form');
+    };
+
+    $this->get('/oriel-tasks-locked/create')
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use ($form): void {
+            $schema = $form($page->toArray()['props']);
+
+            expect(assignmentField($schema, 'assignable_type')['props']['disabled'] ?? false)->toBeFalse()
+                ->and(assignmentField($schema, 'assignable_id')['props']['disabled'] ?? false)->toBeTrue();
+        });
+
+    $response = $this->postJson('/oriel-tasks-locked/create/_oriel/reactive', [
+        Page::REACTIVE_KEY => [
+            'state' => ['assignable_type' => User::class, 'assignable_id' => null],
+            'updated' => 'assignable_type',
+            Page::REACTIVE_FORM_KEY => '/oriel-tasks-locked',
+        ],
+    ], ['X-Inertia' => 'true']);
+
+    $key = assignmentField($form($response->json('props')), 'assignable_id')['props'];
+
+    expect($key['disabled'] ?? false)->toBeFalse()
+        ->and($key['optionsUrl'])->toBe('/oriel-tasks-locked/options/assignable_id?type='.rawurlencode(User::class));
+});
