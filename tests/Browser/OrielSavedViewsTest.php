@@ -222,7 +222,12 @@ it('applies a view column layout, visibly', function (): void {
     );
 
     $before = $headers(visit('/oriel-users?as=owner@example.com')->inLightMode());
-    $after = $headers(visit('/oriel-users?as=owner@example.com&view='.$views['trimmed']->id)->inLightMode());
+
+    // The view's layout is applied on mount, so the header list is read once it holds both
+    // columns the comparison needs; the order between them is still the assertion's.
+    $viewed = visit('/oriel-users?as=owner@example.com&view='.$views['trimmed']->id)->inLightMode()
+        ->assertScript('(function () { var h = [...document.querySelectorAll(\'[data-slot="table-head"]\')].map(function (c) { return c.textContent.trim(); }); return h.includes("Registered") && h.includes("Email"); })()', true);
+    $after = $headers($viewed);
 
     // The claim is that the layout CHANGED and changed the way the view says:
     // Role hidden, Registered ahead of Email. Asserted as a relation between the

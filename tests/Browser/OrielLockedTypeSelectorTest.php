@@ -112,8 +112,12 @@ it('leaves the type open on the create page, where the search has no record', fu
 
     $page = withoutMotion(visit('/oriel-tasks-locked/create')->inLightMode());
 
+    // The pick is not idempotent: each click attempt has a one-second budget, and one that spends
+    // it waiting for the list and runs out after the pick retries against a closed list. The
+    // assertion is the retried wait, so the click starts on an option already drawn.
     $page->assertScript(lockedInputDisabled(LOCKED_TYPE), false)
         ->click(LOCKED_TYPE)
+        ->assertVisible('[data-oriel-select-option]:has-text("Person")')
         ->click('[data-oriel-select-option]:has-text("Person")')
         ->fill(LOCKED_KEY, 'grace')
         ->assertVisible('[data-oriel-select-option]:has-text("Grace Hopper")')
