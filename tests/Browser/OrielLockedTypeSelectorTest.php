@@ -105,6 +105,26 @@ it('keeps a stored team on an embedded record selector, with no options request'
     expect($task->refresh()->assignable_id)->toBe($design)->and($task->assignable_type)->toBe(Team::class);
 });
 
+// The control: on the create page there is no record, so the type is open and, once a type is
+// picked, the record selector's one search carries that type and no record segment.
+it('leaves the type open on the create page, and searches by the picked type with no record', function () {
+    seedLockedPersonTask();
+
+    $page = withoutMotion(visit('/oriel-tasks-locked/create')->inLightMode());
+
+    $page->assertScript(lockedInputDisabled(LOCKED_TYPE), false)
+        ->assertScript(lockedInputDisabled(LOCKED_KEY), true)
+        ->click(LOCKED_TYPE)
+        ->assertVisible('[data-oriel-select-option]:has-text("Person")')
+        ->click('[data-oriel-select-option]:has-text("Person")')
+        ->assertScript(lockedInputDisabled(LOCKED_KEY), false)
+        ->assertScript(lockedRequests(), '[]')
+        ->fill(LOCKED_KEY, 'grace')
+        ->assertVisible('[data-oriel-select-option]:has-text("Grace Hopper")')
+        ->assertScript(lockedRequests(), json_encode(['/oriel-tasks-locked/options/assignable_id?type='.User::class.'&search=grace'], JSON_UNESCAPED_SLASHES))
+        ->assertNoJavaScriptErrors();
+});
+
 it('scans the locked picker in both modes, at rest and with server results open', function () {
     $task = seedLockedPersonTask();
 

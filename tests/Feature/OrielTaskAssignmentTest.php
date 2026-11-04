@@ -169,7 +169,7 @@ it('reads a locked type selector from the stored record when the reactive POST f
         ->and($forged['selectedOptions'][0]['label'])->toBe('Ada Lovelace');
 });
 
-it('leaves a locked type selector open on create, and searches without a record once a type is chosen', function () {
+it('leaves a locked type selector open on create, and gives the record selector an options url with the type and no record once a type is chosen', function () {
     $form = function (array $props) {
         return collect($props['envelope']['schema']['children'])->firstWhere('type', 'form');
     };
@@ -179,8 +179,13 @@ it('leaves a locked type selector open on create, and searches without a record 
         ->assertInertia(function (AssertableInertia $page) use ($form): void {
             $schema = $form($page->toArray()['props']);
 
-            expect(assignmentField($schema, 'assignable_type')['props']['disabled'] ?? false)->toBeFalse()
-                ->and(assignmentField($schema, 'assignable_id')['props']['disabled'] ?? false)->toBeTrue();
+            $type = assignmentField($schema, 'assignable_type');
+            $key = assignmentField($schema, 'assignable_id');
+
+            expect($type)->not->toBeNull()
+                ->and($key)->not->toBeNull()
+                ->and($type['props'])->not->toHaveKey('disabled')
+                ->and($key['props']['disabled'])->toBeTrue();
         });
 
     $response = $this->postJson('/oriel-tasks-locked/create/_oriel/reactive', [
@@ -191,8 +196,12 @@ it('leaves a locked type selector open on create, and searches without a record 
         ],
     ], ['X-Inertia' => 'true']);
 
-    $key = assignmentField($form($response->json('props')), 'assignable_id')['props'];
+    $key = assignmentField($form($response->json('props')), 'assignable_id');
 
-    expect($key['disabled'] ?? false)->toBeFalse()
+    expect($key)->not->toBeNull();
+
+    $key = $key['props'];
+
+    expect($key)->not->toHaveKey('disabled')
         ->and($key['optionsUrl'])->toBe('/oriel-tasks-locked/options/assignable_id?type='.rawurlencode(User::class));
 });
