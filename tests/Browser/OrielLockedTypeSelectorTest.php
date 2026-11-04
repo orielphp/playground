@@ -106,7 +106,14 @@ it('keeps a stored team on an embedded record selector, with no options request'
 });
 
 // The control: on the create page there is no record, so the type is open and, once a type is
-// picked, the record selector's one search carries that type and no record segment.
+// picked, the record selector's one search carries that type and no record segment. CI failed
+// this test twice (runs 41383090060 and 41593471912) in fill() on the record selector, as Pest's
+// marker said: the stack printed under the failure is the HTTP server's, the Precognition 204
+// abort served while click("Person") waited, so it names where that request was served, not
+// where the test stopped. click() is one Playwright call (the plugin does not retry it), so the
+// "1 s attempts in a 5 s loop" story was false, and fill() did not race the reactive answer: the
+// answer never arrived. The server's 204 trailed a chunked terminator that Chromium read as the
+// start of the reactive response on the reused socket (BrowserServerBodylessResponseTest).
 it('leaves the type open on the create page, and searches by the picked type with no record', function () {
     seedLockedPersonTask();
 
