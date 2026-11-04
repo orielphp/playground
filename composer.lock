@@ -3279,14 +3279,14 @@
             "dist": {
                 "type": "path",
                 "url": "../oriel",
-                "reference": "7f3d8ca9a4b068fccc8cabc2cf906583c8cf2182"
+                "reference": "0c33a8df8df8ae9f326f7de369d666426374012f"
             },
             "require": {
                 "anourvalar/eloquent-serialize": "^1.3.6",
                 "illuminate/contracts": "^12.0||^13.0",
                 "league/commonmark": "^2.10.2",
                 "league/csv": "^9.27",
-                "openspout/openspout": "^5.0",
+                "openspout/openspout": "^5.1",
                 "phiki/phiki": "^2.2.1",
                 "php": "^8.5",
                 "spatie/laravel-package-tools": "^1.16",
@@ -3295,7 +3295,7 @@
             "require-dev": {
                 "fakerphp/faker": "^1.23",
                 "inertiajs/inertia-laravel": "^3.1",
-                "larastan/larastan": "^3.0",
+                "larastan/larastan": "^3.8.1",
                 "laravel/pint": "^1.14",
                 "nunomaduro/collision": "^8.8",
                 "opis/json-schema": "^2.6",
@@ -3351,7 +3351,8 @@
                 ],
                 "test": [
                     "@guard:php",
-                    "@php vendor/bin/pest -p"
+                    "@php vendor/bin/pest -p",
+                    "@php vendor/bin/pest --ci"
                 ],
                 "test-coverage": [
                     "@guard:php",
@@ -8830,16 +8831,16 @@
         },
         {
             "name": "amphp/http-server",
-            "version": "v3.4.6",
+            "version": "v3.4.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/amphp/http-server.git",
-                "reference": "8a971bf92cf8cf2bc511f37a75b39126d5305315"
+                "reference": "31b004bf1cfd3feed3f0bdf20ddb9bfef935efb8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/amphp/http-server/zipball/8a971bf92cf8cf2bc511f37a75b39126d5305315",
-                "reference": "8a971bf92cf8cf2bc511f37a75b39126d5305315",
+                "url": "https://api.github.com/repos/amphp/http-server/zipball/31b004bf1cfd3feed3f0bdf20ddb9bfef935efb8",
+                "reference": "31b004bf1cfd3feed3f0bdf20ddb9bfef935efb8",
                 "shasum": ""
             },
             "require": {
@@ -8915,7 +8916,7 @@
             ],
             "support": {
                 "issues": "https://github.com/amphp/http-server/issues",
-                "source": "https://github.com/amphp/http-server/tree/v3.4.6"
+                "source": "https://github.com/amphp/http-server/tree/v3.4.8"
             },
             "funding": [
                 {
@@ -8923,7 +8924,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-06-27T10:31:48+00:00"
+            "time": "2026-11-01T16:18:27+00:00"
         },
         {
             "name": "amphp/parser",
