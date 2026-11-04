@@ -9,11 +9,7 @@ use App\Models\User;
  * extra target with no column (team.name). This asserts the server's resolved rows for a given
  * query string, not only what the DOM shows.
  *
- * Reuses usersTableProps()/tableProps()/findNode() from OrielUsersTest.php: Pest runs this
- * suite in one process (`artisan test`, no --parallel), so a top-level function declared in one
- * Feature test file is in scope for every other one loaded in the same run. Redeclaring any of
- * them here would be a fatal redeclare, so this file declares no seeding helper with a name an
- * existing Feature test already uses.
+ * usersTableProps() lives in tests/Pest.php, so it is in scope under --parallel too.
  */
 it('narrows the rows to a column_search[name] term', function () {
     User::factory()->create(['name' => 'Alice Amaro', 'email' => 'alice@example.com']);

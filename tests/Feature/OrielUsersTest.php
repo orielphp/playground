@@ -4,68 +4,6 @@ use App\Models\Team;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
-/**
- * The first node of a given type in a wire tree, or null.
- *
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function findNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = findNode($child, $type);
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
-
-/**
- * The table node's props from a decoded envelope schema.
- *
- * @param  array<string, mixed>  $schema
- * @return array<string, mixed>
- */
-function tableProps(array $schema): array
-{
-    $table = findNode($schema, 'table');
-
-    expect($table)->not->toBeNull();
-
-    return $table['props'];
-}
-
-/**
- * Visit the users page and return the serialized table props.
- *
- * @return array<string, mixed>
- */
-function usersTableProps(string $query = ''): array
-{
-    $captured = [];
-
-    test()->get('/oriel-users'.$query)
-        ->assertOk()
-        ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
-            $page->component('OrielPage');
-            $schema = json_decode(json_encode($page->toArray()['props']['envelope']['schema']), associative: true);
-            $captured = tableProps($schema);
-        });
-
-    return $captured;
-}
-
 /** Three users whose name, email, and created_at orders are all distinct. */
 function seedThreeUsers(): void
 {

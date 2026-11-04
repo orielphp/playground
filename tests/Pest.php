@@ -6,6 +6,7 @@ use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Pest\Browser\Cleanables\Inertia;
 use Pest\Browser\Enums\ColorScheme;
 use Pest\Browser\Execution;
@@ -454,4 +455,66 @@ function seedThreeBrowserUsers(): void
     User::factory()->create(['name' => 'Alice Adams', 'email' => 'alice@example.com', 'created_at' => now()->subDays(3)]);
     User::factory()->create(['name' => 'Bob Brown', 'email' => 'bob@example.com', 'created_at' => now()->subDays(2)]);
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'created_at' => now()->subDay()]);
+}
+
+/**
+ * The first node of a given type in a wire tree, or null.
+ *
+ * @param  array<string, mixed>  $node
+ * @return array<string, mixed>|null
+ */
+function findNode(array $node, string $type): ?array
+{
+    if (($node['type'] ?? null) === $type) {
+        return $node;
+    }
+
+    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
+
+    foreach ($lists as $children) {
+        foreach ($children as $child) {
+            $found = findNode($child, $type);
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The table node's props from a decoded envelope schema.
+ *
+ * @param  array<string, mixed>  $schema
+ * @return array<string, mixed>
+ */
+function tableProps(array $schema): array
+{
+    $table = findNode($schema, 'table');
+
+    expect($table)->not->toBeNull();
+
+    return $table['props'];
+}
+
+/**
+ * Visit the users page and return the serialized table props.
+ *
+ * @return array<string, mixed>
+ */
+function usersTableProps(string $query = ''): array
+{
+    $captured = [];
+
+    test()->get('/oriel-users'.$query)
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
+            $page->component('OrielPage');
+            $schema = json_decode(json_encode($page->toArray()['props']['envelope']['schema']), associative: true);
+            $captured = tableProps($schema);
+        });
+
+    return $captured;
 }
