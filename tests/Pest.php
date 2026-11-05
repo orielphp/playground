@@ -25,6 +25,12 @@ if (env('ORIEL_AXE_MODE') === 'dark') {
     Playwright::setColorScheme(ColorScheme::DARK);
 }
 
+// Read by every --parallel worker, where `--trace` never arrives. Recording starts before each test,
+// so this records every test and keeps the traces of the failures.
+if (env('ORIEL_BROWSER_TRACE')) {
+    Playwright::setShouldTrace(open: false);
+}
+
 // Names a --parallel run for the axe ledger. This is the parent process, which boots this file
 // before it starts the workers, and every worker inherits the name: a worker's first browser test
 // clears every other run's ledgers by it, and never its own run's (`AxeGateRecorder::startRun()`).

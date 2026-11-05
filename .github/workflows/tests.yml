@@ -8,6 +8,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      trace:
+        description: Record a Playwright trace of every browser test and keep the failures
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -146,10 +151,13 @@ jobs:
       # database, HTTP server and axe ledger.
       - name: Browser tests
         working-directory: oriel-playground
+        env:
+          ORIEL_BROWSER_TRACE: ${{ inputs.trace }}
         run: php artisan test --testsuite=Browser --parallel
 
-      # The plugin writes a screenshot of every failed browser test (and a trace when run with
-      # --trace) inside the runner, where nobody can read it once the job ends.
+      # The plugin writes a screenshot of every failed browser test inside the runner, where nobody
+      # can read it once the job ends, and a trace of each one when a manual run sets `trace`.
+      # Not `--trace`: the parent process consumes it under --parallel and the workers record nothing.
       - name: Upload browser failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
