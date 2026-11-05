@@ -1,7 +1,10 @@
 # The CI runner as a 2-CPU Linux container: the one place the amphp 204 flake reproduced (session 6).
 #
 #   docker build -t oriel-ci-repro dev/ci-repro
-#   docker run -d --name oriel-repro --cpus=2 oriel-ci-repro sleep infinity
+#   docker run -d --name oriel-repro --cpuset-cpus=0,1 oriel-ci-repro sleep infinity
+#   (--cpuset-cpus=0,1 gives nproc 2, so paratest starts 2 workers as CI's "Parallel: 2 processes" does.
+#   The flake reproduced under the earlier --cpus=2 form, a CPU quota that leaves nproc at the host's count
+#   and so ran 14 workers: docker run -d --name oriel-repro --cpus=2 oriel-ci-repro sleep infinity)
 #   (cd .. && COPYFILE_DISABLE=1 tar -cf - oriel oriel-vue3 oriel-playground) | docker exec -i oriel-repro tar -xf - -C /work
 #   docker exec oriel-repro find /work -name '._*' -delete
 #   docker exec -d oriel-repro sh -c 'yes > /dev/null & yes > /dev/null'
