@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -29,6 +30,7 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
+use Override;
 
 /**
  * A project's tasks, managed from its Edit page and shown read-only on its View page. The table
@@ -166,6 +168,13 @@ class TasksRelationManager extends RelationManager
                         ->options(['ana' => 'Ana', 'bo' => 'Bo']),
                 ]),
         ];
+    }
+
+    /** The edit page draws this table, and the prefill read finds the edit modal on it. */
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
     }
 
     /**

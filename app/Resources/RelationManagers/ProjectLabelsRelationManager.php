@@ -6,12 +6,14 @@ use App\Http\Requests\AttachLabelRequest;
 use App\Http\Requests\StoreProjectLabelRequest;
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
+use Override;
 
 /**
  * A project's labels, attached and detached from the Edit page, each with a freeform pivot `note`.
@@ -53,6 +55,13 @@ class ProjectLabelsRelationManager extends RelationManager
             TextColumn::make('name'),
             TextColumn::make('pivot.note')->label('Note'),
         ];
+    }
+
+    /** The edit page draws this table, and the prefill read finds the edit modal on it. */
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
     }
 
     public static function editableTable(Project $parent): Table

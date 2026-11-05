@@ -6,12 +6,14 @@ use App\Http\Requests\AttachCollaboratorRequest;
 use App\Http\Requests\UpdateCollaboratorRequest;
 use App\Models\Project;
 use App\Resources\ProjectResource;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Override;
 
 /**
  * A project's collaborators, attached and detached from the project's Edit page, each with a pivot
@@ -62,6 +64,13 @@ class CollaboratorsRelationManager extends RelationManager
     private static function roleOptions(): array
     {
         return ['editor' => 'Editor', 'viewer' => 'Viewer', 'owner' => 'Owner'];
+    }
+
+    /** The edit page draws this table, and the prefill read finds the edit modal on it. */
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
     }
 
     /**

@@ -650,3 +650,15 @@ it('keeps all namespaced to the table that offered it', function () {
     expect($props['rows'])->toHaveCount(5)
         ->and($props['pagination']['perPage'])->toBe(5);
 });
+
+// Security audit L8 (ADR-0123 D3). The edit modal's prefill read returns only what the modal draws,
+// the shape v5's form state has, rather than every attribute the model does not hide.
+it('prefills the task edit modal with only the fields it draws', function () {
+    $project = taskSeedProject(1);
+    $task = $project->tasks()->first();
+
+    $data = $this->getJson("/oriel-projects/{$project->id}/tasks/{$task->id}")->assertOk()->json();
+
+    expect(array_keys($data))->toEqualCanonicalizing(['title', 'due_date', 'steps_items'])
+        ->and($data['title'])->toBe($task->title);
+});
