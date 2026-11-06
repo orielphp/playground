@@ -449,3 +449,23 @@ it('keys duplicate label rows by the pivot id, distinctly, and detaches one leav
         ->and($remaining[0]['pivot.note'])->toBe('second')
         ->and($remaining[0]['_key'])->toBe($keys[1]);
 });
+
+// Security audit L8 (ADR-0123 D3), as the tasks suite pins its read: the edit modals' prefill reads
+// return only what each modal draws.
+it('prefills the collaborator edit modal with only the role it draws', function () {
+    $project = collabSeedProject();
+    $user = User::factory()->create();
+    $project->collaborators()->attach($user->id, ['role' => 'editor']);
+
+    expect($this->getJson("/oriel-projects/{$project->id}/collaborators/{$user->id}")->assertOk()->json())
+        ->toBe(['role' => 'editor']);
+});
+
+it('prefills the project label edit modal with only the note it draws', function () {
+    $project = collabSeedProject();
+    $label = Label::create(['name' => 'Beta']);
+    $project->labels()->attach($label->id, ['note' => 'On the project']);
+
+    expect($this->getJson("/oriel-projects/{$project->id}/labels/{$label->id}")->assertOk()->json())
+        ->toBe(['note' => 'On the project']);
+});
