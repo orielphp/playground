@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
-import { createDefaultRegistry, OrielPage } from '@oriel/vue3';
+import type { OrielEnvelope, OrielNode } from '@orielphp/vue3';
+import { createDefaultRegistry, OrielPage } from '@orielphp/vue3';
 import PlaygroundAddressField from '@/components/PlaygroundAddressField.vue';
 import PlaygroundCallout from '@/components/PlaygroundCallout.vue';
 import PlaygroundStatCard from '@/components/PlaygroundStatCard.vue';

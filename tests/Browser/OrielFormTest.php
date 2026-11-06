@@ -80,7 +80,7 @@ it('flips the subscribe toggle and applies the reka-nova checked styling', funct
         ->assertNoJavaScriptErrors();
 
     // The checked track background comes from the reka-nova data-checked:bg-primary variant, which
-    // the host has only because @oriel/vue3/oriel.css supplies it. Removing that single import
+    // the host has only because @orielphp/vue3/oriel.css supplies it. Removing that single import
     // leaves the variant uncompiled and the track transparent, so this computed-style check pins
     // the import contract where the data-state assertion above (driven by reka-ui JS) cannot.
     $trackBackground = $page->script(

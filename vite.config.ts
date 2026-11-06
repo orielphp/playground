@@ -33,7 +33,7 @@ export default defineConfig({
         }),
     ],
     resolve: {
-        // The @oriel/vue3 symlink must not pull in second copies of vue,
+        // The @orielphp/vue3 symlink must not pull in second copies of vue,
         // reka-ui, or @inertiajs/vue3: both this app's shadcn components and
         // the linked package resolve them, and realpath resolution would
         // otherwise load two module instances. A second Inertia instance in
@@ -42,7 +42,7 @@ export default defineConfig({
         dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
     },
     optimizeDeps: {
-        exclude: ['@oriel/vue3'],
+        exclude: ['@orielphp/vue3'],
     },
     server: {
         fs: {
@@ -51,7 +51,7 @@ export default defineConfig({
         watch: {
             // node_modules is ignored by default; re-enable the linked package so
             // dist rebuilds from `vite build --watch` trigger reloads.
-            ignored: ['!**/node_modules/@oriel/vue3/**'],
+            ignored: ['!**/node_modules/@orielphp/vue3/**'],
         },
     },
 });

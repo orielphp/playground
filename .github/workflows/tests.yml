@@ -30,7 +30,7 @@ jobs:
     # Skipped whole on a fork pull request, and shaped unlike the renderer's gate. The renderer
     # can run a reduced lane without the private siblings, since only three of its test files
     # read them. This job cannot run at all: `oriel/oriel` resolves through a composer `path`
-    # repo at `../oriel` and `@oriel/vue3` through `file:../oriel-vue3`, so both are install-time
+    # repo at `../oriel` and `@orielphp/vue3` through `file:../oriel-vue3`, so both are install-time
     # requirements, and without them composer stops at repository loading with "The `url`
     # supplied for the path (../oriel) repository does not exist". A gated-step version would
     # report green having run nothing, which is worse than a red; a skipped job says what

@@ -7,8 +7,8 @@ it('renders the check page with both version lines and the full badge palette', 
 
     $page->assertSee('Oriel link check')
         ->assertSee('Core (oriel/oriel):')
-        ->assertSee('Renderer (@oriel/vue3):')
-        ->assertSee('Rendered by @oriel/vue3')
+        ->assertSee('Renderer (@orielphp/vue3):')
+        ->assertSee('Rendered by @orielphp/vue3')
         ->assertVisible('[data-slot="badge"][data-variant="secondary"]')
         ->assertSeeIn('[data-slot="badge"][data-variant="secondary"]', 'Gray')
         ->assertVisible('[data-slot="badge"][data-variant="destructive"]')

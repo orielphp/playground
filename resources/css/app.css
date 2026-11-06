@@ -13,7 +13,7 @@
  * tokens.
  */
 @import 'easymde/dist/easymde.min.css';
-@import '@oriel/vue3/oriel.css';
+@import '@orielphp/vue3/oriel.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

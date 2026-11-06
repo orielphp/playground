@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { OrielGlobalSearch, OrielModalHost, OrielToaster } from '@oriel/vue3';
+import {
+    OrielGlobalSearch,
+    OrielModalHost,
+    OrielToaster,
+} from '@orielphp/vue3';
 import { computed } from 'vue';
 import { useAppearance } from '@/composables/useAppearance';
 

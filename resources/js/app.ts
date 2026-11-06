@@ -1,13 +1,13 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { Heading, Quote, Text, User } from '@lucide/vue';
-import { registerIcons } from '@oriel/vue3';
+import { registerIcons } from '@orielphp/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import OrielDemoLayout from '@/layouts/OrielDemoLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
-// vue-sonner's stylesheet comes from @oriel/vue3/oriel.css; the starter kit's Sonner.vue imports
+// vue-sonner's stylesheet comes from @orielphp/vue3/oriel.css; the starter kit's Sonner.vue imports
 // it for non-Oriel pages.
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useOrielField } from '@oriel/vue3';
+import { useOrielField } from '@orielphp/vue3';
 import { computed } from 'vue';
 
 /**

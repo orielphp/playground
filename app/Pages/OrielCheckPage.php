@@ -35,8 +35,8 @@ class OrielCheckPage extends Page
                 ->collapsible()
                 ->schema([
                     Text::make("Core (oriel/oriel): {$coreVersion}")->color('gray')->key('core-version'),
-                    Text::make("Renderer (@oriel/vue3): {$rendererVersion}")->color('gray')->key('renderer-version'),
-                    Badge::make('Rendered by @oriel/vue3'),
+                    Text::make("Renderer (@orielphp/vue3): {$rendererVersion}")->color('gray')->key('renderer-version'),
+                    Badge::make('Rendered by @orielphp/vue3'),
                     Badge::make('Gray')->color('gray'),
                     Badge::make('Danger')->color('danger'),
                     Badge::make('Success')->color('success'),
@@ -85,7 +85,7 @@ class OrielCheckPage extends Page
      */
     private function rendererVersion(): string
     {
-        $manifest = base_path('node_modules/@oriel/vue3/package.json');
+        $manifest = base_path('node_modules/@orielphp/vue3/package.json');
 
         if (! File::exists($manifest)) {
             return 'unknown';
