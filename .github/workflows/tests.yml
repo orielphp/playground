@@ -24,8 +24,21 @@ permissions:
 
 jobs:
   ci:
-    timeout-minutes: 60
+    name: ${{ matrix.lane == 'browser' && format('browser {0}/3', matrix.shard) || 'checks' }}
+    timeout-minutes: 40
     runs-on: ubuntu-latest
+
+    # One checks lane (types, feature and unit) and the browser suite split in three. `--shard`
+    # balances by the timings committed in tests/.pest/shards.json; refresh them with
+    # `php artisan test --testsuite=Browser --parallel --update-shards` when the suite grows.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: checks
+          - { lane: browser, shard: 1 }
+          - { lane: browser, shard: 2 }
+          - { lane: browser, shard: 3 }
 
     # Skipped whole on a fork pull request, and shaped unlike the renderer's gate. The renderer
     # can run a reduced lane without the private siblings, since only three of its test files
@@ -98,7 +111,7 @@ jobs:
         with:
           php-version: '8.5'
           tools: composer:v2
-          coverage: xdebug
+          coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
@@ -134,35 +147,40 @@ jobs:
         run: npm run build
 
       - name: Type analysis
+        if: matrix.lane == 'checks'
         working-directory: oriel-playground
         run: composer types:check
 
       - name: Tests (feature and unit)
+        if: matrix.lane == 'checks'
         working-directory: oriel-playground
         run: php artisan test --exclude-testsuite=Browser
 
-      # Browser suite runs last against the real built assets. No retries: we want
-      # a true flake signal recorded, not masked.
+      # Chromium only: the suite drives nothing else, and the firefox and webkit system packages
+      # once held this step on a slow apt mirror for 45 minutes (run 42235256123).
+      # No retries in the browser suite: we want a true flake signal recorded, not masked.
       - name: Install Playwright browsers
+        if: matrix.lane == 'browser'
         working-directory: oriel-playground
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
 
       # Parallel, one worker per vCPU (Paratest's default count), each with its own in-memory
       # database, HTTP server and axe ledger.
       - name: Browser tests
+        if: matrix.lane == 'browser'
         working-directory: oriel-playground
         env:
           ORIEL_BROWSER_TRACE: ${{ inputs.trace }}
-        run: php artisan test --testsuite=Browser --parallel
+        run: php artisan test --testsuite=Browser --parallel --shard=${{ matrix.shard }}/3
 
       # The plugin writes a screenshot of every failed browser test inside the runner, where nobody
       # can read it once the job ends, and a trace of each one when a manual run sets `trace`.
       # Not `--trace`: the parent process consumes it under --parallel and the workers record nothing.
       - name: Upload browser failure evidence
-        if: failure()
+        if: failure() && matrix.lane == 'browser'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-failures
+          name: browser-failures-${{ matrix.shard }}
           path: |
             oriel-playground/tests/Browser/Screenshots
             oriel-playground/tests/Browser/Traces
