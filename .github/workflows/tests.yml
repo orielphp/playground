@@ -29,8 +29,9 @@ jobs:
     runs-on: ubuntu-latest
 
     # One checks lane (types, feature and unit) and the browser suite split in three. `--shard`
-    # balances by the timings committed in tests/.pest/shards.json; refresh them with
-    # `php artisan test --testsuite=Browser --parallel --update-shards` when the suite grows.
+    # balances by the timings committed in tests/.pest/shards.json; refresh it from the `shards`
+    # artifact of a browser-full.yml run (its light job). A local `--update-shards` records this
+    # machine's ratios, not the runner's.
     strategy:
       fail-fast: false
       matrix:
