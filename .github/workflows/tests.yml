@@ -163,6 +163,7 @@ jobs:
       - name: Install Playwright browsers
         if: matrix.lane == 'browser'
         working-directory: oriel-playground
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       # Parallel, one worker per vCPU (Paratest's default count), each with its own in-memory

@@ -103,10 +103,12 @@ jobs:
 
       - name: Install Playwright browsers
         working-directory: oriel-playground
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       # The light run also records this runner's class timings, the balance tests.yml's shards want.
       - name: Browser tests
+        id: browser
         working-directory: oriel-playground
         run: php artisan test --testsuite=Browser --parallel ${{ matrix.mode == 'light' && '--update-shards' || '' }}
 
@@ -115,7 +117,7 @@ jobs:
         run: php bin/verify-axe-exceptions.php
 
       - name: Upload shard timings
-        if: matrix.mode == 'light'
+        if: always() && matrix.mode == 'light' && steps.browser.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shards
