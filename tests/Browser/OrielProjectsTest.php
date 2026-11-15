@@ -1176,7 +1176,7 @@ it('opens both editable selects from their chevrons and never leaves the table',
     $page->click($reviewerChevron)
         ->assertVisible('[role="listbox"]')
         ->assertPathIs('/oriel-projects');
-    expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper');
+    eventually(fn () => expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper'));
 
     $page->keys('[role="listbox"]', ['Escape'])
         ->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"] svg')
@@ -1256,7 +1256,7 @@ it('fetches a reviewer list once, on open, for that row only', function () {
 
     // Ada owns Apollo, so the row does not offer her; Grace is offered. This is
     // the row's own declaration answering, not a table-wide list.
-    expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper');
+    eventually(fn () => expect($page->script(openListboxOptions()))->toBe('Unassigned | Grace Hopper'));
 
     // Exactly one request, carrying THIS row's key and the empty term the lazy
     // mode asks for.
@@ -1402,8 +1402,8 @@ it('sends what a reader types to the row own options route', function () {
 
     // Opening browses everything the row offers: Ada owns Apollo and so is not
     // among them, which is the row's own declaration answering.
-    expect($page->script(openListboxOptions()))
-        ->toBe('Unassigned | Grace Hopper | Katherine Johnson');
+    eventually(fn () => expect($page->script(openListboxOptions()))
+        ->toBe('Unassigned | Grace Hopper | Katherine Johnson'));
 
     // Waiting on the NARROWING rather than on Katherine, who was already listed
     // before a single character was typed: an assertion that she is visible would

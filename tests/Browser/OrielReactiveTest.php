@@ -70,7 +70,8 @@ function chooseAccountType(string $label): object
     // than a wrapper around one, so it is clicked directly.
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="'.$label.'"');
-    $page->assertSee('Billing period');
+    // Billing period is on both branches, so only the branch's own field says the round trip landed.
+    $page->assertSee(['Company' => 'Company name', 'Individual' => 'Full name'][$label]);
 
     return $page;
 }
