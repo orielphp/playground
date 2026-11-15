@@ -217,16 +217,16 @@ it('keeps the reader edit and marks the view modified', function (): void {
 it('applies a view column layout, visibly', function (): void {
     ['views' => $views] = seedSavedViews();
 
-    $headers = static fn (mixed $page): array => (array) $page->script(
-        '(function () { return [...document.querySelectorAll(\'[data-slot="table-head"]\')].map(function (h) { return h.textContent.trim(); }); })()',
-    );
+    $headersJs = '(function () { return [...document.querySelectorAll(\'[data-slot="table-head"]\')].map(function (h) { return h.textContent.trim(); }); })()';
+    $headers = static fn (mixed $page): array => (array) $page->script($headersJs);
 
-    $before = $headers(visit('/oriel-users?as=owner@example.com')->inLightMode());
+    // Each header list is read once the table has mounted with the columns its comparison needs;
+    // the claims (Role gone, Registered ahead of Email) stay the assertions'.
+    $before = $headers(visit('/oriel-users?as=owner@example.com')->inLightMode()
+        ->assertScript($headersJs.'.includes("Role")', true));
 
-    // The view's layout is applied on mount, so the header list is read once it holds both
-    // columns the comparison needs; the order between them is still the assertion's.
     $viewed = visit('/oriel-users?as=owner@example.com&view='.$views['trimmed']->id)->inLightMode()
-        ->assertScript('(function () { var h = [...document.querySelectorAll(\'[data-slot="table-head"]\')].map(function (c) { return c.textContent.trim(); }); return h.includes("Registered") && h.includes("Email"); })()', true);
+        ->assertScript('(function (h) { return h.includes("Registered") && h.includes("Email"); })('.$headersJs.')', true);
     $after = $headers($viewed);
 
     // The claim is that the layout CHANGED and changed the way the view says:
