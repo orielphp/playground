@@ -99,7 +99,8 @@ it('lands on the result\'s own url, asserted as a url rather than as a navigatio
     // The index-only UserResource overrides getGlobalSearchResultUrl() onto the
     // app's own show route, so the URL is the thing worth pinning: "it
     // navigated somewhere" passes on the wrong page just as happily.
-    expect($page->script('window.location.pathname'))->toBe("/oriel-users/{$user->id}");
+    // The result's own text is on the palette before the click, so the wait is on the url itself.
+    eventually(fn () => expect($page->script('window.location.pathname'))->toBe("/oriel-users/{$user->id}"));
 
     $page->assertNoJavaScriptErrors();
 });
@@ -144,7 +145,7 @@ it('walks results with the keyboard and opens the active one on Enter', function
 
     $page->keys(SEARCH_INPUT, ['Enter'])->waitForText('Novaline Rollout');
 
-    expect($page->script('window.location.pathname'))->toContain('/oriel-projects/');
+    eventually(fn () => expect($page->script('window.location.pathname'))->toContain('/oriel-projects/'));
 });
 
 it('says so when a term matches nothing, rather than showing an empty panel', function () {

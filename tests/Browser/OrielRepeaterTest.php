@@ -589,13 +589,13 @@ it('prefills a relation manager modal with the rows already stored, and reorders
 
     // The modal reads its row's record, so its fields are drawn by a round trip that posts the
     // prefilled rows, and the itemLabel closure labels each row from them, as Filament's does.
-    $headings = $page->script(<<<'JS'
+    // The labels come from that round trip, which the row count above does not wait for.
+    eventually(fn () => expect($page->script(<<<'JS'
         Array.from(document.querySelectorAll('[data-slot="dialog-content"] [data-slot="oriel-repeater-item-label"]'))
             .map(function (label) { return label.textContent.trim(); })
-    JS);
+    JS))->toBe(['Alpha', 'Bravo']));
 
-    expect($headings)->toBe(['Alpha', 'Bravo'])
-        ->and(collect($page->script('window.__bodies'))->contains(fn (string $body): bool => str_contains($body, '_oriel') && str_contains($body, 'Alpha')))->toBeTrue();
+    expect(collect($page->script('window.__bodies'))->contains(fn (string $body): bool => str_contains($body, '_oriel') && str_contains($body, 'Alpha')))->toBeTrue();
 
     $page->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP)
         ->keys('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> '.GRIP, ['ArrowUp'])

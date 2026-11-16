@@ -82,6 +82,7 @@ it('announces the notice, so a reader who cannot see it is still told', function
     $page = chooseFiler('Individual');
 
     $page->click('button >> text="Save filing"');
+    $page->assertPresent(NOTICE_SELECTOR);
 
     expect($page->script('document.querySelector('.json_encode(NOTICE_SELECTOR).').getAttribute("role")'))
         ->toBe('alert');

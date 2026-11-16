@@ -29,12 +29,17 @@ JS;
 /** The value the client actually posted for a key, from the recorded body. */
 function leafSubmitted(mixed $page, string $key): mixed
 {
-    $raw = collect($page->script('window.__orielLeafBodies'))
-        ->first(fn (mixed $body): bool => is_string($body) && json_validate($body)
-            && is_array(json_decode($body, true))
-            && array_key_exists($key, json_decode($body, true)));
+    // Callers read straight after the submit click, which can return before its request is sent.
+    $raw = eventually(function () use ($page, $key): string {
+        $raw = collect($page->script('window.__orielLeafBodies'))
+            ->first(fn (mixed $body): bool => is_string($body) && json_validate($body)
+                && is_array(json_decode($body, true))
+                && array_key_exists($key, json_decode($body, true)));
 
-    expect($raw)->toBeString();
+        expect($raw)->toBeString();
+
+        return $raw;
+    });
 
     return json_decode($raw, true)[$key];
 }

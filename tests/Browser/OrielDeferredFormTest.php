@@ -166,8 +166,13 @@ it('holds a submit pressed before the budget section arrives, and sends it carry
 
     expect($page->script('document.querySelectorAll("[data-oriel-withheld]").length'))->toBe(1);
 
+    // The section's follow-up is sent from an observer after the first paint, so it is held before the edit.
+    $page->assertScript('window.__dfHeld.length > 0', true);
+
     $page->fill(deferredFormInput($page, 'Project name'), 'Wire protocol v3');
-    $page->click('button[type="submit"] >> text=Save project');
+    $page->click('button[type="submit"] >> text=Save project')
+        // The settled signal for the suppression below: the press was taken and is held.
+        ->assertScript(DFF_SUBMIT_DISABLED_JS, true);
 
     // The suppression: no submit leaves while the section is withheld.
     expect(deferredFormSubmits($page))->toBe([])

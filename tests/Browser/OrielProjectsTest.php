@@ -467,7 +467,7 @@ it('toggles an editable cell: the switch flips, persists, and the row reflects i
         ->assertNoJavaScriptErrors();
 
     // The write really happened, and it did not navigate.
-    expect($project->fresh()->is_featured)->toBeTrue();
+    eventually(fn () => expect($project->fresh()->is_featured)->toBeTrue());
     $page->assertPathIs('/oriel-projects');
 });
 
@@ -480,7 +480,7 @@ it('changes a select cell and persists the new status', function () {
         ->click('[role="option"]:has-text("Active")')
         ->assertNoJavaScriptErrors();
 
-    expect($project->fresh()->status)->toBe('active');
+    eventually(fn () => expect($project->fresh()->status)->toBe('active'));
     // Scoped to the cell: the page's "Active in view" header stat would satisfy a page-wide
     // assertSee on its own.
     $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
@@ -496,7 +496,7 @@ it('commits a text cell on blur and reverts an uncommitted edit on Escape', func
         ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
         ->assertNoJavaScriptErrors();
 
-    expect($project->fresh()->code)->toBe('ZZ-999');
+    eventually(fn () => expect($project->fresh()->code)->toBe('ZZ-999'));
 
     // Escape abandons the next edit without dispatching anything.
     $page->fill('[data-slot="table-edit-input"] >> nth=0', 'QQ-000')
@@ -580,10 +580,8 @@ it('runs the after-hook and shows its effect once the same edit is allowed', fun
         ->click('[role="option"]:has-text("Done")')
         ->assertNoJavaScriptErrors();
 
-    $project->refresh();
-
-    expect($project->status)->toBe('done')
-        ->and($project->archived_at)->not->toBeNull();
+    eventually(fn () => expect($project->refresh()->status)->toBe('done')
+        ->and($project->archived_at)->not->toBeNull());
 
     // The after-hook wrote a sibling column, so its effect lands on the next render rather than in
     // the edit's own one-cell response. That staleness is inherited from the one-cell response,
@@ -1283,14 +1281,14 @@ it('commits a lazily-fetched reviewer through the cell edit endpoint', function 
         ->click('[role="option"]:has-text("Grace Hopper")')
         ->assertNoJavaScriptErrors();
 
-    expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
+    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
 
     // The control names the value, and the page never navigated. Read off the input's value rather
     // than the page's text, because a combobox holds its label in an input; assertSee cannot see
     // it, and asserting on text here would pass for the wrong reason since the owner column's
     // avatar alt also carries the name.
-    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
-        ->toBe('Grace Hopper');
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
+        ->toBe('Grace Hopper'));
 
     $page->assertPathIs('/oriel-projects');
 });
@@ -1453,12 +1451,12 @@ it('commits a searched reviewer and puts the value back on display', function ()
         ->click('[role="option"]:has-text("Grace Hopper")')
         ->assertNoJavaScriptErrors();
 
-    expect($apollo->fresh()->reviewer_id)->toBe($grace->id);
+    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
 
     // The cell returns to NAMING the value rather than holding the search that
     // found it, and the page never navigated.
-    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
-        ->toBe('Grace Hopper');
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
+        ->toBe('Grace Hopper'));
 
     $page->assertPathIs('/oriel-projects');
 });
@@ -1513,8 +1511,8 @@ it('creates a reviewer from inside the cell and commits the new option', functio
     // also the row's saved value.
     $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
 
-    expect($grace->name)->toBe('Grace Hopper')
-        ->and($apollo->fresh()->reviewer_id)->toBe($grace->id);
+    expect($grace->name)->toBe('Grace Hopper');
+    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
 
     // ...and the cell names it, without a re-render of the page.
     $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
@@ -1532,14 +1530,14 @@ it('narrows the row own transitions after the edit that changed them', function 
         ->click('[role="option"]:has-text("Active")')
         ->assertNoJavaScriptErrors();
 
-    expect($project->fresh()->status)->toBe('active');
+    eventually(fn () => expect($project->fresh()->status)->toBe('active'));
 
     $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
         ->assertVisible('[role="listbox"]');
 
     // Planned is gone and Done has appeared, without a navigation.
-    expect($page->script(openListboxOptions()))->toBe('Active | Done')
-        ->and($page->assertPathIs('/oriel-projects'))->not->toBeNull();
+    eventually(fn () => expect($page->script(openListboxOptions()))->toBe('Active | Done')
+        ->and($page->assertPathIs('/oriel-projects'))->not->toBeNull());
 });
 
 it('keeps the create affordance in the cell without growing the row', function () {
@@ -1599,8 +1597,8 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
     $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
 
     // Borealis took it; Apollo, whose cell holds no token, did not.
-    expect($borealis->fresh()->reviewer_id)->toBe($grace->id)
-        ->and($apollo->fresh()->reviewer_id)->toBeNull();
+    eventually(fn () => expect($borealis->fresh()->reviewer_id)->toBe($grace->id));
+    expect($apollo->fresh()->reviewer_id)->toBeNull();
 });
 
 // The cross axis on a table column. Asserted as the resolved style rather than the class, because

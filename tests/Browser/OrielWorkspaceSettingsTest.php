@@ -176,8 +176,9 @@ it('writes the server-decided answer back into the page', function (): void {
 
     $page->click(WS_TOGGLE)->assertSee('Workspace saved');
 
-    expect((string) $page->script(sprintf('document.querySelector(%s).value', json_encode(WS_ANSWER))))
-        ->toMatch('/^\d{2}:\d{2}:\d{2}$/');
+    // The toast and the written-back answer ride one response, in no promised order.
+    eventually(fn () => expect((string) $page->script(sprintf('document.querySelector(%s).value', json_encode(WS_ANSWER))))
+        ->toMatch('/^\d{2}:\d{2}:\d{2}$/'));
 });
 
 it('commits from the section action, and that action sends no visit of its own', function (): void {
@@ -243,8 +244,8 @@ it('rolls the toggle back to what the server still holds after a refusal', funct
     // The reader has to be able to see that nothing was saved. The value the server
     // holds is false, so the control must read false; a control left on while the
     // record says otherwise is a lie the reader acts on.
-    expect($page->script('document.querySelector(\'[data-slot="switch"]\').getAttribute("aria-checked")'))
-        ->toBe('false');
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="switch"]\').getAttribute("aria-checked")'))
+        ->toBe('false'));
 });
 
 it('keeps the ordinary submit working beside the save', function (): void {

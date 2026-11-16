@@ -378,7 +378,8 @@ it('orders unread first and newest within, and keeps the tiebreaker when sorted'
         ->assertQueryStringHas('sort', '-read_at')
         ->assertNoJavaScriptErrors();
 
-    expect($titles())->toBe(['Newest read', 'Oldest read', 'Newest unread', 'Oldest unread']);
+    // Inertia writes the URL before it swaps the page, so the rows are waited on themselves.
+    eventually(fn () => expect($titles())->toBe(['Newest read', 'Oldest read', 'Newest unread', 'Oldest unread']));
 });
 
 it('passes accessibility with a composed sort applied, in both modes', function () {
@@ -543,7 +544,7 @@ it('reads unread first and newest within on screen, and returns there after a so
     // read_at desc puts the valued rows first, and SQLite sorts nulls last
     // descending; the read pair is ordered by their distinct read_at values,
     // which is what a plain clicked sort means.
-    expect($titles())->toBe(['Oldest read', 'Newest read', 'Newest unread', 'Oldest unread']);
+    eventually(fn () => expect($titles())->toBe(['Oldest read', 'Newest read', 'Newest unread', 'Oldest unread']));
 
     // And back. The clicked order above is observably NOT the default, so
     // arriving with no sort at all has something to return from.
@@ -612,23 +613,16 @@ it('searches on blur rather than as the reader types, and names the box in its o
     // event, so the renderer's own handler is what runs.
     $page->keys('[data-slot="table-search"] input', 'Enter');
 
-    $afterBlur = $page->script(
-        '(() => new Promise((r) => setTimeout(() => r({ search: new URL(location.href).searchParams.get("search") }), 600)))()',
-    );
-
-    expect($afterBlur['search'])->toBe('backup');
+    eventually(fn () => expect($page->script('new URL(location.href).searchParams.get("search")'))->toBe('backup'));
 
     // And the blur path itself, which is the member's own name. A second term
     // typed and then blurred commits without an Enter, so both routes out of
     // the box are pinned rather than only the one the first half took.
     $page->fill('[data-slot="table-search"] input', 'digest');
 
-    $afterRealBlur = $page->script(
-        '(() => { document.querySelector(\'[data-slot="table-search"] input\').blur();'
-        .' return new Promise((r) => setTimeout(() => r({ search: new URL(location.href).searchParams.get("search") }), 600)); })()',
-    );
+    $page->script('document.querySelector(\'[data-slot="table-search"] input\').blur()');
 
-    expect($afterRealBlur['search'])->toBe('digest');
+    eventually(fn () => expect($page->script('new URL(location.href).searchParams.get("search")'))->toBe('digest'));
 
     $page->assertNoJavaScriptErrors();
 });

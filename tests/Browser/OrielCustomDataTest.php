@@ -61,10 +61,11 @@ it('searches, sorts and filters through the closure', function () {
 
     // By author the three reorder (Tolkien, Ishiguro, Le Guin by first name),
     // which is an order only the closure could have produced.
-    $page->click('th button:has-text("Author")')->waitForText('The Remains of the Day');
+    // Waits on the order itself: all three titles were already drawn before the sort.
+    $page->click('th button:has-text("Author")');
 
-    expect($page->script('location.search'))->toContain('sort=author')
-        ->and(catalogueTitles($page))->toBe(['The Hobbit', 'The Remains of the Day', 'The Left Hand of Darkness']);
+    eventually(fn () => expect($page->script('location.search'))->toContain('sort=author')
+        ->and(catalogueTitles($page))->toBe(['The Hobbit', 'The Remains of the Day', 'The Left Hand of Darkness']));
 
     // A filter from the address bar, which is the state a visit carries, and
     // its chip, painted from the same applied value the closure received.

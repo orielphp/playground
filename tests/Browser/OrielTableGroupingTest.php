@@ -156,7 +156,8 @@ it('writes the leading minus for a descending group, and reorders the groups by 
         ->assertQueryStringHas('group', '-status')
         ->assertNoJavaScriptErrors();
 
-    expect($page->script(GROUPING_TITLES))->toBe(['Status: planned', 'Status: active']);
+    // Inertia writes the URL before it swaps the page, so the headings are waited on themselves.
+    eventually(fn () => expect($page->script(GROUPING_TITLES))->toBe(['Status: planned', 'Status: active']));
 });
 
 it('groups through a RELATION path, which the roadmap filed as the unreachable branch', function () {
@@ -304,7 +305,7 @@ it('selects its whole group across every page from the group checkbox, as v5 doe
     $page->click('[data-slot="pagination-next"]')
         ->assertQueryStringHas('page', '2');
 
-    expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(2);
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(2));
 
     // The request carries every key of the group, and the server counts twelve from it.
     $page->click('Archive selected')

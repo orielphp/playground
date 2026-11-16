@@ -137,7 +137,7 @@ it('paints the menu wide enough that no view name is clipped', function (): void
     seedSavedViews();
 
     $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
-    $page->click(SV_TRIGGER);
+    $page->click(SV_TRIGGER)->assertPresent('[data-slot="table-saved-view"]');
 
     $measured = (array) $page->script(<<<'JS'
         (function () {
@@ -161,7 +161,9 @@ it('does not make the page scroll sideways at a narrow viewport', function (): v
     seedSavedViews();
 
     $page = visit('/oriel-users?as=owner@example.com')->inLightMode()->on()->mobile();
-    $page->click(SV_TRIGGER);
+    // The extent is the placed menu's: until reka has positioned it, it parks the menu off screen.
+    $page->click(SV_TRIGGER)
+        ->assertScript("document.querySelector('[data-slot=\"table-saved-views\"]')?.closest('[data-reka-popper-content-wrapper]')?.style.transform.includes('-200%') === false", true);
 
     $measured = (array) $page->script(
         '(function () { var d = document.documentElement; return {scroll: d.scrollWidth, client: d.clientWidth}; })()',
@@ -281,6 +283,8 @@ it('sends the name with the table live query string riding along', function (): 
         ->click('[data-slot="table-saved-views-save"]')
         ->type('[data-slot="table-saved-view-label"]', 'My admins')
         ->click('[data-slot="table-saved-view-confirm"]');
+
+    $page->assertScript("window.__svSent.some((call) => call.url.includes('/saved-views'))", true);
 
     $sent = array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__svSent'));
     $save = collect($sent)->first(static fn (array $call): bool => str_contains($call['url'], '/saved-views'));

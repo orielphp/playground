@@ -92,8 +92,8 @@ it('removes a file from the field without asking the server to delete it', funct
 
     // The record lets go of the file; the file itself is still on disk, because
     // removing is a form-state edit and deleting is the prune command's job.
-    expect($project->fresh()->brief_path)->toBeNull()
-        ->and(Storage::disk('public')->exists('project-briefs/brief.pdf'))->toBeTrue();
+    eventually(fn () => expect($project->fresh()->brief_path)->toBeNull());
+    expect(Storage::disk('public')->exists('project-briefs/brief.pdf'))->toBeTrue();
 });
 
 it('keeps the file input reachable by keyboard, not only by drop', function () {

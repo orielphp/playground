@@ -385,6 +385,9 @@ it('fetches again after a bulk action, a full visit that withholds the table aga
         ->assertSee('Marked reviewed')
         ->assertSee('Wire protocol v2');
 
+    // The second follow-up is sent after the withheld render, so the recorder is waited on.
+    eventually(fn () => expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2));
+
     $posts = array_values(array_filter(deferLoadingRequests($page), static fn (array $request): bool => $request['method'] === 'POST'));
 
     // The positive control that the bulk action really fired, and then the
@@ -427,7 +430,7 @@ it('applies a saved view through a state visit that fills, where saving one re-k
         ->assertSee('View saved')
         ->assertSee('Wire protocol v2');
 
-    expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2);
+    eventually(fn () => expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2));
 });
 
 it('re-evaluates a reactive form without ever returning the loaded table to its loader', function () {
@@ -467,7 +470,8 @@ it('keeps a sorted table sorted through a reactive re-evaluation (ADR-0099 revie
 
     $first = 'document.querySelector(\'[data-slot="table-body"] tr td:nth-child(2)\').innerText';
 
-    expect($page->script($first))->toBe('Docs sweep');
+    // Docs sweep is on the unsorted page too, and Inertia writes the URL before it swaps the page.
+    eventually(fn () => expect($page->script($first))->toBe('Docs sweep'));
 
     $page->click('[data-oriel-select="scope"]')
         ->click('[role="option"] >> text="Featured only"')

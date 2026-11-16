@@ -176,7 +176,7 @@ it('offers a reorder toggle, and switching it on swaps the checkbox column for t
         ->assertNoJavaScriptErrors();
 
     // The mode lives in the URL, namespaced under this table.
-    expect($page->script('window.location.search'))->toContain('tasks%5Breordering%5D=1');
+    eventually(fn () => expect($page->script('window.location.search'))->toContain('tasks%5Breordering%5D=1'));
 });
 
 it('suppresses the header sort control while the mode is on, and gives it back when it is off', function () {
@@ -242,7 +242,8 @@ it('posts the full ordered key list when a POINTER moves a row, and persists it'
     expect($keys)->toBe([$expected[1], $expected[0], $expected[2], $expected[3]]);
 
     // And it persisted, as a PERMUTATION of the values those rows held.
-    expect(reorderTitlesByPosition($project->fresh()))->toBe(['Task 02', 'Task 01', 'Task 03', 'Task 04']);
+    // The announcement paints before the PATCH is answered, so the write is waited on itself.
+    eventually(fn () => expect(reorderTitlesByPosition($project->fresh()))->toBe(['Task 02', 'Task 01', 'Task 03', 'Task 04']));
     expect(array_values(reorderPositionsByTitle($project->fresh())))->toBe([20, 10, 30, 40]);
 
     $page->assertNoJavaScriptErrors();
@@ -282,7 +283,7 @@ it('posts the same claim from a KEYBOARD-ONLY reorder, with no pointer involved 
     expect(json_decode((string) $captured[0]['body'], true)['keys'])
         ->toBe([$expected[1], $expected[2], $expected[0], $expected[3]]);
 
-    expect(reorderTitlesByPosition($project->fresh()))->toBe(['Task 02', 'Task 03', 'Task 01', 'Task 04']);
+    eventually(fn () => expect(reorderTitlesByPosition($project->fresh()))->toBe(['Task 02', 'Task 03', 'Task 01', 'Task 04']));
 
     $page->assertNoJavaScriptErrors();
 });
@@ -329,13 +330,13 @@ it('leaves the positions of rows an active filter hid exactly where they were', 
     $page->click('[data-oriel-row-key="'.$second->id.'"] [data-oriel-row-reorder-down]')
         ->assertSee('Moved Task 02 to row 2 of 2');
 
-    expect(reorderPositionsByTitle($project->fresh()))->toBe([
+    eventually(fn () => expect(reorderPositionsByTitle($project->fresh()))->toBe([
         // Never in the claim, never touched.
         'Task 01' => 10,
         'Task 02' => 40,
         'Task 03' => 30,
         'Task 04' => 20,
-    ]);
+    ]));
 
     $page->assertNoJavaScriptErrors();
 });
@@ -369,7 +370,7 @@ it('surfaces the 422 and rolls the rows back when the claim names a row the view
     // observable rather than timed.
     $page->assertSee('Task 01');
 
-    expect($page->script('window.__orielRefusal'))->toBe(422);
+    eventually(fn () => expect($page->script('window.__orielRefusal'))->toBe(422));
 
     // NO PARTIAL WRITE, on either project.
     expect(reorderPositionsByTitle($project->fresh()))

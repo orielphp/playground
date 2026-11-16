@@ -253,11 +253,11 @@ it('detaches one collaborator through the confirm, leaving the user and the othe
         ->click(COLLABORATORS.' >> [data-slot="table-body"] tr:first-child >> text="Detach"')
         ->assertVisible('[data-slot="alert-dialog-content"]')
         ->click('[data-slot="alert-dialog-action"]')
-        ->assertDontSee('[data-slot="table-body"] >> text="Ada Lovelace"');
+        ->assertDontSeeIn(COLLABORATORS.' >> [data-slot="table-body"]', 'Ada Lovelace');
 
-    expect($project->fresh()->collaborators()->count())->toBe(2)
-        // Detach removes the pivot row, never the record.
-        ->and(User::where('name', 'Ada Lovelace')->exists())->toBeTrue();
+    eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(2));
+    // Detach removes the pivot row, never the record.
+    expect(User::where('name', 'Ada Lovelace')->exists())->toBeTrue();
 });
 
 it('bulk detaches the selected collaborators', function () {

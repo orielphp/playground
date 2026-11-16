@@ -221,6 +221,7 @@ it('removes only the field a keyed chip names, and counts the badge per chip', f
 
     // The nested keys are read off the decoded URL: the browser plugin's own
     // query-string assertion does not parse bracketed names.
+    $page->assertScript('decodeURIComponent(window.location.search).includes("[registered][from]")', false);
     $search = $page->script('decodeURIComponent(window.location.search)');
 
     expect($search)->toContain('dropdown[filter][registered][to]=2030-12-31')

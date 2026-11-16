@@ -689,14 +689,14 @@ it('narrows the picker by label as the reader types, and says so when nothing ma
 
         $page->click(ADD_BLOCK)->assertVisible(PICKER);
 
-        // Focus lands in the box on open, as v5's data-dropdown-autofocus puts it.
-        expect($page->script(PICKER_STATE_JS))->toMatchArray([
+        // Focus lands in the box on open, as v5's data-dropdown-autofocus puts it, on reka's timer.
+        eventually(fn () => expect($page->script(PICKER_STATE_JS))->toMatchArray([
             'role' => 'dialog',
             'entries' => ['Hero banner', 'Heading', 'Paragraph', 'Pull quote', 'Image gallery', 'Call to action'],
             'search' => '',
             'status' => '',
             'focused' => 'search',
-        ]);
+        ]));
 
         $page->assertNoAccessibilityIssues();
 

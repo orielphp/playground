@@ -255,8 +255,9 @@ it('fills a field from a server side afterStateUpdated hook', function () {
     // EUR is decided by a map that lives only on the server, so reading it here is proof the hook
     // ran and its write arrived, not that the client guessed.
     // Reached through the label's own `for`, which is the association the renderer actually emits;
-    // walking up to a [data-slot] ancestor and back down finds the wrong element.
-    expect($page->script(<<<'JS'
+    // walking up to a [data-slot] ancestor and back down finds the wrong element. The field is drawn
+    // before the round trip, so the read waits on the value itself.
+    eventually(fn () => expect($page->script(<<<'JS'
         (function () {
             var label = [...document.querySelectorAll('label')]
                 .find((el) => el.textContent.trim().startsWith('Currency'));
@@ -264,7 +265,7 @@ it('fills a field from a server side afterStateUpdated hook', function () {
 
             return input ? input.value : 'no-input';
         })()
-    JS))->toBe('EUR');
+    JS))->toBe('EUR'));
 });
 
 // The field appears in the row whose own state revealed it, and in no other. Asserting only

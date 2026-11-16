@@ -42,7 +42,9 @@ it('keeps the parent form dirty state through a nested table pagination', functi
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
         ->assertSee('Task 01')
         // Type into the parent form WITHOUT saving.
-        ->fill('[placeholder="Project name"]', 'Edited but not saved');
+        ->fill('[placeholder="Project name"]', 'Edited but not saved')
+        // EasyMDE is imported lazily after mount, so the editor is waited for before it is written.
+        ->assertPresent('.CodeMirror');
 
     // `description` is typed into through CodeMirror rather than through a textarea selector. A
     // field that mounts a third-party widget is exactly the kind that would lose its state to a
@@ -157,7 +159,7 @@ it('bulk deletes the selected tasks', function () {
         ->click('[data-slot="alert-dialog-action"]')
         ->assertNoJavaScriptErrors();
 
-    expect($project->tasks()->count())->toBe(0);
+    eventually(fn () => expect($project->tasks()->count())->toBe(0));
 });
 
 // Read-only on the view page, with the positive control beside it.
@@ -319,7 +321,8 @@ it('leaves the parent form untouched while the region pages, sorts, and filters'
     $project = seedProjectWithTasks();
 
     $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->fill('[placeholder="Project name"]', 'Still unsaved');
+        ->fill('[placeholder="Project name"]', 'Still unsaved')
+        ->assertPresent('.CodeMirror');
 
     // Separate statement: script() returns the value rather than the page.
     $page->script(MARKDOWN_SET.'("A description in progress")');

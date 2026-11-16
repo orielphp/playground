@@ -30,6 +30,9 @@ it('keeps focus inside a lone confirmation while the chrome beneath it is aria-h
 })()
 JS;
 
+    // reka hides the chrome behind the dialog once it has mounted, not in the paint that draws it.
+    awaitDialogOpen($page);
+
     $hidden = $page->script('document.querySelectorAll(\'[data-aria-hidden="true"]\').length');
     $dialogFocusables = $page->script(
         "document.querySelectorAll('[role=\"alertdialog\"] :is(button,a[href],input,select,textarea,[tabindex]:not([tabindex=\"-1\"]))').length"
