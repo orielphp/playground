@@ -1585,6 +1585,23 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
 
     $page = withoutMotion(visit('/oriel-projects')->inLightMode());
 
+    // Records every cell write, so the negative read below waits on all of them having answered.
+    $page->script(<<<'JS'
+        window.__cellWrites = [];
+        if (!window.__cellWriteProbe) {
+            window.__cellWriteProbe = true;
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                if (/\/cell$/.test(String(url))) {
+                    const entry = { url: String(url), done: false };
+                    window.__cellWrites.push(entry);
+                    this.addEventListener('loadend', () => setTimeout(() => { entry.done = true; }));
+                }
+                return open.apply(this, arguments);
+            };
+        }
+    JS);
+
     // Scoped to Borealis's own row, so the token under test is that cell's.
     $page->click(reviewerCreateIn('Borealis'))
         ->assertVisible('[data-slot="dialog-content"]')
@@ -1598,6 +1615,9 @@ it('routes a created pair to the cell that opened the modal, not its neighbour',
 
     // Borealis took it; Apollo, whose cell holds no token, did not.
     eventually(fn () => expect($borealis->fresh()->reviewer_id)->toBe($grace->id));
+    // Settled: exactly one cell write was sent, Borealis's, and it has answered.
+    eventually(fn () => expect($page->script('JSON.stringify(window.__cellWrites.map((w) => ({ url: new URL(w.url, location.href).pathname, done: w.done })))'))
+        ->toBe(json_encode([['url' => "/oriel-projects/{$borealis->id}/cell", 'done' => true]], JSON_UNESCAPED_SLASHES)));
     expect($apollo->fresh()->reviewer_id)->toBeNull();
 });
 
