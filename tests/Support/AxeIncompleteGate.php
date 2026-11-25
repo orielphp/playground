@@ -143,8 +143,10 @@ final class AxeIncompleteGate
                     .'at 1106px or below. No scan setup removes it honestly: scrolling the box only moves which items '
                     .'are out of it, and a taller viewport would scan a state nobody uses.',
                 'falsifier' => 'Matched on what the page recorder measured, not on markup: the node is inside '
-                    .'`[data-slot="shell-navigation"]` and its box is not inside the sidebar scroll box when the scan '
-                    .'ends. A visible item, or any other sidebar node, that axe cannot resolve fails the suite. And the '
+                    .'`[data-slot="shell-navigation"]` and its box crosses the top or bottom of the sidebar scroll box '
+                    .'when the scan ends. A visible item, or any other sidebar node, that axe cannot resolve fails the '
+                    .'suite, and `OrielShellTest` asserts the recorder places the excused items outside the box and a '
+                    .'visible item inside it. And the '
                     .'judgment axe deferred is asserted: `OrielShellTest` scrolls the box to its end, scans again, and '
                     .'requires every navigation item axe could not resolve below the box to pass `color-contrast`.',
                 'expiry' => 'Retire when the navigation fits the sidebar at the suite viewport, or when axe resolves '

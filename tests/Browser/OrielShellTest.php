@@ -648,6 +648,13 @@ describe('accessibility', function () {
 
         expect($outOfView)->not->toBeEmpty();
 
+        // The recorder the gate matches on places every excused item out of the box, and a visible one inside it.
+        $outside = ['inSidebar' => true, 'inShellNavigation' => true, 'outsideSidebarScrollBox' => true];
+        expect($page->script(json_encode($outOfView).'.map((target) => window.__orielAxePlace([target]))'))
+            ->toBe(array_fill(0, count($outOfView), $outside))
+            ->and($page->script('window.__orielAxePlace([\'a[data-slot="shell-item"][href="/oriel-dashboard"]\'])'))
+            ->toBe([...$outside, 'outsideSidebarScrollBox' => false]);
+
         $page->script('(() => { const box = document.querySelector(\'[data-sidebar="content"]\'); box.scrollTop = box.scrollHeight; })()');
 
         $measured = $page->script(<<<'JS'

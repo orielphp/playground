@@ -53,7 +53,7 @@
                 // Where a node sat in the shell's sidebar when the scan ended. axe evaluates the
                 // navigation scrolled out of the sidebar's scroll box and cannot resolve its
                 // background there, and only these facts let an exception cover exactly that.
-                const place = (target) => {
+                const place = window.__orielAxePlace = (target) => {
                     let element = null;
 
                     try {
@@ -74,7 +74,7 @@
                         inSidebar: element.closest('[data-slot="sidebar"]') !== null,
                         inShellNavigation: element.closest('[data-slot="shell-navigation"]') !== null,
                         outsideSidebarScrollBox: outer !== null
-                            && (inner.top < outer.top || inner.bottom > outer.bottom || inner.left < outer.left || inner.right > outer.right),
+                            && (inner.top < outer.top || inner.bottom > outer.bottom),
                     };
                 };
 
