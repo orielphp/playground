@@ -285,7 +285,8 @@ it('submits the markdown as a plain string, hostile payload and all', function (
     $page->script('(() => { document.querySelector(".CodeMirror").CodeMirror.setValue("<script>alert(1)<\/script> and **bold**"); })()');
 
     $page->click('button[type="submit"]')
-        ->assertPathIs('/oriel-projects');
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertPathIs("/oriel-projects/{$project->getKey()}/edit");
 
     // Stored verbatim as text: the payload round-tripped through a real form
     // submit without being escaped, mangled, or executed anywhere.

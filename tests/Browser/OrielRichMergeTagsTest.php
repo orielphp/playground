@@ -84,8 +84,9 @@ it('opens the panel from the toolbar and inserts a tag at the caret, storing the
 
     expect(chips($page))->toBe([['name', '{{ Project name }}']]);
 
-    $page->click('button[type="submit"]');
-    $page->assertPathIs('/oriel-projects');
+    $page->click('button[type="submit"]')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertPathIs("/oriel-projects/{$project->getKey()}/edit");
 
     // What the browser sent, read where it landed verbatim: the id, never the label.
     $body = $project->fresh()->body;

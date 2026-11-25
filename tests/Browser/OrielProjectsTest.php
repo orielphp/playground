@@ -84,7 +84,7 @@ it('gives the table scroll container a dark color-scheme in dark mode, matching 
     expect($scheme)->toBe('dark');
 });
 
-it('creates a project: invalid submit shows errors, a valid one toasts Created and lands on edit', function () {
+it('creates a project: invalid submit shows errors, a valid one toasts Created and lands on its view page', function () {
     visit('/oriel-projects')->inLightMode()
         ->click('text=New project')
         ->assertPathIs('/oriel-projects/create')
@@ -98,8 +98,8 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->submit()
         ->assertVisible('[data-slot="field"]:has([placeholder="Project name"]) [data-slot="field-error"]')
         ->assertSee('The name field is required.')
-        // Then valid: the redirect lands on the new record's edit page, prefilled, with the
-        // Created toast riding the flash. The checklist row has to be filled too, or its own rules
+        // Then valid: the redirect lands on the new record's view page (v5's order: view, else
+        // edit, else the list), naming the record, with the Created toast riding the flash. The checklist row has to be filled too, or its own rules
         // keep the submit invalid.
         ->fill('[placeholder="Project name"]', 'Fresh initiative')
         ->fill('[data-slot="oriel-repeater-item"] [data-slot="input"]', 'Draft the brief')
@@ -108,9 +108,8 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->submit()
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Created')
-        ->assertPathEndsWith('/edit')
-        ->assertSee('Edit Fresh initiative')
-        ->assertValue('[placeholder="Project name"]', 'Fresh initiative')
+        ->assertSee('View Fresh initiative')
+        ->assertPathIs('/oriel-projects/'.Project::query()->where('name', 'Fresh initiative')->value('id'))
         ->assertNoJavaScriptErrors();
 
     // The new row is visible on the index afterwards.
@@ -139,11 +138,17 @@ it('opens edit from a row click via the view page, shows the prefilled compound 
         ->assertVisible('[aria-label="Remove wire"]')
         ->fill('[placeholder="Project name"]', 'Wire protocol v3')
         ->submit()
-        // Update redirects to the index with the Saved toast, and the edited cell shows the new
-        // value by construction.
-        ->assertPathIs('/oriel-projects')
+        // A save stays on the edit page with the Saved toast (v5's order), and the page renders
+        // the stored value back into its title and its field.
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Saved')
+        ->assertSee('Edit Wire protocol v3')
+        ->assertPathIs("/oriel-projects/{$project->id}/edit")
+        ->assertValue('[placeholder="Project name"]', 'Wire protocol v3')
+        ->assertNoJavaScriptErrors();
+
+    // The edited cell shows the new value on the index.
+    visit('/oriel-projects')->inLightMode()
         ->assertSee('Wire protocol v3')
         ->assertNoJavaScriptErrors();
 });
@@ -257,8 +262,9 @@ it('renders stack chips from the record, removes one, adds one from the list, an
         ->click('[data-oriel-select-option="pest"]')
         ->assertVisible('[data-oriel-select-chip="pest"]')
         ->submit()
-        ->assertPathIs('/oriel-projects')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Saved')
+        ->assertPathIs("/oriel-projects/{$project->id}/edit")
         ->assertNoJavaScriptErrors();
 
     expect($project->refresh()->stack)->toBe(['laravel', 'pest']);
@@ -327,8 +333,9 @@ it('searches owners through the resource options route, picks a result, and save
         ->click('[data-oriel-select-option="'.$priya->id.'"]')
         ->assertValue('[data-oriel-select="owner_id"] input', 'Priya Verma')
         ->submit()
-        ->assertPathIs('/oriel-projects')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Saved')
+        ->assertPathIs("/oriel-projects/{$project->id}/edit")
         ->assertNoJavaScriptErrors();
 
     expect($project->refresh()->owner_id)->toBe($priya->id);

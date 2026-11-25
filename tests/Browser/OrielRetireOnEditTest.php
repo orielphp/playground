@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\Project;
+
 // A test whose subject is a window rather than a state.
 //
 // After a failed submit, the reader corrects the offending values (the invalid styling clears as
@@ -154,10 +156,10 @@ it('keeps a corrected field clear through the window of a submit that SUCCEEDS',
     eventually(fn () => expect($page->script(WINDOW_OPENED_JS))->toBeTrue());
 
     $page
-        // This one lands on the new record's edit page, so the window ends with
+        // This one lands on the new record's view page, so the window ends with
         // a navigation and the success toast rather than a re-enabled submit.
         ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertPathEndsWith('/edit');
+        ->assertPathIs('/oriel-projects/'.Project::query()->where('name', 'Retire on edit, valid')->value('id'));
 
     $samples = $page->script(STOP_SAMPLING_JS);
     $inFlight = collect($samples)->filter(fn (array $sample): bool => $sample['processing'] === true);

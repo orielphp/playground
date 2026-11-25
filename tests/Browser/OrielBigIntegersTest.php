@@ -99,8 +99,9 @@ it('renders an edit form holding keys past 2^53, searches through the record rou
         ->and($searches[0]['url'])->toContain('/oriel-projects/options/owner_id/'.BIG_INTEGER_PROJECT.'?');
 
     $page->submit()
-        ->assertPathIs('/oriel-projects')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Saved')
+        ->assertPathIs('/oriel-projects/'.BIG_INTEGER_PROJECT.'/edit')
         ->assertNoJavaScriptErrors();
 
     $saves = array_values(array_filter(bigIntegerCalls($page, '/oriel-projects/'.BIG_INTEGER_PROJECT), static fn (array $call): bool => strtoupper($call['method']) !== 'GET'));

@@ -35,18 +35,21 @@ it('uploads a chosen file, shows it, and persists it on submit', function () {
     // and driven by hand in the live pass.
     User::factory()->create(['name' => 'Owner']);
 
-    withoutMotion(visit('/oriel-projects/create')->inLightMode())
-        ->assertSee('Brief')
+    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
+
+    $page->assertSee('Brief')
         ->fill('[placeholder="Project name"]', 'Uploaded project')
         ->attach(UPLOAD_INPUT, BRIEF)
         // The row appears with the file's own name, which only happens once the
         // endpoint has answered with a descriptor.
         ->assertSee('brief.pdf')
         ->submit()
-        ->assertPathEndsWith('/edit')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
     $project = Project::where('name', 'Uploaded project')->firstOrFail();
+
+    $page->assertPathIs("/oriel-projects/{$project->id}");
 
     expect($project->brief_path)->toStartWith('project-briefs/')
         ->and(Storage::disk('public')->exists($project->brief_path))->toBeTrue();

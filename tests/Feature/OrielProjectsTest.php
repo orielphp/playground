@@ -321,7 +321,7 @@ it('rejects an invalid store through the FormRequest and creates nothing', funct
     expect(Project::query()->count())->toBe(0);
 });
 
-it('stores a valid project, flashes Created, and redirects to its edit page', function () {
+it('stores a valid project, flashes Created, and redirects to its view page', function () {
     $response = $this->post('/oriel-projects', [
         'name' => 'New initiative',
         'status' => 'planned',
@@ -330,7 +330,7 @@ it('stores a valid project, flashes Created, and redirects to its edit page', fu
 
     $project = Project::query()->firstOrFail();
 
-    $response->assertRedirect("/oriel-projects/{$project->id}/edit");
+    $response->assertRedirect("/oriel-projects/{$project->id}");
     $response->assertSessionHas('oriel::notifications', function (array $notifications): bool {
         return $notifications[0]['title'] === 'Created' && $notifications[0]['status'] === 'success';
     });
@@ -338,7 +338,7 @@ it('stores a valid project, flashes Created, and redirects to its edit page', fu
     expect($project->tags)->toBe(['demo']);
 });
 
-it('updates through the FormRequest, flashes Saved, and redirects to the index', function () {
+it('updates through the FormRequest, flashes Saved, and stays on its edit page', function () {
     $project = Project::factory()->create(['name' => 'Before', 'status' => 'planned']);
 
     $response = $this->put("/oriel-projects/{$project->id}", [
@@ -347,7 +347,7 @@ it('updates through the FormRequest, flashes Saved, and redirects to the index',
         'tags' => ['sdui'],
     ]);
 
-    $response->assertRedirect('/oriel-projects');
+    $response->assertRedirect("/oriel-projects/{$project->id}/edit");
     $response->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Saved');
 
     expect($project->refresh()->name)->toBe('After')
