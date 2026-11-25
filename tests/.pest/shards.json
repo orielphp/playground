@@ -72,6 +72,7 @@
         "Tests\\Browser\\OrielSavedViewsTest": 38.3352,
         "Tests\\Browser\\OrielSelectCellsTest": 13.0191,
         "Tests\\Browser\\OrielSelectionSugarTest": 10.2747,
+        "Tests\\Browser\\OrielShellTest": 50.3,
         "Tests\\Browser\\OrielSliderTest": 14.003,
         "Tests\\Browser\\OrielSoftDeleteTest": 11.3697,
         "Tests\\Browser\\OrielTableCompletionsTest": 34.1088,

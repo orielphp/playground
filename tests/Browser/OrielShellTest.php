@@ -1,0 +1,559 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Project;
+use App\Models\User;
+use App\Support\DemoNotifiable;
+use Oriel\Oriel\Notifications\Notification;
+
+/**
+ * OrielShell, the default application shell (ADR-0154), as the Oriel pages' persistent layout:
+ * the sidebar shortcut yielding to fields (D8), the search chord (S1), the rail and the phone
+ * sheet, geometry, badges, breadcrumbs, the lazy navigation prop on the wire, and axe in every
+ * state.
+ */
+const SHELL_SIDEBAR = '[data-slot="sidebar"]:not([data-mobile])';
+const SHELL_SHEET = '[data-slot="sidebar"][data-mobile="true"]';
+const SHELL_TRIGGER = '[data-slot="sidebar-trigger"]';
+const SHELL_SEARCH = '[data-slot="global-search-input"]';
+const SHELL_ITEM = '[data-slot="shell-item"]';
+const SHELL_BODY = 'html > body';
+
+/** The sidebar's state after the frame that follows the keydown, so Vue's patch has landed. */
+function shellStateAfterFrame(): string
+{
+    return 'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.querySelector(\''.SHELL_SIDEBAR.'\').dataset.state))))';
+}
+
+/**
+ * Counts the sidebar chord at the window in the bubble phase, where the vendored provider listens.
+ * Idempotent, since script() may run twice.
+ */
+function shellCountChordAtWindow(): string
+{
+    return <<<'JS'
+        (() => {
+            window.__shellChords = 0;
+            if (!window.__shellChordProbe) {
+                window.__shellChordProbe = true;
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'b' && (e.metaKey || e.ctrlKey)) window.__shellChords++;
+                });
+            }
+        })()
+    JS;
+}
+
+/**
+ * Records every Inertia XHR: url, method, the partial header and the props keys of the response.
+ * Idempotent, since script() may run twice.
+ */
+function shellRecordRequests(): string
+{
+    return <<<'JS'
+        (() => {
+            window.__shellRequests = [];
+            if (window.__shellRecorder) return;
+            window.__shellRecorder = true;
+            const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                this.__shell = { method: String(method).toUpperCase(), url: String(url), partial: null, keys: null };
+                return open.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                if (this.__shell && String(name).toLowerCase() === 'x-inertia-partial-data') this.__shell.partial = String(value);
+                return header.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function () {
+                const entry = this.__shell;
+                if (entry) {
+                    this.addEventListener('loadend', () => {
+                        try { entry.keys = Object.keys(JSON.parse(this.responseText).props ?? {}); } catch (e) { entry.keys = []; }
+                        window.__shellRequests.push(entry);
+                    });
+                }
+                return send.apply(this, arguments);
+            };
+        })()
+    JS;
+}
+
+/** @return array{x: float, y: float, width: float, height: float, right: float, bottom: float}|null */
+function shellBox($page, string $selector): ?array
+{
+    return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right, bottom: b.bottom }; })()');
+}
+
+function shellCollapse($page)
+{
+    $page->click(SHELL_TRIGGER)->assertAttribute(SHELL_SIDEBAR, 'data-state', 'collapsed');
+
+    return $page;
+}
+
+function seedShellNotifications(): void
+{
+    $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL, 'name' => 'Ada Lovelace']);
+
+    Notification::make()->title('Nightly backup finished')->success()->sendToDatabase($demo);
+    Notification::make()->title('Adapter drift detected')->warning()->sendToDatabase($demo);
+    Notification::make()->title('Deployment failed')->danger()->sendToDatabase($demo);
+}
+
+describe('the sidebar shortcut (D8)', function () {
+    it('collapses the sidebar from the page body, the positive control', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+        $page->script(shellCountChordAtWindow());
+
+        $page->keys(SHELL_BODY, 'ControlOrMeta+b');
+
+        expect($page->script('window.__shellChords'))->toBe(1);
+        $page->assertScript(shellStateAfterFrame(), 'collapsed');
+    });
+
+    it('keeps the chord for the rich editor: bold applied, the sidebar still expanded', function () {
+        $project = Project::factory()->create(['name' => 'Chord demo', 'body' => '<p>plain words</p>']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+        $page->assertPresent('.oriel-rich-editor .ProseMirror');
+        $page->script(shellCountChordAtWindow());
+
+        $page->click('.oriel-rich-editor .ProseMirror p')
+            ->keys('.oriel-rich-editor .ProseMirror', 'ControlOrMeta+a')
+            ->keys('.oriel-rich-editor .ProseMirror', 'ControlOrMeta+b');
+
+        eventually(fn () => expect($page->script('document.querySelector(".oriel-rich-editor .ProseMirror").innerHTML'))->toContain('<strong>'));
+        expect($page->script('window.__shellChords'))->toBe(0);
+        $page->assertScript(shellStateAfterFrame(), 'expanded');
+    });
+
+    it('keeps the chord for the markdown editor: the bold marker inserted, the sidebar still expanded', function () {
+        $project = Project::factory()->create(['name' => 'Chord demo', 'description' => 'words']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+        $page->assertPresent('.oriel-markdown .CodeMirror');
+        $page->script(shellCountChordAtWindow());
+
+        $page->click('.oriel-markdown .CodeMirror')
+            ->keys('.oriel-markdown .CodeMirror textarea', 'ControlOrMeta+a')
+            ->keys('.oriel-markdown .CodeMirror textarea', 'ControlOrMeta+b');
+
+        eventually(fn () => expect($page->script('document.querySelector(".oriel-markdown .CodeMirror").CodeMirror.getValue()'))->toBe('**words**'));
+        expect($page->script('window.__shellChords'))->toBe(0);
+        $page->assertScript(shellStateAfterFrame(), 'expanded');
+    });
+
+    it('keeps the chord for a plain contenteditable: bold applied, the sidebar still expanded', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+        $page->script(shellCountChordAtWindow());
+        $page->script(<<<'JS'
+            (() => {
+                const box = document.createElement('div');
+                box.contentEditable = 'true';
+                box.id = 'shell-editable';
+                box.setAttribute('aria-label', 'Editable');
+                box.textContent = 'plain words';
+                document.querySelector('[data-slot="shell-content"]').prepend(box);
+            })()
+        JS);
+
+        $page->click('#shell-editable')
+            ->keys('#shell-editable', 'ControlOrMeta+a')
+            ->keys('#shell-editable', 'ControlOrMeta+b');
+
+        eventually(fn () => expect($page->script('document.querySelector("#shell-editable").innerHTML'))->toContain('<b>'));
+        expect($page->script('window.__shellChords'))->toBe(0);
+        $page->assertScript(shellStateAfterFrame(), 'expanded');
+    });
+
+    it('keeps the chord for a text input and a textarea: the field keeps focus and value, the sidebar still expanded', function (string $field) {
+        $page = withoutMotion(visit('/oriel-form')->inLightMode());
+        $page->script(shellCountChordAtWindow());
+
+        $page->fill($field, 'Ada')->keys($field, 'ControlOrMeta+b');
+
+        expect($page->script('window.__shellChords'))->toBe(0)
+            ->and($page->script('document.activeElement.placeholder'))->toBe(str_replace(['[placeholder="', '"]'], '', $field))
+            ->and($page->script('document.activeElement.value'))->toBe('Ada');
+        $page->assertScript(shellStateAfterFrame(), 'expanded');
+    })->with(['[placeholder="Ada Lovelace"]', '[placeholder="How can we help?"]']);
+});
+
+describe('the search chord (S1)', function () {
+    it('focuses the sidebar search from the page body and from a plain input', function () {
+        $page = withoutMotion(visit('/oriel-form')->inLightMode());
+
+        $page->keys(SHELL_BODY, 'ControlOrMeta+k');
+        $page->assertScript('document.activeElement?.dataset.slot', 'global-search-input');
+
+        $page->click('[placeholder="Ada Lovelace"]')->keys('[placeholder="Ada Lovelace"]', 'ControlOrMeta+k');
+        $page->assertScript('document.activeElement?.dataset.slot', 'global-search-input');
+    });
+
+    it('leaves the chord to the markdown editor link command, and search stays shut', function () {
+        $project = Project::factory()->create(['name' => 'Chord demo', 'description' => 'words']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+        $page->assertPresent('.oriel-markdown .CodeMirror');
+
+        $page->click('.oriel-markdown .CodeMirror')
+            ->keys('.oriel-markdown .CodeMirror textarea', 'ControlOrMeta+a')
+            ->keys('.oriel-markdown .CodeMirror textarea', 'ControlOrMeta+k');
+
+        // The link command's own edit is the settled signal before the negative reads.
+        eventually(fn () => expect($page->script('document.querySelector(".oriel-markdown .CodeMirror").CodeMirror.getValue()'))->toContain('[words]('));
+        expect($page->script('document.activeElement?.dataset.slot ?? null'))->not->toBe('global-search-input')
+            ->and($page->script('document.activeElement.closest(".CodeMirror") !== null'))->toBeTrue();
+        $page->assertMissing('[data-slot="global-search-results"]');
+    });
+
+    it('expands the rail and focuses the field on the chord', function () {
+        $page = shellCollapse(withoutMotion(visit('/oriel-check')->inLightMode()));
+        $page->assertMissing(SHELL_SEARCH);
+
+        $page->keys(SHELL_BODY, 'ControlOrMeta+k');
+
+        $page->assertAttribute(SHELL_SIDEBAR, 'data-state', 'expanded')
+            ->assertScript('document.activeElement?.dataset.slot', 'global-search-input');
+    });
+
+    it('expands the rail and focuses the field from the rail search button', function () {
+        $page = shellCollapse(withoutMotion(visit('/oriel-check')->inLightMode()));
+
+        $page->click('[data-slot="shell-rail-search"]');
+
+        $page->assertAttribute(SHELL_SIDEBAR, 'data-state', 'expanded')
+            ->assertScript('document.activeElement?.dataset.slot', 'global-search-input');
+    });
+});
+
+describe('desktop geometry at 1440 by 900', function () {
+    it('lays out the expanded sidebar and the inset panel as the ADR states', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
+
+        $gap = shellBox($page, '[data-slot="sidebar-gap"]');
+        $inset = shellBox($page, '[data-slot="sidebar-inset"]');
+        $style = $page->script('(() => { const s = getComputedStyle(document.querySelector(\'[data-slot="sidebar-inset"]\')); return [s.borderTopLeftRadius, s.borderTopWidth, s.borderLeftWidth, s.marginTop, s.marginRight]; })()');
+
+        expect($gap['width'])->toBe(256)
+            ->and($inset['x'])->toBe(256)
+            ->and($inset['y'])->toBe(8)
+            ->and(1440 - $inset['right'])->toBe(8)
+            ->and($style)->toBe(['12px', '1px', '1px', '8px', '8px'])
+            ->and(shellBox($page, '[data-slot="shell-header"]')['height'])->toBe(56)
+            ->and(shellBox($page, SHELL_ITEM)['height'])->toBe(32)
+            ->and(shellBox($page, '[data-slot="shell-brand"]')['height'])->toBe(48)
+            ->and(shellBox($page, SHELL_SEARCH)['height'])->toBe(36)
+            ->and(shellBox($page, SHELL_TRIGGER)['height'])->toBe(32);
+
+        // Tailwind generated the shell's classes in this host: the window is the sidebar colour.
+        expect($page->script('getComputedStyle(document.querySelector(\'[data-slot="sidebar-wrapper"]\')).backgroundColor'))
+            ->toBe($page->script('(() => { const p = document.createElement("i"); p.style.color = "var(--sidebar)"; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()'));
+    });
+
+    it('keeps a wide table inside the panel, so the page never scrolls sideways', function () {
+        Project::factory()->count(3)->create();
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-projects')->inLightMode()), 1440, 900);
+        $page->assertPresent('[data-slot="table-body"]');
+
+        $table = $page->script('(() => { const t = document.querySelector(\'[data-slot="table"]\'); return [t.scrollWidth, t.clientWidth]; })()');
+
+        // The table's content is wider than the panel's 1128px column (1440 less the sidebar, the
+        // right inset and the content padding), the case that used to stretch the panel.
+        expect($table[0])->toBeGreaterThan(1440 - 256 - 8 - 48)
+            ->and(1440 - shellBox($page, '[data-slot="sidebar-inset"]')['right'])->toBe(8)
+            ->and($page->script('document.documentElement.scrollWidth'))->toBe(1440);
+    });
+
+    it('collapses to the icon rail: 64px of layout, a 66px container and the panel at 72px', function () {
+        $page = shellCollapse(resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900));
+        $page->assertScript(shellStateAfterFrame(), 'collapsed');
+
+        $item = shellBox($page, SHELL_ITEM);
+
+        expect(shellBox($page, '[data-slot="sidebar-gap"]')['width'])->toBe(64)
+            ->and(shellBox($page, '[data-slot="sidebar-container"]')['width'])->toBe(66)
+            ->and(shellBox($page, '[data-slot="sidebar-inset"]')['x'])->toBe(72)
+            ->and([$item['width'], $item['height']])->toBe([32, 32]);
+    });
+});
+
+describe('the icon rail', function () {
+    it('names each item by a tooltip and keeps its name, hides group labels and badges, and draws a letter for an item with no icon', function () {
+        Project::factory()->count(2)->create();
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+
+        // Expanded: the letter is not drawn, the badge is.
+        $page->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).display', 'none')
+            ->assertVisible('[data-slot="shell-item-badge"]');
+
+        shellCollapse($page);
+
+        $page->assertSeeIn('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]', 'C')
+            ->assertVisible('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]')
+            ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="shell-item-badge"]\')).display', 'none')
+            ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="sidebar-group-label"]\')).opacity', '0')
+            ->assertAttribute('a[data-slot="shell-item"][href="/oriel-projects"]', 'aria-label', 'Projects, 2');
+
+        $page->hover('a[data-slot="shell-item"][href="/oriel-tasks"]')
+            ->assertSeeIn('[data-slot="tooltip-content"]', 'Tasks');
+    });
+});
+
+describe('the trigger and the skip link', function () {
+    it('names the trigger, binds aria-expanded to the state and aria-controls to the sidebar', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+
+        $page->assertAttribute(SHELL_TRIGGER, 'aria-label', 'Toggle Sidebar')
+            ->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'true')
+            ->assertScript('document.getElementById(document.querySelector(\''.SHELL_TRIGGER.'\').getAttribute("aria-controls"))?.dataset.slot', 'sidebar-container');
+
+        shellCollapse($page)->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'false');
+    });
+
+    it('makes the skip link the first focusable element, and moves focus to main', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+
+        $page->keys(SHELL_BODY, 'Tab')
+            ->assertScript('document.activeElement?.dataset.slot', 'shell-skip-link')
+            ->assertVisible('[data-slot="shell-skip-link"]')
+            ->keys('[data-slot="shell-skip-link"]', 'Enter')
+            ->assertScript('document.activeElement?.tagName', 'MAIN')
+            ->assertScript('document.activeElement?.dataset.slot', 'sidebar-inset');
+    });
+});
+
+describe('the phone sheet at 390 by 844', function () {
+    it('puts no sidebar in the flow, fills the width with the panel and shows the page title', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
+
+        $inset = shellBox($page, '[data-slot="sidebar-inset"]');
+
+        $page->assertMissing(SHELL_SIDEBAR)
+            ->assertSeeIn('[data-slot="shell-title"]', 'Oriel Check');
+
+        expect([$inset['x'], $inset['y'], $inset['width']])->toBe([0, 0, 390])
+            ->and($page->script('getComputedStyle(document.querySelector(\'[data-slot="sidebar-inset"]\')).borderTopLeftRadius'))->toBe('0px')
+            ->and(shellBox($page, SHELL_TRIGGER)['height'])->toBe(44)
+            ->and($page->script('document.documentElement.scrollWidth'))->toBe($page->script('document.documentElement.clientWidth'));
+    });
+
+    it('opens a 288px modal sheet with 44px items, traps focus, closes on Escape and returns focus to the trigger', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
+
+        $page->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'false')
+            ->click(SHELL_TRIGGER);
+        awaitDialogOpen($page);
+
+        $page->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'true')
+            ->assertAttribute(SHELL_SHEET, 'role', 'dialog')
+            ->assertScript('document.querySelector(\''.SHELL_SHEET.'\').contains(document.activeElement)', true);
+
+        // The vendored sheet draws 3/4 of the viewport (reka-nova's data-[side=left]:w-3/4 outranks
+        // the sidebar's w-(--sidebar-width)), not the 18rem the ADR records: a maintainer question.
+        expect(shellBox($page, SHELL_SHEET)['width'])->toBe(390 * 0.75)
+            ->and(shellBox($page, SHELL_SHEET.' '.SHELL_ITEM)['height'])->toBe(44)
+            ->and(shellBox($page, '[data-slot="shell-close"]')['height'])->toBe(44);
+
+        // Tab from the last control wraps inside the sheet.
+        $page->keys(SHELL_SHEET.' [data-testid="user-login"]', 'Tab')
+            ->assertScript('document.querySelector(\''.SHELL_SHEET.'\').contains(document.activeElement)', true);
+
+        $page->keys(SHELL_SHEET, 'Escape');
+        awaitDialogClosed($page);
+
+        $page->assertMissing(SHELL_SHEET)
+            ->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'false')
+            ->assertScript('document.activeElement?.dataset.slot', 'sidebar-trigger');
+    });
+
+    it('closes the sheet from its close button', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
+
+        $page->click(SHELL_TRIGGER);
+        awaitDialogOpen($page);
+
+        $page->assertAttribute('[data-slot="shell-close"]', 'aria-label', 'Close sidebar')
+            ->click('[data-slot="shell-close"]');
+        awaitDialogClosed($page);
+
+        $page->assertMissing(SHELL_SHEET);
+    });
+
+    it('closes the sheet when a link is followed, with the visit asserted on the wire', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
+        $page->script(shellRecordRequests());
+
+        $page->click(SHELL_TRIGGER);
+        awaitDialogOpen($page);
+        $page->click(SHELL_SHEET.' a[data-slot="shell-item"][href="/oriel-form"]');
+
+        eventually(fn () => expect($page->script('window.__shellRequests.map((r) => [r.method, new URL(r.url, location.href).pathname, r.partial])'))
+            ->toBe([['GET', '/oriel-form', null]]));
+        $page->assertPathIs('/oriel-form');
+        awaitDialogClosed($page);
+        $page->assertMissing(SHELL_SHEET);
+    });
+
+    it('opens the sheet and focuses the field from the header search button', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
+
+        $page->assertAttribute('[data-slot="shell-phone-search"]', 'aria-label', 'Search')
+            ->click('[data-slot="shell-phone-search"]');
+        awaitDialogOpen($page);
+
+        $page->assertScript('document.activeElement?.dataset.slot', 'global-search-input')
+            ->assertScript('document.querySelector(\''.SHELL_SHEET.'\').contains(document.activeElement)', true);
+    });
+});
+
+describe('navigation items', function () {
+    it('marks the resource item current on its edit page by the prefix rule, and none on an unlisted page', function () {
+        $project = Project::factory()->create(['name' => 'Apollo']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+        expect($page->script('[...document.querySelectorAll(\'[data-slot="shell-item"][aria-current="page"]\')].map((a) => a.getAttribute("href"))'))
+            ->toBe(['/oriel-projects']);
+
+        $other = withoutMotion(visit('/oriel-column-groups')->inLightMode());
+        $other->assertPresent(SHELL_ITEM);
+
+        expect($other->script('document.querySelectorAll(\'[data-slot="shell-item"][aria-current]\').length'))->toBe(0);
+    });
+
+    it('names a badged item "{label}, {badge}", draws its colour and tooltip, and leaves an unbadged item its label', function () {
+        seedShellNotifications();
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
+        $badge = 'a[data-slot="shell-item"][href="/oriel-notifications"] + [data-slot="shell-item-badge"]';
+
+        $page->assertAttribute('a[data-slot="shell-item"][href="/oriel-notifications"]', 'aria-label', 'Notifications, 3')
+            ->assertSeeIn($badge, '3')
+            ->assertScript('document.querySelector(\''.$badge.'\').className.includes("bg-warning/10")', true)
+            ->assertScript('document.querySelector(\'a[data-slot="shell-item"][href="/oriel-tasks"]\').hasAttribute("aria-label")', false)
+            ->assertScript('document.querySelector(\'a[data-slot="shell-item"][href="/oriel-tasks"]\').textContent.trim()', 'Tasks')
+            ->assertScript('document.getElementById(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-notifications"]\').getAttribute("aria-describedby")).textContent.trim()', 'Unread notifications');
+
+        // The hover area is the badge's own box, and the tooltip opens beside it.
+        $area = shellBox($page, 'a[data-slot="shell-item"][href="/oriel-notifications"] [data-slot="shell-item-badge-tooltip"]');
+        $drawn = shellBox($page, $badge);
+
+        expect($area['x'])->toBeLessThanOrEqual($drawn['x'])
+            ->and($area['right'])->toBeGreaterThanOrEqual($drawn['right']);
+
+        $page->hover('a[data-slot="shell-item"][href="/oriel-notifications"] [data-slot="shell-item-badge-tooltip"]')
+            ->assertSeeIn('[data-slot="tooltip-content"]', 'Unread notifications');
+
+        $tip = shellBox($page, '[data-slot="tooltip-content"]');
+
+        expect($page->script('document.querySelector(\'[data-slot="tooltip-content"]\').dataset.side'))->toBe('top')
+            ->and($tip['bottom'])->toBeLessThanOrEqual($drawn['y']);
+
+        // A click on the badge area follows the item's link.
+        $page->script(shellRecordRequests());
+        $page->click('a[data-slot="shell-item"][href="/oriel-notifications"] [data-slot="shell-item-badge-tooltip"]');
+
+        eventually(fn () => expect($page->script('window.__shellRequests.map((r) => [r.method, new URL(r.url, location.href).pathname])'))
+            ->toBe([['GET', '/oriel-notifications']]));
+        $page->assertPathIs('/oriel-notifications');
+    });
+
+    it('draws the edit page breadcrumbs as v5 does, the last one current', function () {
+        $project = Project::factory()->create(['name' => 'Apollo']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+        expect($page->script('[...document.querySelectorAll(\'nav[aria-label="Breadcrumb"] li:not([role="presentation"]):not([aria-hidden="true"])\')].map((li) => [li.textContent.trim(), li.querySelector("a")?.getAttribute("href") ?? null, li.querySelector("[aria-current]")?.getAttribute("aria-current") ?? null])'))
+            ->toBe([
+                ['Projects', '/oriel-projects', null],
+                ['Apollo', "/oriel-projects/{$project->id}", null],
+                ['Edit', null, 'page'],
+            ]);
+    });
+});
+
+describe('the navigation prop on the wire', function () {
+    it('skips both shell props on a table sort, keeps the sidebar, and sends both on a visit', function () {
+        Project::factory()->count(3)->create();
+        $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+        $page->assertPresent('[data-slot="table-body"]');
+        $page->script(shellRecordRequests());
+
+        $page->click('[data-slot="table-head"] button:has-text("Name")');
+
+        eventually(fn () => expect($page->script('window.__shellRequests.length'))->toBe(1));
+        $sort = $page->script('window.__shellRequests[0]');
+
+        expect($sort['partial'])->toBe('envelope')
+            ->and($sort['keys'])->not->toContain('orielNavigation')
+            ->and($sort['keys'])->not->toContain('orielBreadcrumbs');
+        $page->assertCount(SHELL_ITEM, 27);
+
+        $page->click('a[data-slot="shell-item"][href="/oriel-tasks"]');
+
+        eventually(fn () => expect($page->script('window.__shellRequests.length'))->toBe(2));
+        $visit = $page->script('window.__shellRequests[1]');
+
+        expect($visit['partial'])->toBeNull()
+            ->and($visit['keys'])->toContain('orielNavigation')
+            ->and($visit['keys'])->toContain('orielBreadcrumbs');
+        $page->assertAttribute('a[data-slot="shell-item"][href="/oriel-tasks"]', 'aria-current', 'page');
+    });
+});
+
+describe('the theme toggle', function () {
+    it('switches the host appearance: the dark class, its cookie and storage, and the toaster', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+
+        $page->assertAttribute('[data-slot="shell-theme-toggle"]', 'aria-label', 'Switch to dark theme')
+            ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
+            ->click('[data-slot="shell-theme-toggle"]')
+            ->assertAttribute('[data-slot="shell-theme-toggle"]', 'aria-label', 'Switch to light theme')
+            ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+            ->assertScript('document.documentElement.classList.contains("dark")', true)
+            ->assertScript('localStorage.getItem("appearance")', 'dark')
+            ->assertScript('document.cookie.split("; ").includes("appearance=dark")', true);
+    });
+});
+
+describe('the search results panel (R9)', function () {
+    it('opens at least 24rem wide from the 16rem sidebar, inside the viewport and unclipped', function () {
+        Project::factory()->create(['name' => 'Novaline Rollout']);
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
+
+        $page->type(SHELL_SEARCH, 'Novaline')->waitForText('Novaline Rollout');
+
+        $panel = shellBox($page, '[data-slot="global-search-results"]');
+
+        expect($panel['width'])->toBeGreaterThanOrEqual(384)
+            ->and($panel['x'])->toBeGreaterThanOrEqual(0)
+            ->and($panel['right'])->toBeLessThanOrEqual(1440)
+            ->and($panel['bottom'])->toBeLessThanOrEqual(900)
+            ->and($page->script('(() => { const p = document.querySelector(\'[data-slot="global-search-results"]\'); const b = p.getBoundingClientRect(); return p.contains(document.elementFromPoint(b.right - 2, b.bottom - 2)); })()'))->toBeTrue();
+    });
+});
+
+describe('accessibility', function () {
+    it('passes axe expanded and in the rail', function (string $mode) {
+        seedShellNotifications();
+        $page = withoutMotion(visit('/oriel-check')->{$mode}());
+
+        $page->assertNoAccessibilityIssues();
+        shellCollapse($page)->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('passes axe on a phone with the sheet open', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->{$mode}()), 390, 844);
+
+        $page->assertNoAccessibilityIssues();
+        $page->click(SHELL_TRIGGER);
+        awaitDialogOpen($page);
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('passes axe with the search results open', function (string $mode) {
+        Project::factory()->create(['name' => 'Novaline Rollout']);
+        $page = withoutMotion(visit('/oriel-check')->{$mode}());
+
+        $page->type(SHELL_SEARCH, 'Novaline')->waitForText('Novaline Rollout')
+            ->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+});
