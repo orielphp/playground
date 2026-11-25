@@ -98,12 +98,6 @@ class ProjectResource extends Resource
 
     protected static ?int $navigationSort = 10;
 
-    // A neutral badge: no colour.
-    public static function getNavigationBadge(): ?string
-    {
-        return (string) Project::query()->count();
-    }
-
     protected static ?string $storeRequest = StoreProjectRequest::class;
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;

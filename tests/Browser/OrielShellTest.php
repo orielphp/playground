@@ -280,7 +280,7 @@ describe('desktop geometry at 1440 by 900', function () {
 
 describe('the icon rail', function () {
     it('names each item by a tooltip and keeps its name, hides group labels and badges, and draws a letter for an item with no icon', function () {
-        Project::factory()->count(2)->create();
+        User::factory()->count(2)->create();
         $page = withoutMotion(visit('/oriel-check')->inLightMode());
 
         // Expanded: the letter is not drawn, the badge is.
@@ -293,7 +293,7 @@ describe('the icon rail', function () {
             ->assertVisible('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]')
             ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="shell-item-badge"]\')).display', 'none')
             ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="sidebar-group-label"]\')).opacity', '0')
-            ->assertAttribute('a[data-slot="shell-item"][href="/oriel-projects"]', 'aria-label', 'Projects, 2');
+            ->assertAttribute('a[data-slot="shell-item"][href="/oriel-users"]', 'aria-label', 'Users, 2');
 
         $page->hover('a[data-slot="shell-item"][href="/oriel-tasks"]')
             ->assertSeeIn('[data-slot="tooltip-content"]', 'Tasks');

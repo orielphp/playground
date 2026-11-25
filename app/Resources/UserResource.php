@@ -41,6 +41,13 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 20;
 
+    // A neutral badge: no colour. On users rather than projects, because the defer loading demo
+    // proves its first response runs no projects query.
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) User::query()->count();
+    }
+
     /**
      * Unused on an index-only resource: the edit and create forms are the
      * modal schemas declared on the table's actions below.
