@@ -44,11 +44,12 @@ final class AxeIncompleteGate
      *
      * `node` is a regular expression over the node's outer HTML, or null for "any node reaching
      * this rule and reason". `modalOpen` requires that a dialog was actually in the DOM when the
-     * scan ran.
+     * scan ran. `place` requires each named fact the page recorder measured about the node (where
+     * it sat in the shell's sidebar) to hold exactly; an unplaced node satisfies none.
      *
      * @return list<array{
      *     id: string, rule: string, messageKey: string, node: ?string,
-     *     modalOpen?: bool, why: string, falsifier: string, expiry: string
+     *     modalOpen?: bool, place?: array<string, bool>, why: string, falsifier: string, expiry: string
      * }>
      */
     public static function exceptions(): array
@@ -115,12 +116,40 @@ final class AxeIncompleteGate
                 'rule' => 'color-contrast',
                 'messageKey' => 'elmPartiallyObscured',
                 'node' => null,
+                // Outside the shell's sidebar only, which is every node it covered before the shell
+                // existed. Sidebar nodes answer to the entry below or fail.
+                'place' => ['inSidebar' => false],
                 'why' => 'The same class as `bgOverlap` and recorded separately so it must justify itself separately: '
                     .'axe reports that the node is partially obscured by another element, produces no ratio, and asks '
                     .'for review.',
                 'falsifier' => 'As above: a computed ratio is never covered here, and the visual pass covers the '
-                    .'judgment.',
+                    .'judgment. A partially obscured node anywhere in the shell sidebar is outside this entry and '
+                    .'fails unless the next one covers it.',
                 'expiry' => 'As above.',
+            ],
+            [
+                'id' => 'axe-cannot-resolve-navigation-scrolled-out-of-the-sidebar',
+                'rule' => 'color-contrast',
+                'messageKey' => 'elmPartiallyObscured',
+                'node' => null,
+                'place' => ['inShellNavigation' => true, 'outsideSidebarScrollBox' => true],
+                'why' => "The shell's navigation is longer than the sidebar at the suite's viewport, so its "
+                    .'`[data-sidebar="content"]` box scrolls (`overflow: auto`). axe evaluates the items scrolled '
+                    .'out of that box, because a reader reaches them by scrolling, and looks for their background in '
+                    ."the sidebar's painted panel (`sidebar-inner`, `bg-sidebar`), which is one viewport tall. The "
+                    ."item's text box lies past the panel's edge, so the panel does not contain it, and axe reports "
+                    .'`elmPartiallyObscured` with the panel as the related node and no ratio. Measured on `/oriel-form` '
+                    .'at 1728x1117: the scroll box ends at 1045px, the panel at 1117px, and every reported item starts '
+                    .'at 1106px or below. No scan setup removes it honestly: scrolling the box only moves which items '
+                    .'are out of it, and a taller viewport would scan a state nobody uses.',
+                'falsifier' => 'Matched on what the page recorder measured, not on markup: the node is inside '
+                    .'`[data-slot="shell-navigation"]` and its box is not inside the sidebar scroll box when the scan '
+                    .'ends. A visible item, or any other sidebar node, that axe cannot resolve fails the suite. And the '
+                    .'judgment axe deferred is asserted: `OrielShellTest` scrolls the box to its end, scans again, and '
+                    .'requires every navigation item axe could not resolve below the box to pass `color-contrast`.',
+                'expiry' => 'Retire when the navigation fits the sidebar at the suite viewport, or when axe resolves '
+                    .'the background of content scrolled out of a scroll box; the place facts then stop matching and '
+                    .'`deadExceptions()` fails until the entry goes.',
             ],
             [
                 'id' => 'axe-cannot-resolve-an-obscuring-background',
@@ -192,6 +221,7 @@ final class AxeIncompleteGate
                             'message' => $check['message'] ?? '',
                             'target' => $node['target'] ?? '',
                             'html' => $node['html'] ?? '',
+                            'place' => is_array($node['place'] ?? null) ? $node['place'] : null,
                             'url' => $record['url'] ?? '',
                             'theme' => $record['theme'] ?? '',
                             'modalOpen' => (bool) ($record['modalOpen'] ?? false),
@@ -222,6 +252,12 @@ final class AxeIncompleteGate
 
         if (($exception['modalOpen'] ?? false) && ! $finding['modalOpen']) {
             return false;
+        }
+
+        foreach ($exception['place'] ?? [] as $fact => $value) {
+            if (($finding['place'][$fact] ?? null) !== $value) {
+                return false;
+            }
         }
 
         return $exception['node'] === null

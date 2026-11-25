@@ -50,6 +50,34 @@
                     };
                 };
 
+                // Where a node sat in the shell's sidebar when the scan ended. axe evaluates the
+                // navigation scrolled out of the sidebar's scroll box and cannot resolve its
+                // background there, and only these facts let an exception cover exactly that.
+                const place = (target) => {
+                    let element = null;
+
+                    try {
+                        element = target.length === 1 ? document.querySelector(target[0]) : null;
+                    } catch (error) {
+                        // An unresolvable target stays unplaced, which no exception treats as known.
+                    }
+
+                    if (element === null) {
+                        return null;
+                    }
+
+                    const box = element.closest('[data-sidebar="content"]');
+                    const inner = element.getBoundingClientRect();
+                    const outer = box && box.getBoundingClientRect();
+
+                    return {
+                        inSidebar: element.closest('[data-slot="sidebar"]') !== null,
+                        inShellNavigation: element.closest('[data-slot="shell-navigation"]') !== null,
+                        outsideSidebarScrollBox: outer !== null
+                            && (inner.top < outer.top || inner.bottom > outer.bottom || inner.left < outer.left || inner.right > outer.right),
+                    };
+                };
+
                 window.axe.run = async function (...args) {
                     const startedWith = window.__orielScanState();
                     const result = await run(...args);
@@ -82,6 +110,7 @@
                                     nodes: finding.nodes.map((node) => ({
                                         target: node.target.join(' '),
                                         html: (node.html || '').slice(0, 240),
+                                        place: place(node.target),
                                         checks: []
                                             .concat(node.any || [], node.all || [], node.none || [])
                                             .map((check) => ({

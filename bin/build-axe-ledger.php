@@ -84,9 +84,21 @@ $normaliseUrl = static fn (string $url): string => (string) preg_replace('#/\d+#
 $groups = [];
 
 foreach ($findings as $finding) {
-    $key = $finding['rule'].'|'.$finding['impact'].'|'.$finding['messageKey'];
+    // One row per covering exception, so two entries on one rule and messageKey each show their own count.
+    $cover = null;
+
+    foreach (AxeIncompleteGate::exceptions() as $exception) {
+        if (AxeIncompleteGate::covers($exception, $finding)) {
+            $cover = $exception['id'];
+
+            break;
+        }
+    }
+
+    $key = $finding['rule'].'|'.$finding['impact'].'|'.$finding['messageKey'].'|'.$cover;
 
     $groups[$key] ??= [
+        'cover' => $cover,
         'rule' => $finding['rule'],
         'impact' => $finding['impact'],
         'messageKey' => $finding['messageKey'],
@@ -107,18 +119,12 @@ $rank = ['critical' => 0, 'serious' => 1, 'moderate' => 2, 'minor' => 3];
 
 uasort($groups, static fn (array $a, array $b): int => [$rank[$a['impact']] ?? 9, -$a['hits']] <=> [$rank[$b['impact']] ?? 9, -$b['hits']]);
 
-$excused = [];
-
-foreach (AxeIncompleteGate::exceptions() as $exception) {
-    $excused[$exception['rule'].'|'.$exception['messageKey']] = $exception['id'];
-}
-
 $rows = ['| impact | rule | messageKey | node-hits | surfaces | themes | gated | disposition |',
     '| ------ | ---- | ---------- | --------: | -------: | ------ | ----- | ----------- |'];
 
 foreach ($groups as $group) {
     $gated = in_array($group['impact'], ['critical', 'serious'], true);
-    $disposition = $excused[$group['rule'].'|'.$group['messageKey']] ?? ($gated ? 'GATED — fails the suite' : 'recorded only');
+    $disposition = $group['cover'] ?? ($gated ? 'GATED — fails the suite' : 'recorded only');
 
     $rows[] = sprintf(
         '| %s | `%s` | `%s` | %d | %d | %s | %s | %s |',

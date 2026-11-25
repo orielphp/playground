@@ -156,7 +156,7 @@ function exceptionScans(array $only): array
             'incomplete' => [[
                 'id' => $exception['rule'],
                 'impact' => 'serious',
-                'nodes' => [['html' => $html[$exception['id']] ?? '<div>', 'checks' => [['messageKey' => $exception['messageKey'] === '-' ? null : $exception['messageKey']]]]],
+                'nodes' => [['html' => $html[$exception['id']] ?? '<div>', 'place' => $exception['place'] ?? null, 'checks' => [['messageKey' => $exception['messageKey'] === '-' ? null : $exception['messageKey']]]]],
             ]],
         ];
     }

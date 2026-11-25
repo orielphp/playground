@@ -631,6 +631,35 @@ describe('accessibility', function () {
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
 
+    // The falsifier for the gate's scrolled out navigation exception: the items axe could not
+    // resolve below the sidebar's scroll box are measured, and pass, once scrolled into it.
+    it('measures the contrast of the navigation it excused once scrolled into view', function (string $mode) {
+        $page = withoutMotion(visit('/oriel-form')->{$mode}());
+
+        $outOfView = $page->script(<<<'JS'
+            (async () => {
+                const result = await window.axe.run({ runOnly: ['color-contrast'] });
+                return result.incomplete.flatMap((finding) => finding.nodes)
+                    .filter((node) => node.any.some((check) => check.data && check.data.messageKey === 'elmPartiallyObscured'))
+                    .map((node) => node.target[0])
+                    .filter((target) => document.querySelector(target).closest('[data-slot="shell-navigation"]') !== null);
+            })()
+        JS);
+
+        expect($outOfView)->not->toBeEmpty();
+
+        $page->script('(() => { const box = document.querySelector(\'[data-sidebar="content"]\'); box.scrollTop = box.scrollHeight; })()');
+
+        $measured = $page->script(<<<'JS'
+            (async () => {
+                const result = await window.axe.run({ runOnly: ['color-contrast'] });
+                return result.passes.flatMap((rule) => rule.nodes).map((node) => node.target[0]);
+            })()
+        JS);
+
+        expect(array_values(array_diff($outOfView, $measured)))->toBe([]);
+    })->with(['inLightMode', 'inDarkMode']);
+
     it('passes axe with the search results open', function (string $mode) {
         Project::factory()->create(['name' => 'Novaline Rollout']);
         $page = withoutMotion(visit('/oriel-check')->{$mode}());
