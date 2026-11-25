@@ -6,9 +6,9 @@ use App\Http\Requests\StoreProjectWorkItemRequest;
 use App\Http\Requests\UpdateProjectWorkItemRequest;
 use App\Models\Task;
 use App\Resources\Pages\EditProjectWorkItem;
-use App\Resources\Pages\ViewProjectWorkItem;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -75,7 +75,7 @@ class ProjectWorkItemResource extends Resource
         return [
             'index' => ListRecords::class,
             'create' => CreateRecord::class,
-            'view' => ViewProjectWorkItem::class,
+            'view' => ViewRecord::class,
             'edit' => EditProjectWorkItem::class,
         ];
     }

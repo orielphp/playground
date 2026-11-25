@@ -850,13 +850,11 @@ class ProjectResource extends Resource
                 DeleteBulkAction::make()->action(route('oriel-projects.bulk-delete', absolute: false)),
                 ExportBulkAction::make()->exporter(ProjectExporter::class),
             ])
-            // Row links carry the table's query string so the edit page can resolve the set the reader was browsing and offer neighbours.
             ->columnManagerLayout(ColumnManagerLayout::Modal)
             ->columnManagerColumns(2)
             ->filtersResetActionPosition(FiltersResetPosition::Footer)
             ->filtersResetAction(fn (string $default): string => 'Clear the form')
             ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger->label('Choose columns'))
-            ->recordUrlCarriesState()
             ->extraRecordLinkAttributes(['data-testid' => 'project-row-link', 'data-demo-bag' => 'record-link']);
     }
 }

@@ -87,26 +87,6 @@ function wiProps(TestResponse $response): string
     return json_encode(wiPropsOf($response), JSON_THROW_ON_ERROR);
 }
 
-/** @param array<string, mixed> $node */
-function wiFindNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
-        foreach ($children as $child) {
-            $found = wiFindNode($child, $type);
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
-
 function wiEnforceCsrf(): void
 {
     app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
@@ -264,26 +244,6 @@ it('keeps a record under the route\'s parent whatever project_id the body claims
     expect(Task::where('title', 'Forged create')->value('project_id'))->toBe($s['a']->id)
         ->and($s['a1']->fresh()->project_id)->toBe($s['a']->id)
         ->and($s['a1']->fresh()->title)->toBe('Forged update');
-});
-
-it('takes record navigation neighbours only from the same parent', function (): void {
-    $s = wiSeed();
-
-    $nav = function (Task $task) use ($s): array {
-        $schema = wiRead(wiUrl($s['a'], "/{$task->id}"))->assertOk()->viewData('page')['props']['envelope']['schema'];
-
-        return wiFindNode($schema, 'record-navigation')['props'];
-    };
-
-    $middle = $nav($s['a2']);
-
-    expect($middle['total'])->toBe(3)
-        ->and($middle['position'])->toBe(2)
-        ->and($middle['previousUrl'])->toContain(wiUrl($s['a'], "/{$s['a1']->id}"))
-        ->and($middle['nextUrl'])->toContain(wiUrl($s['a'], "/{$s['a3']->id}"))
-        ->and($middle['previousUrl'].$middle['nextUrl'])->not->toContain("/{$s['b1']->id}")->not->toContain("/{$s['b2']->id}");
-
-    expect($nav($s['a1']))->not->toHaveKey('previousUrl')->and($nav($s['a3']))->not->toHaveKey('nextUrl');
 });
 
 it('is not in global search, while the parent project is', function (): void {

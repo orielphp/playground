@@ -3,7 +3,6 @@
 namespace App\Resources\Pages;
 
 use App\Models\Project;
-use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
@@ -11,7 +10,6 @@ use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stat;
 
@@ -27,23 +25,8 @@ class ViewProject extends ViewRecord
      */
     protected function content(): array
     {
-        // The header row (the heading with its Edit action) comes off parent::content() so the
-        // navigation sits under the page title, where the title anchors it; above the heading it
-        // read as unanchored breadcrumb chrome.
-        $base = parent::content();
-        $header = array_shift($base);
-
         return [
-            $header,
-            // Previous and next record inside the set the reader came from: the table is the list
-            // page's, so the filter, search and sort the row's link carried resolve to the same
-            // ordered set. Neighbours are re-derived from where the record sits now, so an insert
-            // or delete elsewhere never skips a record.
-            RecordNavigation::make()
-                ->table(ProjectResource::getTable())
-                ->record((string) $this->project()->getKey())
-                ->url(fn (string $key): string => ProjectResource::getUrl('view', ['record' => $key])),
-            ...$base,
+            ...parent::content(),
             Section::make('Tasks')
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([

@@ -3,13 +3,11 @@
 namespace App\Resources\Pages;
 
 use App\Models\Project;
-use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Component;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 
@@ -25,23 +23,8 @@ class EditProject extends EditRecord
      */
     protected function content(): array
     {
-        // The header row comes off parent::content() so the navigation sits under the page title,
-        // where the title anchors it above the form it moves between; above the heading it read as
-        // unanchored breadcrumb chrome.
-        $base = parent::content();
-        $header = array_shift($base);
-
         return [
-            $header,
-            // Previous and next record inside the set the reader came from: the table is the list
-            // page's, so the filter, search and sort the row's link carried resolve to the same
-            // ordered set. Neighbours are re-derived from where the record sits now, so an insert
-            // or delete elsewhere never skips a record.
-            RecordNavigation::make()
-                ->table(ProjectResource::getTable())
-                ->record((string) $this->project()->getKey())
-                ->url(fn (string $key): string => ProjectResource::getUrl('edit', ['record' => $key])),
-            ...$base,
+            ...parent::content(),
             Section::make('Tasks')
                 ->description('This project\'s work, managed without leaving the page')
                 ->schema([
