@@ -27,6 +27,9 @@ class LockedTaskResource extends Resource
 {
     protected static ?string $model = Task::class;
 
+    // TaskResource is the tasks entry; this one is reached from its own demo links.
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $storeRequest = UpdateLockedTaskAssignmentRequest::class;
 
     protected static ?string $updateRequest = UpdateLockedTaskAssignmentRequest::class;

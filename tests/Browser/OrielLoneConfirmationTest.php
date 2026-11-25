@@ -57,8 +57,8 @@ JS;
 async () => {
   const d = document.querySelector('[role="alertdialog"]');
   const nodes = [
-    document.querySelector('a[data-slot="demo-nav-link"]'),
-    document.querySelector('[data-testid="appearance-toggle"]'),
+    document.querySelector('a[data-slot="shell-item"]'),
+    document.querySelector('[data-slot="shell-theme-toggle"]'),
   ];
   const out = [];
   for (const n of nodes) {
@@ -82,7 +82,7 @@ JS);
 
     $control = $page->script(<<<'JS'
 async () => {
-  const n = document.querySelector('[data-testid="appearance-toggle"]');
+  const n = document.querySelector('[data-slot="shell-theme-toggle"]');
   n.focus();
   await new Promise((r) => setTimeout(r, 100));
   return document.activeElement === n;

@@ -23,6 +23,14 @@ class OrielCustomDataPage extends Page
 {
     protected static ?string $title = 'Oriel Custom Data';
 
+    protected static ?string $navigationLabel = 'Custom data';
+
+    protected static ?string $navigationIcon = 'database';
+
+    protected static ?string $navigationGroup = 'Tables';
+
+    protected static ?int $navigationSort = 54;
+
     /**
      * @return array<Component>
      */

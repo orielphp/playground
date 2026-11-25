@@ -26,6 +26,12 @@ class TaskResource extends Resource
 {
     protected static ?string $model = Task::class;
 
+    protected static ?string $navigationIcon = 'list-checks';
+
+    protected static ?string $navigationGroup = 'Work';
+
+    protected static ?int $navigationSort = 11;
+
     protected static ?string $updateRequest = UpdateTaskAssignmentRequest::class;
 
     public static function form(Form $form): Form

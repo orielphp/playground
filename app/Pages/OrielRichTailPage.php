@@ -22,6 +22,14 @@ class OrielRichTailPage extends Page
 {
     protected static ?string $title = 'Oriel Rich Tail';
 
+    protected static ?string $navigationLabel = 'Rich editor tail';
+
+    protected static ?string $navigationIcon = 'pilcrow';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 45;
+
     public const SESSION_KEY = 'oriel-rich-tail.body';
 
     /**

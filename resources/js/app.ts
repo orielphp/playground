@@ -1,5 +1,33 @@
 import { createInertiaApp } from '@inertiajs/vue3';
-import { Heading, Quote, Text, User } from '@lucide/vue';
+import {
+    Bell,
+    CircleUser,
+    Database,
+    FolderKanban,
+    Group,
+    Heading,
+    Hourglass,
+    Images,
+    LayoutDashboard,
+    ListChecks,
+    ListOrdered,
+    Loader,
+    MousePointerClick,
+    PanelsTopLeft,
+    Pilcrow,
+    Quote,
+    Settings,
+    TableProperties,
+    Tag,
+    Text,
+    TextCursorInput,
+    Timer,
+    User,
+    Users,
+    UsersRound,
+    WandSparkles,
+    Zap,
+} from '@lucide/vue';
 import { registerIcons } from '@orielphp/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -12,10 +40,38 @@ import { initializeFlashToast } from '@/lib/flashToast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-// The host-extension path for icons: the Builder demo's blocks and the project view's owner entry
-// name their own icons, and the core registry is a small curated set, so the names are registered
-// here.
-registerIcons({ heading: Heading, text: Text, quote: Quote, user: User });
+// The host-extension path for icons: the Builder demo's blocks, the project view's owner entry and
+// the navigation statics on the pages and resources name their own icons, and the core registry is
+// a small curated set, so the names are registered here.
+registerIcons({
+    heading: Heading,
+    text: Text,
+    quote: Quote,
+    user: User,
+    bell: Bell,
+    'circle-user': CircleUser,
+    database: Database,
+    'folder-kanban': FolderKanban,
+    group: Group,
+    hourglass: Hourglass,
+    images: Images,
+    'layout-dashboard': LayoutDashboard,
+    'list-checks': ListChecks,
+    'list-ordered': ListOrdered,
+    loader: Loader,
+    'mouse-pointer-click': MousePointerClick,
+    'panels-top-left': PanelsTopLeft,
+    pilcrow: Pilcrow,
+    settings: Settings,
+    'table-properties': TableProperties,
+    tag: Tag,
+    'text-cursor-input': TextCursorInput,
+    timer: Timer,
+    users: Users,
+    'users-round': UsersRound,
+    'wand-sparkles': WandSparkles,
+    zap: Zap,
+});
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

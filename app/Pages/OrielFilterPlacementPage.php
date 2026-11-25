@@ -32,6 +32,14 @@ class OrielFilterPlacementPage extends Page
 {
     protected static ?string $title = 'Oriel Filter Placement';
 
+    protected static ?string $navigationLabel = 'Filters';
+
+    protected static ?string $navigationIcon = 'funnel';
+
+    protected static ?string $navigationGroup = 'Tables';
+
+    protected static ?int $navigationSort = 50;
+
     /**
      * The nine live placements in reading order: the two boxed ones, the always-visible family,
      * then the width-bounded side blocks. `FiltersLayout::Hidden` is absent because Oriel does not

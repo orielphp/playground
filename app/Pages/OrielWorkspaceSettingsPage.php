@@ -28,6 +28,14 @@ class OrielWorkspaceSettingsPage extends Page
 {
     protected static ?string $title = 'Oriel Workspace Settings';
 
+    protected static ?string $navigationLabel = 'Workspace';
+
+    protected static ?string $navigationIcon = 'settings';
+
+    protected static ?string $navigationGroup = 'Settings';
+
+    protected static ?int $navigationSort = 30;
+
     /** @return array<Component> */
     protected function content(): array
     {

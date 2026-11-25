@@ -170,11 +170,16 @@ function deferLoadingSamples(mixed $page): array
     return array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script(DEFER_LOADING_STOP_JS));
 }
 
-/** Opens the demo from the check page, so the probes are in place before its first request. */
+/**
+ * Opens the demo from the check page, so the probes are in place before its first request. The
+ * viewport is pinned at 1280 by 720, so the totals section starts below the fold whatever the
+ * runner's default size: under the shell's wider content column the page is short enough that a
+ * tall default viewport showed it at first paint.
+ */
 function openDeferLoadingDemo(string $query = '', string $mode = 'light'): mixed
 {
     $page = visit('/oriel-check'.$query);
-    $page = withoutMotion($mode === 'dark' ? $page->inDarkMode() : $page->inLightMode())->assertSee('Oriel link check');
+    $page = resizeAndSettle(withoutMotion($mode === 'dark' ? $page->inDarkMode() : $page->inLightMode())->assertSee('Oriel link check'), 1280, 720);
 
     $page->script(recordDeferLoadingRequests());
 
@@ -189,7 +194,7 @@ it('fetches a deferred table on ONE follow-up per scope after the first paint, n
     // The positive control is the rest of the test: the same log is full below.
     expect(deferLoadingRequests($page))->toBe([]);
 
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertPathIs('/oriel-defer-loading');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertPathIs('/oriel-defer-loading');
     $page->assertSee('Wire protocol v2');
 
     $envelope = deferLoadingFollowUps($page, 'envelope');
@@ -211,7 +216,7 @@ it('paints the chrome and its own loading body while the records are withheld, t
     $page = openDeferLoadingDemo('?slow_load=1500');
     $page->script(DEFER_LOADING_SAMPLE_JS);
 
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2')
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2')
         ->assertScript("window.__deferLoadingSamples.some((sample) => sample.rows > 0 && !sample.busy && sample.live === '')", true);
 
     $samples = deferLoadingSamples($page);
@@ -249,7 +254,7 @@ it('passes accessibility on the loader and on arrival, in light mode', function 
     // for as long as the scan takes rather than a race against it.
     $page = openDeferLoadingDemo('', 'light');
     $page->script('window.__dlHold = true');
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Report scope');
 
     expect($page->script('document.querySelector(\'[data-slot="table-loading-live"]\').textContent'))->toBe('Loading...');
     $page->assertNoAccessibilityIssues();
@@ -268,7 +273,7 @@ it('passes accessibility on the loader and on arrival, in dark mode', function (
     // for as long as the scan takes rather than a race against it.
     $page = openDeferLoadingDemo('', 'dark');
     $page->script('window.__dlHold = true');
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Report scope');
 
     expect($page->script('document.querySelector(\'[data-slot="table-loading-live"]\').textContent'))->toBe('Loading...');
     $page->assertNoAccessibilityIssues();
@@ -284,7 +289,7 @@ it('fetches a deferred section only once it scrolls into view', function () {
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     // Below the fold: asked for by nothing yet, and drawing its placeholder.
     expect(implode(',', array_column(deferLoadingRequests($page), 'loaded')))->not->toContain('portfolio-totals')
@@ -305,7 +310,7 @@ it('fetches a deferred tab when it is chosen', function () {
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     // Nothing has named the tab yet: the positive control for the ask below.
     expect(implode(',', array_column(deferLoadingRequests($page), 'loaded')))->not->toContain('budget');
@@ -333,7 +338,7 @@ it('lets a sort pressed before the records arrive fill the table, and the stale 
 
     $page = openDeferLoadingDemo();
     $page->script('window.__dlHold = true');
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Report scope');
 
     // Still withheld, with its follow-up held: this is the loader window.
     expect($page->script('document.querySelector(\'[data-slot="table-loading-live"]\').textContent'))->toBe('Loading...');
@@ -375,7 +380,7 @@ it('fetches again after a bulk action, a full visit that withholds the table aga
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(1);
 
@@ -400,9 +405,10 @@ it('applies a saved view through a state visit that fills, where saving one re-k
     seedDeferLoadingBrowserDemo();
 
     $page = visit('/oriel-check?as=owner@example.com');
-    $page = withoutMotion($page->inLightMode())->assertSee('Oriel link check');
+    // The fold openDeferLoadingDemo() pins, so the totals section stays unasked.
+    $page = resizeAndSettle(withoutMotion($page->inLightMode())->assertSee('Oriel link check'), 1280, 720);
     $page->script(recordDeferLoadingRequests());
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     // APPLY: a partial that carries the loaded set, so it fills, and no second
     // follow-up is needed.
@@ -437,7 +443,7 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     $page->script(DEFER_LOADING_SAMPLE_JS);
 
@@ -464,7 +470,7 @@ it('keeps a sorted table sorted through a reactive re-evaluation (ADR-0099 revie
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget')->assertSee('Docs sweep');
 
@@ -493,7 +499,7 @@ it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, 
 
     $page = openDeferLoadingDemo();
     $page->script('window.__dlHold = true');
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Report scope');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Report scope');
 
     // Both follow-ups are held. The reactive post goes to another path, so Inertia cancels the
     // async requests aimed at the page it leaves, and both follow-ups are owed. The post asks for
@@ -520,7 +526,7 @@ it('saves a cell edit without any page request, so the loaded table stays loaded
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     $partials = static fn (): int => count(array_filter(deferLoadingRequests($page), static fn (array $request): bool => $request['only'] !== null));
     $before = $partials();
@@ -545,7 +551,7 @@ it('starts the region table\'s poll after its records arrive, naming the loaded 
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
 
     // The 5s poll is the input, so the wait reaches past it, and it ends on the tick's request.
     eventually(fn () => expect(count(deferLoadingFollowUps($page, 'regions.feed')))->toBeGreaterThanOrEqual(2), 10_000);
@@ -567,7 +573,7 @@ it('keeps a sort on the address bar when a region poll sent before it lands afte
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Wire protocol v2')->assertSee('Docs sweep');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2')->assertSee('Docs sweep');
 
     // Hold the next poll tick in the browser, so it is in flight across the sort.
     $page->script('window.__dlHold = true');
@@ -604,7 +610,7 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
     }
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Demo pages"] >> text=Defer loading')->assertSee('Feed task 8');
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Feed task 8');
 
     // Hold the next poll tick in the browser, so it is in flight across the page change.
     $page->script('window.__dlHold = true');

@@ -22,6 +22,14 @@ class OrielQueryBuilderPage extends Page
 {
     protected static ?string $title = 'Oriel Query Builder';
 
+    protected static ?string $navigationLabel = 'Query builder';
+
+    protected static ?string $navigationIcon = 'list-filter';
+
+    protected static ?string $navigationGroup = 'Tables';
+
+    protected static ?int $navigationSort = 51;
+
     /**
      * @return array<Component>
      */

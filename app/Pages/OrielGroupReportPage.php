@@ -15,6 +15,14 @@ class OrielGroupReportPage extends Page
 {
     protected static ?string $title = 'Oriel Group Report';
 
+    protected static ?string $navigationLabel = 'Groups';
+
+    protected static ?string $navigationIcon = 'group';
+
+    protected static ?string $navigationGroup = 'Tables';
+
+    protected static ?int $navigationSort = 52;
+
     /**
      * @return array<Component>
      */

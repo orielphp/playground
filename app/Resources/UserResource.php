@@ -35,6 +35,12 @@ class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
+    protected static ?string $navigationIcon = 'users';
+
+    protected static ?string $navigationGroup = 'People';
+
+    protected static ?int $navigationSort = 20;
+
     /**
      * Unused on an index-only resource: the edit and create forms are the
      * modal schemas declared on the table's actions below.

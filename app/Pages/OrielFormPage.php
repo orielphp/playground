@@ -26,6 +26,14 @@ class OrielFormPage extends Page
 {
     protected static ?string $title = 'Oriel Form';
 
+    protected static ?string $navigationLabel = 'Form';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 40;
+
     /**
      * The contact form, extracted so `ContactFormRequest` can compose the rules these fields
      * declare. The split is made field by field: `required()` and `maxLength()` belong to the

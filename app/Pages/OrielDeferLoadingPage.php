@@ -40,6 +40,14 @@ class OrielDeferLoadingPage extends Page
 {
     protected static ?string $title = 'Oriel Deferred Loading';
 
+    protected static ?string $navigationLabel = 'Defer loading';
+
+    protected static ?string $navigationIcon = 'loader';
+
+    protected static ?string $navigationGroup = 'Tables';
+
+    protected static ?int $navigationSort = 55;
+
     /** The region name is the feed table's query-string identity. */
     public const string FEED_REGION = 'feed';
 

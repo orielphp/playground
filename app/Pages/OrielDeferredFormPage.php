@@ -24,6 +24,14 @@ class OrielDeferredFormPage extends Page
 {
     protected static ?string $title = 'Oriel Deferred Form';
 
+    protected static ?string $navigationLabel = 'Section deferral';
+
+    protected static ?string $navigationIcon = 'hourglass';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 43;
+
     /** The key the renderer names the section by in its loaded set. */
     public const string BUDGET_SECTION_KEY = 'project-budget';
 

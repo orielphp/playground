@@ -41,6 +41,14 @@ class OrielReactivePage extends Page
 {
     protected static ?string $title = 'Oriel Reactive';
 
+    protected static ?string $navigationLabel = 'Reactive';
+
+    protected static ?string $navigationIcon = 'zap';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 42;
+
     /**
      * The map the $set hook reads, server side on purpose: arbitrary server logic reaches the
      * client without the client knowing the rule, which a serialized condition could not do.

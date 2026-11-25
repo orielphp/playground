@@ -31,6 +31,10 @@ class OrielDashboardPage extends Page
 {
     protected static ?string $title = 'Dashboard';
 
+    protected static ?string $navigationIcon = 'layout-dashboard';
+
+    protected static ?int $navigationSort = 1;
+
     /**
      * The name is the region's and the poll's alike; nothing else on this page
      * reloads independently.

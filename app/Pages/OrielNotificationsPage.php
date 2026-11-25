@@ -18,6 +18,26 @@ class OrielNotificationsPage extends Page
 {
     protected static ?string $title = 'Notifications';
 
+    protected static ?string $navigationIcon = 'bell';
+
+    protected static ?string $navigationGroup = 'Work';
+
+    protected static ?int $navigationSort = 12;
+
+    protected static ?string $navigationBadgeTooltip = 'Unread notifications';
+
+    public static function getNavigationBadge(): ?string
+    {
+        $unread = NotificationsTable::query()->whereNull('read_at')->count();
+
+        return $unread > 0 ? (string) $unread : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
     /**
      * @return array<Component>
      */

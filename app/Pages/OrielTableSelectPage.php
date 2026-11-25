@@ -21,6 +21,14 @@ class OrielTableSelectPage extends Page
 {
     protected static ?string $title = 'Oriel Table Select';
 
+    protected static ?string $navigationLabel = 'Table select';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 46;
+
     /**
      * v5's ModalTableSelect: a task's project, picked from a table of projects in the field's own
      * slide-over rather than a dropdown, and a project's collaborators picked many at a time. Each

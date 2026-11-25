@@ -24,6 +24,12 @@ class OrielDocsGalleryPage extends Page
 {
     protected static ?string $title = 'Docs gallery';
 
+    protected static ?string $navigationIcon = 'images';
+
+    protected static ?string $navigationGroup = 'Showcase';
+
+    protected static ?int $navigationSort = 63;
+
     /**
      * @return array<Component>
      */

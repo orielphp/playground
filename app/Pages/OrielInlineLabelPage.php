@@ -28,6 +28,12 @@ class OrielInlineLabelPage extends Page
 {
     protected static ?string $title = 'Inline labels';
 
+    protected static ?string $navigationIcon = 'tag';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 47;
+
     /**
      * @return array<Component>
      */

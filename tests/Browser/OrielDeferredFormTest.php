@@ -135,7 +135,7 @@ function openDeferredFormDemo(bool $hold, int $height = 900): mixed
         $page->script('window.__dfHold = true');
     }
 
-    $page->click('[aria-label="Demo pages"] >> text=Section deferral')->assertPathIs('/oriel-form-deferral');
+    $page->click('[aria-label="Main"] >> text=Section deferral')->assertPathIs('/oriel-form-deferral');
     $page->assertSee('Project name');
 
     return $page;

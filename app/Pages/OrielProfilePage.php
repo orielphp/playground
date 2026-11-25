@@ -26,6 +26,14 @@ class OrielProfilePage extends Page
 {
     protected static ?string $title = 'Oriel Profile';
 
+    protected static ?string $navigationLabel = 'Profile';
+
+    protected static ?string $navigationIcon = 'circle-user';
+
+    protected static ?string $navigationGroup = 'Settings';
+
+    protected static ?int $navigationSort = 31;
+
     /**
      * The layout flagship: the profile fields under Tabs, each panel on the grid. `skills` is
      * validated (max 5, each at most 30 characters) and lives in the third tab, so a failed submit

@@ -36,6 +36,14 @@ class OrielDeferredPage extends Page
 {
     protected static ?string $title = 'Oriel Deferred Regions';
 
+    protected static ?string $navigationLabel = 'Deferred';
+
+    protected static ?string $navigationIcon = 'timer';
+
+    protected static ?string $navigationGroup = 'Showcase';
+
+    protected static ?int $navigationSort = 61;
+
     /** The region name is the table's query-string identity, used in three places and spelled once. */
     private const string ROSTER_REGION = 'roster';
 

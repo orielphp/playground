@@ -60,8 +60,8 @@ it('shows the app-level unread badge in the nav and drops it as rows are read', 
     seedNotificationDemo();
 
     withoutMotion(visit('/oriel-notifications')->inLightMode())
-        // The badge is the application's own, painted from its own shared prop. Oriel ships no
-        // bell.
+        // The badge is the application's own, painted from its own shared prop in the shell's bell
+        // slot. Oriel draws no bell.
         ->assertSeeIn(UNREAD_BADGE, '3')
         ->click(NOTIFICATION_FIRST_ROW_CHECKBOX)
         ->click('[data-slot="table-bulk-actions"]')

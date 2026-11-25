@@ -24,6 +24,14 @@ class OrielTeamMembershipPage extends Page
 {
     protected static ?string $title = 'Oriel Team Membership';
 
+    protected static ?string $navigationLabel = 'Team membership';
+
+    protected static ?string $navigationIcon = 'users-round';
+
+    protected static ?string $navigationGroup = 'People';
+
+    protected static ?int $navigationSort = 21;
+
     /**
      * @return array<Component>
      */

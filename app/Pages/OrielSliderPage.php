@@ -15,6 +15,14 @@ class OrielSliderPage extends Page
 {
     protected static ?string $title = 'Oriel Slider';
 
+    protected static ?string $navigationLabel = 'Slider';
+
+    protected static ?string $navigationIcon = 'sliders-horizontal';
+
+    protected static ?string $navigationGroup = 'Forms';
+
+    protected static ?int $navigationSort = 44;
+
     /**
      * The slider, v5's field drawn by noUiSlider behind one adapter. Between them the sliders
      * reach every option family the build hands noUiSlider: a two-handle range with a filled
