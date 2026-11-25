@@ -87,6 +87,22 @@ function shellBox($page, string $selector): ?array
     return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right, bottom: b.bottom }; })()');
 }
 
+/**
+ * The left edges of the iconless Check item's label and of a neighbour's label that has an icon,
+ * in the same menu, inside $scope.
+ *
+ * @return array{check: float, neighbour: float}
+ */
+function shellLabelEdges($page, string $scope): array
+{
+    return $page->script('(() => {
+        const label = (a) => [...a.children].find((e) => e.tagName === "SPAN" && !e.dataset.slot).getBoundingClientRect().x;
+        const check = document.querySelector('.json_encode($scope.' a[data-slot="shell-item"][href="/oriel-check"]').');
+        const neighbour = [...check.closest("[data-sidebar=menu]").querySelectorAll("a[data-slot=shell-item]")].find((a) => a.querySelector(":scope > svg"));
+        return { check: label(check), neighbour: label(neighbour) };
+    })()');
+}
+
 function shellCollapse($page)
 {
     $page->click(SHELL_TRIGGER)->assertAttribute(SHELL_SIDEBAR, 'data-state', 'collapsed');
@@ -288,14 +304,15 @@ describe('the icon rail', function () {
         User::factory()->count(2)->create();
         $page = withoutMotion(visit('/oriel-check')->inLightMode());
 
-        // Expanded: the letter is not drawn, the badge is.
-        $page->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).display', 'none')
+        // Expanded: the letter keeps its box but is not painted, the badge is.
+        $page->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).visibility', 'hidden')
             ->assertVisible('[data-slot="shell-item-badge"]');
 
         shellCollapse($page);
 
         $page->assertSeeIn('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]', 'C')
             ->assertVisible('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]')
+            ->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).visibility', 'visible')
             ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="shell-item-badge"]\')).display', 'none')
             ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="sidebar-group-label"]\')).opacity', '0')
             ->assertAttribute('a[data-slot="shell-item"][href="/oriel-users"]', 'aria-label', 'Users, 2');
@@ -303,6 +320,24 @@ describe('the icon rail', function () {
         $page->hover('a[data-slot="shell-item"][href="/oriel-tasks"]')
             ->assertSeeIn('[data-slot="tooltip-content"]', 'Tasks');
     });
+});
+
+describe('an item with no icon', function () {
+    it('reserves the icon box, so its label starts at its neighbours\' edge in the expanded sidebar and the phone sheet', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()), 1440, 900);
+
+        $page->assertAttribute(SHELL_SIDEBAR, 'data-state', 'expanded')
+            ->assertAttribute('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]', 'aria-hidden', 'true');
+        $edges = shellLabelEdges($page, SHELL_SIDEBAR);
+        expect($edges['check'])->toBe($edges['neighbour']);
+
+        resizeAndSettle($page, 390, 844)->click(SHELL_TRIGGER);
+        awaitDialogOpen($page);
+
+        $edges = shellLabelEdges($page, SHELL_SHEET);
+        expect($edges['check'])->toBe($edges['neighbour']);
+        $page->assertNoAccessibilityIssues();
+    })->with(['light', 'dark']);
 });
 
 describe('the sidebar_state cookie (R4)', function () {
