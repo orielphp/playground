@@ -77,7 +77,9 @@
                                     impact: finding.impact,
                                     help: finding.help,
                                     count: finding.nodes.length,
-                                    nodes: finding.nodes.slice(0, 6).map((node) => ({
+                                    // Every node: a cap let excused nodes (the shell's scrolled off
+                                    // navigation items) fill the record and hide the rest from the gate.
+                                    nodes: finding.nodes.map((node) => ({
                                         target: node.target.join(' '),
                                         html: (node.html || '').slice(0, 240),
                                         checks: []
