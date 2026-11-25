@@ -152,7 +152,10 @@ function fsiRevealReason(): mixed
 {
     fsiSeedDeferLoading();
 
-    $page = resizeAndSettle(withoutMotion(visit('/oriel-defer-loading')->inLightMode()), 1280, 900)->assertSee('Wire protocol v2');
+    // Sized before the demo loads: a section the first paint shows is fetched at once, and under
+    // the shell's wider content column the runner's default viewport showed the deferred section.
+    $page = resizeAndSettle(visit('/oriel-check')->inLightMode(), 1280, 900);
+    $page = withoutMotion($page->navigate('/oriel-defer-loading'))->assertSee('Wire protocol v2');
 
     $page->script(FSI_PROBE_JS);
 
