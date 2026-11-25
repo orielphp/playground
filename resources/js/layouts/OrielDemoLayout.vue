@@ -43,7 +43,11 @@ const toasterPlacement = computed(
 );
 
 const rowClass =
-    'group flex h-12 w-full items-center gap-2 rounded-md p-2 text-left text-sm text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent';
+    'group flex items-center gap-2 rounded-md text-left text-sm text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent';
+
+// In the rail the row is the 32px tile alone, on the items' column.
+const rowSize = (collapsed: boolean) =>
+    collapsed ? 'size-8 justify-center p-0' : 'h-12 w-full p-2';
 </script>
 
 <template>
@@ -83,7 +87,7 @@ const rowClass =
         <template #user="{ collapsed }">
             <DropdownMenu v-if="user !== null">
                 <DropdownMenuTrigger
-                    :class="[rowClass, collapsed && 'size-8 p-0']"
+                    :class="[rowClass, rowSize(collapsed)]"
                     data-testid="user-menu"
                 >
                     <UserInfo :user="user" :show-email="!collapsed" />
@@ -106,7 +110,7 @@ const rowClass =
                 v-else
                 :href="login()"
                 :aria-label="collapsed ? 'Log in' : undefined"
-                :class="[rowClass, collapsed && 'size-8 p-0']"
+                :class="[rowClass, rowSize(collapsed)]"
                 data-testid="user-login"
             >
                 <span
