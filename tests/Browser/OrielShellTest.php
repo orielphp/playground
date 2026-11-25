@@ -125,8 +125,8 @@ describe('the sidebar shortcut (D8)', function () {
             ->keys('.oriel-rich-editor .ProseMirror', 'ControlOrMeta+b');
 
         eventually(fn () => expect($page->script('document.querySelector(".oriel-rich-editor .ProseMirror").innerHTML'))->toContain('<strong>'));
-        expect($page->script('window.__shellChords'))->toBe(0);
         $page->assertScript(shellStateAfterFrame(), 'expanded');
+        expect($page->script('window.__shellChords'))->toBe(0);
     });
 
     it('keeps the chord for the markdown editor: the bold marker inserted, the sidebar still expanded', function () {
@@ -140,8 +140,8 @@ describe('the sidebar shortcut (D8)', function () {
             ->keys('.oriel-markdown .CodeMirror textarea', 'ControlOrMeta+b');
 
         eventually(fn () => expect($page->script('document.querySelector(".oriel-markdown .CodeMirror").CodeMirror.getValue()'))->toBe('**words**'));
-        expect($page->script('window.__shellChords'))->toBe(0);
         $page->assertScript(shellStateAfterFrame(), 'expanded');
+        expect($page->script('window.__shellChords'))->toBe(0);
     });
 
     it('keeps the chord for a plain contenteditable: bold applied, the sidebar still expanded', function () {
@@ -163,8 +163,8 @@ describe('the sidebar shortcut (D8)', function () {
             ->keys('#shell-editable', 'ControlOrMeta+b');
 
         eventually(fn () => expect($page->script('document.querySelector("#shell-editable").innerHTML'))->toContain('<b>'));
-        expect($page->script('window.__shellChords'))->toBe(0);
         $page->assertScript(shellStateAfterFrame(), 'expanded');
+        expect($page->script('window.__shellChords'))->toBe(0);
     });
 
     it('keeps the chord for a text input and a textarea: the field keeps focus and value, the sidebar still expanded', function (string $field) {
@@ -173,10 +173,10 @@ describe('the sidebar shortcut (D8)', function () {
 
         $page->fill($field, 'Ada')->keys($field, 'ControlOrMeta+b');
 
+        $page->assertScript(shellStateAfterFrame(), 'expanded');
         expect($page->script('window.__shellChords'))->toBe(0)
             ->and($page->script('document.activeElement.placeholder'))->toBe(str_replace(['[placeholder="', '"]'], '', $field))
             ->and($page->script('document.activeElement.value'))->toBe('Ada');
-        $page->assertScript(shellStateAfterFrame(), 'expanded');
     })->with(['[placeholder="Ada Lovelace"]', '[placeholder="How can we help?"]']);
 });
 
@@ -246,7 +246,8 @@ describe('desktop geometry at 1440 by 900', function () {
             ->and(shellBox($page, SHELL_SEARCH)['height'])->toBe(36)
             ->and(shellBox($page, SHELL_TRIGGER)['height'])->toBe(32);
 
-        // Tailwind generated the shell's classes in this host: the window is the sidebar colour.
+        // Region 1: the inset variant paints the window the sidebar colour. The renderer's own literals
+        // reaching this host's Tailwind are proven by the 1px border above and the tinted badge below.
         expect($page->script('getComputedStyle(document.querySelector(\'[data-slot="sidebar-wrapper"]\')).backgroundColor'))
             ->toBe($page->script('(() => { const p = document.createElement("i"); p.style.color = "var(--sidebar)"; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()'));
     });
@@ -271,10 +272,14 @@ describe('desktop geometry at 1440 by 900', function () {
 
         $item = shellBox($page, SHELL_ITEM);
 
+        $user = shellBox($page, '[data-testid="user-login"]');
+
         expect(shellBox($page, '[data-slot="sidebar-gap"]')['width'])->toBe(64)
             ->and(shellBox($page, '[data-slot="sidebar-container"]')['width'])->toBe(66)
             ->and(shellBox($page, '[data-slot="sidebar-inset"]')['x'])->toBe(72)
-            ->and([$item['width'], $item['height']])->toBe([32, 32]);
+            ->and([$item['width'], $item['height']])->toBe([32, 32])
+            // The playground's user row is a 32px tile on the items' column, as the brand tile is.
+            ->and([$user['x'], $user['width'], $user['height']])->toBe([$item['x'], 32, 32]);
     });
 });
 
@@ -297,6 +302,20 @@ describe('the icon rail', function () {
 
         $page->hover('a[data-slot="shell-item"][href="/oriel-tasks"]')
             ->assertSeeIn('[data-slot="tooltip-content"]', 'Tasks');
+    });
+});
+
+describe('the sidebar_state cookie (R4)', function () {
+    it('draws the rail at first paint when the cookie says collapsed, read on the server', function () {
+        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+        $page->assertAttribute(SHELL_SIDEBAR, 'data-state', 'expanded');
+
+        $page->script('document.cookie = "sidebar_state=false; path=/"');
+        $page->refresh();
+
+        $page->assertAttribute(SHELL_SIDEBAR, 'data-state', 'collapsed')
+            ->assertScript("document.getElementById('app').__vue_app__.config.globalProperties.\$page.props.sidebarOpen", false);
+        expect(shellBox($page, '[data-slot="sidebar-gap"]')['width'])->toBe(64);
     });
 });
 
@@ -338,7 +357,8 @@ describe('the phone sheet at 390 by 844', function () {
             ->and($page->script('document.documentElement.scrollWidth'))->toBe($page->script('document.documentElement.clientWidth'));
     });
 
-    it('opens a 288px modal sheet with 44px items, traps focus, closes on Escape and returns focus to the trigger', function () {
+    it('opens a modal sheet three quarters of the viewport wide with 44px items and centred badges, traps focus, closes on Escape and returns focus to the trigger', function () {
+        User::factory()->count(2)->create();
         $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 390, 844);
 
         $page->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'false')
@@ -349,10 +369,14 @@ describe('the phone sheet at 390 by 844', function () {
             ->assertAttribute(SHELL_SHEET, 'role', 'dialog')
             ->assertScript('document.querySelector(\''.SHELL_SHEET.'\').contains(document.activeElement)', true);
 
-        // The vendored sheet draws 3/4 of the viewport (reka-nova's data-[side=left]:w-3/4 outranks
-        // the sidebar's w-(--sidebar-width)), not the 18rem the ADR records: a maintainer question.
-        expect(shellBox($page, SHELL_SHEET)['width'])->toBe(390 * 0.75)
-            ->and(shellBox($page, SHELL_SHEET.' '.SHELL_ITEM)['height'])->toBe(44)
+        // The vendored sheet's data-[side=left]:w-3/4 outranks the sidebar's w-(--sidebar-width), so it
+        // draws three quarters of the viewport, not the 18rem ADR-0154 Q7 assumed: a maintainer question.
+        $item = shellBox($page, SHELL_SHEET.' a[data-slot="shell-item"][href="/oriel-users"]');
+        $badge = shellBox($page, SHELL_SHEET.' a[data-slot="shell-item"][href="/oriel-users"] + [data-slot="shell-item-badge"]');
+
+        expect(shellBox($page, SHELL_SHEET)['width'])->toBe(390 * 3 / 4)
+            ->and($item['height'])->toBe(44)
+            ->and($badge['y'] + $badge['height'] / 2)->toEqual($item['y'] + $item['height'] / 2)
             ->and(shellBox($page, '[data-slot="shell-close"]')['height'])->toBe(44);
 
         // Tab from the last control wraps inside the sheet.
@@ -437,7 +461,8 @@ describe('navigation items', function () {
         $area = shellBox($page, 'a[data-slot="shell-item"][href="/oriel-notifications"] [data-slot="shell-item-badge-tooltip"]');
         $drawn = shellBox($page, $badge);
 
-        expect($area['x'])->toBeLessThanOrEqual($drawn['x'])
+        expect($area)->not->toBeNull()
+            ->and($area['x'])->toBeLessThanOrEqual($drawn['x'])
             ->and($area['right'])->toBeGreaterThanOrEqual($drawn['right']);
 
         $page->hover('a[data-slot="shell-item"][href="/oriel-notifications"] [data-slot="shell-item-badge-tooltip"]')
@@ -467,6 +492,28 @@ describe('navigation items', function () {
                 ['Apollo', "/oriel-projects/{$project->id}", null],
                 ['Edit', null, 'page'],
             ]);
+        $page->assertPresent('[data-slot="shell-header"] [data-slot="separator"]');
+    });
+
+    it('draws no header divider on a page with an empty trail', function () {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
+
+        $page->assertPresent(SHELL_TRIGGER)
+            ->assertMissing('nav[aria-label="Breadcrumb"]')
+            ->assertMissing('[data-slot="shell-header"] [data-slot="separator"]');
+    });
+
+    it('marks the longest matching item current when two items match the path', function () {
+        $project = Project::factory()->create(['name' => 'Apollo']);
+        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+        $page->assertAttribute('a[data-slot="shell-item"][href="/oriel-projects"]', 'aria-current', 'page');
+
+        // No playground item nests under another, so the test appends one after Projects, where a
+        // first match rule would still pick Projects.
+        $page->script("document.getElementById('app').__vue_app__.config.globalProperties.\$inertia.appendToProp('orielNavigation.groups', { label: 'Nested', items: [{ label: 'Apollo', url: '/oriel-projects/{$project->id}' }] })");
+
+        eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[data-slot="shell-item"][aria-current="page"]\')].map((a) => a.getAttribute("href"))'))
+            ->toBe(["/oriel-projects/{$project->id}"]));
     });
 });
 
