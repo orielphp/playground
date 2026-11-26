@@ -83,6 +83,13 @@ it('draws every widget over the seeded shop, in the demo\'s order', function () 
         ]);
 });
 
+it('styles the year over year series as the demo does, the prior year dashed over a faint fill', function () {
+    $chart = collect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'chart')['props']['datasets'])->pluck('options', 'label');
+
+    expect($chart['Last 12 Months'])->toBe(['fill' => 'start', 'backgroundColor' => 'rgba(59, 130, 246, 0.1)'])
+        ->and($chart['Prior 12 Months'])->toBe(['borderDash' => [5, 5], 'backgroundColor' => 'rgba(156, 163, 175, 0.05)']);
+});
+
 it('moves only the widgets the demo\'s status filter moves', function () {
     $this->seed(ShopSeeder::class);
 

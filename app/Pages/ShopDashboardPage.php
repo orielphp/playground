@@ -230,7 +230,7 @@ class ShopDashboardPage extends Page
             ->chartType('line')
             ->labels($months->slice(12)->map(fn (CarbonImmutable $month): string => $month->format('M Y'))->values()->all())
             ->dataset('Last 12 Months', $months->slice(12)->map($count)->values()->all(), 'info', ['fill' => 'start', 'backgroundColor' => 'rgba(59, 130, 246, 0.1)'])
-            ->dataset('Prior 12 Months', $months->take(12)->map($count)->values()->all(), 'gray', ['borderDash' => [5, 5]]);
+            ->dataset('Prior 12 Months', $months->take(12)->map($count)->values()->all(), 'gray', ['borderDash' => [5, 5], 'backgroundColor' => 'rgba(156, 163, 175, 0.05)']);
     }
 
     /**
