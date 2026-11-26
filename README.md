@@ -14,4 +14,6 @@ php8.5 vendor/bin/pest
 
 The browser suite builds the assets first and drives Playwright: `composer test:browser`. To reproduce a CI-only browser flake, run the suite in the 2-CPU Linux container that `dev/ci-repro/Dockerfile` builds; its header carries the commands. `CLAUDE.md` holds the standing rules and the environment notes.
 
+The Shop domain's schema and enum cases follow the Filament demo (MIT), https://github.com/filamentphp/demo.
+
 Licensed under the MIT licence, as the other two repos are.
