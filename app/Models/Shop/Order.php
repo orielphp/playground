@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * @property OrderStatus $status
+ */
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -26,6 +30,11 @@ class Order extends Model
     protected function casts(): array
     {
         return ['status' => OrderStatus::class];
+    }
+
+    public function recalculateTotal(): void
+    {
+        $this->update(['total_price' => $this->orderItems()->sum(DB::raw('qty * unit_price'))]);
     }
 
     /** @return MorphOne<OrderAddress, $this> */

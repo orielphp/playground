@@ -16,6 +16,13 @@ class OrderItem extends Model
 
     protected $guarded = [];
 
+    /** An order's total is the sum of its items, kept so by every item write. */
+    protected static function booted(): void
+    {
+        static::saved(fn (OrderItem $item) => $item->order?->recalculateTotal());
+        static::deleted(fn (OrderItem $item) => $item->order?->recalculateTotal());
+    }
+
     /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {

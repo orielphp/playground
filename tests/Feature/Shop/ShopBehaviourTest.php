@@ -4,6 +4,8 @@ use App\Enums\CountryCode;
 use App\Enums\OrderStatus;
 use App\Models\Shop\Address;
 use App\Models\Shop\Brand;
+use App\Models\Shop\Order;
+use App\Models\Shop\OrderItem;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 use App\Resources\Shop\ProductResource;
@@ -100,4 +102,18 @@ it('refuses a category slug another category holds', function () {
     $this->post('/shop/categories', ['name' => 'Socks', 'slug' => 'socks', 'is_visible' => true])->assertSessionHasNoErrors();
 
     expect(ProductCategory::query()->pluck('slug')->sort()->values()->all())->toBe(['boots', 'socks']);
+});
+
+it('keeps an order\'s total equal to its items as items are added, changed and removed', function () {
+    $order = Order::factory()->create();
+    $boot = OrderItem::factory()->create(['order_id' => $order->id, 'qty' => 2, 'unit_price' => 40]);
+    OrderItem::factory()->create(['order_id' => $order->id, 'qty' => 1, 'unit_price' => 5]);
+
+    expect((float) $order->fresh()->total_price)->toBe(85.0);
+
+    $boot->update(['qty' => 1]);
+    expect((float) $order->fresh()->total_price)->toBe(45.0);
+
+    $boot->delete();
+    expect((float) $order->fresh()->total_price)->toBe(5.0);
 });
