@@ -93,9 +93,11 @@ it('applies a status filter with a GET that carries it in the URL, and the cance
 
     eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && new URL(visit.url, location.href).pathname === "/shop").map((visit) => new URL(visit.url, location.href).searchParams.getAll("orderStatuses[]"))'))->toBe([['cancelled']]));
 
-    $page->assertScript($cancellation, '100%')
-        // The address bar keeps it, as the server's url for the page (orderStatuses[0]), so a reload or a shared link applies it.
-        ->assertScript('[...new URLSearchParams(location.search)].filter(([key]) => key.startsWith("orderStatuses")).map(([, value]) => value)', ['cancelled'])
+    // The answer draws the page after the request is sent, so the drawn rate is what is waited on.
+    eventually(fn () => expect($page->script($cancellation))->toBe('100%'));
+
+    // The address bar keeps it, as the server's url for the page (orderStatuses[0]), so a reload or a shared link applies it.
+    $page->assertScript('[...new URLSearchParams(location.search)].filter(([key]) => key.startsWith("orderStatuses")).map(([, value]) => value)', ['cancelled'])
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
