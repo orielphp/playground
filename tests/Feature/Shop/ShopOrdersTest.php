@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Resources\Shop\OrderResource;
 use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Page;
@@ -106,13 +107,13 @@ it('offers the status actions each status draws, and hides the rest per row', fu
     $group = $table['recordActions'][0];
     $hidden = collect($table['rows'])->mapWithKeys(fn (array $row): array => [$row['number'] => $row['_hiddenActions']]);
 
-    expect(array_map(fn (array $action): string => $action['props']['label'], $group['children']))->toBe(['Process', 'Ship', 'Deliver', 'Edit', 'Cancel', 'Cancel', 'Delete'])
-        ->and($hidden[$orders['new']->number])->toBe(['ship', 'deliver', 'cancel_disabled'])
-        ->and($hidden[$orders['processing']->number])->toBe(['process', 'deliver', 'cancel_disabled'])
-        ->and($hidden[$orders['shipped']->number])->toBe(['process', 'ship', 'cancel'])
-        ->and($hidden[$orders['delivered']->number])->toBe(['process', 'ship', 'deliver', 'cancel', 'cancel_disabled'])
-        ->and($hidden[$orders['cancelled']->number])->toBe(['process', 'ship', 'deliver', 'cancel', 'cancel_disabled'])
-        ->and($group['children'][5]['props']['disabled'])->toBeTrue()
+    expect(array_map(fn (array $action): string => $action['props']['label'], $group['children']))->toBe(['Process', 'Ship', 'Deliver', 'Edit', 'Cancel', 'Delete'])
+        ->and($hidden[$orders['new']->number])->toBe(['ship', 'deliver'])
+        ->and($hidden[$orders['processing']->number])->toBe(['process', 'deliver'])
+        ->and($hidden[$orders['shipped']->number])->toBe(['process', 'ship'])
+        ->and($hidden[$orders['delivered']->number])->toBe(['process', 'ship', 'deliver', 'cancel'])
+        ->and($hidden[$orders['cancelled']->number])->toBe(['process', 'ship', 'deliver', 'cancel'])
+        ->and(collect($table['rows'])->mapWithKeys(fn (array $row): array => [$row['number'] => $row['_actionProps'] ?? []])->filter()->all())->toBe([$orders['shipped']->number => ['cancel' => ['disabled' => true]]])
         ->and($group['children'][0]['props'])->not->toHaveKey('confirm')->not->toHaveKey('modal')
         ->and($group['children'][1]['props'])->toMatchArray(['modal' => ['submitLabel' => 'Ship', 'slideOver' => true]])
         ->and($group['children'][2]['props'])->toMatchArray(['confirm' => true, 'modal' => ['heading' => 'Deliver', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel']])
@@ -345,6 +346,15 @@ it('answers Open product per row with the row\'s product edit page, hidden on a 
         'children.1.props.itemActions.open_product.hidden' => true,
     ])
         ->and($flat(['call' => ['action' => 'reset']]))->toBe(['children.1.props.reactiveWrites.0' => 'items', 'after-header.0.props.writesState' => 'reset']);
+});
+
+it('refuses a forged Reset on an order the reader may not update', function () {
+    $order = Order::factory()->create();
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->actingAs(User::factory()->create())->postJson("/shop/orders/{$order->id}/edit/_oriel/reactive", [
+        Page::REACTIVE_KEY => ['state' => ['items' => [['product_id' => null, 'qty' => 1, 'unit_price' => null]]], 'updated' => null, Page::REACTIVE_FORM_KEY => "/shop/orders/{$order->id}", 'call' => ['action' => 'reset']],
+    ], ['X-Inertia' => 'true'])->assertForbidden();
 });
 
 it('refuses an item the browser posted without a unit price', function () {
