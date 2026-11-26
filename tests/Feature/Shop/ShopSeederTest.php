@@ -217,7 +217,7 @@ it('resolves every relation', function () {
     expect($order->customer?->id)->toBe(ShopSeeder::VIP)
         ->and($order->orderItems->every(fn ($item): bool => $item->product?->brand instanceof Brand))->toBeTrue()
         ->and($order->payments)->not->toBeEmpty()
-        ->and($order->address?->country?->value)->toBe($order->customer->addresses->first()?->country)
+        ->and($order->address?->country)->toBe($order->customer->addresses->first()?->country)
         ->and($order->address?->street)->toBe($order->customer->addresses->first()?->street)
         ->and($child->parent?->parent_id)->toBeNull()
         ->and($child->products)->not->toBeEmpty()

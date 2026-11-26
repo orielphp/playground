@@ -2,6 +2,7 @@
 
 namespace App\Models\Shop;
 
+use App\Enums\CountryCode;
 use Database\Factories\Shop\AddressFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,12 @@ class Address extends Model
     protected $table = 'shop_addresses';
 
     protected $guarded = [];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['country' => CountryCode::class];
+    }
 
     /** @return MorphToMany<Customer, $this> */
     public function customers(): MorphToMany

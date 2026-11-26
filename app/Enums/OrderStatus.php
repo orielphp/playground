@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/** Method names are Filament v5's enum contracts; a later stage adds the Oriel interfaces. */
-enum OrderStatus: string
+use Oriel\Oriel\Support\Contracts\HasColor;
+use Oriel\Oriel\Support\Contracts\HasIcon;
+use Oriel\Oriel\Support\Contracts\HasLabel;
+
+enum OrderStatus: string implements HasColor, HasIcon, HasLabel
 {
     case New = 'new';
     case Processing = 'processing';

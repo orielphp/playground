@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Oriel\Oriel\Support\Contracts\HasLabel;
+
 /** ISO 4217, uppercase as stored. */
-enum CurrencyCode: string
+enum CurrencyCode: string implements HasLabel
 {
     case Usd = 'USD';
     case Eur = 'EUR';

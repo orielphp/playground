@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Oriel\Oriel\Support\Contracts\HasLabel;
+
 /** ISO 3166-1 alpha-2, uppercase as Oriel's Country field submits it. */
-enum CountryCode: string
+enum CountryCode: string implements HasLabel
 {
     case Us = 'US';
     case Gb = 'GB';

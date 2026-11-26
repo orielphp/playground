@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum PaymentMethod: string
+use Oriel\Oriel\Support\Contracts\HasLabel;
+
+enum PaymentMethod: string implements HasLabel
 {
     case CreditCard = 'credit_card';
     case BankTransfer = 'bank_transfer';
