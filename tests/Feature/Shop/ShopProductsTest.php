@@ -247,3 +247,16 @@ it('deletes a comment through the product\'s manager', function () {
 
     expect(Comment::query()->count())->toBe(0);
 });
+
+it('draws a product\'s first image as its thumbnail, and nothing for one without images', function () {
+    Storage::disk('public')->put('shop/products/front.jpg', 'front');
+    Storage::disk('public')->put('shop/products/back.jpg', 'back');
+    Product::factory()->create(['name' => 'Alpha', 'images' => ['shop/products/front.jpg', 'shop/products/back.jpg']]);
+    Product::factory()->create(['name' => 'Beta', 'images' => []]);
+
+    $rows = shopProductsTable()['rows'];
+
+    expect($rows[0]['images'])->toMatchArray(['alt' => 'Edit Alpha'])
+        ->and($rows[0]['images']['value'])->toEndWith('/shop/products/front.jpg')
+        ->and($rows[1]['images']['value'])->toBeNull();
+});

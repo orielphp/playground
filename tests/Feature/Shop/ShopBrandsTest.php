@@ -177,3 +177,10 @@ it('draws the brand\'s two managers as tabs kept in the relation parameter', fun
     expect($tabs['props']['tabQueryStringKey'])->toBe('relation')
         ->and(array_map(fn (array $tab): array => [$tab['props']['label'], $tab['children'][0]['props']['name']], $tabs['children']))->toBe([['Products', 'products'], ['Addresses', 'addresses']]);
 });
+
+it('offers the demo\'s export columns under their labels', function () {
+    $export = findFirstNodeOfType(shopProps('/shop/brands')['envelope']['schema'], 'table')['props']['headerActions'][0];
+
+    expect(collect($export['children'][0]['children'])->map(fn (array $flex): string => $flex['children'][1]['props']['default'])->all())
+        ->toBe(['ID', 'Name', 'Slug', 'Website', 'Created at', 'Last modified at']);
+});
