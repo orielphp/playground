@@ -142,10 +142,12 @@ return new class extends Migration
             $table->string('city')->nullable();
             $table->string('state')->nullable();
             $table->string('zip')->nullable();
-            $table->string('full_address')->virtualAs(match (Schema::getConnection()->getDriverName()) {
-                'mysql', 'mariadb' => "CONCAT(street, ', ', zip, ' ', city)",
-                default => "street || ', ' || zip || ' ' || city",
-            });
+            match (Schema::getConnection()->getDriverName()) {
+                // Postgres before 18 has no virtual generated columns.
+                'pgsql' => $table->string('full_address')->storedAs("street || ', ' || zip || ' ' || city"),
+                'mysql', 'mariadb' => $table->string('full_address')->virtualAs("CONCAT(street, ', ', zip, ' ', city)"),
+                default => $table->string('full_address')->virtualAs("street || ', ' || zip || ' ' || city"),
+            };
             $table->timestamps();
         });
 
