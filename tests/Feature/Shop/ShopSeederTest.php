@@ -15,6 +15,8 @@ use App\Models\Shop\ProductCategory;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ShopSeeder;
+use Faker\Factory;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -48,8 +50,23 @@ it('seeds byte identical data into two fresh databases under a frozen clock', fu
 
     try {
         Artisan::call('migrate', ['--database' => 'shop_twin', '--force' => true]);
-        Storage::fake('public');
+        $disk = Storage::fake('public');
         DB::setDefaultConnection('shop_twin');
+        // A Faker\Generator calls mt_srand() when destroyed. Leave one in a reference cycle, as an earlier
+        // test does, and let the collector run mid-seed, as it does in a long suite.
+        Storage::set('public', new class($disk->getDriver(), $disk->getAdapter(), $disk->getConfig()) extends FilesystemAdapter
+        {
+            public function put($path, $contents, $options = []): string|bool
+            {
+                gc_collect_cycles();
+
+                return parent::put($path, $contents, $options);
+            }
+        });
+        $stray = new stdClass;
+        $stray->self = $stray;
+        $stray->faker = Factory::create();
+        unset($stray);
         $this->seed(ShopSeeder::class);
         $second = shopChecksum();
     } finally {

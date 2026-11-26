@@ -170,6 +170,9 @@ class ShopSeeder extends Seeder
 
     public function run(): void
     {
+        // Faker draws from the process wide mt_rand engine, and every Faker\Generator calls mt_srand() when
+        // destroyed: free any unreachable one now, or the collector may free it mid-seed and scramble the data.
+        gc_collect_cycles();
         $this->faker = FakerFactory::create('en_US');
         $this->faker->seed(1100);
         $this->now = CarbonImmutable::now()->startOfSecond();
