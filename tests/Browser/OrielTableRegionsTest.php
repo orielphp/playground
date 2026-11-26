@@ -76,7 +76,8 @@ JS;
 it('paints the toolbar regions at the two ends of the search row and the others in content order', function (): void {
     seedTableRegionsCrew();
 
-    $page = resizeAndSettle(withoutMotion(visit(TR_URL)->inLightMode()), 1280)
+    // Wide enough that the row cannot wrap: beside the sidebar 1280 leaves it 13px of slack.
+    $page = resizeAndSettle(withoutMotion(visit(TR_URL)->inLightMode()), 1440)
         ->assertSee('Synced nightly from the directory.');
 
     $g = $page->script(TR_GEOMETRY);
