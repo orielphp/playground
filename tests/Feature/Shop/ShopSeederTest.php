@@ -157,7 +157,8 @@ it('never seeds negative stock, and exactly seven products sit below safety stoc
     $this->seed(ShopSeeder::class);
 
     expect(Product::min('qty'))->toBeGreaterThanOrEqual(0)
-        ->and(Product::whereColumn('qty', '<', 'security_stock')->orderBy('id')->pluck('id')->all())->toBe(ShopSeeder::LOW_STOCK);
+        ->and(Product::whereColumn('qty', '<', 'security_stock')->orderBy('id')->pluck('id')->all())->toBe(ShopSeeder::LOW_STOCK)
+        ->and(Product::whereColumn('qty', '<', 'security_stock')->count())->toBe(7);
 });
 
 it('spreads orders over 24 months on a seasonal, growing curve', function () {
