@@ -16,5 +16,10 @@ class DatabaseSeeder extends Seeder
         $this->call(NotificationSeeder::class);
         $this->call(WorkspaceSettingSeeder::class);
         $this->call(SavedViewSeeder::class);
+
+        // The shop is a thousand rows; tests that need it seed it themselves.
+        if (! app()->runningUnitTests()) {
+            $this->call(ShopSeeder::class);
+        }
     }
 }
