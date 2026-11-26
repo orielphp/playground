@@ -39,7 +39,6 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
-use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
@@ -220,14 +219,14 @@ class OrderResource extends Resource
                 TableColumn::make('Unit Price')->width('110px'),
             ])
             ->schema([
-                // shortcut: the demo greys out, as the reader picks, a product another row holds (distinct(), disableOptionsWhenSelectedInSiblingRepeaterItems()), here the rows are greyed as the server drew them and OrderRequest refuses a repeated product; repeater distinct unlocks the live greying.
                 Select::make('product_id')
                     ->label('Product')
                     ->options(fn (): array => Product::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->required()
                     ->live()
                     ->afterStateUpdated(fn (mixed $state, Set $set) => $set('unit_price', Product::query()->whereKey($state)->value('price') ?? 0))
-                    ->disableOptionWhen(fn (mixed $value, Get $get): bool => (string) $value !== (string) $get('product_id') && in_array((string) $value, array_map(strval(...), array_column((array) $get('/items'), 'product_id')), true))
+                    ->distinct()
+                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
                     ->searchable(),
                 TextInput::make('qty')
                     ->label('Quantity')

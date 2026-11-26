@@ -26,7 +26,6 @@ class OrderRequest extends SchemaFormRequest
     {
         return [
             'notes' => ['nullable', 'string', 'max:20000'],
-            'items.*.product_id' => ['required', 'integer', 'exists:shop_products,id', 'distinct'],
         ];
     }
 }
