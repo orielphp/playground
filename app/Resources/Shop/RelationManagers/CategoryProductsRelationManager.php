@@ -46,8 +46,8 @@ class CategoryProductsRelationManager extends RelationManager
 
         return $owned->getTable()
             ->recordActions([$owned->deleteAction()])
-            // shortcut: the demo puts Create in the header actions, but a manager gives its options route only to record and toolbar action modals, and this form's brand select searches; the options route reaching headerActions() unlocks the header placement.
-            ->toolbarActions([$owned->createAction(), $owned->deleteBulkAction()]);
+            ->headerActions([$owned->createAction()])
+            ->toolbarActions([$owned->deleteBulkAction()]);
     }
 
     #[Override]

@@ -205,7 +205,7 @@ it('finds a product by its brand in global search and names the brand', function
         ->and(ProductResource::getGloballySearchableAttributes())->toBe(['name', 'sku', 'brand.name']);
 });
 
-it('lists a product\'s comments on its edit page and creates one with a database notification', function () {
+it('lists a product\'s comments on its edit page, a row opening View, and creates one from the header with a database notification', function () {
     $reader = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
     $product = Product::factory()->create(['name' => 'Trail runner']);
     $customer = Customer::factory()->create(['name' => 'Grace Hopper']);
@@ -216,7 +216,12 @@ it('lists a product\'s comments on its edit page and creates one with a database
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
         ->and($table['rows'][0]['title'])->toBe('Fits well')
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
-        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['New comment', 'Delete selected']);
+        ->and($table['rows'][0]['_recordAction'])->toBe('view')
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['headerActions']))->toBe(['New comment'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected']);
+
+    $optionsUrl = findFirstNodeNamed($table['headerActions'][0], 'select', 'customer_id')['props']['optionsUrl'];
+    expect(json_encode($this->getJson($optionsUrl.'?search=Grace')->assertOk()->json()))->toContain('Grace Hopper');
 
     $this->post("/shop/products/{$product->id}/comments", ['title' => 'Great grip', 'customer_id' => $customer->id, 'is_visible' => true, 'content' => '<p>Yes.</p>'])->assertRedirect();
 

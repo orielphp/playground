@@ -84,6 +84,7 @@ it('draws the edit page with its header actions, timestamps and the addresses an
         ->and(array_column($addresses['rows'], 'street'))->toBe(['1 Harbour Road'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['headerActions']))->toBe(['Attach', 'New address'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['recordActions']))->toBe(['Edit', 'Detach', 'Delete'])
+        ->and($addresses['rows'][0]['_recordAction'])->toBe('edit')
         ->and(array_column($payments['columns'], 'key'))->toBe(['order.number', 'reference', 'amount', 'provider', 'method'])
         ->and($payments['stackedOnMobile'] ?? null)->toBeTrue()
         ->and($payments['rows'])->toHaveCount(1)

@@ -18,7 +18,7 @@ function shopBrandsTable(): array
     return findFirstNodeOfType(shopProps('/shop/brands')['envelope']['schema'], 'table')['props'];
 }
 
-it('lists the demo\'s columns in the saved order, reorderable by sort, with the export in its header', function () {
+it('lists the demo\'s columns in the saved order, reorderable by sort, with Export before Create in the page header', function () {
     Brand::factory()->create(['name' => 'Zephyr', 'sort' => 1]);
     Brand::factory()->create(['name' => 'Acme', 'sort' => 2]);
 
@@ -27,7 +27,8 @@ it('lists the demo\'s columns in the saved order, reorderable by sort, with the 
     expect(array_column($table['columns'], 'key'))->toBe(['name', 'website', 'is_visible', 'updated_at'])
         ->and(array_column($table['rows'], 'name'))->toBe(['Zephyr', 'Acme'])
         ->and($table['reorder'])->toBe(['url' => '/shop/brands/reorder'])
-        ->and($table['headerActions'][0]['props']['label'])->toBe('Export brands')
+        ->and($table)->not->toHaveKey('headerActions')
+        ->and(array_map(fn (array $action): string => $action['props']['label'], shopHeaderActions('/shop/brands')))->toBe(['Export brands', 'New brand'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected']);
 });
 
@@ -160,6 +161,7 @@ it('attaches, creates, edits, detaches and deletes the brand\'s addresses, the c
     expect($created->country)->toBe(CountryCode::Gb)
         ->and(array_column($table['columns'], 'key'))->toBe(['street', 'zip', 'city', 'country'])
         ->and($table['rows'][0]['country'])->toBe('United Kingdom')
+        ->and($table['rows'][0]['_recordAction'])->toBe('edit')
         ->and(array_column($country['props']['options'], 'label'))->toContain('United Kingdom', 'United States');
 
     $this->put("/shop/brands/{$brand->id}/addresses/{$created->id}", ['street' => '2 New Road', 'city' => 'York', 'country' => 'GB'])->assertSessionHasNoErrors();
@@ -180,7 +182,7 @@ it('draws the brand\'s two managers as tabs kept in the relation parameter', fun
 });
 
 it('offers the demo\'s export columns under their labels', function () {
-    $export = findFirstNodeOfType(shopProps('/shop/brands')['envelope']['schema'], 'table')['props']['headerActions'][0];
+    $export = shopHeaderActions('/shop/brands')[0];
 
     expect(collect($export['children'][0]['children'])->map(fn (array $flex): string => $flex['children'][1]['props']['default'])->all())
         ->toBe(['ID', 'Name', 'Slug', 'Website', 'Created at', 'Last modified at']);

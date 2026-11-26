@@ -13,12 +13,12 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -49,6 +49,17 @@ class ProductCommentsRelationManager extends RelationManager
         ]);
     }
 
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            TextEntry::make('title')->placeholder('Untitled'),
+            TextEntry::make('customer.name')->label('Customer')->placeholder('No customer'),
+            IconEntry::make('is_visible')->label('Public visibility'),
+            // Stored by a rich editor, so drawn as sanitized HTML where the demo reads it as Markdown.
+            TextEntry::make('content')->html()->placeholder('No content'),
+        ]);
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -74,29 +85,13 @@ class ProductCommentsRelationManager extends RelationManager
 
         return $owned->getTable()
             ->recordActions([
-                Action::make('View')
-                    ->key('view')
-                    ->icon('eye')
-                    ->color('gray')
-                    ->modalHeading('View comment')
-                    ->modalCancelActionLabel('Close')
-                    // Never submitted: the modal draws no submit, and the show read is the row's own url.
-                    ->action($owned->getUrl('show'))
-                    ->method('get')
-                    ->modalSubmitAction(false)
-                    // A row's record reaches its modal with the modal's form, and an entry reads the record of the form it sits in.
-                    ->schema([
-                        TextEntry::make('title')->state(fn (?Comment $record): ?string => $record?->title)->placeholder('Untitled'),
-                        TextEntry::make('customer')->label('Customer')->state(fn (?Comment $record): ?string => $record?->customer?->name)->placeholder('No customer'),
-                        IconEntry::make('is_visible')->label('Public visibility')->state(fn (?Comment $record): ?bool => $record?->is_visible),
-                        // Stored by a rich editor, so drawn as sanitized HTML where the demo reads it as Markdown.
-                        TextEntry::make('content')->state(fn (?Comment $record): ?string => $record?->content)->html()->placeholder('No content'),
-                    ]),
+                // v5's ViewAction draws an eye; Oriel's preset draws none by default.
+                $owned->viewAction()->icon('eye')->modalHeading('View comment'),
                 $owned->editAction(),
                 $owned->deleteAction(),
             ])
-            // shortcut: the demo puts Create in the header actions, but a manager gives its options route only to record and toolbar action modals, and this form's customer select searches; the options route reaching headerActions() unlocks the header placement.
-            ->toolbarActions([$owned->createAction(), $owned->deleteBulkAction()]);
+            ->headerActions([$owned->createAction()])
+            ->toolbarActions([$owned->deleteBulkAction()]);
     }
 
     /** The demo's CreateAction::after(): a database notification to the signed in reader. */

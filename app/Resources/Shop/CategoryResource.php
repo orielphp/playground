@@ -3,9 +3,9 @@
 namespace App\Resources\Shop;
 
 use App\Http\Requests\Shop\CategoryRequest;
-use App\Imports\Shop\CategoryImporter;
 use App\Models\Shop\ProductCategory;
 use App\Resources\Shop\Pages\EditCategory;
+use App\Resources\Shop\Pages\ListCategories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -22,7 +22,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
-use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
@@ -48,7 +47,7 @@ class CategoryResource extends Resource
     /** The demo's three pages: no view page. */
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'edit' => EditCategory::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListCategories::class, 'edit' => EditCategory::class];
     }
 
     public static function form(Form $form): Form
@@ -100,10 +99,6 @@ class CategoryResource extends Resource
                 TextColumn::make('updated_at')->label('Last modified at')->date()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('name')
-            // The demo's ListCategories header action. An import submits through the list table's own route, so it sits in the table's header.
-            ->headerActions([
-                ImportAction::make()->importer(CategoryImporter::class),
-            ])
             ->recordActions([
                 Action::make('Toggle visibility')
                     ->key('toggle_visibility')

@@ -60,5 +60,8 @@ it('opens Adjust price with the clicked row\'s price, fetched from the row\'s ow
 
     expect($page->script('window.__gets.filter((url) => url.endsWith("/shop/products/'.$product->id.'/price"))'))->toHaveCount(1);
 
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    // The demo's modal icon, scanned in its drawn state.
+    $page->assertVisible('[data-slot="dialog-content"] [data-slot="modal-icon"]')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
 });

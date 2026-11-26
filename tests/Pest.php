@@ -536,6 +536,16 @@ function shopProps(string $url): array
 }
 
 /**
+ * The action nodes in a page's header row, beside its heading.
+ *
+ * @return list<array<string, mixed>>
+ */
+function shopHeaderActions(string $url): array
+{
+    return shopProps($url)['envelope']['schema']['children'][0]['children'][1]['children'] ?? [];
+}
+
+/**
  * Every named field of a wire tree, in drawing order, modals included.
  *
  * @param  array<string, mixed>  $node

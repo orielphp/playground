@@ -267,7 +267,8 @@ it('draws the edit page\'s header actions, the aside timestamps and the payments
         ->and(array_column($payments['columns'], 'key'))->toBe(['reference', 'amount', 'provider', 'method'])
         ->and($payments['rows'][0])->toMatchArray(['amount' => 'R$1,717.92', 'provider' => 'Paypal'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['headerActions']))->toBe(['New payment'])
-        ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['recordActions']))->toBe(['Edit', 'Delete']);
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['recordActions']))->toBe(['Edit', 'Delete'])
+        ->and($payments['rows'][0]['_recordAction'])->toBe('edit');
 });
 
 it('replicates an order, trashed or not, under the demo\'s new number as new, and creates, edits and deletes its payments', function () {

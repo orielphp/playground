@@ -2,10 +2,10 @@
 
 namespace App\Resources\Shop;
 
-use App\Exports\Shop\BrandExporter;
 use App\Http\Requests\Shop\BrandRequest;
 use App\Models\Shop\Brand;
 use App\Resources\Shop\Pages\EditBrand;
+use App\Resources\Shop\Pages\ListBrands;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -15,7 +15,6 @@ use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
-use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -46,7 +45,7 @@ class BrandResource extends Resource
     /** The demo's three pages: no view page. */
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'edit' => EditBrand::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListBrands::class, 'edit' => EditBrand::class];
     }
 
     public static function form(Form $form): Form
@@ -95,10 +94,6 @@ class BrandResource extends Resource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->orderBy('sort'))
             ->reorderable('sort')
             ->reorderUsing(route('shop.brands.reorder', absolute: false))
-            // The demo's ListBrands header action. An export submits through the list table's own route, so it sits in the table's header.
-            ->headerActions([
-                ExportAction::make()->exporter(BrandExporter::class),
-            ])
             ->recordActions([
                 Action::make('Visit website')
                     ->key('visit_website')

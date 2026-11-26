@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Shop\Brand;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 use App\Models\User;
@@ -10,7 +11,7 @@ use Oriel\Oriel\Imports\Models\Import;
 
 // The Shop categories resource at the envelope layer, with its import and its products manager.
 
-it('lists the demo\'s columns sorted by name, with the import in its header and a link toggle per row', function () {
+it('lists the demo\'s columns sorted by name, with Import before Create in the page header and a link toggle per row', function () {
     $parent = ProductCategory::factory()->create(['name' => 'Shoes', 'is_visible' => true]);
     ProductCategory::factory()->create(['name' => 'Boots', 'parent_id' => $parent->id, 'is_visible' => false]);
 
@@ -21,7 +22,8 @@ it('lists the demo\'s columns sorted by name, with the import in its header and 
         ->and($table['rows'][0]['parent.name'])->toBe('Shoes')
         ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Show']])
         ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Hide']])
-        ->and($table['headerActions'][0]['props']['label'])->toBe('Import product categories')
+        ->and($table)->not->toHaveKey('headerActions')
+        ->and(array_map(fn (array $action): string => $action['props']['label'], shopHeaderActions('/shop/categories')))->toBe(['Import product categories', 'New product category'])
         ->and(array_map(fn (array $action): ?string => $action['props']['label'] ?? null, $table['recordActions']))->toBe([null, 'Edit']);
 });
 
@@ -95,8 +97,13 @@ it('manages the category\'s products with the whole product form', function () {
     $table = shopProps("/shop/categories/{$category->id}/edit")['regions']['products'][0]['props'];
 
     expect(array_column($table['rows'], 'name'))->toBe(['Ours'])
-        ->and(shopFieldNames($table['toolbarActions'][0]))->toContain('brand_id', 'productCategories')
+        ->and(shopFieldNames($table['headerActions'][0]))->toContain('brand_id', 'productCategories')
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Delete']);
+
+    $brand = Brand::factory()->create(['name' => 'Acme']);
+    $optionsUrl = findFirstNodeNamed($table['headerActions'][0], 'select', 'brand_id')['props']['optionsUrl'];
+    expect(json_encode($this->getJson($optionsUrl.'?search=Ac')->assertOk()->json()))->toContain('Acme');
 
     $this->post("/shop/categories/{$category->id}/products", [
         'name' => 'Trail runner', 'slug' => 'trail-runner', 'price' => '10', 'old_price' => '12', 'cost' => '5',
