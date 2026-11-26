@@ -105,21 +105,13 @@ class CategoryResource extends Resource
                 ImportAction::make()->importer(CategoryImporter::class),
             ])
             ->recordActions([
-                // shortcut: the demo draws one link whose label follows the record (Hide, Show), Oriel resolves row action chrome once per table, per-record action label unlocks it.
-                Action::make('Hide')
-                    ->key('hide')
+                Action::make('Toggle visibility')
+                    ->key('toggle_visibility')
                     ->link()
                     ->icon('eye')
                     ->color('gray')
-                    ->action('/shop/categories/{key}/visibility')
-                    ->visible(fn (?ProductCategory $record): bool => (bool) $record?->is_visible),
-                Action::make('Show')
-                    ->key('show')
-                    ->link()
-                    ->icon('eye')
-                    ->color('gray')
-                    ->action('/shop/categories/{key}/visibility')
-                    ->hidden(fn (?ProductCategory $record): bool => (bool) $record?->is_visible),
+                    ->label(fn (ProductCategory $record): string => $record->is_visible ? 'Hide' : 'Show')
+                    ->action('/shop/categories/{key}/visibility'),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([

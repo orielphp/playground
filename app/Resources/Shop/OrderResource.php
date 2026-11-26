@@ -364,15 +364,8 @@ class OrderResource extends Resource
                         ->requiresConfirmation()
                         ->modalHeading('Cancel')
                         ->modalDescription('Are you sure you would like to do this?')
-                        ->visible(fn (?Order $record): bool => in_array($record?->status, [OrderStatus::New, OrderStatus::Processing], true)),
-                    // shortcut: the demo draws one Cancel whose disabled() follows the record (disabled on a shipped order), Oriel resolves a row action's disabled() once per table, so a second, disabled Cancel shows on shipped rows; a per record disabled() unlocks it.
-                    Action::make('Cancel')
-                        ->key('cancel_disabled')
-                        ->icon('circle-x')
-                        ->color('danger')
-                        ->action('/shop/orders/{key}/cancel')
-                        ->disabled()
-                        ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Shipped),
+                        ->visible(fn (?Order $record): bool => ! in_array($record?->status, [OrderStatus::Delivered, OrderStatus::Cancelled], true))
+                        ->disabled(fn (Order $record): bool => $record->status === OrderStatus::Shipped),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])

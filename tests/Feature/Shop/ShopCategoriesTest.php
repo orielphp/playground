@@ -19,10 +19,10 @@ it('lists the demo\'s columns sorted by name, with the import in its header and 
     expect(array_column($table['columns'], 'key'))->toBe(['name', 'parent.name', 'is_visible', 'updated_at'])
         ->and(array_column($table['rows'], 'name'))->toBe(['Boots', 'Shoes'])
         ->and($table['rows'][0]['parent.name'])->toBe('Shoes')
-        ->and($table['rows'][0]['_hiddenActions'])->toBe(['hide'])
-        ->and($table['rows'][1]['_hiddenActions'])->toBe(['show'])
+        ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Show']])
+        ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Hide']])
         ->and($table['headerActions'][0]['props']['label'])->toBe('Import product categories')
-        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Hide', 'Show', 'Edit']);
+        ->and(array_map(fn (array $action): ?string => $action['props']['label'] ?? null, $table['recordActions']))->toBe([null, 'Edit']);
 });
 
 it('offers only top level categories as a parent, never the category itself', function () {

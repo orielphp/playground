@@ -75,9 +75,10 @@ it('draws the row menu with one visibility toggle per record and the bulk action
     $table = shopProductsTable();
     $menu = $table['recordActions'][0];
 
-    expect(array_map(fn (array $action): string => $action['props']['label'], $menu['children']))->toBe(['Edit', 'Hide', 'Show', 'Adjust price', 'Adjust stock', 'Delete'])
-        ->and($table['rows'][0]['_hiddenActions'])->toBe(['show'])
-        ->and($table['rows'][1]['_hiddenActions'])->toBe(['hide'])
+    expect(array_map(fn (array $action): ?string => $action['props']['label'] ?? null, $menu['children']))->toBe(['Edit', null, 'Adjust price', 'Adjust stock', 'Delete'])
+        ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Hide', 'icon' => 'eye-off']])
+        ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Show', 'icon' => 'eye']])
+        ->and($menu['children'][2]['props']['modal'])->toMatchArray(['icon' => 'dollar-sign', 'iconColor' => 'warning'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Toggle visibility', 'Delete selected']);
 });
 

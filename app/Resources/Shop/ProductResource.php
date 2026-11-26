@@ -334,24 +334,18 @@ class ProductResource extends Resource
             ->recordActions([
                 ActionGroup::make([
                     Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    // shortcut: the demo draws one toggle whose label and icon follow the record (Hide with eye-off, Show with eye), Oriel resolves row action chrome once per table, per-record action label and icon unlock it.
-                    Action::make('Hide')
-                        ->key('hide')
-                        ->icon('eye-off')
+                    Action::make('Toggle visibility')
+                        ->key('toggle_visibility')
+                        ->icon(fn (Product $record): string => $record->is_visible ? 'eye-off' : 'eye')
+                        ->label(fn (Product $record): string => $record->is_visible ? 'Hide' : 'Show')
                         ->color('gray')
-                        ->action('/shop/products/{key}/visibility')
-                        ->visible(fn (Product $record): bool => $record->is_visible),
-                    Action::make('Show')
-                        ->key('show')
-                        ->icon('eye')
-                        ->color('gray')
-                        ->action('/shop/products/{key}/visibility')
-                        ->hidden(fn (Product $record): bool => $record->is_visible),
-                    // shortcut: the demo heads this modal with a warning dollar icon (modalIcon, modalIconColor), Oriel has no modal icon, the modal icon ADR unlocks it.
+                        ->action('/shop/products/{key}/visibility'),
                     Action::make('Adjust price')
                         ->key('adjust_price')
                         ->icon('dollar-sign')
                         ->color('warning')
+                        ->modalIcon('dollar-sign')
+                        ->modalIconColor('warning')
                         ->action('/shop/products/{key}/price')
                         ->method('patch')
                         ->modalWidth(Width::Medium)
