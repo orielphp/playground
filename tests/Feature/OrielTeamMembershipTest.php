@@ -51,7 +51,8 @@ it('takes the member out of the team when its name is cleared, and keeps the tea
     [$team, $member, $colleague] = teamMembershipSeed();
 
     $this->put('/oriel-team-membership', ['name' => 'Ada Lovelace', 'team' => ['name' => '']])
-        ->assertRedirect('/oriel-team-membership');
+        ->assertRedirect('/oriel-team-membership')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Membership saved' && $n[0]['status'] === 'success');
 
     expect($member->fresh()->team_id)->toBeNull()
         ->and($team->fresh())->not->toBeNull()

@@ -84,3 +84,15 @@ it('refuses the rounded key a client without BigInt support would send', functio
 
     expect(Project::query()->findOrFail(BIG_PROJECT)->owner_id)->toBe(BIG_OWNER);
 });
+
+it('resolves a bulk selection keyed past 2^53 to that one row, and refuses the rounded key', function (): void {
+    $this->from('/oriel-projects')
+        ->post('/oriel-projects/bulk-archive', ['mode' => 'explicit', 'records' => [(string) BIG_PROJECT]])
+        ->assertRedirect('/oriel-projects')
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => str_starts_with((string) $n[0]['body'], '1 project archived'));
+
+    $this->from('/oriel-projects')
+        ->post('/oriel-projects/bulk-archive', ['mode' => 'explicit', 'records' => [(string) BIG_PROJECT_ROUNDED]])
+        ->assertSessionHasErrors('records.0');
+});
