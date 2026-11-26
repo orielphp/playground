@@ -251,7 +251,6 @@ class OrderResource extends Resource
                     ->rules(['min:0', 'max:99999999.99'])
                     ->required(),
             ])
-            // shortcut: in the demo a pick fills the unit price and shows Open product in every row, the renderer applies the server's write and per item answer only to a row present at load on the create page (not to a row added on the client, nor on the edit page) yet; the renderer applying them unlocks the rest.
             ->extraItemActions([
                 Action::make('Open product')
                     ->key('open_product')

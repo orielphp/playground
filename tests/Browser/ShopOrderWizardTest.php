@@ -61,8 +61,8 @@ it('gates the first step, sends the picked product for pricing, and creates the 
         ->click('[data-slot="wizard-next"]')
         ->assertSee('Order Items');
 
-    // The empty step was refused by the store route's live validation (422). The renderer checks the filled step again on some runs only (a race the framework lane is fixing), so only the first check is pinned; once fixed, this owes the whole sequence, exactly [422].
-    expect($page->script(SHOP_WIZARD_STEP_CHECKS)[0])->toBe(422);
+    // The empty step was refused by the store route's live validation, and the filled one passed it.
+    expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([422, 204]);
 
     $page->script(SHOP_WIZARD_RECORDER);
     $page->click('[data-oriel-select="items.0.product_id"] input')
@@ -181,9 +181,41 @@ it('passes a filled first step\'s live validation, then fills the unit price of 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('fills the unit price of a row added on the client, and offers Open product once a product is picked', function () {
-    // The server answers both (ShopOrdersTest: the write to items.1.unit_price and the row's itemActions url), the renderer applies neither to the drawn rows yet.
-})->todo();
+it('fills the unit price of a row added on the client, and offers Open product once a product is picked, on the create and the edit page', function () {
+    Customer::factory()->create(['name' => 'Grace Hopper']);
+    Product::factory()->create(['name' => 'Ember Belt', 'price' => 443.68]);
+    Product::factory()->create(['name' => 'Granite Phone Mount', 'price' => 346.25]);
+    $order = Order::factory()->create();
+    OrderItem::factory()->create(['order_id' => $order->id]);
+    $pick = function (mixed $page, string $row, string $product): void {
+        $page->click("[data-oriel-select=\"{$row}.product_id\"] input")
+            ->type("[data-oriel-select=\"{$row}.product_id\"] input", $product)
+            ->click("[role=\"option\"] >> text=\"{$product}\"");
+    };
+
+    $create = withoutMotion(visit('/shop/orders/create'));
+    $create->click('[data-oriel-select="customer_id"] input')
+        ->type('[data-oriel-select="customer_id"] input', 'Grace')
+        ->click('[role="option"] >> text="Grace Hopper"')
+        ->click('[data-slot="toggle-buttons"] >> text=Processing')
+        ->click('[data-slot="wizard-next"]')
+        ->assertSee('Order Items')
+        ->click('[data-slot="oriel-repeater-add"]');
+
+    eventually(fn () => expect(shopOrderRows($create))->toHaveCount(2));
+    $pick($create, 'items.1', 'Granite Phone Mount');
+    eventually(fn () => expect(shopOrderRows($create)[1])->toBe(['346.25', true]));
+    $create->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+
+    $edit = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
+    $edit->click('[data-slot="oriel-repeater-add"]');
+
+    eventually(fn () => expect(shopOrderRows($edit))->toHaveCount(2));
+    expect(shopOrderRows($edit)[1])->toBe(['', false]);
+    $pick($edit, 'items.1', 'Ember Belt');
+    eventually(fn () => expect(shopOrderRows($edit)[1])->toBe(['443.68', true]));
+    $edit->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
 
 it('opens a saved row\'s product edit page in a new tab from Open product, and draws none on a blank row', function () {
     $order = Order::factory()->create();
