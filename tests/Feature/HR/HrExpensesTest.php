@@ -28,7 +28,7 @@ function hrExpensesTable(string $query = ''): array
 function hrExpensesByStatus(): array
 {
     return collect(ExpenseStatus::cases())->mapWithKeys(function (ExpenseStatus $status, int $day): array {
-        $expense = Expense::factory()->create(['status' => $status, 'submitted_at' => now()->subDays($day + 1), 'expense_number' => sprintf('EXP-%06d', $day + 1)]);
+        $expense = Expense::factory()->create(['status' => $status, 'submitted_at' => now()->subDays($day + 1), 'created_at' => now()->subDays($day + 1), 'expense_number' => sprintf('EXP-%06d', $day + 1)]);
         ExpenseLine::factory()->create(['expense_id' => $expense->id, 'quantity' => 1, 'unit_price' => 10 * ($day + 1)]);
 
         return [$status->value => $expense->refresh()];
@@ -63,12 +63,18 @@ it('lists the demo\'s columns with the money summed, each row linking to its vie
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => (bool) ($column['toggleable'] ?? false)), 'key'))->toBe(['project.name', 'submitted_at'])
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe(['project.name' => '2xl'])
         ->and(array_column($table['rows'], 'expense_number'))->toBe(['EXP-000001', 'EXP-000002', 'EXP-000003', 'EXP-000004', 'EXP-000005'])
+        ->and(array_column(hrExpensesTable('?sort=submitted_at&direction=asc')['rows'], 'expense_number'))->toBe(['EXP-000005', 'EXP-000004', 'EXP-000003', 'EXP-000002', 'EXP-000001'])
         ->and($table['rows'][0])->toMatchArray(['total_amount' => '$10.00', 'project.name' => 'No project', '_url' => "/hr/expenses/{$expenses['draft']->id}"])
         ->and($table['rows'][0]['status'])->toBe(['value' => 'Draft', 'color' => 'gray', 'icon' => 'pencil'])
         ->and($table['rows'][0]['category'])->toBe(['value' => 'Travel', 'color' => 'info', 'icon' => 'globe'])
         ->and($table['summaries'])->toBe([['heading' => 'Total', 'values' => ['total_amount' => '$150.00']]])
         ->and(hrExpensesTable('?per_page=5')['summaries'])->toHaveCount(1)
         ->and($table['filters'] ?? [])->toBe([]);
+
+    // The demo's created_at order, not Submitted at: the newest record leads though it was submitted longest ago.
+    Expense::factory()->create(['submitted_at' => now()->subYear(), 'created_at' => now()->addMinute(), 'expense_number' => 'EXP-000099']);
+
+    expect(hrExpensesTable()['rows'][0]['expense_number'])->toBe('EXP-000099');
 });
 
 it('draws the row menu each status draws, Flag on every one, and Delete selected in bulk', function () {
@@ -216,6 +222,28 @@ it('creates a draft with its lines, each amount and the total derived on the ser
 
     expect($expense->only(['expense_number', 'status', 'category', 'currency', 'total_amount']))->toEqual(['expense_number' => 'EXP-123456', 'status' => ExpenseStatus::Draft, 'category' => ExpenseCategory::Travel, 'currency' => 'USD', 'total_amount' => '945.76'])
         ->and($expense->expenseLines()->orderBy('id')->pluck('amount')->all())->toBe(['925.76', '20.00']);
+});
+
+it('refuses the final create without the details step, however the steps before it were skipped', function () {
+    $this->post('/hr/expenses', hrExpensePayload(['employee_id' => null, 'category' => null, 'description' => '']))
+        ->assertSessionHasErrors(['employee_id', 'category', 'description']);
+    $this->post('/hr/expenses', hrExpensePayload(['expenseLines' => [['description' => '', 'quantity' => 0, 'date' => '2026-11-20']]]))
+        ->assertSessionHasErrors(['expenseLines.0.description', 'expenseLines.0.quantity', 'expenseLines.0.unit_price']);
+
+    expect(Expense::query()->count())->toBe(0);
+});
+
+it('leaves another expense\'s line alone when an update names its key', function () {
+    $other = ExpenseLine::factory()->create(['description' => 'Theirs', 'quantity' => 1, 'unit_price' => 5]);
+    $this->post('/hr/expenses', hrExpensePayload());
+    $expense = Expense::query()->whereKeyNot($other->expense_id)->sole();
+
+    $this->put("/hr/expenses/{$expense->id}", hrExpensePayload(['employee_id' => $expense->employee_id, 'status' => 'draft', 'expenseLines' => [
+        [Repeater::RECORD_KEY => $other->id, 'description' => 'Forged', 'quantity' => 9, 'unit_price' => '9', 'date' => '2026-11-20'],
+    ]]));
+
+    expect($other->fresh()->only(['expense_id', 'description', 'amount']))->toEqual(['expense_id' => $other->expense_id, 'description' => 'Theirs', 'amount' => '5.00'])
+        ->and($other->expense->fresh()->total_amount)->toBe('5.00');
 });
 
 it('refuses a taken expense number and a currency other than USD', function () {

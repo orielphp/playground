@@ -236,7 +236,8 @@ class ExpenseResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['employee', 'project']))
+            // The demo's defaultSort('created_at', 'desc'): created_at draws no column, so the base query orders by it and a clicked header replaces it.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['employee', 'project'])->latest())
             ->columns([
                 TextColumn::make('expense_number')->searchable()->sortable()->copyable()->weight('medium'),
                 TextColumn::make('employee.name')->label('Employee')->searchable()->sortable(),
@@ -248,8 +249,6 @@ class ExpenseResource extends Resource
                 TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->visibleFrom('2xl')->default('No project'),
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
-            // shortcut: the demo sorts by created_at, which it draws no column for, Oriel refuses a default sort on an undeclared column, so the list sorts by Submitted at as the live demo was seen to; a default sort on an undeclared column unlocks it.
-            ->defaultSort('submitted_at', 'desc')
             ->paginationPageOptions([5, 10, 25, 50])
             ->emptyStateHeading('No expenses')
             ->recordActions([
