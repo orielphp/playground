@@ -160,10 +160,10 @@ it('creates and updates a request with the days counted on the server, refusing 
     $valid = ['employee_id' => $employee->id, 'type' => 'annual', 'start_date' => '2026-12-07', 'end_date' => '2026-12-11', 'days_requested' => '99', 'reason' => 'Holiday'];
 
     $this->post('/hr/leave-requests', [...$valid, 'end_date' => '2026-12-01'])->assertSessionHasErrors('end_date');
-    $this->post('/hr/leave-requests', [...$valid, 'status' => 'approved'])->assertSessionHasNoErrors()->assertRedirect();
+    $this->post('/hr/leave-requests', [...$valid, 'status' => 'approved', 'approver_id' => $employee->id, 'reviewer_notes' => 'Forged'])->assertSessionHasNoErrors()->assertRedirect();
 
     $request = LeaveRequest::query()->sole();
-    expect($request->only(['type', 'status', 'days_requested']))->toEqual(['type' => LeaveType::Annual, 'status' => LeaveStatus::Pending, 'days_requested' => '5.0']);
+    expect($request->only(['type', 'status', 'days_requested', 'approver_id', 'reviewer_notes']))->toEqual(['type' => LeaveType::Annual, 'status' => LeaveStatus::Pending, 'days_requested' => '5.0', 'approver_id' => null, 'reviewer_notes' => null]);
 
     $this->put("/hr/leave-requests/{$request->id}", [...$valid, 'end_date' => '2026-12-07', 'status' => 'approved', 'reviewer_notes' => 'Enjoy'])->assertSessionHasNoErrors();
     expect($request->fresh()->only(['status', 'days_requested', 'reviewer_notes']))->toEqual(['status' => LeaveStatus::Approved, 'days_requested' => '1.0', 'reviewer_notes' => 'Enjoy']);
