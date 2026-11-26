@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The HR and Projects domains of the Filament demo, column for column, under an `hr_` prefix (the
  * demo's own models live in one HR namespace, and the playground already has `projects` and
- * `tasks`). Departures from the demo: every relation has a foreign key named for its table.
+ * `tasks`), so each foreign key names its table where the demo's infers it.
  */
 return new class extends Migration
 {
