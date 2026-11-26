@@ -110,7 +110,8 @@ class EmployeeResource extends Resource
                     CheckboxList::make('skills')
                         ->label('Skills')
                         ->options(array_combine(self::SKILLS, self::SKILLS))
-                        ->columns(5)
+                        // shortcut: the demo's columns(5) applies from lg and stacks on a phone, Oriel's CheckboxList::columns() takes one count for every width, so two columns keep the labels clear at 390; CheckboxList columns per breakpoint unlocks it.
+                        ->columns(2)
                         ->columnSpanFull(),
                 ])]),
                 Tab::make('Employment')->icon('briefcase')->schema([Grid::make(2)->schema([
@@ -146,11 +147,12 @@ class EmployeeResource extends Resource
                 TextColumn::make('email')->searchable()->sortable()->copyable(),
                 // shortcut: the demo's placeholder('No department') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
                 TextColumn::make('department.name')->label('Department')->searchable()->sortable()->toggleable()->default('No department'),
-                TextColumn::make('job_title')->searchable()->sortable()->toggleable(),
+                // The demo's eight columns overflow Oriel's content width at 1280, so the two widest toggleable ones show from 2xl.
+                TextColumn::make('job_title')->searchable()->sortable()->toggleable()->visibleFrom('2xl'),
                 TextColumn::make('employment_type')->badge(),
                 TextColumn::make('salary')->money('USD')->alignEnd()->sortable()->toggleable(),
                 ColorColumn::make('team_color')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('hire_date')->date()->sortable()->toggleable(),
+                TextColumn::make('hire_date')->date()->sortable()->toggleable()->visibleFrom('2xl'),
                 IconColumn::make('is_active')->label('Active')->sortable(),
             ])
             ->defaultSort('name')

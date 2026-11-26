@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\HR\EmploymentType;
 use App\Models\HR\Employee;
+use Database\Seeders\HrSeeder;
 
 // The employees pages where only a browser proves them: the live pay field swap and the create
 // write landing on the edit page with its managers, a confirmed Deactivate and the Toggle active
@@ -75,4 +76,50 @@ it('sets a selection inactive from the Toggle active bulk action', function () {
     awaitDialogClosed($page)->assertMissing('[data-slot="table-selection-count"]');
 
     expect(Employee::query()->orderBy('name')->pluck('is_active', 'name')->all())->toBe(['Alpha' => false, 'Beta' => true]);
+});
+
+it('fits the list at 1280 with the row menu in view, drawing Job title and Hire date from 2xl', function () {
+    $this->seed(HrSeeder::class);
+    $geometry = <<<'JS'
+        (() => {
+            const table = document.querySelector('[data-slot="table-body"]').closest('table');
+            const scroller = table.parentElement;
+            const menu = document.querySelector('[data-slot="table-body"] [data-slot="dropdown-menu-trigger"]').getBoundingClientRect();
+            return {
+                overflow: scroller.scrollWidth - scroller.clientWidth,
+                menuInView: menu.right <= scroller.getBoundingClientRect().right,
+                headers: [...table.querySelectorAll('thead th')].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean),
+            };
+        })()
+    JS;
+
+    $page = awaitMounted(visit('/hr/employees'));
+    resizeAndSettle($page, 1280);
+
+    expect($page->script($geometry))->toBe(['overflow' => 0, 'menuInView' => true, 'headers' => ['Name', 'Email', 'Department', 'Employment type', 'Salary', 'Active', 'Actions']]);
+
+    resizeAndSettle($page, 1600);
+
+    expect($page->script($geometry)['headers'])->toBe(['Name', 'Email', 'Department', 'Job title', 'Employment type', 'Salary', 'Hire date', 'Active', 'Actions']);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('keeps each skill\'s label inside its own column at 390', function () {
+    $employee = Employee::factory()->create();
+
+    $page = awaitMounted(visit("/hr/employees/{$employee->id}/edit"));
+    resizeAndSettle($page, 390, 844);
+
+    $layout = $page->script(<<<'JS'
+        (() => {
+            const options = [...document.querySelectorAll('[data-slot="checkbox-list-option"]')];
+            return {
+                columns: new Set(options.map((option) => Math.round(option.getBoundingClientRect().left))).size,
+                clipped: options.filter((option) => option.querySelector('label').getBoundingClientRect().right > option.getBoundingClientRect().right + 0.5).map((option) => option.textContent.trim()),
+            };
+        })()
+    JS);
+
+    expect($layout)->toBe(['columns' => 2, 'clipped' => []]);
+    $page->assertNoAccessibilityIssues();
 });
