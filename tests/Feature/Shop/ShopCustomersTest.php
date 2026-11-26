@@ -1,0 +1,134 @@
+<?php
+
+use App\Enums\CountryCode;
+use App\Models\Shop\Address;
+use App\Models\Shop\Customer;
+use App\Models\Shop\Order;
+use App\Models\Shop\Payment;
+use Illuminate\Support\Facades\Storage;
+
+// The Shop customers resource at the envelope layer, with its addresses manager and the payments
+// table standing in for the demo's payments manager.
+
+beforeEach(function (): void {
+    Storage::fake('public');
+});
+
+/** @return array<string, mixed> The customers table's props for a query string. */
+function shopCustomersTable(string $query = ''): array
+{
+    return findFirstNodeOfType(shopProps('/shop/customers'.$query)['envelope']['schema'], 'table')['props'];
+}
+
+it('lists the demo\'s columns by name, the country from the first address, with two per column searches', function () {
+    $ada = Customer::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+    $ada->addresses()->attach(Address::factory()->create(['country' => CountryCode::Gb]));
+    Customer::factory()->create(['name' => 'Zed Shaw', 'email' => 'zed@example.com']);
+
+    $table = shopCustomersTable();
+
+    expect(array_column($table['columns'], 'key'))->toBe(['name', 'email', 'country', 'phone'])
+        ->and(array_column($table['columns'], 'label'))->toBe(['Name', 'Email address', 'Country', 'Phone'])
+        ->and(array_column($table['rows'], 'name'))->toBe(['Ada Lovelace', 'Zed Shaw'])
+        ->and(array_column($table['rows'], 'country'))->toBe(['United Kingdom', null])
+        ->and(array_column($table['filters'], 'name'))->toBe(['trashed'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Send email', 'Edit'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected'])
+        ->and(array_column(shopCustomersTable('?column_search[name]=ada')['rows'], 'name'))->toBe(['Ada Lovelace'])
+        ->and(array_column(shopCustomersTable('?column_search[email]=zed')['rows'], 'name'))->toBe(['Zed Shaw'])
+        ->and(shopCustomersTable('?search=zed@')['rows'] ?? [])->toBe([]);
+});
+
+it('sends the demo\'s email toast once the subject and body are given', function () {
+    $customer = Customer::factory()->create(['name' => 'Ada Lovelace']);
+
+    $this->postJson("/shop/customers/{$customer->id}/email", ['to' => $customer->email])->assertJsonValidationErrors(['subject', 'body']);
+    $this->post("/shop/customers/{$customer->id}/email", ['to' => $customer->email, 'subject' => 'Hello', 'body' => '<p>Hi</p>'])
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Email sent to Ada Lovelace');
+});
+
+it('creates a customer, refusing a taken email and a birthday in the future', function () {
+    Customer::factory()->create(['email' => 'taken@example.com']);
+
+    $this->post('/shop/customers', ['name' => 'Grace', 'email' => 'taken@example.com', 'birthday' => now()->addDay()->toDateString()])->assertSessionHasErrors(['email', 'birthday']);
+    $this->post('/shop/customers', ['name' => 'Grace', 'email' => 'grace@example.com', 'phone' => '+12025550100', 'birthday' => '1906-12-09'])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(Customer::query()->where('email', 'grace@example.com')->value('name'))->toBe('Grace');
+});
+
+it('draws the edit page with its header actions, timestamps and the addresses and payments tabs', function () {
+    $customer = Customer::factory()->create(['created_at' => now()->subWeeks(4), 'updated_at' => now()->subWeeks(2)]);
+    $order = Order::factory()->create(['customer_id' => $customer->id, 'number' => 'OR-100200']);
+    Payment::factory()->create(['order_id' => $order->id, 'amount' => '209', 'currency' => 'JPY']);
+    Payment::factory()->create(['order_id' => Order::factory()->create()->id]);
+    $customer->addresses()->attach(Address::factory()->create(['street' => '1 Harbour Road']));
+
+    $props = shopProps("/shop/customers/{$customer->id}/edit");
+    $schema = json_encode($props['envelope']['schema']);
+    $tabs = findFirstNodeOfType($props['envelope']['schema'], 'tabs');
+    $addresses = $props['regions']['addresses'][0]['props'];
+    $payments = $props['regions']['payments'][0]['props'];
+
+    expect($schema)->toContain('Send email')->toContain('4 weeks ago')->toContain('2 weeks ago')->not->toContain('Restore')
+        ->and(array_map(fn (array $tab): string => $tab['props']['label'], $tabs['children']))->toBe(['Addresses', 'Payments'])
+        ->and(array_column($addresses['rows'], 'street'))->toBe(['1 Harbour Road'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['headerActions']))->toBe(['Attach', 'New address'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['recordActions']))->toBe(['Edit', 'Detach', 'Delete'])
+        ->and(array_column($payments['columns'], 'key'))->toBe(['order.number', 'reference', 'amount', 'provider', 'method'])
+        ->and($payments['rows'])->toHaveCount(1)
+        ->and($payments['rows'][0])->toMatchArray(['order.number' => ['value' => 'OR-100200', 'url' => "/shop/orders/{$order->id}/edit"], 'amount' => '¥209', 'provider' => 'Stripe', 'method' => 'Credit card'])
+        ->and($payments)->not->toHaveKey('recordActions')->not->toHaveKey('headerActions');
+});
+
+it('creates, attaches and detaches a customer\'s addresses', function () {
+    $customer = Customer::factory()->create();
+    $spare = Address::factory()->create(['street' => 'Spare Street']);
+
+    $this->post("/shop/customers/{$customer->id}/addresses", ['street' => '2 Quay', 'zip' => 'EH6', 'city' => 'Leith', 'country' => 'GB'])->assertRedirect();
+    $this->post("/shop/customers/{$customer->id}/addresses/attach", ['recordId' => $spare->id])->assertRedirect();
+
+    expect($customer->addresses()->pluck('street')->sort()->values()->all())->toBe(['2 Quay', 'Spare Street']);
+
+    $this->delete("/shop/customers/{$customer->id}/addresses/{$spare->id}/detach")->assertRedirect();
+
+    expect($customer->addresses()->pluck('street')->all())->toBe(['2 Quay'])
+        ->and(Address::query()->whereKey($spare->id)->exists())->toBeTrue();
+});
+
+it('soft deletes a customer, offers restore and force delete on the trashed one, and does both', function () {
+    $customer = Customer::factory()->create(['name' => 'Ada Lovelace']);
+
+    $this->delete("/shop/customers/{$customer->id}")->assertRedirect();
+
+    expect(shopCustomersTable()['rows'] ?? [])->toBe([])
+        ->and(array_column(shopCustomersTable('?filter[trashed][value]=0')['rows'], 'name'))->toBe(['Ada Lovelace'])
+        ->and(json_encode(shopProps("/shop/customers/{$customer->id}/edit")['envelope']['schema']))->toContain('Restore')->toContain('Force delete');
+
+    $this->put("/shop/customers/{$customer->id}/restore")->assertRedirect();
+    expect($customer->fresh()->trashed())->toBeFalse();
+
+    $customer->delete();
+    $this->delete("/shop/customers/{$customer->id}/force")->assertRedirect();
+    expect(Customer::withTrashed()->count())->toBe(0);
+});
+
+it('bulk deletes the selected customers, softly', function () {
+    [$a, $b, $c] = Customer::factory()->count(3)->create();
+
+    $this->delete('/shop/customers/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id]])->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === '2 customers deleted');
+
+    expect(Customer::query()->pluck('id')->all())->toBe([$c->id])
+        ->and(Customer::onlyTrashed()->count())->toBe(2);
+});
+
+it('tells a customer without payments how to get one', function () {
+    $customer = Customer::factory()->create();
+
+    $payments = shopProps("/shop/customers/{$customer->id}/edit?relation=payments")['regions']['payments'][0]['props'];
+
+    expect($payments['rows'] ?? [])->toBe([])
+        ->and($payments['emptyStateHeading'])->toBe('No payments')
+        ->and($payments['emptyStateDescription'])->toBe('Create a payment to get started.');
+});

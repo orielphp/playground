@@ -38,6 +38,8 @@ use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SelectCellsController;
 use App\Http\Controllers\Shop\BrandActionsController;
 use App\Http\Controllers\Shop\CategoryActionsController;
+use App\Http\Controllers\Shop\CustomerActionsController;
+use App\Http\Controllers\Shop\OrderActionsController;
 use App\Http\Controllers\Shop\ProductActionsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
@@ -99,10 +101,14 @@ use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
 use App\Resources\Shop\BrandResource;
 use App\Resources\Shop\CategoryResource;
+use App\Resources\Shop\CustomerResource;
+use App\Resources\Shop\OrderResource;
 use App\Resources\Shop\ProductResource;
 use App\Resources\Shop\RelationManagers\BrandAddressesRelationManager;
 use App\Resources\Shop\RelationManagers\BrandProductsRelationManager;
 use App\Resources\Shop\RelationManagers\CategoryProductsRelationManager;
+use App\Resources\Shop\RelationManagers\CustomerAddressesRelationManager;
+use App\Resources\Shop\RelationManagers\OrderPaymentsRelationManager;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
@@ -622,6 +628,26 @@ Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeReso
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
+
+Route::prefix('shop/orders')->name('shop.orders.')->middleware(AuthorizeResourceAccess::class)->controller(OrderActionsController::class)->group(function (): void {
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', OrderResource::class);
+    Route::post('items/open-product', 'openProduct')->name('items.open-product')->defaults('resource', OrderResource::class);
+    Route::post('items/reset', 'resetItems')->name('items.reset')->defaults('resource', OrderResource::class);
+    Route::post('{order}/process', 'process')->name('process')->defaults('resource', OrderResource::class);
+    Route::post('{order}/ship', 'ship')->name('ship')->defaults('resource', OrderResource::class);
+    Route::post('{order}/deliver', 'deliver')->name('deliver')->defaults('resource', OrderResource::class);
+    Route::post('{order}/cancel', 'cancel')->name('cancel')->defaults('resource', OrderResource::class);
+    Route::post('{order}/replicate', 'replicate')->name('replicate')->defaults('resource', OrderResource::class);
+});
+OrderResource::routes('shop/orders');
+OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
+
+Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeResourceAccess::class)->controller(CustomerActionsController::class)->group(function (): void {
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CustomerResource::class);
+    Route::post('{customer}/email', 'sendEmail')->name('email')->defaults('resource', CustomerResource::class);
+});
+CustomerResource::routes('shop/customers');
+CustomerAddressesRelationManager::routes(CustomerResource::class);
 
 Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
     Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);

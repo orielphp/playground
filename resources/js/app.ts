@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import {
+    BadgeCheck,
     Bell,
     Bookmark,
     Box,
@@ -25,7 +26,10 @@ import {
     Pencil,
     Pilcrow,
     Quote,
+    RefreshCw,
     Settings,
+    ShoppingBag,
+    Sparkles,
     TableProperties,
     Tag,
     Text,
@@ -91,6 +95,10 @@ registerIcons({
     package: Package,
     pencil: Pencil,
     truck: Truck,
+    'badge-check': BadgeCheck,
+    'refresh-cw': RefreshCw,
+    'shopping-bag': ShoppingBag,
+    sparkles: Sparkles,
 });
 
 createInertiaApp({

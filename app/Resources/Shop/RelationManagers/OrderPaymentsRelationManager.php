@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Resources\Shop\RelationManagers;
+
+use App\Enums\CurrencyCode;
+use App\Enums\PaymentMethod;
+use App\Http\Requests\Shop\PaymentRequest;
+use App\Models\Shop\Order;
+use App\Models\Shop\Payment;
+use App\Resources\Shop\OrderResource;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+use Override;
+
+/** The demo's order payments manager (`Orders/RelationManagers/PaymentsRelationManager.php`). */
+class OrderPaymentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'payments';
+
+    protected static ?string $recordTitleAttribute = 'reference';
+
+    protected static ?string $storeRequest = PaymentRequest::class;
+
+    protected static ?string $updateRequest = PaymentRequest::class;
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('reference')->label('Reference')->columnSpanFull()->required(),
+            TextInput::make('amount')->label('Amount')->numeric()->rules(['min:0', 'regex:/^\d{1,6}(\.\d{0,2})?$/'])->required(),
+            Select::make('currency')->label('Currency')->options(CurrencyCode::class)->searchable()->required(),
+            ToggleButtons::make('provider')
+                ->label('Provider')
+                ->inline()
+                ->grouped()
+                ->options(['stripe' => 'Stripe', 'paypal' => 'PayPal'])
+                ->required(),
+            ToggleButtons::make('method')->label('Method')->inline()->options(PaymentMethod::class)->required(),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns(static::columns())
+            // shortcut: the demo's defaultSort('created_at', 'desc') sorts by a column the table does not draw, Oriel's defaultSort() takes declared columns only, a default sort over any attribute unlocks it.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
+    }
+
+    /**
+     * The Details and Context groups, shared with the customer's payments table.
+     *
+     * @return list<ColumnGroup>
+     */
+    public static function columns(): array
+    {
+        return [
+            ColumnGroup::make('Details', [
+                TextColumn::make('reference')->searchable()->copyable()->weight('medium'),
+                TextColumn::make('amount')
+                    ->sortable()
+                    ->money(fn (Payment $record): string => $record->currency->value)
+                    ->alignEnd(),
+            ]),
+            ColumnGroup::make('Context', [
+                TextColumn::make('provider')->formatStateUsing(fn (string $state): string => Str::headline($state))->sortable(),
+                TextColumn::make('method')->sortable(),
+            ]),
+        ];
+    }
+
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return $parent instanceof Order ? static::editableTable($parent) : static::getTable($parent);
+    }
+
+    public static function editableTable(Order $parent): Table
+    {
+        $owned = static::for($parent, OrderResource::class);
+
+        return $owned->getTable()
+            ->headerActions([$owned->createAction()])
+            ->recordActions([$owned->editAction(), $owned->deleteAction()])
+            ->toolbarActions([$owned->deleteBulkAction()]);
+    }
+}

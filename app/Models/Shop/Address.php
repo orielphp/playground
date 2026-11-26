@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
-/** Shared by customers and brands through `shop_addressables`; `full_address` is a generated column. */
+/**
+ * Shared by customers and brands through `shop_addressables`; `full_address` is a generated column.
+ *
+ * @property CountryCode|null $country
+ */
 class Address extends Model
 {
     /** @use HasFactory<AddressFactory> */
