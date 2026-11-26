@@ -10,8 +10,9 @@ use App\Models\Shop\Product;
 
 // The Shop's tables at phone width and the order items at desktop width, by painted geometry: the
 // page never scrolls sideways and every row's actions can be reached. A stacked table draws them
-// inside the screen; the order items table scrolls inside its own box. That the tables ask to
-// stack is tests/Feature/Shop/ShopOrdersTest.php and ShopProductsTest.php.
+// inside the screen, and so does the order items table, whose rows stack below the xl container
+// width as v5's table repeater does (ADR-0161). That the tables ask to stack is
+// tests/Feature/Shop/ShopOrdersTest.php and ShopProductsTest.php.
 
 /**
  * The page's sideways overflow, and for the first match of each selector whether a reader can
@@ -65,9 +66,9 @@ it('keeps the order edit page\'s items and payments usable on a phone', function
     $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
     resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="oriel-item-actions"] button');
 
-    // The items table scrolls inside its own box, as a table repeater does; the payments stack.
+    // Both stack: the items as v5's table repeater does below its xl container width, the payments as a stacked table.
     expect(shopReach($page, ['[data-slot="oriel-item-actions"] button', '[data-slot="table-row-actions"] button']))
-        ->toBe(['overflow' => 0, 'reach' => ['[data-slot="oriel-item-actions"] button' => 'scrolls', '[data-slot="table-row-actions"] button' => 'visible']]);
+        ->toBe(['overflow' => 0, 'reach' => ['[data-slot="oriel-item-actions"] button' => 'visible', '[data-slot="table-row-actions"] button' => 'visible']]);
 
     $page->assertNoAccessibilityIssues();
 });

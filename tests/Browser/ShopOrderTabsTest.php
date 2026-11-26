@@ -213,7 +213,7 @@ it('selects every cancelled order across pages and deletes them, sending the tab
 
     expect($bulk)->toHaveCount(1)
         ->and($bulk[0]['url'])->toContain('tab=cancelled')
-        ->and(Order::query()->pluck('status')->unique()->sort()->values()->all())->toEqual([OrderStatus::New, OrderStatus::Processing])
+        ->and(Order::query()->pluck('status')->map->value->unique()->sort()->values()->all())->toBe(['new', 'processing'])
         ->and(Order::onlyTrashed()->count())->toBe(7);
 
     $page->assertNoJavaScriptErrors();
