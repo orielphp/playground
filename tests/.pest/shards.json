@@ -90,6 +90,7 @@
         "Tests\\Browser\\OrielWizardTest": 45.5113,
         "Tests\\Browser\\OrielWorkItemLabelsTest": 10.2387,
         "Tests\\Browser\\OrielWorkspaceSettingsTest": 10.0667,
+        "Tests\\Browser\\ShopBrandManagersTest": 8.0,
         "Tests\\Browser\\ShopBrandsReorderTest": 8.0,
         "Tests\\Browser\\ShopProductImagesTest": 10.0,
         "Tests\\Browser\\ShopProductsBulkTest": 10.0
