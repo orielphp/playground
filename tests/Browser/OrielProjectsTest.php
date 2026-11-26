@@ -90,7 +90,7 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         // The form carries a repeater seeded with one blank row, so an empty submit fails three
         // rules and the bare slot selector matches three elements. Scoping to the name field's own
         // error is what the assertion means.
-        ->submit()
+        ->click('button[type="submit"] >> text="Create"')
         ->assertVisible('[data-slot="field"]:has([placeholder="Project name"]) [data-slot="field-error"]')
         ->assertSee('The name field is required.')
         // Then valid: the redirect lands on the new record's view page (v5's order: view, else
@@ -100,7 +100,7 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->fill('[data-slot="oriel-repeater-item"] [data-slot="input"]', 'Draft the brief')
         ->click('[data-slot="oriel-repeater-item"] [role="combobox"]')
         ->click('[role="option"] >> text="Todo"')
-        ->submit()
+        ->click('button[type="submit"] >> text="Create"')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Created')
         ->assertSee('View Fresh initiative')

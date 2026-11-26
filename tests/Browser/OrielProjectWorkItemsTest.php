@@ -56,7 +56,7 @@ it('creates a work item under the parent and toasts Created', function () {
         ->click('text=New work item')
         ->assertPathIs("/oriel-projects/{$apollo->id}/work-items/create")
         ->fill('[placeholder="What needs doing"]', 'Order thrusters')
-        ->submit()
+        ->click('button[type="submit"] >> text="Create"')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Created')
         ->assertNoJavaScriptErrors();

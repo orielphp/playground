@@ -61,7 +61,7 @@ it('gates the first step, sends the picked product for pricing, and creates the 
         ->click('[data-slot="wizard-next"]')
         ->assertSee('Order Items');
 
-    // The empty step was refused by the store route's live validation (422). The renderer checks the filled step again on some runs only, so only the first check is pinned.
+    // The empty step was refused by the store route's live validation (422). The renderer checks the filled step again on some runs only (a race the framework lane is fixing), so only the first check is pinned; once fixed, this owes the whole sequence, exactly [422].
     expect($page->script(SHOP_WIZARD_STEP_CHECKS)[0])->toBe(422);
 
     $page->script(SHOP_WIZARD_RECORDER);
