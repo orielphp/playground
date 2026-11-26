@@ -21,6 +21,8 @@ function shopTableRoutes(): array
         'product visibility' => ['post', '/shop/products/{product}/visibility', fn (): array => []],
         'product price' => ['patch', '/shop/products/{product}/price', fn (): array => ['price' => '1.00']],
         'product stock' => ['patch', '/shop/products/{product}/stock', fn (): array => ['qty' => 1]],
+        'product price prefill' => ['get', '/shop/products/{product}/price', fn (): array => []],
+        'product stock prefill' => ['get', '/shop/products/{product}/stock', fn (): array => []],
         'product bulk visibility' => ['post', '/shop/products/bulk-visibility', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
         'product bulk delete' => ['delete', '/shop/products/bulk-delete', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/{brand}/visibility', fn (): array => []],
@@ -38,6 +40,7 @@ function shopTableRoutes(): array
         'order item open product' => ['post', '/shop/orders/items/open-product', fn (): array => ['_oriel_item' => ['field' => 'items', 'index' => 0, 'state' => [['product_id' => 1, 'qty' => 1, 'unit_price' => '1.00']]]]],
         'order item reset' => ['post', '/shop/orders/items/reset', fn (): array => ['_oriel_item' => ['field' => 'items', 'index' => 0, 'state' => [['product_id' => 1, 'qty' => 1, 'unit_price' => '1.00']]]]],
         'customer email' => ['post', '/shop/customers/{customer}/email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
+        'customer email prefill' => ['get', '/shop/customers/{customer}/email', fn (): array => []],
         'customer bulk delete' => ['delete', '/shop/customers/bulk-delete', fn (): array => ['mode' => 'all']],
     ];
 }
@@ -93,7 +96,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, shopRouteUrl($url, $records), $body())->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email'])));
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product price prefill', 'product stock prefill', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer email prefill'])));
 
 it('answers 403 on the order replicate for a reader replicate refuses, and copies nothing', function () {
     $records = shopAuthorizationRecords();

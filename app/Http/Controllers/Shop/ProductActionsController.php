@@ -12,8 +12,8 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The products table's own routes: the row menu's visibility, price and stock writes, the two bulk
- * actions and the image upload. Each write asks the resource's `update` (or `delete`) policy hook,
+ * The products table's own routes: the row menu's visibility, price and stock writes with the read
+ * that prefills their modals, the two bulk actions and the image upload. Each write asks the resource's `update` (or `delete`) policy hook,
  * and the bulk routes resolve the selection through the table the page drew.
  */
 class ProductActionsController extends Controller
@@ -34,6 +34,14 @@ class ProductActionsController extends Controller
         Notification::make()->title($product->is_visible ? 'Product shown' : 'Product hidden')->success()->send();
 
         return back();
+    }
+
+    /** What the Adjust price and Adjust stock modals open with: the row's own values, read under the write's ability. */
+    public function adjustments(Product $product): JsonResponse
+    {
+        ProductResource::authorizeMutation('update', $product);
+
+        return response()->json($product->only(['price', 'old_price', 'qty']));
     }
 
     public function adjustPrice(Request $request, Product $product): RedirectResponse

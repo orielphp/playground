@@ -48,6 +48,15 @@ it('sends the demo\'s email toast once the subject and body are given', function
         ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Email sent to Ada Lovelace');
 });
 
+it('opens Send email on a row addressed to that row\'s customer, fetched from the action\'s url', function () {
+    Customer::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+    $zed = Customer::factory()->create(['name' => 'Zed Shaw', 'email' => 'zed@example.com']);
+
+    expect(shopCustomersTable()['recordActions'][0]['props']['modal']['prefill'])->toBeTrue();
+
+    $this->getJson("/shop/customers/{$zed->id}/email")->assertOk()->assertExactJson(['to' => 'zed@example.com']);
+});
+
 it('creates a customer, refusing a taken email and a birthday in the future', function () {
     Customer::factory()->create(['email' => 'taken@example.com']);
 

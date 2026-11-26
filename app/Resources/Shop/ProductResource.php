@@ -359,7 +359,8 @@ class ProductResource extends Resource
                         ->method('patch')
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
-                        ->fillForm(fn (?Product $record): array => ['price' => $record?->price, 'old_price' => $record?->old_price])
+                        // The row's values come from a GET to the action's own url: a table describes the action once for every row.
+                        ->prefill()
                         ->schema([
                             self::money('price')->label('Price')->required(),
                             self::money('old_price')->label('Compare at price'),
@@ -372,7 +373,7 @@ class ProductResource extends Resource
                         ->method('patch')
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
-                        ->fillForm(fn (?Product $record): array => ['qty' => $record?->qty])
+                        ->prefill()
                         ->schema([
                             TextInput::make('qty')->label('Quantity')->numeric()->integer()->rules(['min:0'])->required(),
                         ]),

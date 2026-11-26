@@ -95,7 +95,8 @@ class CustomerResource extends Resource
             ->action('/shop/customers/{key}/email')
             ->modalWidth(Width::Large)
             ->modalSubmitActionLabel('Send')
-            ->fillForm(fn (?Customer $record): array => ['to' => $record?->email])
+            // From a GET to the action's own url: on the row, the table describes the action once for every row.
+            ->prefill()
             ->schema([
                 TextInput::make('to')->label('To')->email()->disabled()->dehydrated(),
                 TextInput::make('subject')->label('Subject')->required(),

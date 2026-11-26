@@ -260,3 +260,19 @@ it('draws a product\'s first image as its thumbnail, and nothing for one without
         ->and($rows[0]['images']['value'])->toEndWith('/shop/products/front.jpg')
         ->and($rows[1]['images']['value'])->toBeNull();
 });
+
+it('opens Adjust price and Adjust stock with the clicked row\'s own values, fetched from each action\'s url', function () {
+    Product::factory()->create(['name' => 'Alpha', 'price' => 12, 'old_price' => 15, 'qty' => 3]);
+    $product = Product::factory()->create(['name' => 'Beta', 'price' => 299, 'old_price' => 349.5, 'qty' => 41]);
+
+    $actions = collect(shopProductsTable()['recordActions'][0]['children'])->keyBy('key');
+
+    // No data rides the table's one description of each action: the modal fetches the row's.
+    expect($actions['adjust_price']['props']['modal']['prefill'])->toBeTrue()
+        ->and($actions['adjust_stock']['props']['modal']['prefill'])->toBeTrue()
+        ->and($actions['adjust_price']['props']['action'])->toBe('/shop/products/{key}/price')
+        ->and($actions['adjust_stock']['props']['action'])->toBe('/shop/products/{key}/stock');
+
+    $this->getJson("/shop/products/{$product->id}/price")->assertOk()->assertExactJson(['price' => 299, 'old_price' => 349.5, 'qty' => 41]);
+    $this->getJson("/shop/products/{$product->id}/stock")->assertOk()->assertJsonPath('qty', 41);
+});

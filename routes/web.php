@@ -623,7 +623,9 @@ Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeReso
     Route::post('bulk-visibility', 'bulkVisibility')->name('bulk-visibility')->defaults('resource', ProductResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ProductResource::class);
     Route::post('{product}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', ProductResource::class);
+    Route::get('{product}/price', 'adjustments')->name('price.prefill')->defaults('resource', ProductResource::class);
     Route::patch('{product}/price', 'adjustPrice')->name('price')->defaults('resource', ProductResource::class);
+    Route::get('{product}/stock', 'adjustments')->name('stock.prefill')->defaults('resource', ProductResource::class);
     Route::patch('{product}/stock', 'adjustStock')->name('stock')->defaults('resource', ProductResource::class);
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
@@ -644,6 +646,7 @@ OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate',
 
 Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeResourceAccess::class)->controller(CustomerActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CustomerResource::class);
+    Route::get('{customer}/email', 'emailRecipient')->name('email.prefill')->defaults('resource', CustomerResource::class)->withTrashed();
     Route::post('{customer}/email', 'sendEmail')->name('email')->defaults('resource', CustomerResource::class)->withTrashed();
 });
 CustomerResource::routes('shop/customers');
