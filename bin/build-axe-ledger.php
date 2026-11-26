@@ -153,9 +153,11 @@ Measured over {$scans} axe scans ({$split}), {$withFindings} of which carried at
 
 MD;
 
-$file = __DIR__.'/../docs/axe-incomplete-ledger.md';
+$file = getenv('ORIEL_AXE_LEDGER') ?: __DIR__.'/../docs/axe-incomplete-ledger.md';
 
-if (AxeIncompleteGate::narrowsLedger($file, $scans)) {
+if (AxeIncompleteGate::narrowsLedger($file, $scans) && in_array('--accept-narrowing', $argv, true)) {
+    fwrite(STDERR, 'ACCEPTING A NARROWER LEDGER: '.AxeIncompleteGate::recordedScans($file)." scans replaced by {$scans} ({$split}), passed --accept-narrowing.\n");
+} elseif (AxeIncompleteGate::narrowsLedger($file, $scans)) {
     $recorded = AxeIncompleteGate::recordedScans($file);
 
     fwrite(STDERR, <<<TXT
@@ -166,6 +168,8 @@ if (AxeIncompleteGate::narrowsLedger($file, $scans)) {
     why the loss does not show up in the diff's shape.
 
     Regenerate after a whole light run and a whole dark run.
+
+    If browser tests were deleted on purpose and these runs are one whole light run and one whole dark run, accept the lower count with `composer axe:ledger -- --accept-narrowing`.
 
     TXT);
 

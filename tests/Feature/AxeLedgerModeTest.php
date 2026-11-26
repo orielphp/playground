@@ -42,11 +42,11 @@ function modeProcess(string $directory, array $env, string $code): ProcessResult
 /**
  * @param  array<string, string|false>  $env
  */
-function modeScript(string $directory, string $script, array $env = []): ProcessResult
+function modeScript(string $directory, string $script, array $env = [], string ...$args): ProcessResult
 {
     return Process::path(base_path())
         ->env(['ORIEL_AXE_DIR' => $directory, 'ORIEL_AXE_MODE' => false, ...$env])
-        ->run([PHP_BINARY, $script]);
+        ->run([PHP_BINARY, $script, ...$args]);
 }
 
 /**
@@ -231,4 +231,44 @@ it('passes the pairing with one light and one dark run and judges narrowing on t
     expect($build->exitCode())->toBe(1)
         ->and($build->errorOutput())->toContain('these runs cover 15 (10 light, 5 dark)')
         ->not->toContain('run of the');
+});
+
+it('writes a narrower ledger only when --accept-narrowing is passed, and says so', function (): void {
+    $directory = modeDirectory();
+    writeModeLedger("{$directory}/axe-gate-r1-1_a.jsonl", array_fill(0, 7, ['url' => 'x', 'incomplete' => []]), 'light');
+    writeModeLedger("{$directory}/axe-gate-r2-1_a.jsonl", array_fill(0, 5, ['url' => 'x', 'incomplete' => []]), 'dark');
+    $ledger = "{$directory}/ledger.md";
+    $committed = "# The axe `incomplete` ledger\n\n## The findings\n\nMeasured over 20 axe scans.\n";
+    file_put_contents($ledger, $committed);
+
+    $refused = modeScript($directory, 'bin/build-axe-ledger.php', ['ORIEL_AXE_LEDGER' => $ledger]);
+    $untouched = file_get_contents($ledger);
+    $unknown = modeScript($directory, 'bin/build-axe-ledger.php', ['ORIEL_AXE_LEDGER' => $ledger], '--accept');
+    $accepted = modeScript($directory, 'bin/build-axe-ledger.php', ['ORIEL_AXE_LEDGER' => $ledger], '--accept-narrowing');
+    $written = AxeIncompleteGate::recordedScans($ledger);
+
+    removeModeDirectory($directory);
+
+    expect($refused->exitCode())->toBe(1)
+        ->and($refused->errorOutput())->toContain('Refusing to narrow')->toContain('--accept-narrowing')
+        ->and($untouched)->toBe($committed)
+        ->and($unknown->exitCode())->toBe(1)
+        ->and($accepted->exitCode())->toBe(0, $accepted->errorOutput())
+        ->and($accepted->errorOutput())->toContain('ACCEPTING A NARROWER LEDGER: 20 scans replaced by 12 (7 light, 5 dark)')
+        ->and($written)->toBe(12);
+});
+
+it('does not let --accept-narrowing excuse a single mode run', function (): void {
+    $directory = modeDirectory();
+    writeModeLedger("{$directory}/axe-gate-r1-1_a.jsonl", [['url' => 'x', 'incomplete' => []]], 'light');
+    $ledger = "{$directory}/ledger.md";
+
+    $build = modeScript($directory, 'bin/build-axe-ledger.php', ['ORIEL_AXE_LEDGER' => $ledger], '--accept-narrowing');
+    $written = is_file($ledger);
+
+    removeModeDirectory($directory);
+
+    expect($build->exitCode())->toBe(1)
+        ->and($build->errorOutput())->toContain('no dark run')
+        ->and($written)->toBeFalse();
 });
