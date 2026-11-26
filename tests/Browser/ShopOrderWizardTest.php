@@ -5,17 +5,26 @@ declare(strict_types=1);
 use App\Enums\OrderStatus;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
+use App\Models\Shop\OrderItem;
 use App\Models\Shop\Product;
 
-// The order create wizard end to end: Next is gated on the first step, picking a product sends the
-// reactive round trip that prices its row, and Create writes the order with its item and lands on
-// the edit page. What each step validates and what the round trip answers is
+// The order form end to end: Next is gated on the first step, picking a product sends the reactive
+// round trip that prices its row and offers Open product, Create writes the order with its item
+// and lands on the edit page, and the edit page's Reset empties the items once confirmed. What each step validates and what the round trip answers is
 // tests/Feature/Shop/ShopOrdersTest.php.
 
-/** Records each reactive POST's body, from before the product is picked. */
+/** Records each XHR's body and status (the reactive POSTs) and each fetch's status (a wizard step's live validation). */
 const SHOP_WIZARD_RECORDER = <<<'JS'
     (() => {
         window.__wiz = [];
+        if (window.__wizProbe) return;
+        window.__wizProbe = true;
+        const fetch = window.fetch;
+        window.fetch = function (url, init) {
+            const entry = { method: String(init?.method ?? 'GET').toUpperCase(), url: String(url), body: null, status: null };
+            window.__wiz.push(entry);
+            return fetch.apply(this, arguments).then((response) => { entry.status = response.status; return response; });
+        };
         const open = XMLHttpRequest.prototype.open;
         const send = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
@@ -38,6 +47,7 @@ it('gates the first step, sends the picked product for pricing, and creates the 
     Product::factory()->create(['name' => 'Granite Phone Mount', 'price' => 346.25]);
 
     $page = withoutMotion(visit('/shop/orders/create'))->assertSee('Order Details');
+    $page->script(SHOP_WIZARD_RECORDER);
 
     $page->click('[data-slot="wizard-next"]')
         ->assertSee('The customer field is required.')
@@ -50,6 +60,9 @@ it('gates the first step, sends the picked product for pricing, and creates the 
         ->click('[data-slot="toggle-buttons"] >> text=Processing')
         ->click('[data-slot="wizard-next"]')
         ->assertSee('Order Items');
+
+    // The empty step was refused by the store route's live validation (422).
+    expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([422]);
 
     $page->script(SHOP_WIZARD_RECORDER);
     $page->click('[data-oriel-select="items.0.product_id"] input')
@@ -129,7 +142,86 @@ it('greys a product out in the other row once a row picks it, and frees it when 
     $page->assertNoJavaScriptErrors();
 });
 
-it('shows the picked product\'s unit price in its row at once', function () {
-    // The server answers the write (ShopOrdersTest, "sets a picked product's unit price in its own
-    // row at once"); the renderer does not yet apply a reactive write to a repeater row's field.
+/** The statuses of the store route's live validation of a wizard step. */
+const SHOP_WIZARD_STEP_CHECKS = 'window.__wiz.filter((request) => request.method === "POST" && request.url.endsWith("/shop/orders")).map((request) => request.status)';
+
+/** Each row's unit price as drawn and whether it draws Open product. */
+function shopOrderRows(mixed $page): array
+{
+    return (array) $page->script(<<<'JS'
+        [...document.querySelectorAll('[data-slot="oriel-repeater-item"]')].map((row) => [
+            row.querySelector('input:disabled').value,
+            row.querySelector('[data-slot="oriel-item-actions"] button') !== null,
+        ])
+    JS);
+}
+
+it('passes a filled first step\'s live validation, then fills the unit price of a row present at load as its product is picked', function () {
+    Customer::factory()->create(['name' => 'Grace Hopper']);
+    Product::factory()->create(['name' => 'Ember Belt', 'price' => 443.68]);
+
+    $page = withoutMotion(visit('/shop/orders/create'));
+    $page->script(SHOP_WIZARD_RECORDER);
+    $page->click('[data-oriel-select="customer_id"] input')
+        ->type('[data-oriel-select="customer_id"] input', 'Grace')
+        ->click('[role="option"] >> text="Grace Hopper"')
+        ->click('[data-slot="toggle-buttons"] >> text=Processing')
+        ->click('[data-slot="wizard-next"]')
+        ->assertSee('Order Items');
+
+    expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([204])
+        ->and(shopOrderRows($page))->toBe([['', false]]);
+
+    $page->click('[data-oriel-select="items.0.product_id"] input')
+        ->type('[data-oriel-select="items.0.product_id"] input', 'Ember')
+        ->click('[role="option"] >> text="Ember Belt"');
+
+    eventually(fn () => expect(shopOrderRows($page)[0][0])->toBe('443.68'));
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('fills the unit price of a row added on the client, and offers Open product once a product is picked', function () {
+    // The server answers both (ShopOrdersTest: the write to items.1.unit_price and the row's itemActions url), the renderer applies neither to the drawn rows yet.
 })->todo();
+
+it('opens a saved row\'s product edit page in a new tab from Open product, and draws none on a blank row', function () {
+    $order = Order::factory()->create();
+    $item = OrderItem::factory()->create(['order_id' => $order->id]);
+
+    $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
+    $page->script('window.__opened = []; window.open = (...args) => { window.__opened.push(args.slice(0, 2)); return null; }');
+    $page->click('[data-slot="oriel-repeater-add"]');
+
+    eventually(fn () => expect(shopOrderRows($page))->toHaveCount(2));
+
+    expect(array_column(shopOrderRows($page), 1))->toBe([true, false]);
+
+    $page->assertNoAccessibilityIssues()
+        ->click('[data-slot="oriel-item-actions"] button');
+
+    expect($page->script('window.__opened.filter((call) => call[0] !== undefined && call[0] !== null)'))->toBe([["/shop/products/{$item->product_id}/edit", '_blank']]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('empties the items from the section header\'s Reset once confirmed, and stores nothing until saved', function () {
+    $order = Order::factory()->create();
+    OrderItem::factory()->count(2)->create(['order_id' => $order->id]);
+
+    $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
+
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="oriel-repeater-item"]\').length'))->toBe(2));
+
+    $page->click('internal:role=button[name="Reset"s]')
+        ->assertVisible('[role="alertdialog"]')
+        ->assertSee('All existing items will be removed from the order.')
+        ->assertNoAccessibilityIssues()
+        ->click('[data-slot="alert-dialog-action"]');
+
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="oriel-repeater-item"]\').length'))->toBe(0));
+
+    expect($order->orderItems()->count())->toBe(2);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

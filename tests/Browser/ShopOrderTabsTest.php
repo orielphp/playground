@@ -180,11 +180,17 @@ it('draws a placeholder on every tab while the badges are in flight, scans clean
         ->assertNoJavaScriptErrors();
 });
 
-it('scans the strip with its counts clean in light and dark', function (string $mode) {
+it('scans the strip with its counts clean in light and dark, with All and with Cancelled current', function (string $mode) {
     seedShopOrderTabs();
 
     $page = withoutMotion($mode === 'dark' ? visit('/shop/orders')->inDarkMode() : visit('/shop/orders')->inLightMode())
         ->assertSeeIn('[data-slot="table-tab"][data-tab-key="cancelled"]', '7');
+
+    $page->assertNoAccessibilityIssues()
+        ->click('[data-slot="table-tab"][data-tab-key="cancelled"]')
+        ->assertAttribute('[data-slot="table-tab"][data-tab-key="cancelled"]', 'aria-current', 'true');
+
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="table-body"] tr\').length'))->toBe(7));
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
