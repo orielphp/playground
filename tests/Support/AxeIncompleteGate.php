@@ -154,6 +154,21 @@ final class AxeIncompleteGate
                     .'`deadExceptions()` fails until the entry goes.',
             ],
             [
+                'id' => 'axe-cannot-judge-a-short-badge-scrolled-out-of-the-sidebar',
+                'rule' => 'color-contrast',
+                'messageKey' => 'shortTextContent',
+                'node' => null,
+                'place' => ['inShellNavigation' => true, 'outsideSidebarScrollBox' => true],
+                'why' => 'The scrolled out navigation of the entry above, met by a one character badge (`0`, the '
+                    .'People group\'s Users count once the HR group pushed it below the phone sheet\'s scroll box at '
+                    .'390x844: badge at 928px, box ending at 780px). For such a node axe reports `shortTextContent`, '
+                    .'"too short to determine", instead of `elmPartiallyObscured`, and again produces no ratio.',
+                'falsifier' => 'The place facts of the entry above, and the same assertion: `OrielShellTest` scrolls '
+                    .'the box to its end, scans again, and requires every navigation node axe left undecided for '
+                    .'either reason below the box to pass `color-contrast`. A short badge in view is outside this entry.',
+                'expiry' => 'As the entry above.',
+            ],
+            [
                 'id' => 'axe-cannot-resolve-an-obscuring-background',
                 'rule' => 'color-contrast',
                 'messageKey' => 'elmPartiallyObscuring',

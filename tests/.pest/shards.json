@@ -2,6 +2,8 @@
     "timings": {
         "Tests\\Browser\\BrowserServerBodylessResponseTest": 0.845,
         "Tests\\Browser\\DemoNavTest": 17.1792,
+        "Tests\\Browser\\HrDepartmentsTest": 10.0,
+        "Tests\\Browser\\HrEmployeesTest": 12.0,
         "Tests\\Browser\\OrielActionArgumentsTest": 9.2141,
         "Tests\\Browser\\OrielActionGroupAnchorTest": 2.4742,
         "Tests\\Browser\\OrielActionsTest": 100.999,

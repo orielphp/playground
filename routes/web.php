@@ -4,6 +4,8 @@ use App\Http\Controllers\ColumnGroupViewController;
 use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
+use App\Http\Controllers\HR\DepartmentActionsController;
+use App\Http\Controllers\HR\EmployeeActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
@@ -92,6 +94,8 @@ use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
+use App\Resources\HR\DepartmentResource;
+use App\Resources\HR\EmployeeResource;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
@@ -669,3 +673,30 @@ Route::prefix('shop/categories')->name('shop.categories.')->middleware(Authorize
 });
 CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
 CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);
+
+// HR, after the Filament demo's HR. Departments is a manage records resource: its modals post to
+// the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
+Route::prefix('hr/departments')->name('hr.departments.')->middleware(AuthorizeResourceAccess::class)->controller(DepartmentActionsController::class)->group(function (): void {
+    Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', DepartmentResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', DepartmentResource::class);
+    Route::get('{department}', 'show')->name('show')->defaults('resource', DepartmentResource::class);
+    Route::put('{department}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', DepartmentResource::class);
+    Route::delete('{department}', 'destroy')->name('destroy')->defaults('resource', DepartmentResource::class);
+    Route::get('{department}/budget', 'budget')->name('budget.prefill')->defaults('resource', DepartmentResource::class);
+    Route::patch('{department}/budget', 'adjustBudget')->name('budget')->defaults('resource', DepartmentResource::class);
+    Route::post('{department}/deactivate', 'deactivate')->name('deactivate')->defaults('resource', DepartmentResource::class);
+    Route::post('{department}/activate', 'activate')->name('activate')->defaults('resource', DepartmentResource::class);
+    Route::post('{department}/replicate', 'replicate')->name('replicate')->defaults('resource', DepartmentResource::class);
+});
+DepartmentResource::routes('hr/departments');
+
+Route::prefix('hr/employees')->name('hr.employees.')->middleware(AuthorizeResourceAccess::class)->controller(EmployeeActionsController::class)->group(function (): void {
+    Route::post('bulk-department', 'bulkDepartment')->name('bulk-department')->defaults('resource', EmployeeResource::class);
+    Route::post('bulk-active', 'bulkActive')->name('bulk-active')->defaults('resource', EmployeeResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', EmployeeResource::class);
+    Route::post('{employee}/deactivate', 'deactivate')->name('deactivate')->defaults('resource', EmployeeResource::class);
+    Route::post('{employee}/activate', 'activate')->name('activate')->defaults('resource', EmployeeResource::class);
+    Route::get('{employee}/department', 'department')->name('department.prefill')->defaults('resource', EmployeeResource::class);
+    Route::patch('{employee}/department', 'changeDepartment')->name('department')->defaults('resource', EmployeeResource::class);
+});
+EmployeeResource::routes('hr/employees');

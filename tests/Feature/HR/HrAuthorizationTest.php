@@ -1,0 +1,128 @@
+<?php
+
+use App\Models\HR\Department;
+use App\Models\HR\Employee;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+// The HR routes answer the refusals ADR-0155 gives the routes `routes()` registers: `viewAny`
+// first, then each write's own ability. Each case checks nothing was written.
+
+/** @return array<string, array{0: string, 1: string, 2: Closure(): array<string, mixed>}> */
+function hrTableRoutes(): array
+{
+    return [
+        'department create' => ['post', '/hr/departments', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
+        'department prefill' => ['get', '/hr/departments/{department}', fn (): array => []],
+        'department update' => ['put', '/hr/departments/{department}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
+        'department budget prefill' => ['get', '/hr/departments/{department}/budget', fn (): array => []],
+        'department budget' => ['patch', '/hr/departments/{department}/budget', fn (): array => ['budget' => '1']],
+        'department deactivate' => ['post', '/hr/departments/{department}/deactivate', fn (): array => []],
+        'department activate' => ['post', '/hr/departments/{inactive}/activate', fn (): array => []],
+        'department replicate' => ['post', '/hr/departments/{department}/replicate', fn (): array => []],
+        'department delete' => ['delete', '/hr/departments/{department}', fn (): array => []],
+        'department bulk delete' => ['delete', '/hr/departments/bulk-delete', fn (): array => ['mode' => 'all']],
+        'employee deactivate' => ['post', '/hr/employees/{employee}/deactivate', fn (): array => []],
+        'employee activate' => ['post', '/hr/employees/{idle}/activate', fn (): array => []],
+        'employee department prefill' => ['get', '/hr/employees/{employee}/department', fn (): array => []],
+        'employee department' => ['patch', '/hr/employees/{employee}/department', fn (): array => ['department_id' => '{inactive}']],
+        'employee bulk department' => ['post', '/hr/employees/bulk-department', fn (): array => ['mode' => 'all', 'department_id' => '{inactive}']],
+        'employee bulk active' => ['post', '/hr/employees/bulk-active', fn (): array => ['mode' => 'all', 'is_active' => '0']],
+        'employee bulk delete' => ['delete', '/hr/employees/bulk-delete', fn (): array => ['mode' => 'all']],
+    ];
+}
+
+/** @return array{department: Department, inactive: Department, employee: Employee, idle: Employee, snapshot: Closure(): array<string, mixed>} */
+function hrAuthorizationRecords(): array
+{
+    $department = Department::factory()->create(['is_active' => true, 'budget' => 100]);
+
+    return [
+        'department' => $department,
+        'inactive' => Department::factory()->create(['is_active' => false]),
+        'employee' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => true]),
+        'idle' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => false]),
+        'snapshot' => fn (): array => [
+            Department::query()->get(['id', 'name', 'budget', 'is_active'])->toArray(),
+            Employee::withTrashed()->get(['id', 'department_id', 'is_active', 'deleted_at'])->toArray(),
+        ],
+    ];
+}
+
+/** @param  array<string, mixed>  $records */
+function hrRouteUrl(string $url, array $records): string
+{
+    return strtr($url, ['{department}' => $records['department']->id, '{inactive}' => $records['inactive']->id, '{employee}' => $records['employee']->id, '{idle}' => $records['idle']->id]);
+}
+
+/**
+ * @param  array<string, mixed>  $body
+ * @param  array<string, mixed>  $records
+ * @return array<string, mixed>
+ */
+function hrBody(array $body, array $records): array
+{
+    return array_map(fn (mixed $value): mixed => is_string($value) ? hrRouteUrl($value, $records) : $value, $body);
+}
+
+it('answers 403 on every HR route for a reader viewAny refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = hrAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'viewAny' ? false : null);
+
+    $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(hrTableRoutes());
+
+it('answers 403 on each row write for a reader update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = hrAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee deactivate', 'employee activate', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active'])));
+
+it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
+    $records = hrAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked): ?bool => $asked === $ability ? false : null);
+    [$method, $url, $body] = hrTableRoutes()[$route];
+
+    $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with([
+    'department create' => ['create', 'department create'],
+    'department replicate' => ['replicate', 'department replicate'],
+    'department delete' => ['delete', 'department delete'],
+    'department bulk delete' => ['deleteAny', 'department bulk delete'],
+    'employee bulk delete' => ['deleteAny', 'employee bulk delete'],
+]);
+
+it('answers 403 on the employee resource routes for the ability each asks, and writes nothing', function (string $ability, string $method, string $url) {
+    $records = hrAuthorizationRecords();
+    $records['idle']->delete();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked): ?bool => $asked === $ability ? false : null);
+
+    $this->json($method, hrRouteUrl($url, $records), ['name' => 'Refused'])->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with([
+    'list' => ['viewAny', 'get', '/hr/employees'],
+    'departments list' => ['viewAny', 'get', '/hr/departments'],
+    'tab badges' => ['viewAny', 'get', '/hr/employees/_oriel/tab-badges/employees'],
+    'options' => ['viewAny', 'get', '/hr/employees/options/department_id'],
+    'create' => ['create', 'post', '/hr/employees'],
+    'update' => ['update', 'put', '/hr/employees/{employee}'],
+    'delete' => ['delete', 'delete', '/hr/employees/{employee}'],
+    'restore' => ['restore', 'put', '/hr/employees/{idle}/restore'],
+    'force delete' => ['forceDelete', 'delete', '/hr/employees/{idle}/force'],
+]);

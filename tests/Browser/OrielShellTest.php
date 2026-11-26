@@ -585,7 +585,7 @@ describe('accessibility', function () {
             (async () => {
                 const result = await window.axe.run({ runOnly: ['color-contrast'] });
                 return result.incomplete.flatMap((finding) => finding.nodes)
-                    .filter((node) => node.any.some((check) => check.data && check.data.messageKey === 'elmPartiallyObscured'))
+                    .filter((node) => node.any.some((check) => check.data && ['elmPartiallyObscured', 'shortTextContent'].includes(check.data.messageKey)))
                     .map((node) => node.target[0])
                     .filter((target) => document.querySelector(target).closest('[data-slot="shell-navigation"]') !== null);
             })()
