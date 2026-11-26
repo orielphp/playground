@@ -239,7 +239,7 @@ it('sets a picked product\'s unit price in its own row at once', function () {
     $schema = $response->json('props.envelope.schema');
 
     expect(findFirstNodeOfType($schema, 'form')['props']['reactiveWrites'])->toBe(['items.1.unit_price'])
-        ->and(findFirstNodeNamed($schema, 'text-input', 'items.1.unit_price')['props']['default'])->toEqual(5)
+        ->and(findFirstNodeNamed($schema, 'text-input', 'items.1.unit_price')['props']['default'])->toBe('5.00')
         ->and(findFirstNodeNamed($schema, 'text-input', 'items.0.unit_price')['props']['default'])->toBe('80.00');
 });
 

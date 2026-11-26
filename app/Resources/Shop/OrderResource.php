@@ -233,7 +233,7 @@ class OrderResource extends Resource
                     ->options(fn (): array => Product::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn (mixed $state, Set $set) => $set('unit_price', Product::query()->whereKey($state)->value('price') ?? 0))
+                    ->afterStateUpdated(fn (mixed $state, Set $set) => $set('unit_price', number_format((float) Product::query()->whereKey($state)->value('price'), 2, '.', '')))
                     ->distinct()
                     ->disableOptionsWhenSelectedInSiblingRepeaterItems()
                     ->searchable(),
