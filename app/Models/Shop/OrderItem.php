@@ -19,6 +19,9 @@ class OrderItem extends Model
     /** An order's total is the sum of its items, kept so by every item write. */
     protected static function booted(): void
     {
+        static::saving(function (OrderItem $item): void {
+            $item->unit_price ??= $item->product?->price;
+        });
         static::saved(fn (OrderItem $item) => $item->order?->recalculateTotal());
         static::deleted(fn (OrderItem $item) => $item->order?->recalculateTotal());
     }

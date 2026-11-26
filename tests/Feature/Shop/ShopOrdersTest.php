@@ -159,6 +159,7 @@ it('draws the wizard on create, its two steps holding the demo\'s fields', funct
     expect(array_map(fn (array $step): string => $step['props']['label'], $wizard['children']))->toBe(['Order Details', 'Order Items'])
         ->and(shopFieldNames($wizard['children'][0]))->toBe(['number', 'customer_id', 'name', 'email', 'phone', 'status', 'address.country', 'address.street', 'address.city', 'address.state', 'address.zip', 'notes'])
         ->and(shopFieldNames($wizard['children'][1]))->toContain('items', 'items.*.product_id', 'items.*.qty', 'items.*.unit_price')
+        ->and(json_encode($wizard))->toContain('Open product')->not->toContain('"Reset"')
         ->and(findFirstNodeOfType($wizard, 'text-input')['props'])->toMatchArray(['disabled' => true])
         ->and(findFirstNodeOfType($wizard, 'text-input')['props']['value'] ?? findFirstNodeOfType($wizard, 'text-input')['props']['default'] ?? '')->toMatch('/^OR-\d{6}$/');
 });
@@ -171,7 +172,12 @@ it('refuses the first step without a customer or a status, and passes it once bo
         ->assertJsonValidationErrors(['customer_id', 'status'])
         ->assertJsonMissingValidationErrors(['items']);
 
-    $this->withHeaders($step)->postJson('/shop/orders', ['number' => 'OR-111111', 'customer_id' => Customer::factory()->create()->id, 'status' => 'new'])->assertNoContent();
+    $this->withHeaders($step)->postJson('/shop/orders', ['number' => 'OR-111111', 'customer_id' => Customer::factory()->create()->id, 'status' => 'new'])
+        ->assertNoContent()
+        ->assertHeader('Precognition', 'true')
+        ->assertHeader('Precognition-Success', 'true');
+
+    expect(Order::query()->count())->toBe(0);
 });
 
 it('creates an order with its items, address and derived total, and sends the new order notification', function () {
@@ -324,4 +330,13 @@ it('answers the open product item action with a link to the row\'s product, and 
         ->and($open['actions'][0]['props'])->toMatchArray(['label' => 'Open product', 'url' => "/shop/products/{$product->id}/edit"])
         ->and($blank['title'])->toBe('Choose a product first')
         ->and($this->postJson('/shop/orders/items/reset', $item(0, $rows))->assertOk()->json('state'))->toBe(['items' => []]);
+});
+
+it('prices an item the browser posted without a unit price at its product\'s price', function () {
+    $payload = shopOrderPayload();
+    $payload['items'][0]['unit_price'] = '';
+
+    $this->post('/shop/orders', $payload)->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(Order::query()->sole()->orderItems()->orderBy('sort')->pluck('unit_price')->map(fn (mixed $price): float => (float) $price)->all())->toBe([80.0, 5.0]);
 });

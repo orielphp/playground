@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Http\Requests\Shop\OrderRequest;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
+use App\Resources\Shop\Pages\CreateOrder;
 use App\Resources\Shop\Pages\EditOrder;
 use App\Resources\Shop\Pages\ListOrders;
 use App\Support\DemoNotifiable;
@@ -68,7 +69,7 @@ class OrderResource extends Resource
     /** The demo's three pages: no view page. */
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'edit' => EditOrder::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'create' => CreateOrder::class, 'edit' => EditOrder::class];
     }
 
     public static function getNavigationBadge(): ?string
@@ -135,7 +136,7 @@ class OrderResource extends Resource
                     ->label('Create order')
                     ->steps([
                         Step::make('Order Details')->schema([Section::make()->columns(2)->schema(static::detailsComponents())]),
-                        Step::make('Order Items')->schema([Section::make()->schema([static::itemsRepeater()])]),
+                        Step::make('Order Items')->schema([Section::make()->schema([static::itemsRepeater(resettable: false)])]),
                     ]),
             ]);
         }
@@ -206,8 +207,8 @@ class OrderResource extends Resource
         ];
     }
 
-    /** Shared with the item action routes, which read the row they were posted from through it. */
-    public static function itemsRepeater(): Repeater
+    /** Shared with the item action routes, which read the row they were posted from through it. The create wizard has no Reset, as the demo's has no section around it. */
+    public static function itemsRepeater(bool $resettable = true): Repeater
     {
         return Repeater::make('items')
             ->label('Order items')
@@ -234,13 +235,13 @@ class OrderResource extends Resource
                     ->rules(['min:1', 'max:2147483647'])
                     ->default(1)
                     ->required(),
+                // shortcut: the demo's unit price appears in the row as the product is picked and is required, the renderer does not apply a reactive $set to a repeater row's field (the server answers it), so a blank price is filled from the product as the item saves; the renderer applying item writes unlocks required().
                 TextInput::make('unit_price')
                     ->label('Unit Price')
                     ->disabled()
                     ->dehydrated()
                     ->numeric()
-                    ->rules(['min:0', 'max:99999999.99'])
-                    ->required(),
+                    ->rules(['min:0', 'max:99999999.99']),
             ])
             // shortcut: the demo puts Reset in the Order items section header, where an action writes the items field (`$set('items', [])`), Oriel's section actions cannot write form state, so Reset is an item action answering an empty list; a section action that writes form state unlocks the header placement.
             // shortcut: the demo's Open product is an item action with url() opening the product in a new tab and hidden on a blank row, Oriel's item actions only post and cannot read their item in visible(), so it posts and answers a toast linking to the product; item actions with a per item url() and visibility unlock it.
@@ -258,7 +259,7 @@ class OrderResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading('Are you sure?')
                     ->modalDescription('All existing items will be removed from the order.')
-                    ->hiddenOn(Operation::Create),
+                    ->visible($resettable),
             ])
             ->orderColumn('sort')
             ->reorderable()
