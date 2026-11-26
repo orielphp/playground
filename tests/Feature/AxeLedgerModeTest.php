@@ -258,9 +258,16 @@ it('writes a narrower ledger only when --accept-narrowing is passed, and says so
         ->and($written)->toBe(12);
 });
 
-it('does not let --accept-narrowing excuse a single mode run', function (): void {
+it('does not let --accept-narrowing excuse any other refusal', function (array $runs, string $refusal): void {
     $directory = modeDirectory();
-    writeModeLedger("{$directory}/axe-gate-r1-1_a.jsonl", [['url' => 'x', 'incomplete' => []]], 'light');
+
+    foreach ($runs as $name => $mode) {
+        $line = ['url' => 'x', 'incomplete' => []];
+        $mode === null
+            ? file_put_contents("{$directory}/axe-gate-{$name}-1_a.jsonl", json_encode($line)."\n")
+            : writeModeLedger("{$directory}/axe-gate-{$name}-1_a.jsonl", [$line], $mode);
+    }
+
     $ledger = "{$directory}/ledger.md";
 
     $build = modeScript($directory, 'bin/build-axe-ledger.php', ['ORIEL_AXE_LEDGER' => $ledger], '--accept-narrowing');
@@ -269,6 +276,10 @@ it('does not let --accept-narrowing excuse a single mode run', function (): void
     removeModeDirectory($directory);
 
     expect($build->exitCode())->toBe(1)
-        ->and($build->errorOutput())->toContain('no dark run')
+        ->and($build->errorOutput())->toContain($refusal)
         ->and($written)->toBeFalse();
-});
+})->with([
+    'a single mode run' => [['r1' => 'light'], 'no dark run'],
+    'two runs of one mode' => [['r1' => 'light', 'r2' => 'light', 'r3' => 'dark'], 'more than one run of the light mode'],
+    'an unmoded ledger' => [['r1' => 'light', 'r2' => 'dark', 'r3' => null], 'carry no mode'],
+]);
