@@ -65,6 +65,12 @@ class ShopSeeder extends Seeder
 
     public const int BRAND_WITHOUT_WEBSITE = 20;
 
+    /** Orders placed over the last ten days on top of the monthly curve. */
+    public const int SALE_ORDERS = 80;
+
+    /** In cents: orders from this total ship free, the rest pay the flat rate. */
+    public const int FREE_SHIPPING_FROM = 75_000;
+
     /** Calendar month (1 to 12) to order volume: a quiet late winter, a November and December peak. */
     private const array SEASON = [1 => 0.8, 0.7, 0.85, 0.9, 0.95, 0.9, 0.85, 0.9, 1.0, 1.1, 1.5, 1.8];
 
@@ -281,7 +287,7 @@ class ShopSeeder extends Seeder
             $visible = ! in_array($id, self::HIDDEN_PRODUCTS, true);
             $created = $this->now->subMonthsNoOverflow(26)->addDays($id);
             $images = array_map(
-                fn (int $n): string => "shop/products/{$id}-{$n}.svg",
+                fn (int $n): string => "shop/products/{$id}-{$n}.jpg",
                 range(1, $flagship ? 5 : $this->faker->numberBetween(1, 4)),
             );
 
@@ -421,7 +427,13 @@ class ShopSeeder extends Seeder
         $this->order(++$id, $this->now->subDays(40), $this->pickCustomer($eligible, $this->now->subDays(40)), deleted: true);
         $this->order(++$id, $this->now->subDays(20), null);
 
-        foreach ($this->spread(1100 - $id, fn (int $window, int $month): float => (1 + 0.06 * $window) * self::SEASON[$month]) as [$from, $to]) {
+        // The last ten days carry a sale's extra orders, so every open status holds a working queue.
+        $windows = [
+            ...$this->spread(1100 - $id - self::SALE_ORDERS, fn (int $window, int $month): float => 1.1 ** $window * self::SEASON[$month]),
+            ...array_fill(0, self::SALE_ORDERS, [$this->now->subDays(10), $this->now]),
+        ];
+
+        foreach ($windows as [$from, $to]) {
             $created = CarbonImmutable::instance($this->faker->dateTimeBetween($from, $to));
             $this->order(++$id, $created, $this->faker->boolean(8) ? null : $this->pickCustomer($eligible, $created));
         }
@@ -454,7 +466,7 @@ class ShopSeeder extends Seeder
             }
         }
 
-        $shipping = $total >= 7500 ? 0 : 695;
+        $shipping = $total >= self::FREE_SHIPPING_FROM ? 0 : 695;
         $touched = min($created->addDays(match ($status) {
             OrderStatus::New => 0,
             OrderStatus::Processing, OrderStatus::Cancelled => 1,
@@ -525,9 +537,9 @@ class ShopSeeder extends Seeder
         return match (true) {
             $hours < 24 => OrderStatus::New,
             $this->faker->boolean(5) => OrderStatus::Cancelled,
-            $hours < 48 => $this->faker->boolean() ? OrderStatus::New : OrderStatus::Processing,
-            $hours < 5 * 24 => $this->faker->boolean(35) ? OrderStatus::Processing : OrderStatus::Shipped,
-            $hours < 10 * 24 => $this->faker->boolean() ? OrderStatus::Shipped : OrderStatus::Delivered,
+            $hours < 48 => $this->faker->boolean(60) ? OrderStatus::New : OrderStatus::Processing,
+            $hours < 5 * 24 => $this->faker->boolean(45) ? OrderStatus::Processing : OrderStatus::Shipped,
+            $hours < 10 * 24 => $this->faker->boolean(75) ? OrderStatus::Shipped : OrderStatus::Delivered,
             default => OrderStatus::Delivered,
         };
     }
@@ -659,22 +671,36 @@ class ShopSeeder extends Seeder
         $this->rows['shop_addressables'][] = ['address_id' => $id, 'addressable_type' => $type, 'addressable_id' => $owner];
     }
 
-    /** A gradient in the category's colour with the product's initials and name: no binary, byte stable. */
+    /**
+     * A JPEG, the one type the images field accepts: a gradient in the category's colour with the
+     * product's initials. GD's own encoder at a fixed quality, so a run writes the same bytes.
+     */
     private function drawImage(string $name, string $color, int $n): string
     {
-        $initials = implode('', array_map(fn (string $word): string => mb_substr($word, 0, 1), array_slice(explode(' ', $name), 0, 2)));
-        $angle = 45 + 90 * $n;
-        $label = e($name);
-        $initials = e(Str::upper($initials));
+        $initials = Str::upper(implode('', array_map(fn (string $word): string => mb_substr($word, 0, 1), array_slice(explode(' ', $name), 0, 2))));
+        [$red, $green, $blue] = sscanf($color, '#%02x%02x%02x');
+        $size = 400;
+        $image = imagecreatetruecolor($size, $size);
 
-        return <<<SVG
-            <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="{$label}">
-            <defs><linearGradient id="g" gradientTransform="rotate({$angle} .5 .5)"><stop offset="0" stop-color="{$color}"/><stop offset="1" stop-color="{$color}" stop-opacity=".35"/></linearGradient></defs>
-            <rect width="400" height="400" fill="#0f172a"/><rect width="400" height="400" fill="url(#g)"/>
-            <text x="200" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="128" font-weight="700" fill="#fff">{$initials}</text>
-            <text x="200" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#fff" fill-opacity=".9">{$label}</text>
-            </svg>
-            SVG;
+        // From the colour at one corner to the colour over slate at the other, turning per image.
+        for ($line = 0; $line < $size; $line++) {
+            $mix = ($n % 2 === 0 ? $line : $size - $line) / $size * 0.65;
+            $shade = imagecolorallocate($image, ...array_map(fn (int $channel, int $slate): int => (int) round($channel + ($slate - $channel) * $mix), [$red, $green, $blue], [15, 23, 42]));
+            $n < 2 ? imageline($image, 0, $line, $size, $line, $shade) : imageline($image, $line, 0, $line, $size, $shade);
+        }
+
+        // GD's built in font, drawn small and scaled up: no font file to ship.
+        $font = 5;
+        $glyphs = imagecreatetruecolor(imagefontwidth($font) * strlen($initials), imagefontheight($font));
+        imagecolortransparent($glyphs, imagecolorallocate($glyphs, 0, 0, 0));
+        imagestring($glyphs, $font, 0, 0, $initials, imagecolorallocate($glyphs, 255, 255, 255));
+        $width = (int) round($size * 0.25 * strlen($initials));
+        imagecopyresized($image, $glyphs, intdiv($size - $width, 2), 120, 0, 0, $width, 160, imagesx($glyphs), imagesy($glyphs));
+
+        ob_start();
+        imagejpeg($image, null, 85);
+
+        return (string) ob_get_clean();
     }
 
     private function money(int $cents): string

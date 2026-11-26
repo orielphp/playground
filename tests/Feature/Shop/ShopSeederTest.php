@@ -17,6 +17,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ShopSeeder;
 use Faker\Factory;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -92,6 +93,22 @@ it('seeds the planned volumes', function () {
         ->and(Storage::disk('public')->allFiles('shop/products'))->not->toBeEmpty();
 });
 
+it('draws every product image as a JPEG the images field accepts', function () {
+    $this->seed(ShopSeeder::class);
+
+    $paths = Product::query()->pluck('images')->flatten();
+    $types = $paths->map(fn (string $path): string => (string) Storage::disk('public')->mimeType($path))->unique()->values()->all();
+
+    expect($paths)->toHaveCount(count(Storage::disk('public')->allFiles('shop/products')))
+        ->and($types)->toBe(['image/jpeg'])
+        ->and(getimagesizefromstring((string) Storage::disk('public')->get($paths->first()))[0])->toBe(400);
+
+    // The upload route takes a seeded image back: the field accepts what the seeder draws.
+    Storage::fake('local');
+    $this->post(route('shop.products.images'), ['field' => 'images', 'file' => UploadedFile::fake()->createWithContent('1-1.jpg', (string) Storage::disk('public')->get($paths->first()))], ['Accept' => 'application/json'])
+        ->assertOk();
+});
+
 it('keeps every order total equal to its items, at the product price', function () {
     $this->seed(ShopSeeder::class);
 
@@ -137,6 +154,15 @@ it('fits each order status to its age, so only the two placed orders are flagged
         ->and($tooOld)->toBeEmpty()
         ->and($tooYoung)->toBe(0)
         ->and(Order::pluck('status')->unique()->count())->toBe(5);
+});
+
+it('gives every status tab a working queue and charges shipping on most orders', function () {
+    $this->seed(ShopSeeder::class);
+
+    expect(Order::query()->toBase()->selectRaw('status, count(*) as orders')->groupBy('status')->orderBy('status')->pluck('orders', 'status')->all())
+        ->toBe(['cancelled' => 67, 'delivered' => 934, 'new' => 16, 'processing' => 26, 'shipped' => 56])
+        ->and(Order::query()->where('shipping_price', '>', 0)->count())->toBe(742)
+        ->and(Order::query()->where('shipping_price', 0)->where('total_price', '<', ShopSeeder::FREE_SHIPPING_FROM / 100)->count())->toBe(0);
 });
 
 it('dates no order before its customer signed up, nor in the future', function () {

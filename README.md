@@ -14,6 +14,6 @@ php8.5 vendor/bin/pest
 
 The browser suite builds the assets first and drives Playwright: `composer test:browser`. To reproduce a CI-only browser flake, run the suite in the 2-CPU Linux container that `dev/ci-repro/Dockerfile` builds; its header carries the commands. `CLAUDE.md` holds the standing rules and the environment notes.
 
-The Shop domain's schema and enum cases follow the Filament demo (MIT), https://github.com/filamentphp/demo.
+The Shop domain's schema and enum cases follow the Filament demo (MIT), https://github.com/filamentphp/demo. `php artisan db:seed` fills it, product images included: they are written to the public disk and served through the `public/storage` link that `composer setup` creates (`php artisan storage:link` on an older checkout), at the `APP_URL` in `.env`, so set that to the address you browse.
 
 Licensed under the MIT licence, as the other two repos are.

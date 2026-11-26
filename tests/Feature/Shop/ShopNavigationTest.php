@@ -18,10 +18,10 @@ it('places the Shop group after the ungrouped items and before Work, with the lo
     expect(array_map(fn (array $group): ?string => $group['label'] ?? null, $groups))->toBe([null, 'Shop', 'Work', 'People', 'Settings', 'Forms', 'Tables', 'Showcase'])
         ->and($groups[1]['items'])->toBe([
             ['label' => 'Products', 'url' => '/shop/products', 'icon' => 'package', 'badge' => ['value' => '7', 'color' => 'warning', 'tooltip' => 'Below safety stock']],
-            ['label' => 'Orders', 'url' => '/shop/orders', 'icon' => 'shopping-bag', 'badge' => ['value' => '7']],
+            ['label' => 'Orders', 'url' => '/shop/orders', 'icon' => 'shopping-bag', 'badge' => ['value' => '16']],
             ['label' => 'Customers', 'url' => '/shop/customers', 'icon' => 'users'],
             ['label' => 'Brands', 'url' => '/shop/brands', 'icon' => 'bookmark'],
             ['label' => 'Product Categories', 'url' => '/shop/categories', 'icon' => 'tag'],
         ])
-        ->and(Order::query()->where('status', 'new')->count())->toBe(7);
+        ->and(Order::query()->where('status', 'new')->count())->toBe(16);
 });
