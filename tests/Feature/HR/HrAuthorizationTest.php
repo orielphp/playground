@@ -2,6 +2,7 @@
 
 use App\Models\HR\Department;
 use App\Models\HR\Employee;
+use App\Models\HR\LeaveRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -29,10 +30,16 @@ function hrTableRoutes(): array
         'employee bulk department' => ['post', '/hr/employees/bulk-department', fn (): array => ['mode' => 'all', 'department_id' => '{inactive}']],
         'employee bulk active' => ['post', '/hr/employees/bulk-active', fn (): array => ['mode' => 'all', 'is_active' => '0']],
         'employee bulk delete' => ['delete', '/hr/employees/bulk-delete', fn (): array => ['mode' => 'all']],
+        'leave approve' => ['post', '/hr/leave-requests/{leave}/approve', fn (): array => []],
+        'leave reject' => ['post', '/hr/leave-requests/{leave}/reject', fn (): array => ['reviewer_notes' => 'Refused']],
+        'leave status cell' => ['patch', '/hr/leave-requests/{leave}/cell', fn (): array => ['column' => 'status', 'value' => 'taken']],
+        'leave bulk approve' => ['post', '/hr/leave-requests/bulk-approve', fn (): array => ['mode' => 'all']],
+        'leave bulk reject' => ['post', '/hr/leave-requests/bulk-reject', fn (): array => ['mode' => 'all', 'reviewer_notes' => 'Refused']],
+        'leave bulk delete' => ['delete', '/hr/leave-requests/bulk-delete', fn (): array => ['mode' => 'all']],
     ];
 }
 
-/** @return array{department: Department, inactive: Department, employee: Employee, idle: Employee, snapshot: Closure(): array<string, mixed>} */
+/** @return array{department: Department, inactive: Department, employee: Employee, idle: Employee, leave: LeaveRequest, snapshot: Closure(): array<string, mixed>} */
 function hrAuthorizationRecords(): array
 {
     $department = Department::factory()->create(['is_active' => true, 'budget' => 100]);
@@ -42,9 +49,11 @@ function hrAuthorizationRecords(): array
         'inactive' => Department::factory()->create(['is_active' => false]),
         'employee' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => true]),
         'idle' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => false]),
+        'leave' => LeaveRequest::factory()->create(),
         'snapshot' => fn (): array => [
             Department::query()->get(['id', 'name', 'budget', 'is_active'])->toArray(),
             Employee::withTrashed()->get(['id', 'department_id', 'is_active', 'deleted_at'])->toArray(),
+            LeaveRequest::query()->get(['id', 'status', 'reviewer_notes', 'days_requested'])->toArray(),
         ],
     ];
 }
@@ -52,7 +61,7 @@ function hrAuthorizationRecords(): array
 /** @param  array<string, mixed>  $records */
 function hrRouteUrl(string $url, array $records): string
 {
-    return strtr($url, ['{department}' => $records['department']->id, '{inactive}' => $records['inactive']->id, '{employee}' => $records['employee']->id, '{idle}' => $records['idle']->id]);
+    return strtr($url, ['{department}' => $records['department']->id, '{inactive}' => $records['inactive']->id, '{employee}' => $records['employee']->id, '{idle}' => $records['idle']->id, '{leave}' => $records['leave']->id]);
 }
 
 /**
@@ -95,7 +104,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee deactivate', 'employee activate', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active'])));
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee deactivate', 'employee activate', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = hrAuthorizationRecords();
@@ -113,6 +122,7 @@ it('answers 403 on the write each other ability guards, and writes nothing', fun
     'department delete' => ['delete', 'department delete'],
     'department bulk delete' => ['deleteAny', 'department bulk delete'],
     'employee bulk delete' => ['deleteAny', 'employee bulk delete'],
+    'leave bulk delete' => ['deleteAny', 'leave bulk delete'],
 ]);
 
 it('answers 403 on the employee resource routes for the ability each asks, and writes nothing', function (string $ability, string $method, string $url) {
@@ -135,4 +145,11 @@ it('answers 403 on the employee resource routes for the ability each asks, and w
     'delete' => ['delete', 'delete', '/hr/employees/{employee}'],
     'restore' => ['restore', 'put', '/hr/employees/{idle}/restore'],
     'force delete' => ['forceDelete', 'delete', '/hr/employees/{idle}/force'],
+    'leave list' => ['viewAny', 'get', '/hr/leave-requests'],
+    'leave tab badges' => ['viewAny', 'get', '/hr/leave-requests/_oriel/tab-badges/leave-requests'],
+    'leave view' => ['view', 'get', '/hr/leave-requests/{leave}'],
+    'leave create' => ['create', 'post', '/hr/leave-requests'],
+    'leave update' => ['update', 'put', '/hr/leave-requests/{leave}'],
+    'leave edit page' => ['update', 'get', '/hr/leave-requests/{leave}/edit'],
+    'leave delete' => ['delete', 'delete', '/hr/leave-requests/{leave}'],
 ]);

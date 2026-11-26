@@ -20,12 +20,6 @@ function hrEmployeesTable(string $query = ''): array
     return findFirstNodeOfType(shopProps('/hr/employees'.$query)['envelope']['schema'], 'table')['props'];
 }
 
-/** @return list<string> */
-function hrLabels(array $actions): array
-{
-    return array_map(fn (array $action): string => $action['props']['label'], $actions);
-}
-
 it('lists the demo\'s columns by name, each row linking to its edit page, with the deferred filters', function () {
     $sales = Department::factory()->create(['name' => 'Sales']);
     Employee::factory()->create(['name' => 'Zoe', 'department_id' => $sales->id, 'employment_type' => EmploymentType::Contractor, 'salary' => null, 'hourly_rate' => 80]);

@@ -7,6 +7,7 @@ import {
     Box,
     Briefcase,
     Building2,
+    CalendarDays,
     CircleUser,
     Clock,
     Copy,
@@ -132,6 +133,8 @@ registerIcons({
     sun: Sun,
     'trash-2': Trash2,
     x: X,
+    // HR leave requests: navigation.
+    'calendar-days': CalendarDays,
 });
 
 createInertiaApp({

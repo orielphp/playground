@@ -546,6 +546,17 @@ function shopHeaderActions(string $url): array
 }
 
 /**
+ * The labels of a list of action nodes, in drawing order.
+ *
+ * @param  list<array<string, mixed>>  $actions
+ * @return list<string>
+ */
+function hrLabels(array $actions): array
+{
+    return array_map(fn (array $action): string => $action['props']['label'], $actions);
+}
+
+/**
  * Every named field of a wire tree, in drawing order, modals included.
  *
  * @param  array<string, mixed>  $node

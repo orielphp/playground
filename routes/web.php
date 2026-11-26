@@ -6,6 +6,7 @@ use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\HR\DepartmentActionsController;
 use App\Http\Controllers\HR\EmployeeActionsController;
+use App\Http\Controllers\HR\LeaveRequestActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
@@ -96,6 +97,7 @@ use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
 use App\Resources\HR\DepartmentResource;
 use App\Resources\HR\EmployeeResource;
+use App\Resources\HR\LeaveRequestResource;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
@@ -700,3 +702,13 @@ Route::prefix('hr/employees')->name('hr.employees.')->middleware(AuthorizeResour
     Route::patch('{employee}/department', 'changeDepartment')->name('department')->defaults('resource', EmployeeResource::class);
 });
 EmployeeResource::routes('hr/employees');
+
+Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
+    Route::post('bulk-approve', 'bulkApprove')->name('bulk-approve')->defaults('resource', LeaveRequestResource::class);
+    Route::post('bulk-reject', 'bulkReject')->name('bulk-reject')->defaults('resource', LeaveRequestResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', LeaveRequestResource::class);
+    Route::post('{leaveRequest}/approve', 'approve')->name('approve')->defaults('resource', LeaveRequestResource::class);
+    Route::post('{leaveRequest}/reject', 'reject')->name('reject')->defaults('resource', LeaveRequestResource::class);
+    Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
+});
+LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDelete']);
