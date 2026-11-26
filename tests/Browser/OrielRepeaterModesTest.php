@@ -7,8 +7,8 @@ use App\Models\Project;
 // The two repeater modes on the project edit form. simple() is the state-shape mode, so its
 // submitted body is the thing under test: a flat list of scalars, with the index-stable error
 // mapping proven against a failing middle row. table() is presentation only, so its pins are the
-// inverse: the body must not move, the markup must be a real table, and the geometry at 390 must
-// scroll in its own box rather than the page.
+// inverse: the body must not move, the markup must be a real table, and at 390 its rows must stack
+// into cards inside the page, as v5's table repeater does below its xl container width.
 //
 // The page holds three repeaters, so every locator anchors on the field's own data-oriel-repeater
 // attribute (Playwright strict locators refuse a selector resolving to three elements). Every
@@ -80,10 +80,7 @@ function modesRowCellsJs(int $row): string
     JS;
 }
 
-/**
- * The horizontal geometry at 390: the page must never scroll sideways, and any overflow belongs to
- * the table's own wrapper.
- */
+/** The geometry at 390: the stacked table, its first row's input and that input's label. */
 const MODES_GEOMETRY_JS = <<<'JS'
     (function () {
         var wrap = document.querySelector('[data-slot="oriel-repeater-table-wrap"]');
@@ -93,8 +90,10 @@ const MODES_GEOMETRY_JS = <<<'JS'
             pageOverflow: scrolling.scrollWidth - scrolling.clientWidth,
             wrapClient: wrap.clientWidth,
             wrapScroll: wrap.scrollWidth,
-            wrapOverflowX: getComputedStyle(wrap).overflowX,
+            tableDisplay: getComputedStyle(wrap.querySelector('table')).display,
+            headDisplay: getComputedStyle(wrap.querySelector('thead')).display,
             itemInputWidth: wrap.querySelector('tbody input').getBoundingClientRect().width,
+            labelWidth: wrap.querySelector('tbody [data-slot="field-label"]').getBoundingClientRect().width,
         };
     })()
 JS;
@@ -304,7 +303,7 @@ it('empties exactly the conditional cell while its heading stays', function () {
     $page->assertNoJavaScriptErrors();
 });
 
-it('scrolls the squeezed table in its OWN box at 390, never the page', function () {
+it('stacks the table rows into cards inside the page at 390', function () {
     $project = seedModesProject();
 
     $page = resizeAndSettle(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 390, 844);
@@ -314,19 +313,16 @@ it('scrolls the squeezed table in its OWN box at 390, never the page', function 
 
     $geometry = $page->script(MODES_GEOMETRY_JS);
 
-    // Measured, not presence: the page itself has no horizontal overflow, the wrapper's overflow-x
-    // is a scroll context, and the table genuinely overflows into it at this width, so the scroll
-    // is real.
-    expect($geometry['pageOverflow'])->toBe(0)
-        ->and($geometry['wrapOverflowX'])->toBe('auto')
-        ->and($geometry['wrapScroll'])->toBeGreaterThan($geometry['wrapClient']);
+    // Below the xl container width the table and its rows display as blocks with the header
+    // hidden, so every column of a row is inside the wrapper and the page: nothing scrolls sideways.
+    expect($geometry['tableDisplay'])->toBe('block')
+        ->and($geometry['headDisplay'])->toBe('none')
+        ->and($geometry['pageOverflow'])->toBe(0)
+        ->and($geometry['wrapScroll'])->toBe($geometry['wrapClient']);
 
-    // Two properties, pinned as paint. Without the table's min-width floor the un-widthed column's
-    // inputs crush to 38px while the declared widths hold; without [contain:layout] on the wrap,
-    // Chromium propagates the table's layout overflow to the root scroller through the clip, and
-    // the page grows a scrollbar over nothing paintable (asserted by pageOverflow above). A
-    // readable input is the reader-visible property.
-    expect($geometry['itemInputWidth'])->toBeGreaterThan(150);
+    // The card shows each field's label, which the table hides, and its input is readable.
+    expect($geometry['labelWidth'])->toBeGreaterThan(1)
+        ->and($geometry['itemInputWidth'])->toBeGreaterThan(150);
 });
 
 it('passes accessibility in table mode, in both modes', function (string $mode) {
