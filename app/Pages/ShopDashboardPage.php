@@ -18,6 +18,7 @@ use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
+use Oriel\Oriel\Pages\Dashboard\Concerns\HasFiltersForm;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
@@ -38,6 +39,7 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  */
 class ShopDashboardPage extends Page
 {
+    use HasFiltersForm;
     use InteractsWithHeader;
 
     protected static ?string $title = 'Shop Dashboard';
@@ -63,15 +65,12 @@ class ShopDashboardPage extends Page
         $filters = $this->filters();
 
         return $this->withHeader([
-            $this->filtersForm($filters),
+            $this->getFiltersForm(),
             Grid::make(['md' => 2, 'xl' => 4])->schema($this->kpis($filters)),
             Grid::make(2)->schema([
                 $this->ordersYearOverYear($filters),
                 $this->customerGrowth($filters),
-            ]),
-            // shortcut: the demo spans the flagged orders across the dashboard's grid (columnSpan full), a Table drops columnSpan() inside a Grid, so the grid is split around it; a table that takes a column span unlocks one grid.
-            $this->flaggedOrders(),
-            Grid::make(2)->schema([
+                $this->flaggedOrders()->columnSpanFull(),
                 $this->topProductsByRevenue($filters),
                 $this->customerSegments($filters),
                 $this->orderValueDistribution($filters),
@@ -81,14 +80,14 @@ class ShopDashboardPage extends Page
     }
 
     /**
-     * The filters the URL carries, each dropped when it does not hold: a date that is not a
+     * The filters `filters[...]` in the URL or the session carry, each dropped when it does not hold: a date that is not a
      * Y-m-d day or lies ahead, an end before the start, an unknown status or category.
      *
      * @return array{startDate: ?CarbonImmutable, endDate: ?CarbonImmutable, orderStatuses: list<string>, productCategory: ?int}
      */
     public function filters(): array
     {
-        $query = $this->request()->query();
+        $query = $this->filters ?? [];
         $valid = fn (string $key, array $rules): bool => Validator::make($query, [$key => $rules])->passes();
         $day = fn (string $key): ?CarbonImmutable => is_string($query[$key] ?? null) && $valid($key, ['date_format:Y-m-d', 'before_or_equal:today'])
             ? CarbonImmutable::parse($query[$key])
@@ -107,43 +106,24 @@ class ShopDashboardPage extends Page
         ];
     }
 
-    /**
-     * shortcut: the demo's filtersForm() is live (each change re-renders every widget) under `filters[...]` in the URL, this is a GET form the reader applies whose fields ride the URL as plain keys; a dashboard filters form in core unlocks the live form.
-     *
-     * @param  array{startDate: ?CarbonImmutable, endDate: ?CarbonImmutable, orderStatuses: list<string>, productCategory: ?int}  $filters
-     */
-    private function filtersForm(array $filters): Form
+    /** The demo's filtersForm(): live, so each change visits the page with the new filters. */
+    public function filtersForm(Form $form): Form
     {
-        return Form::make(route('shop.dashboard', absolute: false))
-            ->method('get')
-            ->id('shop-dashboard-filters')
-            ->submitLabel('Apply filters')
-            ->schema([
-                Section::make()
-                    ->columns(['md' => 2, 'xl' => 4])
-                    ->schema([
-                        DatePicker::make('startDate')
-                            ->label('Start date')
-                            ->maxDate($filters['endDate'] ?? now())
-                            ->default(fn (): ?string => $filters['startDate']?->toDateString()),
-                        DatePicker::make('endDate')
-                            ->label('End date')
-                            ->minDate($filters['startDate'] ?? now())
-                            ->maxDate(now())
-                            ->default(fn (): ?string => $filters['endDate']?->toDateString()),
-                        Select::make('orderStatuses')
-                            ->label('Order status')
-                            ->options(OrderStatus::class)
-                            ->multiple()
-                            ->searchable()
-                            ->default($filters['orderStatuses']),
-                        Select::make('productCategory')
-                            ->label('Product category')
-                            ->options(fn (): array => ProductCategory::query()->orderBy('name')->pluck('name', 'id')->all())
-                            ->searchable()
-                            ->default(fn (): ?int => $filters['productCategory']),
-                    ]),
-            ]);
+        $filters = $this->filters();
+
+        return $form->schema([
+            Section::make()
+                ->columns(['md' => 2, 'xl' => 4])
+                ->schema([
+                    DatePicker::make('startDate')->label('Start date')->maxDate($filters['endDate'] ?? now()),
+                    DatePicker::make('endDate')->label('End date')->minDate($filters['startDate'] ?? now())->maxDate(now()),
+                    Select::make('orderStatuses')->label('Order status')->options(OrderStatus::class)->multiple()->searchable(),
+                    Select::make('productCategory')
+                        ->label('Product category')
+                        ->options(fn (): array => ProductCategory::query()->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable(),
+                ]),
+        ]);
     }
 
     /**
@@ -325,8 +305,7 @@ class ShopDashboardPage extends Page
 
         return Chart::make('Top Products by Revenue')
             ->chartType('bar')
-            // shortcut: with nothing sold in the range the chart draws its empty state, yet core refuses a bar chart with no labels() even when every series is empty, so it gets one placeholder label; an empty chart without labels unlocks dropping it.
-            ->labels($products->isEmpty() ? ['Revenue'] : $products->map(fn (object $product): string => Str::limit((string) $product->name, 25, '...'))->all())
+            ->labels($products->map(fn (object $product): string => Str::limit((string) $product->name, 25, '...'))->all())
             ->dataset('Revenue', $products->map(fn (object $product): float => round((float) $product->revenue, 2))->all(), 'info')
             ->options(['indexAxis' => 'y']);
     }

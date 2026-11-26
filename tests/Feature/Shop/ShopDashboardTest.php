@@ -83,6 +83,13 @@ it('draws every widget over the seeded shop, in the demo\'s order', function () 
         ]);
 });
 
+it('spans the flagged orders across the charts grid, as the demo\'s columnSpan full does', function () {
+    $grid = collect(shopProps('/shop')['envelope']['schema']['children'] ?? [])->first(fn (array $node): bool => collect($node['children'] ?? [])->contains('type', 'table'));
+
+    expect(array_column($grid['children'], 'type'))->toBe(['chart', 'chart', 'table', 'chart', 'chart', 'chart', 'chart'])
+        ->and($grid['children'][2]['props']['columnSpan'])->toBe(['default' => 'full']);
+});
+
 it('styles the year over year series as the demo does, the prior year dashed over a faint fill', function () {
     $chart = collect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'chart')['props']['datasets'])->pluck('options', 'label');
 
@@ -94,7 +101,7 @@ it('moves only the widgets the demo\'s status filter moves', function () {
     $this->seed(ShopSeeder::class);
 
     $all = shopDashboard();
-    $cancelled = shopDashboard('?orderStatuses[]=cancelled');
+    $cancelled = shopDashboard('?filters[orderStatuses][]=cancelled');
 
     expect($cancelled['Avg Items / Order'])->toBe(['2.4', '162 items, 67 orders', 'info', [3, 2.3, 3.7, 3.3, 1.6, 2.4, 2.2]])
         ->and(array_slice($cancelled['Cancellation Rate'], 0, 3))->toBe(['100%', '67 cancelled orders', 'danger'])
@@ -113,7 +120,7 @@ it('moves only the widgets that read the dates', function () {
     $this->seed(ShopSeeder::class);
 
     $all = shopDashboard();
-    $summer = shopDashboard('?startDate=2026-06-01&endDate=2026-08-31');
+    $summer = shopDashboard('?filters[startDate]=2026-06-01&filters[endDate]=2026-08-31');
 
     expect(array_slice($summer['Repeat Customer Rate'], 0, 2))->toBe(['5.8%', '10 of 173 customers'])
         ->and(array_slice($summer['Avg Items / Order'], 0, 2))->toBe(['2.6', '514 items, 197 orders'])
@@ -133,7 +140,7 @@ it('moves only the top products and the margins with the category', function () 
     $this->seed(ShopSeeder::class);
 
     $all = shopDashboard();
-    $headphones = shopDashboard('?productCategory=2');
+    $headphones = shopDashboard('?filters[productCategory]=2');
 
     expect($headphones['Top Products by Revenue'])->toBe([
         ['Noise-Cancelling Headphon...', 'Arc Over-Ear Headphones', 'Studio Monitor Headphones', 'Pulse Wireless Earbuds', 'Yoga Mat'],
@@ -157,21 +164,27 @@ it('turns the cancellation rate from amber to red above ten percent', function (
     expect(array_slice(shopDashboard()['Cancellation Rate'], 0, 3))->toBe(['18.2%', '2 cancelled orders', 'danger']);
 });
 
-it('keeps the filters in the form and drops each one that does not hold', function () {
+it('keeps the filters in the live form, and every widget drops each one that does not hold', function () {
     $this->seed(ShopSeeder::class);
     $form = fn (string $query): array => collect(['startDate', 'endDate', 'orderStatuses', 'productCategory'])
         ->mapWithKeys(fn (string $name): array => [$name => findFirstNodeNamed(shopProps('/shop'.$query)['envelope']['schema'], $name === 'startDate' || $name === 'endDate' ? 'date-picker' : 'select', $name)['props']['default'] ?? null])
         ->all();
 
-    expect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'form')['props'])->toMatchArray(['action' => '/shop', 'method' => 'get'])
-        ->and($form('?startDate=2026-06-01&endDate=2026-08-31&orderStatuses[]=new&orderStatuses[]=shipped&productCategory=2'))
-        ->toBe(['startDate' => '2026-06-01', 'endDate' => '2026-08-31', 'orderStatuses' => ['new', 'shipped'], 'productCategory' => 2])
-        // A future day, an end before the start, an unknown status and category are each dropped.
-        ->and($form('?startDate=2026-12-01&endDate=2026-05-01&orderStatuses[]=lost&productCategory=999'))
-        ->toBe(['startDate' => null, 'endDate' => '2026-05-01', 'orderStatuses' => null, 'productCategory' => null])
-        ->and($form('?startDate=2026-06-01&endDate=2026-05-01'))
-        ->toBe(['startDate' => '2026-06-01', 'endDate' => null, 'orderStatuses' => null, 'productCategory' => null])
-        ->and(shopDashboard('?startDate=2026-12-01&orderStatuses[]=lost&productCategory=999'))->toBe(shopDashboard());
+    expect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'form')['props'])->toMatchArray(['action' => url('/shop'), 'method' => 'get', 'live' => true, 'statePath' => 'filters'])
+        ->and($form('?filters[startDate]=2026-06-01&filters[endDate]=2026-08-31&filters[orderStatuses][]=new&filters[orderStatuses][]=shipped&filters[productCategory]=2'))
+        ->toBe(['startDate' => '2026-06-01', 'endDate' => '2026-08-31', 'orderStatuses' => ['new', 'shipped'], 'productCategory' => '2'])
+        // A future day, an end before the start, an unknown status and category stay in the form, as v5's filled form keeps them, and every widget drops them.
+        ->and(shopDashboard('?filters[startDate]=2026-12-01&filters[orderStatuses][]=lost&filters[productCategory]=999'))->toBe(shopDashboard('?filters[orderStatuses]='))
+        ->and(shopDashboard('?filters[startDate]=2026-06-01&filters[endDate]=2026-05-01'))->toBe(shopDashboard('?filters[startDate]=2026-06-01'));
+});
+
+it('keeps the last filters in the session, so a visit without them draws them again, as v5 does', function () {
+    $this->seed(ShopSeeder::class);
+    $unfiltered = shopDashboard();
+    $cancelled = shopDashboard('?filters[orderStatuses][]=cancelled');
+
+    expect($cancelled)->not->toBe($unfiltered)
+        ->and(shopDashboard())->toBe($cancelled);
 });
 
 it('answers 403 on the dashboard\'s routes for a reader refused viewAny on any model it reads, and hides its sidebar item', function (string $model) {
@@ -197,9 +210,9 @@ it('sits in the sidebar after the dashboard, as the demo\'s Shop Dashboard sits 
 });
 
 it('draws the empty state on every chart when nothing matches the filters', function () {
-    $widgets = shopDashboard('?orderStatuses[]=shipped');
+    $widgets = shopDashboard('?filters[orderStatuses][]=shipped');
 
-    expect($widgets['Top Products by Revenue'])->toBe([['Revenue'], [['Revenue', []]]])
+    expect($widgets['Top Products by Revenue'])->toBe([[], [['Revenue', []]]])
         ->and($widgets['Orders Year-over-Year'][1][0][1])->toBe(array_fill(0, 12, 0))
         ->and(array_slice($widgets['Cancellation Rate'], 0, 3))->toBe(['0%', '0 cancelled orders', 'warning']);
 });

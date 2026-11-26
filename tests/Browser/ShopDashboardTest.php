@@ -9,8 +9,8 @@ use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 
 // The Shop dashboard in a browser: every chart canvas paints, the grid lays out four stats and two
-// charts a row at 1280 and one of each at 390, and the filter form sends its GET with the filters in
-// the URL. Each widget's figures and each filter's effect are tests/Feature/Shop/ShopDashboardTest.php.
+// charts a row at 1280 and one of each at 390, and the live filter form sends its GET with the filters
+// in the URL. Each widget's figures and each filter's effect are tests/Feature/Shop/ShopDashboardTest.php.
 
 function shopDashboardSeed(): void
 {
@@ -70,7 +70,7 @@ it('paints every chart and lays the widgets out four stats and two charts a row 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('applies a status filter with a GET that carries it in the URL, and the cancellation rate turns red', function () {
+it('applies a status filter as it is picked, with a GET that carries it under filters in the URL, and the cancellation rate turns red', function () {
     shopDashboardSeed();
 
     $cancellation = "[...document.querySelectorAll('[data-slot=stat]')].find((stat) => stat.querySelector('[data-slot=stat-label]').textContent.trim() === 'Cancellation Rate').querySelector('[data-slot=stat-value]').textContent.trim()";
@@ -86,18 +86,21 @@ it('applies a status filter with a GET that carries it in the URL, and the cance
         })()
     JS);
 
-    $page->click('[data-oriel-select="orderStatuses"] input')
+    // The live form has no submit: the pick itself sends the visit.
+    $page->assertMissing('#shop-dashboard-filters button[type=submit], [data-slot="form"] button[type=submit]')
+        ->click('[data-oriel-select$="orderStatuses"] input')
         ->click('[role="option"] >> text="Cancelled"')
-        ->keys('[data-oriel-select="orderStatuses"] input', 'Escape')
-        ->click('button[type=submit] >> text="Apply filters"');
+        ->keys('[data-oriel-select$="orderStatuses"] input', 'Escape')
+        // Leaves the combobox, whose closed list otherwise keeps aria-activedescendant on a removed option (a renderer defect any multiple select shows after Escape).
+        ->keys('[data-oriel-select$="orderStatuses"] input', 'Tab');
 
-    eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && new URL(visit.url, location.href).pathname === "/shop").map((visit) => new URL(visit.url, location.href).searchParams.getAll("orderStatuses[]"))'))->toBe([['cancelled']]));
+    eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && new URL(visit.url, location.href).pathname === "/shop").map((visit) => [...new URL(visit.url, location.href).searchParams].filter(([key]) => key.startsWith("filters[orderStatuses]")).map(([, value]) => value))'))->toBe([['cancelled']]));
 
     // The answer draws the page after the request is sent, so the drawn rate is what is waited on.
     eventually(fn () => expect($page->script($cancellation))->toBe('100%'));
 
-    // The address bar keeps it, as the server's url for the page (orderStatuses[0]), so a reload or a shared link applies it.
-    $page->assertScript('[...new URLSearchParams(location.search)].filter(([key]) => key.startsWith("orderStatuses")).map(([, value]) => value)', ['cancelled'])
+    // The address bar keeps it, so a reload or a shared link applies it.
+    $page->assertScript('[...new URLSearchParams(location.search)].filter(([key]) => key.startsWith("filters[orderStatuses]")).map(([, value]) => value)', ['cancelled'])
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
