@@ -16,4 +16,14 @@ class ManageDepartments extends ListRecords
     {
         return DepartmentResource::canWrite('create') ? [DepartmentResource::createAction()] : [];
     }
+
+    /**
+     * v5's ManageRecords draws no breadcrumbs (no resource crumb, no "List").
+     *
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
 }

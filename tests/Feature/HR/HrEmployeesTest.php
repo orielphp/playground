@@ -165,6 +165,14 @@ it('creates and updates an employee, refusing a taken email', function () {
     expect($ada->fresh()->job_title)->toBe('Lead analyst');
 });
 
+it('drops the pay field the employment type hides, so a forged salary for a contractor is not written', function () {
+    $valid = ['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'job_title' => 'Analyst', 'employment_type' => 'contractor', 'hire_date' => '2026-01-05', 'hourly_rate' => '85', 'salary' => '90000', 'is_active' => true];
+
+    $this->post('/hr/employees', $valid)->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Employee::query()->sole()->only(['hourly_rate', 'salary']))->toEqual(['hourly_rate' => '85.00', 'salary' => null]);
+});
+
 it('draws the edit page with Delete and the two read only managers as tabs, Restore and Force delete only when trashed', function () {
     $employee = Employee::factory()->create(['name' => 'Ada']);
     Timesheet::factory()->create(['employee_id' => $employee->id, 'project_id' => Project::factory()->create(['name' => 'Apollo'])->id, 'date' => '2026-11-02', 'hours' => 7.5, 'total_cost' => 600]);

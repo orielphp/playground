@@ -37,6 +37,11 @@ it('lists the demo\'s columns by name, tints a row over its headcount limit and 
         ->and($table['emptyStateHeading'])->toBe('No departments');
 });
 
+it('draws no breadcrumbs, as v5\'s manage records page, where the employees list draws its trail', function () {
+    expect(shopProps('/hr/departments')['orielBreadcrumbs'])->toBe([])
+        ->and(array_column(shopProps('/hr/employees')['orielBreadcrumbs'], 'label'))->toBe(['Employees', 'List']);
+});
+
 it('draws the row menu with Deactivate or Activate per record and Delete selected as the only bulk action', function () {
     Department::factory()->create(['name' => 'Active one', 'is_active' => true]);
     Department::factory()->create(['name' => 'Inactive one', 'is_active' => false]);

@@ -76,6 +76,16 @@ it('answers 403 on every HR route for a reader viewAny refuses, and writes nothi
     expect(($records['snapshot'])())->toBe($before);
 })->with(hrTableRoutes());
 
+it('answers every HR route for a reader the policies allow, the positive control beside each refusal', function (string $method, string $url, Closure $body) {
+    $records = hrAuthorizationRecords();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (): bool => true);
+
+    $status = $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->status();
+
+    expect($status)->toBeIn([200, 302]);
+})->with(hrTableRoutes());
+
 it('answers 403 on each row write for a reader update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
     $records = hrAuthorizationRecords();
     $before = ($records['snapshot'])();
