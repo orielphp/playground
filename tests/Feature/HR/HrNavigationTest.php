@@ -13,7 +13,7 @@ it('places the HR group after Shop in the demo\'s order, Leave Requests badged w
     LeaveRequest::factory()->count(2)->create(['status' => LeaveStatus::Pending]);
     LeaveRequest::factory()->create(['status' => LeaveStatus::Approved]);
     Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
-    Expense::factory()->create(['status' => ExpenseStatus::Draft]);
+    Expense::factory()->count(2)->create(['status' => ExpenseStatus::Draft]);
 
     $groups = collect(shopProps('/hr/employees')['orielNavigation']['groups'])->keyBy(fn (array $group): string => $group['label'] ?? '');
 
