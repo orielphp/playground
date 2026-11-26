@@ -297,3 +297,7 @@ it('stacks the products list and the comments table into label and value blocks 
     expect(shopProductsTable()['stackedOnMobile'] ?? null)->toBeTrue()
         ->and(shopProps("/shop/products/{$product->id}/edit")['regions']['comments'][0]['props']['stackedOnMobile'] ?? null)->toBeTrue();
 });
+
+it('opens the create form with Deliverable chosen, the type the seeder gives every product', function () {
+    expect(findFirstNodeNamed(shopProps('/shop/products/create')['envelope']['schema'], 'radio', 'type')['props']['default'])->toBe('deliverable');
+});

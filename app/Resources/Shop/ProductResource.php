@@ -79,11 +79,6 @@ class ProductResource extends Resource
         return (string) static::lowStock()->count();
     }
 
-    public static function getNavigationBadgeColor(): ?string
-    {
-        return 'warning';
-    }
-
     /** @return Builder<Product> */
     public static function lowStock(): Builder
     {
@@ -193,6 +188,7 @@ class ProductResource extends Resource
                             Radio::make('type')
                                 ->label('Product type')
                                 ->options(['deliverable' => 'Deliverable', 'downloadable' => 'Downloadable'])
+                                ->default('deliverable')
                                 ->inline()
                                 ->columnSpanFull(),
                             self::dimension('weight', 'Weight', ['kg' => 'kg', 'g' => 'g', 'lb' => 'lb']),
