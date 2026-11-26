@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\OrderStatus;
+use App\Models\Shop\Address;
 use App\Models\Shop\Brand;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
+use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 use App\Models\User;
@@ -93,7 +95,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     expect(($records['snapshot'])())->toBe($before);
 })->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email'])));
 
-it('answers 403 on the order replicate for a reader create refuses, and copies nothing', function () {
+it('answers 403 on the order replicate for a reader replicate refuses, and copies nothing', function () {
     $records = shopAuthorizationRecords();
     $this->actingAs(User::factory()->create());
     Gate::before(fn (User $user, string $ability): ?bool => $ability === 'replicate' ? false : null);
@@ -169,4 +171,115 @@ it('lets an allowed reader through every table route', function () {
     $this->post(shopRouteUrl('/shop/categories/{category}/visibility', $records))->assertRedirect();
 
     expect([$records['product']->fresh()->is_visible, $records['brand']->fresh()->is_visible, $records['category']->fresh()->is_visible])->toBe([false, false, false]);
+});
+
+it('answers 403 on every route the orders and customers list pages own for a reader viewAny refuses, and lets an allowed reader past the gate', function (string $method, string $url) {
+    $records = shopAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    $refuse = true;
+    Gate::before(function (User $user, string $ability) use (&$refuse): ?bool {
+        return $ability === 'viewAny' && $refuse ? false : null;
+    });
+
+    $this->json($method, $url, ['name' => 'Refused'])->assertForbidden();
+    expect(($records['snapshot'])())->toBe($before);
+
+    $refuse = false;
+    expect($this->json($method, $url)->status())->not->toBe(403);
+})->with([
+    'orders list' => ['get', '/shop/orders'],
+    'orders reactive' => ['post', '/shop/orders/_oriel/reactive'],
+    'orders columns' => ['post', '/shop/orders/_oriel/columns/orders'],
+    'orders tab badges' => ['get', '/shop/orders/_oriel/tab-badges/orders'],
+    'orders options' => ['get', '/shop/orders/options/customer_id'],
+    'orders create option' => ['post', '/shop/orders/options/customer_id'],
+    'orders export' => ['post', '/shop/orders/export/export'],
+    'orders import' => ['post', '/shop/orders/import/import'],
+    'orders import upload' => ['post', '/shop/orders/import/import/upload'],
+    'orders import example' => ['get', '/shop/orders/import/import/example'],
+    'customers list' => ['get', '/shop/customers'],
+    'customers reactive' => ['post', '/shop/customers/_oriel/reactive'],
+    'customers columns' => ['post', '/shop/customers/_oriel/columns/customers'],
+    'customers options' => ['get', '/shop/customers/options/name'],
+    'customers export' => ['post', '/shop/customers/export/export'],
+    'customers import' => ['post', '/shop/customers/import/import'],
+    'customers import example' => ['get', '/shop/customers/import/import/example'],
+]);
+
+it('answers 403 on every payment and address manager route for a reader the owner\'s update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = shopAuthorizationRecords();
+    $payment = Payment::factory()->create(['order_id' => $records['order']->id]);
+    $address = Address::factory()->create();
+    $spare = Address::factory()->create();
+    $records['customer']->addresses()->attach($address);
+    $snapshot = fn (): array => [($records['snapshot'])(), Payment::query()->get()->toArray(), Address::query()->get()->toArray(), $records['customer']->addresses()->pluck('id')->all()];
+    $before = $snapshot();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $url = strtr(shopRouteUrl($url, $records), ['{payment}' => $payment->id, '{address}' => $address->id, '{spare}' => $spare->id]);
+    $this->json($method, $url, $body())->assertForbidden();
+
+    expect($snapshot())->toBe($before);
+})->with([
+    'payment update' => ['put', '/shop/orders/{order}/payments/{payment}', fn (): array => ['reference' => 'X', 'amount' => '1', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal']],
+    'payment delete' => ['delete', '/shop/orders/{order}/payments/{payment}', fn (): array => []],
+    'payment bulk delete' => ['post', '/shop/orders/{order}/payments/bulk-destroy', fn (): array => ['mode' => 'all']],
+    'address update' => ['put', '/shop/customers/{customer}/addresses/{address}', fn (): array => ['street' => 'X']],
+    'address delete' => ['delete', '/shop/customers/{customer}/addresses/{address}', fn (): array => []],
+    'address detach' => ['delete', '/shop/customers/{customer}/addresses/{address}/detach', fn (): array => []],
+    'address attach' => ['post', '/shop/customers/{customer}/addresses/attach', fn (): array => ['recordId' => '{spare}']],
+    'address bulk detach' => ['post', '/shop/customers/{customer}/addresses/bulk-detach', fn (): array => ['mode' => 'all']],
+    'address bulk delete' => ['post', '/shop/customers/{customer}/addresses/bulk-destroy', fn (): array => ['mode' => 'all']],
+]);
+
+it('lets an allowed reader through every order and customer table route', function () {
+    $records = shopAuthorizationRecords();
+    $this->actingAs(User::factory()->create());
+
+    $this->post(shopRouteUrl('/shop/orders/{order}/process', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/orders/{processing}/ship', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/orders/{shipped}/deliver', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/orders/{processing}/cancel', $records))->assertStatus(409);
+    $this->post(shopRouteUrl('/shop/orders/{order}/replicate', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/customers/{customer}/email', $records), ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+    $this->getJson('/shop/orders/_oriel/tab-badges/orders')->assertOk();
+
+    expect([$records['order']->fresh()->status, $records['processing']->fresh()->status, $records['shipped']->fresh()->status, Order::query()->count()])
+        ->toBe([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered, 4]);
+
+    $this->delete('/shop/orders/bulk-delete', ['mode' => 'all'])->assertRedirect();
+    $this->delete('/shop/customers/bulk-delete', ['mode' => 'all'])->assertRedirect();
+
+    expect([Order::query()->count(), Customer::query()->count()])->toBe([0, 0]);
+});
+
+it('refuses each status action forged against an order in the wrong status, the shipped order\'s disabled Cancel included', function (string $action, OrderStatus $status) {
+    $order = Order::factory()->create(['status' => $status]);
+
+    $this->postJson("/shop/orders/{$order->id}/{$action}")->assertStatus(409);
+
+    expect($order->fresh()->status)->toBe($status);
+})->with([
+    'process a delivered order' => ['process', OrderStatus::Delivered],
+    'process a processing order' => ['process', OrderStatus::Processing],
+    'ship a shipped order' => ['ship', OrderStatus::Shipped],
+    'ship a cancelled order' => ['ship', OrderStatus::Cancelled],
+    'deliver a new order' => ['deliver', OrderStatus::New],
+    'deliver a delivered order' => ['deliver', OrderStatus::Delivered],
+    'cancel a shipped order' => ['cancel', OrderStatus::Shipped],
+    'cancel a cancelled order' => ['cancel', OrderStatus::Cancelled],
+]);
+
+it('runs the status actions and send email on a trashed record, as the trashed filter and edit page offer them', function () {
+    $order = Order::factory()->create(['status' => OrderStatus::New]);
+    $customer = $order->customer;
+    $order->delete();
+    $customer->delete();
+
+    $this->post("/shop/orders/{$order->id}/process")->assertRedirect();
+    $this->post("/shop/customers/{$customer->id}/email", ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+
+    expect(Order::withTrashed()->find($order->id)->status)->toBe(OrderStatus::Processing);
 });
