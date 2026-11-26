@@ -78,6 +78,57 @@ it('gates the first step, sends the picked product for pricing, and creates the 
     $page->assertNoJavaScriptErrors();
 });
 
+it('greys a product out in the other row once a row picks it, and frees it when that row is removed', function () {
+    Customer::factory()->create(['name' => 'Grace Hopper']);
+    Product::factory()->create(['name' => 'Ember Belt']);
+    Product::factory()->create(['name' => 'Granite Phone Mount']);
+
+    $page = withoutMotion(visit('/shop/orders/create'));
+    $page->click('[data-oriel-select="customer_id"] input')
+        ->type('[data-oriel-select="customer_id"] input', 'Grace')
+        ->click('[role="option"] >> text="Grace Hopper"')
+        ->click('[data-slot="toggle-buttons"] >> text=Processing')
+        ->click('[data-slot="wizard-next"]')
+        ->assertSee('Order Items')
+        ->click('[data-slot="oriel-repeater-add"]');
+
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="oriel-repeater-item"]\').length'))->toBe(2));
+
+    $page->script(SHOP_WIZARD_RECORDER);
+    $reactive = 'window.__wiz.filter((request) => request.url.endsWith("/shop/orders/create/_oriel/reactive") && request.status === 200)';
+    // Opens the row's list as a reader does, reads whether the belt is drawn disabled, and closes it.
+    $beltDisabledIn = function (string $row) use ($page): mixed {
+        $input = "[data-oriel-select=\"{$row}.product_id\"] input";
+        $page->click($input);
+        eventually(fn () => expect($page->script("document.querySelectorAll('[role=option]').length"))->toBeGreaterThan(0));
+        $disabled = $page->script("[...document.querySelectorAll('[role=option]')].find((option) => option.textContent.trim() === 'Ember Belt').hasAttribute('data-disabled')");
+        $page->keys($input, 'Escape');
+        eventually(fn () => expect($page->script("document.querySelectorAll('[role=option]').length"))->toBe(0));
+
+        return $disabled;
+    };
+
+    $page->click('[data-oriel-select="items.0.product_id"] input')
+        ->type('[data-oriel-select="items.0.product_id"] input', 'Ember')
+        ->click('[role="option"] >> text="Ember Belt"');
+
+    eventually(fn () => expect($page->script("{$reactive}.length"))->toBe(1));
+    // Scanned before a list is closed with Escape: reka leaves the closed combobox's aria-activedescendant naming a removed option.
+    $page->assertNoAccessibilityIssues();
+
+    expect(json_decode((string) $page->script("{$reactive}[0].body"), true)['_oriel_reactive']['updated'])->toBe('items.0.product_id')
+        ->and($beltDisabledIn('items.1'))->toBeTrue();
+
+    $page->click('button[aria-label="Remove item 1"]');
+
+    eventually(fn () => expect($page->script("{$reactive}.length"))->toBe(2));
+
+    expect(json_decode((string) $page->script("{$reactive}[1].body"), true)['_oriel_reactive']['state']['items'])->toHaveCount(1)
+        ->and($beltDisabledIn('items.0'))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('shows the picked product\'s unit price in its row at once', function () {
     // The server answers the write (ShopOrdersTest, "sets a picked product's unit price in its own
     // row at once"); the renderer does not yet apply a reactive write to a repeater row's field.
