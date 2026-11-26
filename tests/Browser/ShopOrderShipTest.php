@@ -20,6 +20,10 @@ it('ships a processing order from the slide over\'s second footer button', funct
 
     eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="sheet-content"]\').contains(document.activeElement)'))->toBeTrue());
 
+    // A slide over, not a centred dialog: the sheet stands against the right edge, full height.
+    $sheet = $page->script('(() => { const box = document.querySelector(\'[data-slot="sheet-content"]\').getBoundingClientRect(); return [Math.round(innerWidth - box.right), Math.round(box.top), Math.round(innerHeight - box.bottom), box.left > innerWidth / 3]; })()');
+    expect($sheet)->toBe([0, 0, 0, true]);
+
     $page->assertNoAccessibilityIssues()
         ->type('[data-slot="sheet-content"] textarea', 'Fragile, two boxes')
         ->click('[data-slot="sheet-content"] >> text=Ship & notify customer')
