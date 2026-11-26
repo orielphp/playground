@@ -32,7 +32,8 @@ function deferredRosterNames(string $query): array
 
 it('applies a view to the table inside a deferred region through the region-namespaced query', function () {
     foreach (['Zeta rollout', 'Alpha pilot', 'Mid review'] as $name) {
-        Project::factory()->create(['name' => $name]);
+        // A budget, because deferredRosterNames() finds the rows by their name and budget keys.
+        Project::factory()->create(['name' => $name, 'budget' => 1000]);
     }
 
     // The positive control: without the view the rows keep insertion order, so sorted below is the view.
