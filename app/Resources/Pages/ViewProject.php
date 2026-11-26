@@ -47,8 +47,7 @@ class ViewProject extends ViewRecord
 
     /**
      * Header widgets with the record in scope, v5's resource-page widget case. They land between
-     * the navigation and the infolist, because the band is part of what parent::content() returns
-     * after the header.
+     * the header and the infolist, because the band is part of what parent::content() returns.
      *
      * @return array<Component>
      */
