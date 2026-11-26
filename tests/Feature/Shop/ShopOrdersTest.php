@@ -8,6 +8,7 @@ use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
 use App\Models\User;
 use App\Support\DemoNotifiable;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Page;
@@ -265,15 +266,19 @@ it('draws the edit page\'s header actions, the aside timestamps and the payments
         ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['recordActions']))->toBe(['Edit', 'Delete']);
 });
 
-it('replicates an order under a new number as new, and creates, edits and deletes its payments', function () {
+it('replicates an order, trashed or not, under the demo\'s new number as new, and creates, edits and deletes its payments', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-26 10:00:00'));
     $order = Order::factory()->create(['status' => OrderStatus::Delivered]);
+    $order->delete();
 
     $this->post("/shop/orders/{$order->id}/replicate")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Replicated');
     $copy = Order::query()->whereKeyNot($order->id)->sole();
 
     expect($copy->status)->toBe(OrderStatus::New)
-        ->and($copy->number)->not->toBe($order->number)->toMatch('/^OR-\d{6}$/')
+        ->and($copy->number)->toMatch('/^OR-20261126-[0-9A-F]{5}$/')
         ->and($copy->customer_id)->toBe($order->customer_id);
+
+    $order->restore();
 
     $this->post("/shop/orders/{$order->id}/payments", ['reference' => 'PAY-1', 'amount' => '10.50', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'apple_pay'])->assertRedirect();
     $payment = $order->payments()->sole();

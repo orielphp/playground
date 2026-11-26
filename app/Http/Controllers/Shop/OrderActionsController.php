@@ -62,13 +62,13 @@ class OrderActionsController extends Controller
         return back();
     }
 
-    /** The demo's ReplicateAction: the order alone, under a new number and as New. */
+    /** The demo's ReplicateAction: the order alone, under a new number, as New and never trashed. */
     public function replicate(Order $order): RedirectResponse
     {
-        OrderResource::authorizeMutation('create');
+        OrderResource::authorizeMutation('replicate', $order);
 
-        $order->replicate(['number', 'status'])->fill([
-            'number' => 'OR-'.random_int(100000, 999999),
+        $order->replicate(['number', 'status', 'deleted_at'])->fill([
+            'number' => 'OR-'.now()->format('Ymd').'-'.strtoupper(substr(uniqid(), -5)),
             'status' => OrderStatus::New,
         ])->save();
 

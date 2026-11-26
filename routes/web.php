@@ -633,18 +633,18 @@ Route::prefix('shop/orders')->name('shop.orders.')->middleware(AuthorizeResource
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', OrderResource::class);
     Route::post('items/open-product', 'openProduct')->name('items.open-product')->defaults('resource', OrderResource::class);
     Route::post('items/reset', 'resetItems')->name('items.reset')->defaults('resource', OrderResource::class);
-    Route::post('{order}/process', 'process')->name('process')->defaults('resource', OrderResource::class);
-    Route::post('{order}/ship', 'ship')->name('ship')->defaults('resource', OrderResource::class);
-    Route::post('{order}/deliver', 'deliver')->name('deliver')->defaults('resource', OrderResource::class);
-    Route::post('{order}/cancel', 'cancel')->name('cancel')->defaults('resource', OrderResource::class);
-    Route::post('{order}/replicate', 'replicate')->name('replicate')->defaults('resource', OrderResource::class);
+    Route::post('{order}/process', 'process')->name('process')->defaults('resource', OrderResource::class)->withTrashed();
+    Route::post('{order}/ship', 'ship')->name('ship')->defaults('resource', OrderResource::class)->withTrashed();
+    Route::post('{order}/deliver', 'deliver')->name('deliver')->defaults('resource', OrderResource::class)->withTrashed();
+    Route::post('{order}/cancel', 'cancel')->name('cancel')->defaults('resource', OrderResource::class)->withTrashed();
+    Route::post('{order}/replicate', 'replicate')->name('replicate')->defaults('resource', OrderResource::class)->withTrashed();
 });
 OrderResource::routes('shop/orders');
 OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeResourceAccess::class)->controller(CustomerActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CustomerResource::class);
-    Route::post('{customer}/email', 'sendEmail')->name('email')->defaults('resource', CustomerResource::class);
+    Route::post('{customer}/email', 'sendEmail')->name('email')->defaults('resource', CustomerResource::class)->withTrashed();
 });
 CustomerResource::routes('shop/customers');
 CustomerAddressesRelationManager::routes(CustomerResource::class);

@@ -319,8 +319,8 @@ class OrderResource extends Resource
                 Filter::make('created_at')
                     ->label('Order date')
                     ->schema([
-                        DatePicker::make('created_from')->label('Created from')->placeholder(fn (): string => now()->subYear()->format('M j, Y')),
-                        DatePicker::make('created_until')->label('Created until')->placeholder(fn (): string => now()->format('M j, Y')),
+                        DatePicker::make('created_from')->label('Created from')->placeholder(fn (): string => 'Dec 18, '.now()->subYear()->format('Y')),
+                        DatePicker::make('created_until')->label('Created until')->placeholder(fn (): string => now()->format('M d, Y')),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
                         ->when($data['created_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))

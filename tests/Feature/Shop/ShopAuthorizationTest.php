@@ -96,7 +96,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
 it('answers 403 on the order replicate for a reader create refuses, and copies nothing', function () {
     $records = shopAuthorizationRecords();
     $this->actingAs(User::factory()->create());
-    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'create' ? false : null);
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'replicate' ? false : null);
 
     $this->postJson(shopRouteUrl('/shop/orders/{order}/replicate', $records))->assertForbidden();
 
