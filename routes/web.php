@@ -37,6 +37,7 @@ use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SelectCellsController;
 use App\Http\Controllers\Shop\BrandActionsController;
+use App\Http\Controllers\Shop\CategoryActionsController;
 use App\Http\Controllers\Shop\ProductActionsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
@@ -97,9 +98,11 @@ use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
 use App\Resources\Shop\BrandResource;
+use App\Resources\Shop\CategoryResource;
 use App\Resources\Shop\ProductResource;
 use App\Resources\Shop\RelationManagers\BrandAddressesRelationManager;
 use App\Resources\Shop\RelationManagers\BrandProductsRelationManager;
+use App\Resources\Shop\RelationManagers\CategoryProductsRelationManager;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
@@ -626,3 +629,10 @@ Route::prefix('shop/brands')->name('shop.brands.')->controller(BrandActionsContr
 BrandResource::routes('shop/brands', except: ['restore', 'forceDelete']);
 BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
 BrandAddressesRelationManager::routes(BrandResource::class);
+
+Route::prefix('shop/categories')->name('shop.categories.')->controller(CategoryActionsController::class)->group(function (): void {
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete');
+    Route::post('{category}/visibility', 'toggleVisibility')->name('visibility');
+});
+CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
+CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);
