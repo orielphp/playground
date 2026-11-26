@@ -108,19 +108,19 @@ class BrandResource extends Resource
                     ->url(fn (?Brand $record): string => (string) $record?->website)
                     ->openUrlInNewTab()
                     ->hidden(fn (?Brand $record): bool => blank($record?->website)),
-                // shortcut: the demo draws one icon toggle whose icon and tooltip follow the record (Hide brand, Show brand), Oriel resolves row action chrome once per table, per-record action label, icon and tooltip unlock it.
-                Action::make('Hide brand')
+                // One "Toggle visibility" per row: the icon and tooltip follow the record, as the demo's single action does.
+                Action::make('Toggle visibility')
                     ->key('hide')
                     ->icon('eye-off')
                     ->color('gray')
-                    ->iconButton()
+                    ->tooltip('Hide brand')
                     ->action('/shop/brands/{key}/visibility')
                     ->visible(fn (?Brand $record): bool => (bool) $record?->is_visible),
-                Action::make('Show brand')
+                Action::make('Toggle visibility')
                     ->key('show')
                     ->icon('eye')
                     ->color('gray')
-                    ->iconButton()
+                    ->tooltip('Show brand')
                     ->action('/shop/brands/{key}/visibility')
                     ->hidden(fn (?Brand $record): bool => (bool) $record?->is_visible),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),

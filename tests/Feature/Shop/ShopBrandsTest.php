@@ -37,7 +37,9 @@ it('hides the website action for a brand without one and offers one visibility t
 
     $table = shopBrandsTable();
 
-    expect(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Visit website', 'Hide brand', 'Show brand', 'Edit'])
+    expect(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Visit website', 'Toggle visibility', 'Toggle visibility', 'Edit'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['tooltip'] ?? null, $table['recordActions']))->toBe(['Open brand website', 'Hide brand', 'Show brand', null])
+        ->and(array_map(fn (array $action): ?bool => $action['props']['iconButton'] ?? null, $table['recordActions']))->each->toBeNull()
         ->and($table['rows'][0]['_hiddenActions'])->toBe(['show'])
         ->and($table['rows'][1]['_hiddenActions'])->toBe(['visit_website', 'hide']);
 });
@@ -165,4 +167,13 @@ it('attaches, creates, edits, detaches and deletes the brand\'s addresses, the c
 
     expect($brand->addresses()->count())->toBe(0)
         ->and(Address::query()->pluck('street')->all())->toBe(['1 Loose Lane']);
+});
+
+it('draws the brand\'s two managers as tabs kept in the relation parameter', function () {
+    $brand = Brand::factory()->create();
+
+    $tabs = findFirstNodeOfType(shopProps("/shop/brands/{$brand->id}/edit")['envelope']['schema'], 'tabs');
+
+    expect($tabs['props']['tabQueryStringKey'])->toBe('relation')
+        ->and(array_map(fn (array $tab): array => [$tab['props']['label'], $tab['children'][0]['props']['name']], $tabs['children']))->toBe([['Products', 'products'], ['Addresses', 'addresses']]);
 });

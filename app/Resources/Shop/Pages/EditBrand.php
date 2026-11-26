@@ -11,6 +11,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 
 class EditBrand extends EditRecord
 {
@@ -38,8 +40,13 @@ class EditBrand extends EditRecord
     {
         return [
             ...parent::content(),
-            Region::make(BrandProductsRelationManager::getQueryStringIdentifier()),
-            Region::make(BrandAddressesRelationManager::getQueryStringIdentifier()),
+            // Two managers draw as tabs, as v5 draws them, with the open one in `relation`.
+            Tabs::make('Relations')
+                ->persistTabInQueryString('relation')
+                ->tabs([
+                    Tab::make(BrandProductsRelationManager::getTitle())->schema([Region::make(BrandProductsRelationManager::getQueryStringIdentifier())]),
+                    Tab::make(BrandAddressesRelationManager::getTitle())->schema([Region::make(BrandAddressesRelationManager::getQueryStringIdentifier())]),
+                ]),
         ];
     }
 
