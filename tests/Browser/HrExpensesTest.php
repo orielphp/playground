@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\HR\ExpenseStatus;
 use App\Models\HR\Employee;
 use App\Models\HR\Expense;
+use Database\Seeders\HrProjectsSeeder;
+use Database\Seeders\HrSeeder;
 
 // The expense create wizard end to end: the details step is gated, a line's quantity and unit price recompute its amount and the total over the reactive round trip, and Create writes a draft with its line and lands on the view page. What each step validates and what the round trip answers is tests/Feature/HR/HrExpensesTest.php.
 
@@ -95,4 +97,30 @@ it('gates the details step, recomputes the line amount and the total live, and c
         ->and($expense->expenseLines()->sole()->only(['description', 'quantity', 'amount']))->toEqual(['description' => 'Train', 'quantity' => 4, 'amount' => '925.76']);
 
     $page->assertPathIs("/hr/expenses/{$expense->id}")->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('fits the list at 1280 with the row menu in view, drawing Project from 2xl', function () {
+    $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
+    $geometry = <<<'JS'
+        (() => {
+            const table = document.querySelector('[data-slot="table-body"]').closest('table');
+            const scroller = table.parentElement;
+            const menu = document.querySelector('[data-slot="table-body"] [data-slot="dropdown-menu-trigger"]').getBoundingClientRect();
+            return {
+                overflow: scroller.scrollWidth - scroller.clientWidth,
+                menuInView: menu.right <= scroller.getBoundingClientRect().right,
+                headers: [...table.querySelectorAll('thead th')].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean),
+            };
+        })()
+    JS;
+
+    $page = awaitMounted(visit('/hr/expenses'));
+    resizeAndSettle($page, 1280);
+
+    expect($page->script($geometry))->toBe(['overflow' => 0, 'menuInView' => true, 'headers' => ['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Submitted at', 'Actions']]);
+
+    resizeAndSettle($page, 1600);
+
+    expect($page->script($geometry)['headers'])->toBe(['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Project', 'Submitted at', 'Actions']);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

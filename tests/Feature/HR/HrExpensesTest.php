@@ -61,6 +61,7 @@ it('lists the demo\'s columns with the money summed, each row linking to its vie
 
     expect(array_column($table['columns'], 'key'))->toBe(['expense_number', 'employee.name', 'category', 'status', 'total_amount', 'project.name', 'submitted_at'])
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => (bool) ($column['toggleable'] ?? false)), 'key'))->toBe(['project.name', 'submitted_at'])
+        ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe(['project.name' => '2xl'])
         ->and(array_column($table['rows'], 'expense_number'))->toBe(['EXP-000001', 'EXP-000002', 'EXP-000003', 'EXP-000004', 'EXP-000005'])
         ->and($table['rows'][0])->toMatchArray(['total_amount' => '$10.00', 'project.name' => 'No project', '_url' => "/hr/expenses/{$expenses['draft']->id}"])
         ->and($table['rows'][0]['status'])->toBe(['value' => 'Draft', 'color' => 'gray', 'icon' => 'pencil'])

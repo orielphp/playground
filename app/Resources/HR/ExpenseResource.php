@@ -244,7 +244,8 @@ class ExpenseResource extends Resource
                 TextColumn::make('status')->badge(),
                 TextColumn::make('total_amount')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
                 // shortcut: the demo's placeholder('No project') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->default('No project'),
+                // The demo's seven columns overflow Oriel's content width at 1280, so Project (toggleable) shows from 2xl.
+                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->visibleFrom('2xl')->default('No project'),
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
             // shortcut: the demo sorts by created_at, which it draws no column for, Oriel refuses a default sort on an undeclared column, so the list sorts by Submitted at as the live demo was seen to; a default sort on an undeclared column unlocks it.
