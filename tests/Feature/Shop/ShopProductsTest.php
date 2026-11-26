@@ -276,3 +276,17 @@ it('opens Adjust price and Adjust stock with the clicked row\'s own values, fetc
     $this->getJson("/shop/products/{$product->id}/price")->assertOk()->assertExactJson(['price' => 299, 'old_price' => 349.5, 'qty' => 41]);
     $this->getJson("/shop/products/{$product->id}/stock")->assertOk()->assertJsonPath('qty', 41);
 });
+
+it('sends each stored image to the edit page\'s images field as a JPEG with its public url, so the tile draws a preview', function () {
+    foreach (['front', 'back'] as $name) {
+        Storage::disk('public')->put("shop/products/{$name}.jpg", UploadedFile::fake()->image("{$name}.jpg")->getContent());
+    }
+
+    $product = Product::factory()->create(['images' => ['shop/products/front.jpg', 'shop/products/back.jpg']]);
+
+    $files = findNode(shopProps("/shop/products/{$product->id}/edit")['envelope']['schema'], 'file-upload')['props']['files'];
+
+    expect(array_column($files, 'mime'))->toBe(['image/jpeg', 'image/jpeg'])
+        ->and(array_column($files, 'name'))->toBe(['front.jpg', 'back.jpg'])
+        ->and(array_map(fn (array $file): string => (string) parse_url($file['url'], PHP_URL_PATH), $files))->toBe(['/storage/shop/products/front.jpg', '/storage/shop/products/back.jpg']);
+});
