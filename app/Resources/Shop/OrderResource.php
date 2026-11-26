@@ -264,8 +264,7 @@ class OrderResource extends Resource
 
                         return $product === null ? null : ProductResource::getUrl('edit', ['record' => $product]);
                     })
-                    ->openUrlInNewTab()
-                    ->hidden(fn (array $arguments, Repeater $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['product_id'])),
+                    ->openUrlInNewTab(),
             ])
             ->orderColumn('sort')
             ->reorderable()
