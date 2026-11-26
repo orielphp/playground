@@ -4,9 +4,9 @@ axe-core returns three result groups and this suite read one. `assertNoAccessibi
 
 ## How this was measured
 
-The page-side recorder in `resources/views/app.blade.php` wraps `window.axe.run` and posts the whole result to a collector route; `tests/Pest.php` judges it against `Tests\Support\AxeIncompleteGate` and marks the boundary between one test's scans and the next. The recorder is inert wherever no harness injected axe, which is every environment except the browser suite. Two whole-suite runs back this file: the default (`composer test:browser`) and a dark pass (`ORIEL_AXE_MODE=dark composer test:browser`), which flips every test that does not already choose a theme, because a per-page `->inDarkMode()` overrides the global default rather than being overridden by it.
+The page-side recorder in `resources/views/app.blade.php` wraps `window.axe.run` and posts the whole result to a collector route; `tests/Pest.php` judges it against `Tests\Support\AxeIncompleteGate` and marks the boundary between one test's scans and the next. The recorder is inert wherever no harness injected axe, which is every environment except the browser suite. Two whole-suite runs back this file, one light and one dark, both made by `composer test:browser`. The dark run sets `ORIEL_AXE_MODE=dark`, which flips every test that does not already choose a theme, because a per-page `->inDarkMode()` overrides the global default rather than being overridden by it.
 
-Both runs: 657 tests, 651 passed, 6 skipped. 544 axe scans over 21 surfaces, 392 of them carrying at least one needs-review finding.
+The scan counts of the two runs behind the current table are stated in the generated line under "The findings", and only there.
 
 **The finding set is mode-invariant.** The dark pass shifted counts and changed which theme a finding was seen in. It added no rule and no messageKey the light pass had not already produced. That is a measurement rather than an assumption, and it is the reason a single mode is enough for a quick check while both remain the contract.
 
