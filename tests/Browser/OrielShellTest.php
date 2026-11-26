@@ -306,14 +306,14 @@ describe('the icon rail', function () {
 
         // Expanded: the letter keeps its box but is not painted, the badge is.
         $page->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).visibility', 'hidden')
-            ->assertVisible('[data-slot="shell-item-badge"]');
+            ->assertVisible('a[data-slot="shell-item"][href="/oriel-users"] + [data-slot="shell-item-badge"]');
 
         shellCollapse($page);
 
         $page->assertSeeIn('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]', 'C')
             ->assertVisible('a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]')
             ->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-check"] [data-slot="shell-item-letter"]\')).visibility', 'visible')
-            ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="shell-item-badge"]\')).display', 'none')
+            ->assertScript('getComputedStyle(document.querySelector(\'a[data-slot="shell-item"][href="/oriel-users"] + [data-slot="shell-item-badge"]\')).display', 'none')
             ->assertScript('getComputedStyle(document.querySelector(\'[data-slot="sidebar-group-label"]\')).opacity', '0')
             ->assertAttribute('a[data-slot="shell-item"][href="/oriel-users"]', 'aria-label', 'Users, 2');
 
@@ -510,7 +510,7 @@ describe('the navigation prop on the wire', function () {
         expect($sort['partial'])->toBe('envelope')
             ->and($sort['keys'])->not->toContain('orielNavigation')
             ->and($sort['keys'])->not->toContain('orielBreadcrumbs');
-        $page->assertCount(SHELL_ITEM, 27);
+        $page->assertCount(SHELL_ITEM, 30);
 
         $page->click('a[data-slot="shell-item"][href="/oriel-tasks"]');
 
