@@ -7,7 +7,6 @@ use App\Enums\OrderStatus;
 use App\Http\Requests\Shop\OrderRequest;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
-use App\Resources\Shop\Pages\CreateOrder;
 use App\Resources\Shop\Pages\EditOrder;
 use App\Resources\Shop\Pages\ListOrders;
 use App\Support\DemoNotifiable;
@@ -69,7 +68,7 @@ class OrderResource extends Resource
     /** The demo's three pages: no view page. */
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'create' => CreateOrder::class, 'edit' => EditOrder::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'edit' => EditOrder::class];
     }
 
     public static function getNavigationBadge(): ?string
@@ -136,7 +135,7 @@ class OrderResource extends Resource
                     ->label('Create order')
                     ->steps([
                         Step::make('Order Details')->schema([Section::make()->columns(2)->schema(static::detailsComponents())]),
-                        Step::make('Order Items')->schema([Section::make()->schema([static::itemsRepeater(resettable: false)])]),
+                        Step::make('Order Items')->schema([Section::make()->schema([static::itemsRepeater()])]),
                     ]),
             ]);
         }
@@ -146,7 +145,17 @@ class OrderResource extends Resource
                 ->columnSpan(['lg' => 2])
                 ->schema([
                     Section::make()->columns(2)->schema(static::detailsComponents()),
-                    Section::make('Order items')->schema([static::itemsRepeater()]),
+                    Section::make('Order items')
+                        ->afterHeader([
+                            Action::make('Reset')
+                                ->key('reset')
+                                ->modalHeading('Are you sure?')
+                                ->modalDescription('All existing items will be removed from the order.')
+                                ->requiresConfirmation()
+                                ->color('danger')
+                                ->action(fn (Set $set) => $set('items', [])),
+                        ])
+                        ->schema([static::itemsRepeater()]),
                 ]),
             Section::make()
                 ->columnSpan(['lg' => 1])
@@ -207,8 +216,7 @@ class OrderResource extends Resource
         ];
     }
 
-    /** Shared with the item action routes, which read the row they were posted from through it. The create wizard has no Reset, as the demo's has no section around it. */
-    public static function itemsRepeater(bool $resettable = true): Repeater
+    public static function itemsRepeater(): Repeater
     {
         return Repeater::make('items')
             ->label('Order items')
@@ -235,16 +243,15 @@ class OrderResource extends Resource
                     ->rules(['min:1', 'max:2147483647'])
                     ->default(1)
                     ->required(),
-                // shortcut: the demo's unit price appears in the row as the product is picked and is required, the renderer does not apply a reactive $set to a repeater row's field (the server answers it), so a blank price is filled from the product as the item saves; the renderer applying item writes unlocks required().
                 TextInput::make('unit_price')
                     ->label('Unit Price')
                     ->disabled()
                     ->dehydrated()
                     ->numeric()
-                    ->rules(['min:0', 'max:99999999.99']),
+                    ->rules(['min:0', 'max:99999999.99'])
+                    ->required(),
             ])
-            // shortcut: the demo puts Reset in the Order items section header, where an action writes the items field (`$set('items', [])`), Oriel's section actions cannot write form state, so Reset is an item action answering an empty list; a section action that writes form state unlocks the header placement.
-            // shortcut: the demo's Open product is an item action with url() opening the product in a new tab and hidden on a blank row, Oriel's item actions only post and cannot read their item in visible(), so it posts and answers a toast linking to the product; item actions with a per item url() and visibility unlock it.
+            // shortcut: in the demo a pick fills the unit price and shows Open product in every row, the renderer applies the server's write and per item answer only to a row present at load on the create page (not to a row added on the client, nor on the edit page) yet; the renderer applying them unlocks the rest.
             ->extraItemActions([
                 Action::make('Open product')
                     ->key('open_product')
@@ -252,17 +259,13 @@ class OrderResource extends Resource
                     ->color('gray')
                     ->iconButton()
                     ->tooltip('Open product')
-                    ->action('/shop/orders/items/open-product'),
-                Action::make('Reset')
-                    ->key('reset')
-                    ->icon('rotate-ccw')
-                    ->iconButton()
-                    ->color('danger')
-                    ->action('/shop/orders/items/reset')
-                    ->requiresConfirmation()
-                    ->modalHeading('Are you sure?')
-                    ->modalDescription('All existing items will be removed from the order.')
-                    ->visible($resettable),
+                    ->url(function (array $arguments, Repeater $component): ?string {
+                        $product = Product::query()->find($component->getItemStateSnapshot($arguments['item'])['product_id']);
+
+                        return $product === null ? null : ProductResource::getUrl('edit', ['record' => $product]);
+                    })
+                    ->openUrlInNewTab()
+                    ->hidden(fn (array $arguments, Repeater $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['product_id'])),
             ])
             ->orderColumn('sort')
             ->reorderable()

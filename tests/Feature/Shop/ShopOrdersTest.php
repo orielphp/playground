@@ -326,30 +326,37 @@ it('finds an order by number or customer in global search, with the customer det
         ->and(array_column($orders('Zelda'), 'title'))->toBe(['OR-777001']);
 });
 
-it('answers the open product item action with a link to the row\'s product, and the reset with an empty list', function () {
-    $product = Product::factory()->create(['name' => 'Boot']);
-    $item = fn (int $index, array $rows): array => ['_oriel_item' => ['field' => 'items', 'index' => $index, 'state' => $rows]];
-    $rows = [['product_id' => $product->id, 'qty' => 1, 'unit_price' => '1.00'], ['product_id' => null, 'qty' => 1, 'unit_price' => null]];
+it('answers Open product per row with the row\'s product edit page, hidden on a blank row, and resets the items from the section header', function () {
+    $product = Product::factory()->create(['name' => 'Boot', 'price' => 80]);
+    $order = Order::factory()->create();
+    OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'qty' => 1]);
+    $state = ['items' => [['product_id' => $product->id, 'qty' => 1, 'unit_price' => '80.00'], ['product_id' => null, 'qty' => 1, 'unit_price' => null]]];
+    $reactive = fn (array $call = []): array => $this->postJson("/shop/orders/{$order->id}/edit/_oriel/reactive", [
+        Page::REACTIVE_KEY => ['state' => $state, 'updated' => null, Page::REACTIVE_FORM_KEY => "/shop/orders/{$order->id}", ...$call],
+    ], ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema');
 
-    $open = $this->postJson('/shop/orders/items/open-product', $item(0, $rows))->assertOk()->json('oriel.notifications.0');
-    $blank = $this->postJson('/shop/orders/items/open-product', $item(1, $rows))->assertOk()->json('oriel.notifications.0');
+    $flat = fn (array $call = []): array => collect($reactive($call))->dot()->filter(fn (mixed $value, string $key): bool => (bool) preg_match('/itemActions|writesState|reactiveWrites/', $key) && ! str_contains($key, '.template.'))
+        ->mapWithKeys(fn (mixed $value, string $key): array => [(string) preg_replace('/^.*\.((?:children|after-header)\.\d+\.props\..*)$/', '$1', $key) => $value])
+        ->all();
 
-    expect($open['title'])->toBe('Boot')
-        ->and($open['actions'][0]['props'])->toMatchArray(['label' => 'Open product', 'url' => "/shop/products/{$product->id}/edit"])
-        ->and($blank['title'])->toBe('Choose a product first')
-        ->and($this->postJson('/shop/orders/items/reset', $item(0, $rows))->assertOk()->json('state'))->toBe(['items' => []]);
+    expect($flat())->toBe([
+        'after-header.0.props.writesState' => 'reset',
+        'children.0.props.itemActions.open_product.url' => "/shop/products/{$product->id}/edit",
+        'children.1.props.itemActions.open_product.hidden' => true,
+    ])
+        ->and($flat(['call' => ['action' => 'reset']]))->toBe(['children.1.props.reactiveWrites.0' => 'items', 'after-header.0.props.writesState' => 'reset']);
 });
 
-it('prices an item the browser posted without a unit price at its product\'s price', function () {
+it('refuses an item the browser posted without a unit price', function () {
     $payload = shopOrderPayload();
     $payload['items'][0]['unit_price'] = '';
 
-    $this->post('/shop/orders', $payload)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post('/shop/orders', $payload)->assertSessionHasErrors('items.0.unit_price');
 
-    expect(Order::query()->sole()->orderItems()->orderBy('sort')->pluck('unit_price')->map(fn (mixed $price): float => (float) $price)->all())->toBe([80.0, 5.0]);
+    expect(Order::query()->count())->toBe(0);
 });
 
-it('draws an item\'s unit price with its cents, as the demo does, and its two item actions as icon buttons, so the row fits its card', function () {
+it('draws an item\'s unit price with its cents, as the demo does, and its item action as an icon button, so the row fits its card', function () {
     $product = Product::factory()->create(['price' => 149]);
     $order = Order::factory()->create();
     OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'qty' => 1, 'unit_price' => 149]);
@@ -358,7 +365,7 @@ it('draws an item\'s unit price with its cents, as the demo does, and its two it
     $actions = collect(json_decode(json_encode($schema), true))->dot()->filter(fn (mixed $value, string $key): bool => str_ends_with($key, '.variant') && $value === 'iconButton');
 
     expect(json_encode($schema))->toContain('"149.00"')
-        ->and($actions)->toHaveCount(2);
+        ->and($actions)->toHaveCount(1);
 });
 
 it('stacks the orders list and the payments table into label and value blocks on a phone', function () {

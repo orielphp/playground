@@ -37,8 +37,6 @@ function shopTableRoutes(): array
         'order replicate' => ['post', '/shop/orders/{order}/replicate', fn (): array => []],
         'order tab badges' => ['get', '/shop/orders/_oriel/tab-badges/orders', fn (): array => []],
         'order bulk delete' => ['delete', '/shop/orders/bulk-delete', fn (): array => ['mode' => 'all']],
-        'order item open product' => ['post', '/shop/orders/items/open-product', fn (): array => ['_oriel_item' => ['field' => 'items', 'index' => 0, 'state' => [['product_id' => 1, 'qty' => 1, 'unit_price' => '1.00']]]]],
-        'order item reset' => ['post', '/shop/orders/items/reset', fn (): array => ['_oriel_item' => ['field' => 'items', 'index' => 0, 'state' => [['product_id' => 1, 'qty' => 1, 'unit_price' => '1.00']]]]],
         'customer email' => ['post', '/shop/customers/{customer}/email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
         'customer email prefill' => ['get', '/shop/customers/{customer}/email', fn (): array => []],
         'customer bulk delete' => ['delete', '/shop/customers/bulk-delete', fn (): array => ['mode' => 'all']],

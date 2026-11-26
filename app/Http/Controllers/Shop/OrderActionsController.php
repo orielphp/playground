@@ -5,15 +5,10 @@ namespace App\Http\Controllers\Shop;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Shop\Order;
-use App\Models\Shop\Product;
 use App\Resources\Shop\OrderResource;
-use App\Resources\Shop\ProductResource;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Oriel\Oriel\Actions\MountedItem;
 use Oriel\Oriel\Notifications\Notification;
-use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * The orders table's own routes: the status actions of each row, the replicate in the edit header,
@@ -94,30 +89,6 @@ class OrderActionsController extends Controller
         Notification::make()->title(trans_choice('1 order deleted|:count orders deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
-    }
-
-    /** A toast linking to the row's product, the stand in for the demo's url() item action. */
-    public function openProduct(Request $request): JsonResponse
-    {
-        $item = MountedItem::fromRequestOrFail($request, OrderResource::itemsRepeater());
-        $product = Product::query()->whereKey($item->getRawItemState()['product_id'] ?? null)->first();
-
-        $notification = $product === null
-            ? Notification::make()->title('Choose a product first')->warning()
-            : Notification::make()
-                ->title($product->name)
-                ->info()
-                ->actions([Action::make('Open product')->url(ProductResource::getUrl('edit', ['record' => $product]))->openUrlInNewTab()]);
-
-        return response()->json(['oriel' => ['notifications' => [$notification->toArray()]]]);
-    }
-
-    /** The demo's Reset: every item leaves the form, and nothing is stored until the form is saved. */
-    public function resetItems(Request $request): JsonResponse
-    {
-        $item = MountedItem::fromRequestOrFail($request, OrderResource::itemsRepeater());
-
-        return response()->json(['state' => $item->fillState([])]);
     }
 
     /**
