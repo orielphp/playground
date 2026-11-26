@@ -510,7 +510,7 @@ describe('the navigation prop on the wire', function () {
         expect($sort['partial'])->toBe('envelope')
             ->and($sort['keys'])->not->toContain('orielNavigation')
             ->and($sort['keys'])->not->toContain('orielBreadcrumbs');
-        $page->assertCount(SHELL_ITEM, 30);
+        $page->assertCount(SHELL_ITEM, 32);
 
         $page->click('a[data-slot="shell-item"][href="/oriel-tasks"]');
 
