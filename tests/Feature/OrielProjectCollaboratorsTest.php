@@ -469,3 +469,19 @@ it('prefills the project label edit modal with only the note it draws', function
     expect($this->getJson("/oriel-projects/{$project->id}/labels/{$label->id}")->assertOk()->json())
         ->toBe(['note' => 'On the project']);
 });
+
+it('serves the labels table with no pagination block and the collaborators table with its cap of two', function () {
+    $project = collabSeedProject();
+    $captured = null;
+
+    $this->get("/oriel-projects/{$project->id}/edit")
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
+            $captured = $page->toArray()['props']['regions'];
+        });
+
+    // The positive control: the tasks table beside it on the same page still carries a block.
+    expect($captured['labels'][0]['props'])->not->toHaveKey('pagination')
+        ->and($captured['tasks'][0]['props'])->toHaveKey('pagination')
+        ->and($captured['collaborators'][0]['props']['maxSelectableRecords'])->toBe(2);
+});

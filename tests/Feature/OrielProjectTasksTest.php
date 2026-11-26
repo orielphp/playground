@@ -662,3 +662,48 @@ it('prefills the task edit modal with only the fields it draws', function () {
     expect(array_keys($data))->toEqualCanonicalizing(['title', 'due_date', 'steps_items'])
         ->and($data['title'])->toBe($task->title);
 });
+
+it('serves the checklist key-value and repeatable entries on the view page, and their placeholders when empty', function () {
+    $full = Project::factory()->create([
+        'checklist' => [
+            'meta' => ['Owner' => 'Platform team', 'Review' => 'Fortnightly'],
+            'items' => [
+                ['label' => 'Draft the protocol delta', 'state' => 'Done'],
+                ['label' => 'Land the renderer adapters', 'state' => 'In progress'],
+            ],
+        ],
+    ]);
+    $bare = Project::factory()->create(['checklist' => null]);
+
+    $schema = function (Project $project): array {
+        $captured = null;
+
+        test()->get("/oriel-projects/{$project->id}")
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
+                $captured = $page->toArray()['props']['envelope']['schema'];
+            });
+
+        return $captured;
+    };
+
+    $keyValue = taskFindNodes($schema($full), 'key-value-entry')[0];
+    $repeatables = taskFindNodes($schema($full), 'repeatable-entry');
+
+    expect($keyValue['props']['label'])->toBe('At a glance')
+        ->and($keyValue['props']['value'])->toBe([['key' => 'Owner', 'value' => 'Platform team'], ['key' => 'Review', 'value' => 'Fortnightly']])
+        ->and($repeatables)->toHaveCount(3)
+        ->and(json_encode($repeatables[0]['children']))->toContain('Draft the protocol delta')
+        ->toContain('Land the renderer adapters')
+        ->toContain('In progress');
+
+    $bareKeyValue = taskFindNodes($schema($bare), 'key-value-entry')[0];
+    $bareRepeatables = taskFindNodes($schema($bare), 'repeatable-entry');
+
+    expect($bareKeyValue['props']['placeholder'])->toBe('Nothing recorded')
+        ->and($bareKeyValue['props']['value'] ?? null)->toBeEmpty()
+        ->and(array_map(fn (array $node): ?string => $node['props']['placeholder'] ?? null, $bareRepeatables))
+        ->toBe(['No steps yet', 'No steps yet', 'No steps yet'])
+        ->and(array_map(fn (array $node): array => $node['children'] ?? [], $bareRepeatables))
+        ->toBe([[], [], []]);
+});

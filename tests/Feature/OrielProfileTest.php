@@ -303,3 +303,51 @@ it('refuses a part the field never declared, so the value cannot be widened by t
         ])
         ->assertSessionHasErrors(['address']);
 });
+
+it('serves the tuned deadline calendar and the tuned labels tags on the wire', function () {
+    $fields = [];
+    $collect = function (array $node) use (&$collect, &$fields): void {
+        if (isset($node['props']['name'])) {
+            $fields[$node['props']['name']] = $node;
+        }
+
+        foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
+            foreach ($children as $child) {
+                $collect($child);
+            }
+        }
+    };
+
+    $this->get(route('oriel-profile'))
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use ($collect): void {
+            $collect($page->toArray()['props']['envelope']['schema']);
+        });
+
+    expect($fields['reminder']['props'])->toMatchArray(['native' => false, 'captionLayout' => 'month-and-year'])
+        ->and($fields['deadline']['type'])->toBe('date-picker')
+        ->and($fields['deadline']['props'])->toMatchArray([
+            'native' => false,
+            'closeOnDateSelection' => true,
+            'defaultFocusedDate' => '2026-03-04',
+            'disabledDates' => ['2026-03-05', '2026-03-06'],
+            'firstDayOfWeek' => 7,
+            'locale' => 'de-DE',
+        ])
+        ->and($fields['labels']['type'])->toBe('tags-input')
+        ->and($fields['labels']['props'])->toMatchArray([
+            'default' => ['urgent', 'backend'],
+            'splitKeys' => [',', ' '],
+            'tagPrefix' => '#',
+            'color' => 'success',
+            'reorderable' => true,
+        ]);
+});
+
+it('keys an over-long skill to its child index with the 30 character message', function () {
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), ['birthday' => '1990-05-01', 'skills' => [str_repeat('a', 40)]])
+        ->assertRedirect(route('oriel-profile'))
+        ->assertSessionHasErrors(['skills.0' => 'The skills.0 field must not be greater than 30 characters.'])
+        ->assertSessionDoesntHaveErrors(['birthday']);
+});

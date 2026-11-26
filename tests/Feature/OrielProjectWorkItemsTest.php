@@ -262,3 +262,21 @@ it('builds urls with the parent parameter', function (): void {
 
     expect(ProjectWorkItemResource::getUrl('index', ['project' => $s['a']]))->toBe(wiUrl($s['a']));
 });
+
+it('renames under its own parent with the Saved flash, and deletes with the Deleted flash leaving the sibling and the foreign row', function (): void {
+    $s = wiSeed();
+
+    $this->put(wiUrl($s['a'], "/{$s['a1']->id}"), ['title' => 'Calibrate lasers'])
+        ->assertRedirect(wiUrl($s['a'], "/{$s['a1']->id}/edit"))
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Saved' && $n[0]['status'] === 'success');
+
+    expect($s['a1']->fresh()->title)->toBe('Calibrate lasers');
+
+    $this->delete(wiUrl($s['a'], "/{$s['a1']->id}"))
+        ->assertRedirect(wiUrl($s['a']))
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => end($n)['title'] === 'Deleted' && end($n)['status'] === 'success');
+
+    expect(Task::find($s['a1']->id))->toBeNull()
+        ->and(Task::where('project_id', $s['a']->id)->count())->toBe(2)
+        ->and(Task::where('project_id', $s['b']->id)->count())->toBe(2);
+});

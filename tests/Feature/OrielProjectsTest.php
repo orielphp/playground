@@ -1214,3 +1214,32 @@ it('derives the project search attribute and result title from its record title'
         ->and(ProjectResource::getGloballySearchableAttributes())->toBe(['name'])
         ->and(ProjectResource::getGlobalSearchResultTitle($project))->toBe('Renderer audit');
 });
+
+it('serves each empty view entry with its own placeholder and no value', function () {
+    $project = Project::factory()->create([
+        'name' => 'Bare project',
+        'due_date' => null,
+        'description' => null,
+        'budget' => null,
+        'owner_id' => null,
+    ]);
+
+    $entries = [];
+    $collect = function (array $node) use (&$collect, &$entries): void {
+        if (($node['type'] ?? null) === 'text-entry') {
+            $entries[$node['props']['label']] = [$node['props']['value'] ?? null, $node['props']['placeholder'] ?? null];
+        }
+
+        foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
+            foreach ($children as $child) {
+                $collect($child);
+            }
+        }
+    };
+    $collect(projectPageProps("/oriel-projects/{$project->id}")['envelope']['schema']);
+
+    expect($entries['Due'])->toBe([null, 'No due date'])
+        ->and($entries['Description'])->toBe([null, 'No description yet'])
+        ->and($entries['Budget'])->toBe([null, 'Unbudgeted'])
+        ->and($entries['Owner'])->toBe([null, 'Unassigned']);
+});
