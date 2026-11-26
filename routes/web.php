@@ -6,6 +6,7 @@ use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\HR\DepartmentActionsController;
 use App\Http\Controllers\HR\EmployeeActionsController;
+use App\Http\Controllers\HR\ExpenseActionsController;
 use App\Http\Controllers\HR\LeaveRequestActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
@@ -97,6 +98,7 @@ use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
 use App\Resources\HR\DepartmentResource;
 use App\Resources\HR\EmployeeResource;
+use App\Resources\HR\ExpenseResource;
 use App\Resources\HR\LeaveRequestResource;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
@@ -712,3 +714,14 @@ Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(Autho
     Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
 });
 LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDelete']);
+
+Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class)->controller(ExpenseActionsController::class)->group(function (): void {
+    Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts')->defaults('resource', ExpenseResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ExpenseResource::class);
+    Route::post('{expense}/submit', 'submit')->name('submit')->defaults('resource', ExpenseResource::class);
+    Route::post('{expense}/approve', 'approve')->name('approve')->defaults('resource', ExpenseResource::class);
+    Route::post('{expense}/reject', 'reject')->name('reject')->defaults('resource', ExpenseResource::class);
+    Route::post('{expense}/reimburse', 'reimburse')->name('reimburse')->defaults('resource', ExpenseResource::class);
+    Route::post('{expense}/flag', 'flag')->name('flag')->defaults('resource', ExpenseResource::class);
+});
+ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);

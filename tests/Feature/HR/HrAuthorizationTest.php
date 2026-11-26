@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\HR\ExpenseStatus;
 use App\Models\HR\Department;
 use App\Models\HR\Employee;
+use App\Models\HR\Expense;
+use App\Models\HR\ExpenseLine;
 use App\Models\HR\LeaveRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -36,10 +39,16 @@ function hrTableRoutes(): array
         'leave bulk approve' => ['post', '/hr/leave-requests/bulk-approve', fn (): array => ['mode' => 'all']],
         'leave bulk reject' => ['post', '/hr/leave-requests/bulk-reject', fn (): array => ['mode' => 'all', 'reviewer_notes' => 'Refused']],
         'leave bulk delete' => ['delete', '/hr/leave-requests/bulk-delete', fn (): array => ['mode' => 'all']],
+        'expense submit' => ['post', '/hr/expenses/{draft}/submit', fn (): array => []],
+        'expense approve' => ['post', '/hr/expenses/{submitted}/approve', fn (): array => []],
+        'expense reject' => ['post', '/hr/expenses/{submitted}/reject', fn (): array => ['rejection_reason' => 'Refused']],
+        'expense reimburse' => ['post', '/hr/expenses/{approved}/reimburse', fn (): array => []],
+        'expense flag' => ['post', '/hr/expenses/{draft}/flag', fn (): array => ['flag_reason' => 'Refused']],
+        'expense bulk delete' => ['delete', '/hr/expenses/bulk-delete', fn (): array => ['mode' => 'all']],
     ];
 }
 
-/** @return array{department: Department, inactive: Department, employee: Employee, idle: Employee, leave: LeaveRequest, snapshot: Closure(): array<string, mixed>} */
+/** @return array{department: Department, inactive: Department, employee: Employee, idle: Employee, leave: LeaveRequest, draft: Expense, submitted: Expense, approved: Expense, snapshot: Closure(): array<string, mixed>} */
 function hrAuthorizationRecords(): array
 {
     $department = Department::factory()->create(['is_active' => true, 'budget' => 100]);
@@ -50,10 +59,14 @@ function hrAuthorizationRecords(): array
         'employee' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => true]),
         'idle' => Employee::factory()->create(['department_id' => $department->id, 'is_active' => false]),
         'leave' => LeaveRequest::factory()->create(),
+        'draft' => ExpenseLine::factory()->create()->expense,
+        'submitted' => Expense::factory()->create(['status' => ExpenseStatus::Submitted]),
+        'approved' => Expense::factory()->create(['status' => ExpenseStatus::Approved]),
         'snapshot' => fn (): array => [
             Department::query()->get(['id', 'name', 'budget', 'is_active'])->toArray(),
             Employee::withTrashed()->get(['id', 'department_id', 'is_active', 'deleted_at'])->toArray(),
             LeaveRequest::query()->get(['id', 'status', 'reviewer_notes', 'days_requested'])->toArray(),
+            Expense::query()->get(['id', 'status', 'notes', 'total_amount', 'receipt_path'])->toArray(),
         ],
     ];
 }
@@ -61,7 +74,7 @@ function hrAuthorizationRecords(): array
 /** @param  array<string, mixed>  $records */
 function hrRouteUrl(string $url, array $records): string
 {
-    return strtr($url, ['{department}' => $records['department']->id, '{inactive}' => $records['inactive']->id, '{employee}' => $records['employee']->id, '{idle}' => $records['idle']->id, '{leave}' => $records['leave']->id]);
+    return strtr($url, ['{department}' => $records['department']->id, '{inactive}' => $records['inactive']->id, '{employee}' => $records['employee']->id, '{idle}' => $records['idle']->id, '{leave}' => $records['leave']->id, '{draft}' => $records['draft']->id, '{submitted}' => $records['submitted']->id, '{approved}' => $records['approved']->id]);
 }
 
 /**
@@ -104,7 +117,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee deactivate', 'employee activate', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject'])));
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee deactivate', 'employee activate', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = hrAuthorizationRecords();
@@ -123,6 +136,7 @@ it('answers 403 on the write each other ability guards, and writes nothing', fun
     'department bulk delete' => ['deleteAny', 'department bulk delete'],
     'employee bulk delete' => ['deleteAny', 'employee bulk delete'],
     'leave bulk delete' => ['deleteAny', 'leave bulk delete'],
+    'expense bulk delete' => ['deleteAny', 'expense bulk delete'],
 ]);
 
 it('answers 403 on the employee resource routes for the ability each asks, and writes nothing', function (string $ability, string $method, string $url) {
@@ -152,4 +166,10 @@ it('answers 403 on the employee resource routes for the ability each asks, and w
     'leave update' => ['update', 'put', '/hr/leave-requests/{leave}'],
     'leave edit page' => ['update', 'get', '/hr/leave-requests/{leave}/edit'],
     'leave delete' => ['delete', 'delete', '/hr/leave-requests/{leave}'],
+    'expenses list' => ['viewAny', 'get', '/hr/expenses'],
+    'expense receipt upload' => ['viewAny', 'post', '/hr/expenses/receipts'],
+    'expense view' => ['view', 'get', '/hr/expenses/{draft}'],
+    'expense create' => ['create', 'post', '/hr/expenses'],
+    'expense update' => ['update', 'put', '/hr/expenses/{draft}'],
+    'expense delete' => ['delete', 'delete', '/hr/expenses/{draft}'],
 ]);

@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property ExpenseStatus $status
+ */
 class Expense extends Model
 {
     /** @use HasFactory<ExpenseFactory> */
@@ -29,6 +32,11 @@ class Expense extends Model
             'submitted_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
+    }
+
+    public function recalculateTotal(): void
+    {
+        $this->update(['total_amount' => $this->expenseLines()->sum('amount')]);
     }
 
     /** @return BelongsTo<Employee, $this> */
