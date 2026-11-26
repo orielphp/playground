@@ -1,0 +1,205 @@
+<?php
+
+use App\Enums\OrderStatus;
+use App\Models\Shop\Customer;
+use App\Models\Shop\Order;
+use App\Models\Shop\OrderItem;
+use App\Models\Shop\Product;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Database\Seeders\ShopSeeder;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+
+// The Shop dashboard at the envelope layer: each widget's numbers over the seeded shop under a
+// frozen clock, which filter moves which widget, and the cancellation rate's colour threshold.
+
+beforeEach(function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00:00'));
+    Storage::fake('public');
+});
+
+/**
+ * Each widget's figures by its title: a stat's value, description, colour and sparkline, a chart's
+ * labels and series, the flagged table's order numbers.
+ *
+ * @return array<string, mixed>
+ */
+function shopDashboard(string $query = ''): array
+{
+    $widgets = [];
+    $walk = function (array $node) use (&$walk, &$widgets): void {
+        $props = $node['props'] ?? [];
+
+        match ($node['type'] ?? null) {
+            'stat' => $widgets[$props['label']] = [$props['value'], $props['description'], $props['color'], $props['chart']],
+            'chart' => $widgets[$props['heading']] = [$props['labels'] ?? [], array_map(fn (array $series): array => [$series['label'], $series['data']], $props['datasets'])],
+            'table' => $widgets[$props['heading']] = array_column($props['rows'] ?? [], 'number'),
+            default => null,
+        };
+
+        foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
+            array_map($walk, $children);
+        }
+    };
+    $walk(shopProps('/shop'.$query)['envelope']['schema']);
+
+    return $widgets;
+}
+
+it('draws every widget over the seeded shop, in the demo\'s order', function () {
+    $this->seed(ShopSeeder::class);
+
+    $widgets = shopDashboard();
+    $stuck = Order::query()->whereKey([ShopSeeder::STUCK_PROCESSING_ORDER, ShopSeeder::STUCK_NEW_ORDER])->pluck('number', 'id');
+    $months = ['Dec 2025', 'Jan 2026', 'Feb 2026', 'Mar 2026', 'Apr 2026', 'May 2026', 'Jun 2026', 'Jul 2026', 'Aug 2026', 'Sep 2026', 'Oct 2026', 'Nov 2026'];
+
+    expect(array_keys($widgets))->toBe([
+        'Repeat Customer Rate', 'Avg Items / Order', 'Cancellation Rate', 'Revenue / Customer',
+        'Orders Year-over-Year', 'Customer Growth', 'Flagged Orders',
+        'Top Products by Revenue', 'Customer Segments', 'Order Value Distribution', 'Product Margin Analysis',
+    ])
+        ->and($widgets['Repeat Customer Rate'])->toBe(['26.4%', '264 of 999 customers', 'success', [14.5, 7, 6, 4.5, 6.7, 5, 0]])
+        ->and($widgets['Avg Items / Order'])->toBe(['2.6', '2814 items, 1099 orders', 'info', [2.4, 2.7, 2.8, 2.4, 2.8, 2.7, 2.4]])
+        ->and($widgets['Cancellation Rate'])->toBe(['6.1%', '67 cancelled orders', 'warning', [3.8, 5.5, 4.8, 5, 6.8, 5.5, 6.2]])
+        ->and($widgets['Revenue / Customer'])->toBe(['$817.58', '$816,765 total revenue', 'success', [520.52, 717.19, 974.32, 985.09, 1201.52, 2048.83, 3139.36]])
+        ->and($widgets['Orders Year-over-Year'])->toBe([$months, [
+            ['Last 12 Months', [51, 24, 35, 39, 56, 53, 55, 62, 80, 73, 146, 145]],
+            ['Prior 12 Months', [13, 13, 5, 17, 14, 20, 13, 21, 26, 28, 46, 51]],
+        ]])
+        ->and($widgets['Customer Growth'])->toBe([$months, [['New Customers', [45, 45, 40, 53, 42, 62, 57, 50, 66, 60, 60, 33]]]])
+        // Oldest first: the order stuck in processing nine days, then the one awaiting processing five.
+        ->and($widgets['Flagged Orders'])->toBe([$stuck[ShopSeeder::STUCK_PROCESSING_ORDER], $stuck[ShopSeeder::STUCK_NEW_ORDER]])
+        ->and($widgets['Top Products by Revenue'])->toBe([
+            ['Vector 16 Laptop', 'Vector 14 Laptop', 'Clarity 32" 4K Monitor', 'Espresso Machine', 'Linden Lounge Chair', 'Atrium Soundbar', 'Noise-Cancelling Headphon...', 'Birch Bookshelf', 'Clarity 27" Monitor', 'Ember Bookshelf Speakers'],
+            [['Revenue', [129528, 80538, 62910, 44132, 37737, 28728, 27920, 26320, 25144, 21638]]],
+        ])
+        ->and($widgets['Customer Segments'])->toBe([['One-time (1)', 'Occasional (2-3)', 'Regular (4-9)', 'VIP (10+)'], [['Customers', [298, 218, 45, 1]]]])
+        ->and($widgets['Order Value Distribution'])->toBe([['$0-50', '$50-100', '$100-250', '$250-500', '$500-1k', '$1k+'], [['Orders', [62, 85, 218, 231, 241, 262]]]])
+        ->and($widgets['Product Margin Analysis'][1][0][1])->toHaveCount(60)
+        // The planted outliers, margin percent against stock.
+        ->and(array_slice($widgets['Product Margin Analysis'][1][0][1], 8, 6))->toBe([
+            ['x' => 82, 'y' => 320], ['x' => 78, 'y' => 280], ['x' => 4, 'y' => 3], ['x' => 6, 'y' => 2], ['x' => -12, 'y' => 190], ['x' => 88, 'y' => 5],
+        ]);
+});
+
+it('moves only the widgets the demo\'s status filter moves', function () {
+    $this->seed(ShopSeeder::class);
+
+    $all = shopDashboard();
+    $cancelled = shopDashboard('?orderStatuses[]=cancelled');
+
+    expect($cancelled['Avg Items / Order'])->toBe(['2.4', '162 items, 67 orders', 'info', [3, 2.3, 3.7, 3.3, 1.6, 2.4, 2.2]])
+        ->and(array_slice($cancelled['Cancellation Rate'], 0, 3))->toBe(['100%', '67 cancelled orders', 'danger'])
+        ->and(array_slice($cancelled['Revenue / Customer'], 0, 2))->toBe(['$58.22', '$58,162 total revenue'])
+        ->and($cancelled['Orders Year-over-Year'][1][0][1])->toBe([4, 0, 3, 2, 3, 2, 3, 3, 4, 5, 8, 9])
+        ->and($cancelled['Top Products by Revenue'][1][0][1])->toBe([17990, 6291, 5391, 2094, 1947, 1701, 1645, 1596, 1396, 1352])
+        ->and($cancelled['Customer Segments'][1][0][1])->toBe([64, 0, 0, 0])
+        ->and($cancelled['Order Value Distribution'][1][0][1])->toBe([4, 5, 14, 13, 12, 19]);
+
+    foreach (['Repeat Customer Rate', 'Customer Growth', 'Flagged Orders', 'Product Margin Analysis'] as $unmoved) {
+        expect($cancelled[$unmoved])->toBe($all[$unmoved]);
+    }
+});
+
+it('moves only the widgets that read the dates', function () {
+    $this->seed(ShopSeeder::class);
+
+    $all = shopDashboard();
+    $summer = shopDashboard('?startDate=2026-06-01&endDate=2026-08-31');
+
+    expect(array_slice($summer['Repeat Customer Rate'], 0, 2))->toBe(['5.8%', '10 of 173 customers'])
+        ->and(array_slice($summer['Avg Items / Order'], 0, 2))->toBe(['2.6', '514 items, 197 orders'])
+        ->and(array_slice($summer['Cancellation Rate'], 0, 2))->toBe(['5.1%', '10 cancelled orders'])
+        ->and(array_slice($summer['Revenue / Customer'], 0, 2))->toBe(['$893.71', '$154,612 total revenue'])
+        ->and($summer['Customer Growth'])->toBe([['Jun 2026', 'Jul 2026', 'Aug 2026'], [['New Customers', [57, 50, 66]]]])
+        ->and($summer['Top Products by Revenue'][1][0][1])->toBe([25186, 14289, 12582, 8985, 7788, 5985, 5933, 5022, 4939, 4537])
+        ->and($summer['Customer Segments'][1][0][1])->toBe([137, 19, 0, 0])
+        ->and($summer['Order Value Distribution'][1][0][1])->toBe([15, 10, 39, 39, 42, 52]);
+
+    foreach (['Orders Year-over-Year', 'Flagged Orders', 'Product Margin Analysis'] as $unmoved) {
+        expect($summer[$unmoved])->toBe($all[$unmoved]);
+    }
+});
+
+it('moves only the top products and the margins with the category', function () {
+    $this->seed(ShopSeeder::class);
+
+    $all = shopDashboard();
+    $headphones = shopDashboard('?productCategory=2');
+
+    expect($headphones['Top Products by Revenue'])->toBe([
+        ['Noise-Cancelling Headphon...', 'Arc Over-Ear Headphones', 'Studio Monitor Headphones', 'Pulse Wireless Earbuds', 'Yoga Mat'],
+        [['Revenue', [27920, 16683, 13425, 9417, 3717]]],
+    ])
+        ->and($headphones['Product Margin Analysis'][1][0][1])->toHaveCount(5);
+
+    foreach (array_diff(array_keys($all), ['Top Products by Revenue', 'Product Margin Analysis']) as $unmoved) {
+        expect($headphones[$unmoved])->toBe($all[$unmoved]);
+    }
+});
+
+it('turns the cancellation rate from amber to red above ten percent', function () {
+    Order::factory()->count(9)->create(['status' => OrderStatus::Delivered, 'created_at' => now()->subDays(20)]);
+    $cancelled = Order::factory()->create(['status' => OrderStatus::Cancelled, 'created_at' => now()->subDays(20)]);
+
+    expect(array_slice(shopDashboard()['Cancellation Rate'], 0, 3))->toBe(['10%', '1 cancelled orders', 'warning']);
+
+    Order::factory()->create(['status' => OrderStatus::Cancelled, 'customer_id' => $cancelled->customer_id, 'created_at' => now()->subDays(20)]);
+
+    expect(array_slice(shopDashboard()['Cancellation Rate'], 0, 3))->toBe(['18.2%', '2 cancelled orders', 'danger']);
+});
+
+it('keeps the filters in the form and drops each one that does not hold', function () {
+    $this->seed(ShopSeeder::class);
+    $form = fn (string $query): array => collect(['startDate', 'endDate', 'orderStatuses', 'productCategory'])
+        ->mapWithKeys(fn (string $name): array => [$name => findFirstNodeNamed(shopProps('/shop'.$query)['envelope']['schema'], $name === 'startDate' || $name === 'endDate' ? 'date-picker' : 'select', $name)['props']['default'] ?? null])
+        ->all();
+
+    expect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'form')['props'])->toMatchArray(['action' => '/shop', 'method' => 'get'])
+        ->and($form('?startDate=2026-06-01&endDate=2026-08-31&orderStatuses[]=new&orderStatuses[]=shipped&productCategory=2'))
+        ->toBe(['startDate' => '2026-06-01', 'endDate' => '2026-08-31', 'orderStatuses' => ['new', 'shipped'], 'productCategory' => 2])
+        // A future day, an end before the start, an unknown status and category are each dropped.
+        ->and($form('?startDate=2026-12-01&endDate=2026-05-01&orderStatuses[]=lost&productCategory=999'))
+        ->toBe(['startDate' => null, 'endDate' => '2026-05-01', 'orderStatuses' => null, 'productCategory' => null])
+        ->and($form('?startDate=2026-06-01&endDate=2026-05-01'))
+        ->toBe(['startDate' => '2026-06-01', 'endDate' => null, 'orderStatuses' => null, 'productCategory' => null])
+        ->and(shopDashboard('?startDate=2026-12-01&orderStatuses[]=lost&productCategory=999'))->toBe(shopDashboard());
+});
+
+it('answers 403 on the dashboard\'s routes for a reader refused viewAny on any model it reads, and hides its sidebar item', function (string $model) {
+    $this->actingAs(User::factory()->create());
+
+    expect(collect(shopProps('/shop/products')['orielNavigation']['groups'][0]['items'])->pluck('label')->all())->toContain('Shop Dashboard');
+
+    Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'viewAny' && ($arguments[0] ?? null) === $model ? false : null);
+
+    $this->get('/shop')->assertForbidden();
+    $this->post('/shop/_oriel/reactive')->assertForbidden();
+    $this->get('/shop/_oriel/options/productCategory')->assertForbidden();
+
+    expect(collect(json_decode(json_encode($this->get('/shop/brands')->viewData('page')['props']), true)['orielNavigation']['groups'][0]['items'])->pluck('label')->all())
+        ->not->toContain('Shop Dashboard');
+})->with([Order::class, Customer::class, Product::class]);
+
+it('sits in the sidebar after the dashboard, as the demo\'s Shop Dashboard sits after its welcome page', function () {
+    $items = shopProps('/shop')['orielNavigation']['groups'][0]['items'];
+
+    expect(array_slice(array_column($items, 'label'), 0, 2))->toBe(['Dashboard', 'Shop Dashboard'])
+        ->and($items[1])->toMatchArray(['url' => '/shop', 'icon' => 'shopping-cart']);
+});
+
+it('draws the empty state on every chart when nothing matches the filters', function () {
+    $widgets = shopDashboard('?orderStatuses[]=shipped');
+
+    expect($widgets['Top Products by Revenue'])->toBe([['Revenue'], [['Revenue', []]]])
+        ->and($widgets['Orders Year-over-Year'][1][0][1])->toBe(array_fill(0, 12, 0))
+        ->and(array_slice($widgets['Cancellation Rate'], 0, 3))->toBe(['0%', '0 cancelled orders', 'warning']);
+});
+
+it('counts an order item once whatever its quantity, as the demo does', function () {
+    $order = Order::factory()->create(['status' => OrderStatus::Delivered, 'created_at' => now()->subDays(2)]);
+    OrderItem::factory()->create(['order_id' => $order->id, 'qty' => 3, 'product_id' => Product::factory()->create()->id]);
+
+    expect(array_slice(shopDashboard()['Avg Items / Order'], 0, 2))->toBe(['1', '1 items, 1 orders']);
+});

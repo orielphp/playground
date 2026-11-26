@@ -91,6 +91,7 @@ use App\Pages\OrielVisibleRegionsPage;
 use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
+use App\Pages\ShopDashboardPage;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
@@ -614,6 +615,9 @@ if (app()->environment('testing')) {
         return response()->noContent();
     })->withoutMiddleware([ValidateCsrfToken::class]);
 }
+
+// The demo's Shop dashboard, at the demo's `/shop`. Its page asks viewAny of the orders, customers and products it reads.
+Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 
 // The Shop, after the Filament demo's Shop. The table's own write routes sit above each resource's
 // routes, whose `{record}` would otherwise swallow their literal segments. Each asks the resource's
