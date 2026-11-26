@@ -349,17 +349,15 @@ it('prices an item the browser posted without a unit price at its product\'s pri
     expect(Order::query()->sole()->orderItems()->orderBy('sort')->pluck('unit_price')->map(fn (mixed $price): float => (float) $price)->all())->toBe([80.0, 5.0]);
 });
 
-it('draws an item\'s unit price as money and its two item actions as icon buttons, so the row fits its card', function () {
+it('draws an item\'s unit price with its cents, as the demo does, and its two item actions as icon buttons, so the row fits its card', function () {
     $product = Product::factory()->create(['price' => 149]);
     $order = Order::factory()->create();
     OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'qty' => 1, 'unit_price' => 149]);
 
     $schema = shopProps("/shop/orders/{$order->id}/edit")['envelope']['schema'];
-    $price = findFirstNodeNamed($schema, 'text-input', 'items.0.unit_price') ?? findFirstNodeNamed($schema, 'text-input', 'unit_price');
     $actions = collect(json_decode(json_encode($schema), true))->dot()->filter(fn (mixed $value, string $key): bool => str_ends_with($key, '.variant') && $value === 'iconButton');
 
-    expect($price['props'])->toMatchArray(['prefix' => '$'])
-        ->and(json_encode($schema))->toContain('"149.00"')
+    expect(json_encode($schema))->toContain('"149.00"')
         ->and($actions)->toHaveCount(2);
 });
 

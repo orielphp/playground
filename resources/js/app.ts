@@ -27,8 +27,10 @@ import {
     Pilcrow,
     Quote,
     RefreshCw,
+    RotateCcw,
     Settings,
     ShoppingBag,
+    ShoppingCart,
     Sparkles,
     TableProperties,
     Tag,
@@ -97,7 +99,9 @@ registerIcons({
     truck: Truck,
     'badge-check': BadgeCheck,
     'refresh-cw': RefreshCw,
+    'rotate-ccw': RotateCcw,
     'shopping-bag': ShoppingBag,
+    'shopping-cart': ShoppingCart,
     sparkles: Sparkles,
 });
 

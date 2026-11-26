@@ -64,11 +64,14 @@ class ShopDashboardPage extends Page
 
         return $this->withHeader([
             $this->filtersForm($filters),
+            Grid::make(['md' => 2, 'xl' => 4])->schema($this->kpis($filters)),
             Grid::make(2)->schema([
-                Grid::make(['md' => 2, 'xl' => 4])->columnSpanFull()->schema($this->kpis($filters)),
                 $this->ordersYearOverYear($filters),
                 $this->customerGrowth($filters),
-                $this->flaggedOrders()->columnSpanFull(),
+            ]),
+            // shortcut: the demo spans the flagged orders across the dashboard's grid (columnSpan full), a Table drops columnSpan() inside a Grid, so the grid is split around it; a table that takes a column span unlocks one grid.
+            $this->flaggedOrders(),
+            Grid::make(2)->schema([
                 $this->topProductsByRevenue($filters),
                 $this->customerSegments($filters),
                 $this->orderValueDistribution($filters),
@@ -226,7 +229,7 @@ class ShopDashboardPage extends Page
         return Chart::make('Orders Year-over-Year')
             ->chartType('line')
             ->labels($months->slice(12)->map(fn (CarbonImmutable $month): string => $month->format('M Y'))->values()->all())
-            ->dataset('Last 12 Months', $months->slice(12)->map($count)->values()->all(), 'info', ['fill' => 'start'])
+            ->dataset('Last 12 Months', $months->slice(12)->map($count)->values()->all(), 'info', ['fill' => 'start', 'backgroundColor' => 'rgba(59, 130, 246, 0.1)'])
             ->dataset('Prior 12 Months', $months->take(12)->map($count)->values()->all(), 'gray', ['borderDash' => [5, 5]]);
     }
 
@@ -252,7 +255,7 @@ class ShopDashboardPage extends Page
         return Chart::make('Customer Growth')
             ->chartType('line')
             ->labels($months->map(fn (CarbonImmutable $month): string => $month->format('M Y'))->all())
-            ->dataset('New Customers', $months->map(fn (CarbonImmutable $month): int => $counts->get($month->format('Y-m'), 0))->all(), 'success', ['fill' => 'start']);
+            ->dataset('New Customers', $months->map(fn (CarbonImmutable $month): int => $counts->get($month->format('Y-m'), 0))->all(), 'success', ['fill' => 'start', 'backgroundColor' => 'rgba(34, 197, 94, 0.1)']);
     }
 
     /** The demo's FlaggedOrders: New three days or more, Processing seven days or more; no filter reads it. */

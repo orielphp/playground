@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\OrderStatus;
+use App\Models\Shop\Order;
+use App\Models\Shop\OrderItem;
+use App\Models\Shop\Product;
+use App\Models\Shop\ProductCategory;
+
+// The Shop dashboard in a browser: every chart canvas paints, the grid lays out four stats and two
+// charts a row at 1280 and one of each at 390, and the filter form sends its GET with the filters in
+// the URL. Each widget's figures and each filter's effect are tests/Feature/Shop/ShopDashboardTest.php.
+
+function shopDashboardSeed(): void
+{
+    $product = Product::factory()->create(['name' => 'Arc Over-Ear Headphones', 'price' => 249, 'cost' => 120]);
+    $product->productCategories()->attach(ProductCategory::factory()->create());
+
+    foreach ([[OrderStatus::Delivered, 40], [OrderStatus::Shipped, 3], [OrderStatus::Cancelled, 70]] as [$status, $days]) {
+        $order = Order::factory()->create(['status' => $status, 'created_at' => now()->subDays($days)]);
+        OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'qty' => 1, 'unit_price' => 249]);
+    }
+}
+
+/** Painted pixels on each chart's and sparkline's canvas, and the track counts of the stats and charts grids. */
+const SHOP_DASHBOARD_PAINT = <<<'JS'
+    (() => {
+        const painted = (canvas) => {
+            const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+            for (let i = 3; i < data.length; i += 4) { if (data[i] > 0) { return true; } }
+            return false;
+        };
+        const tracks = (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length;
+        const grid = (element) => { let node = element.parentElement; while (getComputedStyle(node).display !== 'grid') { node = node.parentElement; } return node; };
+        const stats = grid(document.querySelector('[data-slot="stat"]'));
+        const charts = grid(document.querySelector('[data-slot="chart"]'));
+        const root = document.scrollingElement;
+        const table = document.querySelector('[data-slot="table"]').getBoundingClientRect();
+        const first = stats.getBoundingClientRect();
+        return {
+            tableSpansGrid: Math.abs(table.width - first.width) < 1,
+            charts: [...document.querySelectorAll('[data-slot="chart-canvas"] canvas')].map(painted),
+            sparklines: [...document.querySelectorAll('[data-slot="stat-chart"] canvas')].map(painted),
+            statTracks: tracks(stats),
+            chartTracks: tracks(charts),
+            overflow: root.scrollWidth - root.clientWidth,
+        };
+    })()
+JS;
+
+it('paints every chart and lays the widgets out four stats and two charts a row at 1280, one of each at 390', function () {
+    shopDashboardSeed();
+
+    $page = withoutMotion(visit('/shop'));
+    resizeAndSettle($page, 1280, 900)->assertSee('Flagged Orders');
+
+    eventually(fn () => expect($page->script(SHOP_DASHBOARD_PAINT))->toBe([
+        'tableSpansGrid' => true, 'charts' => array_fill(0, 6, true), 'sparklines' => array_fill(0, 4, true), 'statTracks' => 4, 'chartTracks' => 2, 'overflow' => 0,
+    ]));
+
+    $page->assertNoAccessibilityIssues();
+
+    resizeAndSettle($page, 390, 844);
+
+    eventually(fn () => expect(array_intersect_key($page->script(SHOP_DASHBOARD_PAINT), array_flip(['statTracks', 'chartTracks', 'overflow'])))->toBe([
+        'statTracks' => 1, 'chartTracks' => 1, 'overflow' => 0,
+    ]));
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('applies a status filter with a GET that carries it in the URL, and the cancellation rate turns red', function () {
+    shopDashboardSeed();
+
+    $cancellation = "[...document.querySelectorAll('[data-slot=stat]')].find((stat) => stat.querySelector('[data-slot=stat-label]').textContent.trim() === 'Cancellation Rate').querySelector('[data-slot=stat-value]').textContent.trim()";
+    $page = withoutMotion(visit('/shop'))->assertScript($cancellation, '33.3%');
+    $page->script(<<<'JS'
+        (() => {
+            window.__visits = [];
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                window.__visits.push({ method: String(method).toUpperCase(), url: String(url) });
+                return open.apply(this, arguments);
+            };
+        })()
+    JS);
+
+    $page->click('[data-oriel-select="orderStatuses"] input')
+        ->click('[role="option"] >> text="Cancelled"')
+        ->keys('[data-oriel-select="orderStatuses"] input', 'Escape')
+        ->click('button[type=submit] >> text="Apply filters"');
+
+    eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && new URL(visit.url, location.href).pathname === "/shop").map((visit) => new URL(visit.url, location.href).searchParams.getAll("orderStatuses[]"))'))->toBe([['cancelled']]));
+
+    $page->assertScript($cancellation, '100%')
+        // The address bar keeps it, as the server's url for the page (orderStatuses[0]), so a reload or a shared link applies it.
+        ->assertScript('[...new URLSearchParams(location.search)].filter(([key]) => key.startsWith("orderStatuses")).map(([, value]) => value)', ['cancelled'])
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

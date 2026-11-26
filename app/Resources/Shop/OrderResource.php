@@ -238,7 +238,6 @@ class OrderResource extends Resource
                 // shortcut: the demo's unit price appears in the row as the product is picked and is required, the renderer does not apply a reactive $set to a repeater row's field (the server answers it), so a blank price is filled from the product as the item saves; the renderer applying item writes unlocks required().
                 TextInput::make('unit_price')
                     ->label('Unit Price')
-                    ->prefix('$')
                     ->disabled()
                     ->dehydrated()
                     ->numeric()
