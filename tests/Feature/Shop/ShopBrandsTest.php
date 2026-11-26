@@ -37,11 +37,12 @@ it('hides the website action for a brand without one and offers one visibility t
 
     $table = shopBrandsTable();
 
-    expect(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Visit website', 'Toggle visibility', 'Toggle visibility', 'Edit'])
-        ->and(array_map(fn (array $action): ?string => $action['props']['tooltip'] ?? null, $table['recordActions']))->toBe(['Open brand website', 'Hide brand', 'Show brand', null])
+    expect(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Visit website', 'Toggle visibility', 'Edit'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['tooltip'] ?? null, $table['recordActions']))->toBe(['Open brand website', null, null])
         ->and(array_map(fn (array $action): ?bool => $action['props']['iconButton'] ?? null, $table['recordActions']))->each->toBeNull()
-        ->and($table['rows'][0]['_hiddenActions'])->toBe(['show'])
-        ->and($table['rows'][1]['_hiddenActions'])->toBe(['visit_website', 'hide']);
+        ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['icon' => 'eye-off', 'tooltip' => 'Hide brand']])
+        ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['icon' => 'eye', 'tooltip' => 'Show brand']])
+        ->and($table['rows'][1]['_hiddenActions'])->toBe(['visit_website']);
 });
 
 it('writes a dragged order to sort', function () {

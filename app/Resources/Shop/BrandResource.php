@@ -108,21 +108,12 @@ class BrandResource extends Resource
                     ->url(fn (?Brand $record): string => (string) $record?->website)
                     ->openUrlInNewTab()
                     ->hidden(fn (?Brand $record): bool => blank($record?->website)),
-                // One "Toggle visibility" per row: the icon and tooltip follow the record, as the demo's single action does.
                 Action::make('Toggle visibility')
-                    ->key('hide')
-                    ->icon('eye-off')
+                    ->key('toggle_visibility')
+                    ->icon(fn (Brand $record): string => $record->is_visible ? 'eye-off' : 'eye')
                     ->color('gray')
-                    ->tooltip('Hide brand')
-                    ->action('/shop/brands/{key}/visibility')
-                    ->visible(fn (?Brand $record): bool => (bool) $record?->is_visible),
-                Action::make('Toggle visibility')
-                    ->key('show')
-                    ->icon('eye')
-                    ->color('gray')
-                    ->tooltip('Show brand')
-                    ->action('/shop/brands/{key}/visibility')
-                    ->hidden(fn (?Brand $record): bool => (bool) $record?->is_visible),
+                    ->tooltip(fn (Brand $record): string => $record->is_visible ? 'Hide brand' : 'Show brand')
+                    ->action('/shop/brands/{key}/visibility'),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([
