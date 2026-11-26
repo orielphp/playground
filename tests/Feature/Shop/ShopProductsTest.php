@@ -231,7 +231,7 @@ it('lists a product\'s comments on its edit page, a row opening View, and create
 
 it('draws a comment\'s view modal against the row it names', function () {
     $product = Product::factory()->create();
-    $comment = Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'Fits well', 'content' => '<p>Runs <strong>small</strong>.</p>']);
+    $comment = Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'Fits well', 'content' => '<p>Runs <strong>small</strong>.</p>', 'customer_id' => Customer::factory()->create(['name' => 'Grace Hopper'])->id]);
 
     $answer = $this->post("/shop/products/{$product->id}/edit/".Page::REACTIVE_SEGMENT, [
         Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_REGION_KEY => 'comments', Page::REACTIVE_RECORD_KEY => (string) $comment->id],
@@ -242,7 +242,7 @@ it('draws a comment\'s view modal against the row it names', function () {
         'X-Inertia-Partial-Component' => 'OrielPage',
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 
-    expect(json_encode($answer))->toContain('Fits well')->toContain('<strong>small<\/strong>');
+    expect(json_encode($answer))->toContain('Fits well')->toContain('Grace Hopper')->toContain('Public visibility')->toContain('<strong>small<\/strong>');
 });
 
 it('deletes a comment through the product\'s manager', function () {

@@ -111,7 +111,7 @@ it('draws the row menu with Deactivate confirming per record, and the three bulk
 });
 
 it('shows a row\'s profile in the View profile slide over', function () {
-    $employee = Employee::factory()->create(['name' => 'Grace Hopper', 'job_title' => 'Rear admiral', 'department_id' => Department::factory()->create(['name' => 'Navy'])->id]);
+    $employee = Employee::factory()->create(['name' => 'Grace Hopper', 'email' => 'grace@example.com', 'phone' => '(202) 555-0199', 'job_title' => 'Rear admiral', 'employment_type' => 'full_time', 'salary' => 91000, 'hire_date' => '2024-03-01', 'department_id' => Department::factory()->create(['name' => 'Navy'])->id]);
 
     $answer = $this->post('/hr/employees/'.Page::REACTIVE_SEGMENT, [
         Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view_profile', Page::REACTIVE_RECORD_KEY => (string) $employee->id],
@@ -122,7 +122,8 @@ it('shows a row\'s profile in the View profile slide over', function () {
         'X-Inertia-Partial-Component' => 'OrielPage',
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 
-    expect(json_encode($answer))->toContain('Grace Hopper')->toContain('Rear admiral')->toContain('Navy');
+    expect(json_encode($answer))->toContain('Grace Hopper')->toContain('grace@example.com')->toContain('(202) 555-0199')->toContain('Navy')->toContain('Rear admiral')
+        ->toContain('Full Time')->toContain('$91,000.00')->toContain('Mar 1, 2024')->toContain('Is active');
 });
 
 it('draws the create form as the demo\'s three tabs, Full Time and today preselected', function () {

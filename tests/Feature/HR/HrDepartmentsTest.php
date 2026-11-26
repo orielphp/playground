@@ -17,8 +17,10 @@ function hrDepartmentsTable(string $query = ''): array
 it('lists the demo\'s columns by name, tints a row over its headcount limit and opens Edit on a row click', function () {
     $engineering = Department::factory()->create(['name' => 'Engineering', 'headcount_limit' => 1, 'budget' => 1250000, 'is_active' => true]);
     Department::factory()->create(['name' => 'Platform', 'parent_id' => $engineering->id, 'headcount_limit' => 0, 'is_active' => false]);
-    Department::factory()->create(['name' => 'Design', 'headcount_limit' => 5]);
+    $design = Department::factory()->create(['name' => 'Design', 'headcount_limit' => 2]);
     Employee::factory()->count(2)->create(['department_id' => $engineering->id]);
+    // At its limit, not over it: no tint.
+    Employee::factory()->count(2)->create(['department_id' => $design->id]);
 
     $table = hrDepartmentsTable();
     [$design, $engineeringRow, $platform] = $table['rows'];
