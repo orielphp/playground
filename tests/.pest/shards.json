@@ -95,6 +95,7 @@
         "Tests\\Browser\\ShopOrderShipTest": 8.0,
         "Tests\\Browser\\ShopOrderTabsTest": 20.0,
         "Tests\\Browser\\ShopOrderWizardTest": 12.0,
+        "Tests\\Browser\\ShopPhoneLayoutTest": 12.0,
         "Tests\\Browser\\ShopProductImagesTest": 10.0,
         "Tests\\Browser\\ShopProductsBulkTest": 10.0
     },

@@ -88,6 +88,7 @@ class EditCustomer extends EditRecord
                 ...OrderPaymentsRelationManager::columns(),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest())
+            ->stackedOnMobile()
             ->emptyStateHeading('No payments')
             ->emptyStateDescription('Create a payment to get started.');
     }

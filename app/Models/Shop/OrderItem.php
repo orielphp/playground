@@ -16,6 +16,12 @@ class OrderItem extends Model
 
     protected $guarded = [];
 
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['unit_price' => 'decimal:2'];
+    }
+
     /** An order's total is the sum of its items, kept so by every item write. */
     protected static function booted(): void
     {

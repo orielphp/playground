@@ -57,6 +57,7 @@ class ProductCommentsRelationManager extends RelationManager
                 TextColumn::make('customer.name')->searchable()->sortable(),
                 IconColumn::make('is_visible')->label('Public visibility')->sortable(),
             ])
+            ->stackedOnMobile()
             // shortcut: the demo's defaultSort('created_at', 'desc') sorts by a column the table does not draw, Oriel's defaultSort() takes declared columns only, a default sort over any attribute unlocks it.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
     }

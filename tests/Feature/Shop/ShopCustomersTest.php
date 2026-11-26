@@ -85,6 +85,7 @@ it('draws the edit page with its header actions, timestamps and the addresses an
         ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['headerActions']))->toBe(['Attach', 'New address'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $addresses['recordActions']))->toBe(['Edit', 'Detach', 'Delete'])
         ->and(array_column($payments['columns'], 'key'))->toBe(['order.number', 'reference', 'amount', 'provider', 'method'])
+        ->and($payments['stackedOnMobile'] ?? null)->toBeTrue()
         ->and($payments['rows'])->toHaveCount(1)
         ->and($payments['rows'][0])->toMatchArray(['order.number' => ['value' => 'OR-100200', 'url' => "/shop/orders/{$order->id}/edit"], 'amount' => '¥209', 'provider' => 'Stripe', 'method' => 'Credit card'])
         ->and($payments)->not->toHaveKey('recordActions')->not->toHaveKey('headerActions');

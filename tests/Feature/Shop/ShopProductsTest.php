@@ -290,3 +290,10 @@ it('sends each stored image to the edit page\'s images field as a JPEG with its 
         ->and(array_column($files, 'name'))->toBe(['front.jpg', 'back.jpg'])
         ->and(array_map(fn (array $file): string => (string) parse_url($file['url'], PHP_URL_PATH), $files))->toBe(['/storage/shop/products/front.jpg', '/storage/shop/products/back.jpg']);
 });
+
+it('stacks the products list and the comments table into label and value blocks on a phone', function () {
+    $product = Product::factory()->create();
+
+    expect(shopProductsTable()['stackedOnMobile'] ?? null)->toBeTrue()
+        ->and(shopProps("/shop/products/{$product->id}/edit")['regions']['comments'][0]['props']['stackedOnMobile'] ?? null)->toBeTrue();
+});

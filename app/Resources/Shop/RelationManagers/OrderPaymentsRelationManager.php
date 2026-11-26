@@ -52,6 +52,7 @@ class OrderPaymentsRelationManager extends RelationManager
     {
         return $table
             ->columns(static::columns())
+            ->stackedOnMobile()
             // shortcut: the demo's defaultSort('created_at', 'desc') sorts by a column the table does not draw, Oriel's defaultSort() takes declared columns only, a default sort over any attribute unlocks it.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
     }

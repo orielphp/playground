@@ -327,6 +327,7 @@ class ProductResource extends Resource
             ])
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->defaultSort('name')
+            ->stackedOnMobile()
             ->aboveContent([
                 Callout::make()
                     ->heading(fn (): string => trans_choice('One product is below its safety stock.|:count products are below their safety stock.', $count = static::lowStock()->count(), ['count' => $count]))
