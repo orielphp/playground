@@ -36,6 +36,7 @@ use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SelectCellsController;
+use App\Http\Controllers\Shop\BrandActionsController;
 use App\Http\Controllers\Shop\ProductActionsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
@@ -95,7 +96,10 @@ use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
+use App\Resources\Shop\BrandResource;
 use App\Resources\Shop\ProductResource;
+use App\Resources\Shop\RelationManagers\BrandAddressesRelationManager;
+use App\Resources\Shop\RelationManagers\BrandProductsRelationManager;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
@@ -613,3 +617,12 @@ Route::prefix('shop/products')->name('shop.products.')->controller(ProductAction
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
+
+Route::prefix('shop/brands')->name('shop.brands.')->controller(BrandActionsController::class)->group(function (): void {
+    Route::post('reorder', 'reorder')->name('reorder');
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete');
+    Route::post('{brand}/visibility', 'toggleVisibility')->name('visibility');
+});
+BrandResource::routes('shop/brands', except: ['restore', 'forceDelete']);
+BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
+BrandAddressesRelationManager::routes(BrandResource::class);
