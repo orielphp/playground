@@ -122,7 +122,7 @@ it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', func
         }, 20);
     JS);
 
-    $page->click('[aria-label="Main"] >> text=Dashboard')->assertSee('Open tasks');
+    $page->click('[aria-label="Main"] >> text="Team Dashboard"')->assertSee('Open tasks');
 
     $page->script('clearInterval(window.__orielSkeletonTimer)');
 
@@ -162,7 +162,7 @@ it('does NOT ask for a visible-deferred region until it comes into view, then as
     $page = withoutMotion(visit('/oriel-check')->inLightMode())->assertSee('Oriel link check');
     $page->script(recordDeferredPartials());
 
-    $page->click('[aria-label="Main"] >> text=Dashboard')->assertSee('Open tasks');
+    $page->click('[aria-label="Main"] >> text="Team Dashboard"')->assertSee('Open tasks');
 
     // The load-triggered region has arrived; the visible-triggered one below the
     // fold has not been asked for at all. That pairing is what makes this a
@@ -195,7 +195,7 @@ it('begins polling only after the deferred region has resolved, and polls only i
     $page = withoutMotion(visit('/oriel-check')->inLightMode())->assertSee('Oriel link check');
     $page->script(recordDeferredPartials());
 
-    $page->click('[aria-label="Main"] >> text=Dashboard')->assertSee('Open tasks');
+    $page->click('[aria-label="Main"] >> text="Team Dashboard"')->assertSee('Open tasks');
 
     // One entry so far: the defer. The poll's own widgets did not exist until
     // this moment, so no timer can have fired before it.
@@ -242,7 +242,7 @@ it('passes accessibility while a region is still loading, in both modes', functi
     // that carries a region nobody has looked at: the visible-triggered region
     // below the fold is a real, settled, indefinitely-held skeleton rather than
     // a transient one, so this is a scan of a resting state rather than a race.
-    $page->click('[aria-label="Main"] >> text=Dashboard')->assertSee('Open tasks');
+    $page->click('[aria-label="Main"] >> text="Team Dashboard"')->assertSee('Open tasks');
 
     expect($page->script('document.querySelectorAll(\'[data-slot="region-skeleton"]\').length'))->toBe(1);
 

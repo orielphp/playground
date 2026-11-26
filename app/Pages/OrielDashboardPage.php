@@ -29,7 +29,7 @@ use Oriel\Oriel\Schema\Support\DeferredRegion;
  */
 class OrielDashboardPage extends Page
 {
-    protected static ?string $title = 'Dashboard';
+    protected static ?string $title = 'Team Dashboard';
 
     protected static ?string $navigationIcon = 'layout-dashboard';
 
@@ -56,7 +56,7 @@ class OrielDashboardPage extends Page
             // A plain page composes its header; this is the row the resource pages build.
             Flex::make([
                 Stack::make()->gap(2)->schema([
-                    Heading::make('Dashboard')->level(1),
+                    Heading::make('Team Dashboard')->level(1),
                     Text::make('Everything your team is working on.')->color('gray')->size('lg'),
                 ]),
                 Flex::make([

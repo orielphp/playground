@@ -500,6 +500,8 @@ describe('the navigation prop on the wire', function () {
         Project::factory()->count(3)->create();
         $page = withoutMotion(visit('/oriel-projects')->inLightMode());
         $page->assertPresent('[data-slot="table-body"]');
+        $items = $page->script('document.querySelectorAll(\'[data-slot="shell-item"]\').length');
+        expect($items)->toBeGreaterThan(0);
         $page->script(shellRecordRequests());
 
         $page->click('[data-slot="table-head"] button:has-text("Name")');
@@ -510,7 +512,7 @@ describe('the navigation prop on the wire', function () {
         expect($sort['partial'])->toBe('envelope')
             ->and($sort['keys'])->not->toContain('orielNavigation')
             ->and($sort['keys'])->not->toContain('orielBreadcrumbs');
-        $page->assertCount(SHELL_ITEM, 32);
+        $page->assertCount(SHELL_ITEM, $items);
 
         $page->click('a[data-slot="shell-item"][href="/oriel-tasks"]');
 

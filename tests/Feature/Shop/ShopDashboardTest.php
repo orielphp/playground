@@ -192,7 +192,7 @@ it('answers 403 on the dashboard\'s routes for a reader refused viewAny on any m
 it('sits in the sidebar after the dashboard, as the demo\'s Shop Dashboard sits after its welcome page', function () {
     $items = shopProps('/shop')['orielNavigation']['groups'][0]['items'];
 
-    expect(array_slice(array_column($items, 'label'), 0, 2))->toBe(['Dashboard', 'Shop Dashboard'])
+    expect(array_slice(array_column($items, 'label'), 0, 2))->toBe(['Team Dashboard', 'Shop Dashboard'])
         ->and($items[1])->toMatchArray(['url' => '/shop', 'icon' => 'shopping-cart']);
 });
 
