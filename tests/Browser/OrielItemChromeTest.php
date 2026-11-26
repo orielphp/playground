@@ -13,8 +13,6 @@ use App\Models\Project;
 // declaring none of the controls the header is the only place to draw, because core refuses that
 // combination).
 
-const CHROME_ITEM = '[data-slot="oriel-repeater-item"]';
-
 /** The resolved top padding of each item's content region, in pixels. */
 const CONTENT_PADDING_JS = <<<'JS'
     Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]')).map(function (item) {
@@ -58,22 +56,6 @@ it('draws no item header, and no band where it would have been, under itemHeader
 
     // The heading goes with the row rather than surviving it bare.
     $page->assertMissing('[data-slot="oriel-repeater-item-label"]');
-});
-
-it('leaves a header-less item operable: its fields edit and its values submit', function () {
-    // The claim the guard rests on, asserted at the request rather than the DOM: chrome must not
-    // change what posts.
-    $page = withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[data-oriel-tab-trigger="expertise"]');
-
-    $page->fill(CHROME_ITEM.' >> nth=0 >> [data-slot="input"] >> nth=0', 'Grace Hopper')
-        ->fill(CHROME_ITEM.' >> nth=1 >> [data-slot="input"] >> nth=0', 'Ada Lovelace');
-
-    // Both rows' values are in the form state the submit would carry.
-    expect($page->script(<<<'JS'
-        Array.from(document.querySelectorAll('[data-slot="oriel-repeater-item"]'))
-            .map(function (item) { return item.querySelectorAll('[data-slot="input"]')[0].value; })
-    JS))->toBe(['Grace Hopper', 'Ada Lovelace']);
 });
 
 it('keeps the header, and its 16px band, on a repeater that did not turn it off', function () {

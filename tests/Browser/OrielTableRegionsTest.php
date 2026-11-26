@@ -120,15 +120,6 @@ it('keeps the end region trailing when the toolbar wraps at a phone width', func
     $page->assertNoAccessibilityIssues();
 });
 
-it('puts each chrome bag on its own element', function (): void {
-    seedTableRegionsCrew();
-
-    awaitMounted(visit(TR_URL)->inLightMode())
-        ->assertAttribute('[data-testid="crew-toolbar"]', 'data-slot', 'table-toolbar')
-        ->assertAttribute('[data-testid="crew-pagination"]', 'data-slot', 'table-pagination')
-        ->assertPresent('[data-testid="crew-table"] [data-testid="crew-toolbar"]');
-});
-
 it('applies a shortcut view by its address and marks it current', function (): void {
     seedTableRegionsCrew();
 

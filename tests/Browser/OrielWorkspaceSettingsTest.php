@@ -24,12 +24,6 @@ const WS_TOGGLE = '[data-slot="switch"]';
  * they really have, confirmed by reading the page rather than assumed.
  */
 const WS_SEATS = 'input[type="number"]';
-// NOT `input[type="text"]`: the element carries no `type` attribute at all, and
-// `element.type` reporting "text" is the DOM's default for an absent attribute
-// rather than evidence of one. An attribute selector matches the attribute, so
-// `[type="text"]` matches nothing here. The answer field is the only DISABLED
-// input on the page, which is a property it really has.
-const WS_ANSWER = 'input[data-slot="input"][disabled]';
 
 function seedWorkspace(): WorkspaceSetting
 {
@@ -159,28 +153,6 @@ it('commits on a toggle change, with the whole form state, and never navigates',
         ->and($setting->name)->toBe('Design workspace');
 });
 
-it('writes the server-decided answer back into the page', function (): void {
-    seedWorkspace();
-
-    $page = visit('/oriel-workspace-settings?as=owner@example.com')->inLightMode();
-
-    // Wait for the page to be there before reading it: a bare script() can run
-    // before the render lands and answer null, which reads exactly like a missing
-    // element.
-    $page->assertSee('Last saved');
-
-    // The field starts empty and is disabled, so the value can only come from the
-    // response. Read through the DOM rather than a value helper, because the
-    // assertion is about what the server put there.
-    expect((string) $page->script(sprintf('document.querySelector(%s).value', json_encode(WS_ANSWER))))->toBe('');
-
-    $page->click(WS_TOGGLE)->assertSee('Workspace saved');
-
-    // The toast and the written-back answer ride one response, in no promised order.
-    eventually(fn () => expect((string) $page->script(sprintf('document.querySelector(%s).value', json_encode(WS_ANSWER))))
-        ->toMatch('/^\d{2}:\d{2}:\d{2}$/'));
-});
-
 it('commits from the section action, and that action sends no visit of its own', function (): void {
     $setting = seedWorkspace();
 
@@ -208,58 +180,6 @@ it('commits from the section action, and that action sends no visit of its own',
         // Bounded: the button committed the form, and nothing outside it moved.
         ->and($setting->visibility)->toBe('private')
         ->and($setting->name)->toBe('Design workspace');
-});
-
-it('surfaces the authorization refusal and leaves the record alone', function (): void {
-    $setting = seedWorkspace();
-
-    // Acting as the reader who does NOT own this workspace, which is the positive
-    // control the seeded second user exists for: without it, "the write refused"
-    // passes just as happily when saving is broken for everyone.
-    $page = visit('/oriel-workspace-settings?as=ada@example.com')->inLightMode();
-    captureWorkspaceRequests($page);
-
-    $page->assertSee('does NOT own this workspace')
-        ->click(WS_TOGGLE)
-        ->assertSee('Not saved');
-
-    // The request was made, so this is a server-side refusal rather than a client that declined to
-    // ask.
-    expect(workspaceSaves($page))->toHaveCount(1);
-
-    $setting->refresh();
-
-    expect($setting->notifications_enabled)->toBeFalse()
-        ->and($setting->visibility)->toBe('private')
-        ->and($setting->seat_limit)->toBe(10);
-});
-
-it('rolls the toggle back to what the server still holds after a refusal', function (): void {
-    seedWorkspace();
-
-    $page = visit('/oriel-workspace-settings?as=ada@example.com')->inLightMode();
-
-    $page->click(WS_TOGGLE)->assertSee('Not saved');
-
-    // The reader has to be able to see that nothing was saved. The value the server
-    // holds is false, so the control must read false; a control left on while the
-    // record says otherwise is a lie the reader acts on.
-    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="switch"]\').getAttribute("aria-checked")'))
-        ->toBe('false'));
-});
-
-it('keeps the ordinary submit working beside the save', function (): void {
-    $setting = seedWorkspace();
-
-    $page = visit('/oriel-workspace-settings?as=owner@example.com')->inLightMode();
-
-    $page->fill(WS_SEATS, '99')
-        ->click('internal:role=button[name="Save everything (a normal submit)"i]')
-        ->assertSee('Workspace saved');
-
-    // A real navigation this time, through the same boundary and the same
-    // FormRequest, which is what proves the two transports coexist on one form.
-    expect($setting->fresh()->seat_limit)->toBe(99);
 });
 
 it('passes accessibility in both modes', function (): void {

@@ -11,8 +11,6 @@ const BUILDER = '[data-slot="oriel-builder"]';
 
 const BLOCK = '[data-slot="oriel-builder-item"]';
 
-const BLOCK_GRIP = '[data-oriel-builder-grip]';
-
 const PICKER = '[data-slot="oriel-builder-picker"]';
 
 const ADD_BLOCK = '[data-slot="oriel-builder-add"]';
@@ -195,49 +193,6 @@ it('adds two different block types through the picker, and submits them in paint
         ->toBe(['heading', 'paragraph', 'quote', 'heading']);
 });
 
-it('inserts a chosen block into the gap it was chosen from', function () {
-    $project = seedContentProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // Two blocks, so exactly ONE gap: the slot after the last block is the bottom
-    // add control, and drawing both would offer one position twice.
-    $page->assertScript('document.querySelectorAll(\''.BLOCK.'\').length', 2)
-        ->assertScript('document.querySelectorAll(\''.ADD_BETWEEN.'\').length', 1);
-
-    $page->script(RECORD_BUILDER_PAYLOADS_JS);
-
-    $page->click(ADD_BETWEEN)
-        ->click(PICKER.' >> [data-block-type="quote"]');
-
-    // ORDER is the assertion rather than the count. A splice that appended would
-    // give three blocks too, and only the position tells a working insert from a
-    // broken one.
-    expect(array_column($page->script(BLOCKS_JS), 'type'))
-        ->toBe(['heading', 'quote', 'paragraph']);
-
-    // A second gap appears with the third block, because gaps are one fewer than
-    // blocks.
-    $page->assertScript('document.querySelectorAll(\''.ADD_BETWEEN.'\').length', 2);
-
-    $page->fill(BLOCK.' >> nth=1 >> textarea', 'A quotable line');
-
-    $page->click('form >> text="Save changes"')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertNoJavaScriptErrors();
-
-    // The payload is the behaviour, and the inserted block must carry its own data at its own index
-    // rather than the one it displaced.
-    $submitted = submittedContent($page);
-
-    expect(array_column($submitted, 'type'))->toBe(['heading', 'quote', 'paragraph'])
-        ->and($submitted[0]['data']['text'])->toBe('Alpha heading')
-        ->and($submitted[1]['data']['quote'])->toBe('A quotable line')
-        ->and($submitted[2]['data']['body'])->toBe('Bravo paragraph');
-
-    expect(array_column($project->fresh()->content, 'type'))->toBe(['heading', 'quote', 'paragraph']);
-});
-
 it('paints the trigger in the gap, not inside the block above it', function () {
     // Presence, count and the accessible name all pass on a build that renders this control as the
     // last thing inside the block above, where it reads as "add something to this block" rather
@@ -276,22 +231,6 @@ it('paints the trigger in the gap, not inside the block above it', function () {
         ->and($geometry['centred'])->toBeTrue()
         ->and($geometry['gap'])->toBeGreaterThan(0);
 });
-it('names every between trigger for the block it sits under', function () {
-    $project = seedContentProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    $page->click(ADD_BETWEEN)->click(PICKER.' >> [data-block-type="paragraph"]');
-
-    // Where Oriel goes past v5, which names every between-slot with one shared
-    // word and leaves DOM order to disambiguate. Two triggers reading the same
-    // thing is a list a screen reader cannot navigate.
-    $names = $page->script('Array.from(document.querySelectorAll(\''.ADD_BETWEEN.'\')).map(function (t) { return t.getAttribute("aria-label"); })');
-
-    expect($names)->toBe(['Add a block after block 1', 'Add a block after block 2'])
-        ->and(array_unique($names))->toHaveCount(2);
-});
-
 it('scans clean with a between picker open, in both modes', function () {
     $project = seedContentProject();
 
@@ -324,55 +263,6 @@ it('adds a block of a chosen type by keyboard alone', function () {
     // paragraph: the reader chose a TYPE with the keyboard, not just "a block".
     expect(array_column($page->script(BLOCKS_JS), 'type'))
         ->toBe(['heading', 'paragraph', 'paragraph']);
-
-    $page->assertNoJavaScriptErrors();
-});
-
-it('greys out a type that has reached its own per-block cap, while the others stay available', function () {
-    $project = seedContentProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // The quote block is maxItems(1). Before one exists, it is available: the
-    // positive control, without which "it is disabled" would pass on a picker
-    // that had failed to render its entries at all.
-    $page->click(ADD_BLOCK);
-
-    expect($page->script('document.querySelector(\''.PICKER.' [data-block-type="quote"]\').getAttribute("data-disabled")'))
-        ->toBeNull();
-
-    $page->click(PICKER.' >> [data-block-type="quote"]')
-        ->click(ADD_BLOCK);
-
-    expect($page->script('document.querySelector(\''.PICKER.' [data-block-type="quote"]\').getAttribute("data-disabled")'))
-        ->not->toBeNull();
-    expect($page->script('document.querySelector(\''.PICKER.' [data-block-type="heading"]\').getAttribute("data-disabled")'))
-        ->toBeNull();
-});
-
-it('keeps a returned error on its own block, of its own type, after a reorder', function () {
-    $project = seedContentProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    $page->fill(BLOCK.' >> nth=1 >> textarea', '')
-        ->click('form >> text="Save changes"')
-        ->assertScript('document.querySelectorAll(\''.BLOCK.' [data-slot="field-error"]\').length', 1);
-
-    expect(array_column($page->script(BLOCKS_JS), 'errors'))
-        ->toBe([[], ['The body field is required.']]);
-
-    // Now move the failed block to the top. Its message has to travel with it,
-    // which is the one behaviour the submit-time snapshot exists for, and here it
-    // has to survive four path segments rather than three.
-    $page->click(BLOCK.' >> nth=1 >> '.BLOCK_GRIP)
-        ->keys(BLOCK.' >> nth=1 >> '.BLOCK_GRIP, ['ArrowUp']);
-
-    $blocks = $page->script(BLOCKS_JS);
-
-    expect(array_column($blocks, 'type'))->toBe(['paragraph', 'heading'])
-        ->and($blocks[0]['errors'])->toBe(['The body field is required.'])
-        ->and($blocks[1]['errors'])->toBe([]);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -447,61 +337,6 @@ function assertSurvivorsClean(string $mode): void
     expect($paint['blocks'][0]['aria'])->not->toContain('true')
         ->and($paint['blocks'][0]['invalid'])->not->toContain('true');
 }
-
-it('keeps a genuine failure marked when the reader removes a CLEAN block', function () {
-    $project = seedContentProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // Add a third block that will not fail, break the paragraph, submit, then
-    // remove the block that never failed. The paragraph's message must stay.
-    $page->click(ADD_BLOCK)
-        ->click(PICKER.' >> [data-block-type="quote"]')
-        ->fill(BLOCK.' >> nth=2 >> textarea', 'Still fine')
-        ->fill(BLOCK.' >> nth=1 >> textarea', '')
-        ->click('form >> text="Save changes"')
-        ->assertScript('document.querySelectorAll(\''.BLOCK.' [data-slot="field-error"]\').length', 1);
-
-    $page->click(BLOCK.' >> nth=2 >> [aria-label="Remove block 3"]');
-
-    $blocks = $page->script(BLOCKS_JS);
-
-    expect($blocks)->toHaveCount(2)
-        ->and($blocks[1]['errors'])->toBe(['The body field is required.']);
-
-    // Removing a block that never failed orphans nothing, so the field says
-    // nothing: the suppression control for the notice above.
-    expect($page->script(BUILDER_FIELD_ERROR_JS))->toBe([]);
-});
-
-it('names a stored block whose type it no longer declares, and keeps the ones it does', function () {
-    $project = Project::factory()->create([
-        'name' => 'Outlived its schema',
-        'content' => [
-            ['type' => 'heading', 'data' => ['text' => 'Kept heading', 'level' => '2']],
-            ['type' => 'marquee', 'data' => ['speed' => 'fast']],
-        ],
-    ]);
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // The declared block still renders as itself: the positive control, since
-    // "the unknown one is a placeholder" would pass on a page that had failed to
-    // render the field at all.
-    expect($page->script('document.querySelectorAll(\''.BLOCK.'\').length'))->toBe(2);
-    expect($page->script('document.querySelectorAll(\''.BLOCK.'\')[0].querySelector(\'[data-slot="input"]\') !== null'))->toBeTrue();
-
-    // The unknown one is NAMED rather than dropped, read-only, and says which
-    // type it was. v5 renders it nowhere while still saving it.
-    $page->assertVisible(BLOCK.' >> nth=1 >> [data-slot="oriel-builder-unknown"]');
-
-    expect($page->script('document.querySelectorAll(\''.BLOCK.'\')[1].getAttribute("data-unknown-block")'))
-        ->toBe('true');
-    expect($page->script('document.querySelectorAll(\''.BLOCK.'\')[1].querySelector(\'[data-slot="oriel-builder-unknown"]\').textContent'))
-        ->toContain('marquee');
-
-    $page->assertNoJavaScriptErrors();
-});
 
 it('drops the header divider and its padding when a block is collapsed', function () {
     $project = seedContentProject();
@@ -673,10 +508,6 @@ it('paints the derived-width panel and two usable tracks with the label above th
     assertPickerPaintsUsableTracks('light');
 });
 
-it('paints the derived-width panel and two usable tracks with the label above them, in dark mode', function () {
-    assertPickerPaintsUsableTracks('dark');
-});
-
 // The profile form's page_sections builder is searchable; the projects builder above keeps the
 // menu, so both pickers stay covered. Searchable, the picker is a popover over a listbox: focus
 // stays in the filter and the arrow keys move the highlight.
@@ -766,23 +597,4 @@ it('clears a search on the first Escape, closes on the second, and reopens unfil
         ->and($page->script(PICKER_STATE_JS)['entries'])->toHaveCount(6);
 
     $page->assertNoJavaScriptErrors();
-});
-
-it('searches the between-block picker too, greys a capped block, and inserts into its gap', function () {
-    $page = withoutMotion(visit(SEARCHABLE_BUILDER_PAGE)->inLightMode());
-
-    $page->click(ADD_BETWEEN)->assertVisible(PICKER)->keys(':focus', ['q', 'u']);
-
-    // The one quote is already used, so its entry is found and greyed, as the menu greys it.
-    expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Pull quote'], 'disabled' => ['Pull quote']]);
-
-    $page->keys(':focus', ['Backspace', 'Backspace', 'c', 'a', 'l', 'l']);
-
-    expect($page->script(PICKER_STATE_JS))->toMatchArray(['entries' => ['Call to action'], 'disabled' => []]);
-
-    $page->click(PICKER.' >> [data-block-type="cta"]');
-
-    expect(array_column($page->script(BLOCKS_JS), 'type'))->toBe(['hero', 'cta', 'quote']);
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

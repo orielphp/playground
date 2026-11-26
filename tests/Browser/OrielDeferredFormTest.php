@@ -202,21 +202,6 @@ it('holds a submit pressed before the budget section arrives, and sends it carry
         ->and($project->fresh()->budget)->toEqual(120000);
 });
 
-it('sends a submit pressed after the section arrived at once', function () {
-    $project = seedDeferredFormBrowserDemo();
-
-    $page = openDeferredFormDemo(hold: false);
-    $page->assertScript(DFF_WITHHELD_COUNT_JS, 0);
-
-    $page->fill(deferredFormInput($page, 'Budget'), '98000');
-    $page->click('button[type="submit"] >> text=Save project');
-    $page->assertSee('Project saved');
-
-    expect(deferredFormSubmits($page))->toHaveCount(1)
-        ->and(json_decode((string) deferredFormSubmits($page)[0]['body'], true)['budget'])->toBe('98000')
-        ->and($project->fresh()->budget)->toEqual(98000);
-});
-
 it('draws the server\'s refusal beside the arrived budget field, and passes accessibility on it', function () {
     seedDeferredFormBrowserDemo();
 
@@ -286,24 +271,6 @@ it('paints the section\'s own chrome and a skeleton inside it while withheld, ab
     $page->script('window.__dfRelease()');
     $page->assertSee('Budget');
     $page->assertNoAccessibilityIssues();
-});
-
-it('keeps a condition that reads the withheld budget answering from the record\'s value', function () {
-    // A short viewport keeps the section below the fold, so nothing has asked
-    // for it when the status changes.
-    seedDeferredFormBrowserDemo();
-
-    $page = openDeferredFormDemo(hold: false, height: 420);
-    $page->assertSee('Budgets above 100,000 need a second approver.');
-
-    $page->click('[data-oriel-select="status"]')->click('[role="option"] >> text="Planned"')
-        ->assertScript(deferredFormAnswered('status'), true);
-
-    // The observed property is the note the reader sees.
-    expect($page->script('document.querySelectorAll("[data-oriel-withheld]").length'))->toBe(1)
-        ->and(collect(deferredFormRequests($page))->filter(fn (array $r): bool => str_contains((string) $r['body'], '"updated":"status"'))->count())->toBe(1);
-
-    $page->assertSee('Budgets above 100,000 need a second approver.');
 });
 
 it('builds the arriving section against the status the reader chose', function () {

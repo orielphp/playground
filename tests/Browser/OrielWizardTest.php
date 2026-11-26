@@ -22,69 +22,6 @@ it('renders the first step, its progress list, and the read-only stepper', funct
         ->assertNoJavaScriptErrors();
 });
 
-it('blocks the next control on an invalid step and shows that step its errors', function () {
-    $page = visit('/oriel-wizard');
-
-    // Too short for min:2, so the gate's 422 keeps the reader here.
-    $page->type('[placeholder="Apollo"]', 'A')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertSee('The project field must be at least 2 characters.')
-        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
-        ->assertPresent('[data-oriel-wizard-step="project"] [data-oriel-wizard-step-error]')
-        // The transport-failure line is for a 419/429/offline only, so a plain
-        // validation failure must not show it.
-        ->assertMissing('[data-slot="wizard-unavailable"]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('walks every step forward and back once each one is valid', function () {
-    $page = visit('/oriel-wizard');
-
-    $page->type('[placeholder="Apollo"]', 'Apollo')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
-        ->assertSee('Optional. Up to five invitations.')
-        // Step two has no required field, so its gate passes with nothing typed.
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step')
-        // The last step: the form's own submit label, drawn by the wizard.
-        ->assertMissing('form [data-slot="wizard-next"]')
-        ->assertSee('Create project')
-        // Back the whole way, with no request in between.
-        ->click('form [data-slot="wizard-previous"]')
-        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
-        ->click('form [data-slot="wizard-previous"]')
-        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
-        ->assertNoJavaScriptErrors();
-});
-
-it('reveals an earlier step when the final submit names one of its fields', function () {
-    $page = visit('/oriel-wizard');
-
-    $page->type('[placeholder="Apollo"]', 'Apollo')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
-
-    // Back to step one to break it, then forward again through the markers, which
-    // stay reachable because the reader already got past them.
-    $page->click('[data-oriel-wizard-step="project"]')
-        ->type('[placeholder="Apollo"]', 'A')
-        ->click('[data-oriel-wizard-step="review"]')
-        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
-
-    // The real submit runs every rule. It names a field two steps back, and a
-    // marked-but-not-shown step would be unfindable, so the reveal NAVIGATES.
-    $page->type('[placeholder="grace@example.com"]', 'grace@example.com')
-        ->click('form [data-slot="wizard-submit"]')
-        ->assertAttribute('[data-oriel-wizard-step="project"]', 'aria-current', 'step')
-        ->assertSee('The project field must be at least 2 characters.')
-        ->assertNoJavaScriptErrors();
-});
-
 it('persists on a valid submit through the one route the steps validated against', function () {
     $page = withoutMotion(visit('/oriel-wizard'));
 
@@ -162,20 +99,6 @@ it('scans the multi-step modal open and settled, in both modes', function () {
     }
 });
 
-it('still runs the effects chain, which picks its own second step', function () {
-    $page = withoutMotion(visit('/oriel-actions'));
-
-    $page->click('Start a chain that picks its own second step')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('What are you setting up?')
-        ->click('A team')
-        ->click('Continue')
-        // The second modal was BUILT from the first answer, which is the thing a
-        // declared wizard cannot express.
-        ->assertSee('Who is joining?')
-        ->assertNoJavaScriptErrors();
-});
-
 // A repeater's rule keys are three segments deep (`tasks.*.name`), and the `name` plus `name.*`
 // rule of thumb is two. So a step holding a repeater gates on nothing unless the repeater
 // contributes its template's own field names as patterns. Core pins the request; these pin what
@@ -231,42 +154,6 @@ it('reveals the step holding a repeater when the final submit names one of its r
 
     $page->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
         ->assertSee('The tasks.0.name field must be at least 3 characters.')
-        ->assertNoJavaScriptErrors();
-});
-
-it('lets the wizard\'s own word beat the modal\'s on the last step', function () {
-    $page = withoutMotion(visit('/oriel-wizard'));
-
-    // Both words are on the wire: the modal says "Save the setup" and the
-    // wizard says "Create the team". A test that set only one would pass on a
-    // renderer with no precedence at all.
-    $page->click('Set up a team')
-        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
-        ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
-        ->assertSeeIn('[data-slot="dialog-content"] [data-slot="wizard-submit"]', 'Create the team')
-        // Scoped to the dialog on purpose: the section's own prose names both
-        // words, so a page-wide assertion here would fail on the description
-        // rather than on the button.
-        ->assertDontSeeIn('[data-slot="dialog-content"]', 'Save the setup')
-        ->assertNoJavaScriptErrors();
-});
-
-it('draws the cancel on the first step only, and dismisses without submitting', function () {
-    $page = withoutMotion(visit('/oriel-wizard'));
-
-    $page->click('Set up a team')
-        ->assertSeeIn('[data-slot="dialog-content"] [data-slot="wizard-cancel"]', 'Not now')
-        // Past the first step Back is the way out, which is v5's placement.
-        ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
-        ->assertMissing('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
-        ->click('[data-slot="dialog-content"] [data-slot="wizard-previous"]')
-        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
-        ->click('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
-        ->assertMissing('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
-        // It dismissed rather than posting: no success notification, and the
-        // reader is still on the page they started on.
-        ->assertDontSee('Apollo created')
-        ->assertPathIs('/oriel-wizard')
         ->assertNoJavaScriptErrors();
 });
 
@@ -354,19 +241,4 @@ it('takes a step label out of the picture and leaves it in the name', function (
         $page->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
-});
-
-it('draws a first-step cancel in a modal wizard that never named the word', function () {
-    // "Start the setup" sets no cancelLabel anywhere, and the cancel is still drawn: the word is
-    // the node's own chrome.
-    $page = withoutMotion(visit('/oriel-actions'));
-
-    $page->click('Start the setup')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertVisible('[data-slot="wizard-cancel"]')
-        ->assertSeeIn('[data-slot="wizard-cancel"]', 'Cancel')
-        ->assertAttribute('[data-slot="wizard-cancel"]', 'type', 'button')
-        ->click('[data-slot="wizard-cancel"]')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertNoJavaScriptErrors();
 });

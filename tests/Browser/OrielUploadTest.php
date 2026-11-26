@@ -115,14 +115,6 @@ it('keeps the file input reachable by keyboard, not only by drop', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('uploads into the multiple() field too, which is a second drop zone on the same form', function () {
-    // Same harness limitation as above.
-    withoutMotion(visit('/oriel-projects/create')->inLightMode())
-        ->attach('[data-slot="oriel-file-drop"] >> nth=1 >> input[type=file]', BRIEF)
-        ->assertSee('brief.pdf')
-        ->assertNoJavaScriptErrors();
-})->skip('setInputFiles is refused by this harness: the Playwright client is not local.');
-
 it('passes axe with an uploaded file present, in both modes', function () {
     Storage::disk('public')->put('project-briefs/brief.pdf', 'bytes');
     $project = Project::factory()->create(['name' => 'Axe brief', 'brief_path' => 'project-briefs/brief.pdf']);

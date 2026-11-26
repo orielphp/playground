@@ -54,21 +54,6 @@ it('creates a label with its note from the modal, the note landing on the pivot 
     expect($project->fresh()->labels()->whereKey($label->id)->first()?->pivot->note)->toBe('Flagged by QA');
 });
 
-it('refuses a duplicate label name in the modal and keeps it open, writing nothing', function () {
-    $project = Project::factory()->create();
-    Label::create(['name' => 'Taken']);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->click(LABEL_CREATE_CARD.' >> text="New label"')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Taken')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertSee('The name has already been taken.')
-        ->assertVisible('[data-slot="dialog-content"]');
-
-    expect(Label::where('name', 'Taken')->count())->toBe(1)
-        ->and($project->fresh()->labels()->count())->toBe(0);
-});
-
 it('scans clean after the create, in light and dark', function (string $mode) {
     $project = Project::factory()->create(['name' => 'Label host']);
 

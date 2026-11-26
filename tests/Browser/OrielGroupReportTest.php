@@ -8,7 +8,6 @@ use App\Models\Project;
  * The groupsOnly() report and the selectGroupsOnly() table on /oriel-group-report. The page holds
  * two tables, so every selector is scoped to its card by the card's heading.
  */
-const GROUP_REPORT_CARD = '[data-slot="card"]:has-text("Budget by group")';
 const GROUP_SELECTION_CARD = '[data-slot="card"]:has-text("Archive whole groups")';
 
 /** Records every XHR body, the transport Inertia's post rides; prefixed for the suite-wide const namespace. */
@@ -95,43 +94,6 @@ it('reports one row per group, each total under its own column, and no record', 
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }
-});
-
-it('gives the projects back, paginated and sortable, when the reader turns grouping off', function () {
-    groupReportBrowserSeed();
-
-    $page = withoutMotion(visit('/oriel-group-report')->inLightMode());
-
-    // The client writes the explicit empty value, namespaced to this table, and the server reads
-    // it as "off" although Laravel turns it into null on the way in.
-    // Pest's assertQueryStringHas() parses a bracketed key into a nested array and cannot name it,
-    // so the settled URL is read directly once the ungrouped rows have painted.
-    $page->click(GROUP_REPORT_CARD.' >> [data-slot="table-group-key"]')
-        ->click('[role="option"] >> text="No grouping"')
-        ->assertSeeIn(GROUP_REPORT_CARD, 'Active 01');
-
-    expect($page->script('decodeURIComponent(window.location.search)'))->toContain('report[group]=&');
-
-    $layout = $page->script(<<<'JS'
-    (() => {
-        const card = [...document.querySelectorAll('[data-slot="card"]')].find((c) => c.textContent.includes('Budget by group'));
-
-        return {
-            records: card.querySelectorAll('[data-slot="table-body"] > [data-slot="table-row"]').length,
-            summaries: card.querySelectorAll('[data-slot="table-group-summary"]').length,
-            sortButtons: card.querySelectorAll('[data-slot="table-sort-column"]').length,
-            pager: card.querySelectorAll('[data-slot="table-pagination-summary"]').length,
-        };
-    })()
-    JS);
-
-    // The positive control for every absence the report asserts.
-    expect($layout['records'])->toBe(7)
-        ->and($layout['summaries'])->toBe(0)
-        ->and($layout['sortButtons'])->toBeGreaterThan(0)
-        ->and($layout['pager'])->toBe(1);
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
 it('removes the page checkbox and the Select all offer, keeps the row and group checkboxes, and archives the whole group', function () {

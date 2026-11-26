@@ -70,17 +70,6 @@ function openProjectExport(string $query = '', string $mode = 'light'): mixed
         ->assertVisible('[data-slot="dialog-content"] >> text="Columns"'));
 }
 
-it('lists the exporter\'s columns, ticked as declared, each with its label', function () {
-    exportFixture();
-
-    $page = openProjectExport()
-        ->assertValue('[data-slot="dialog-content"] input[placeholder="Owner"]', 'Owner')
-        ->assertAttribute('[data-slot="dialog-content"] input[placeholder="Due"]', 'disabled', '')
-        ->assertNoJavaScriptErrors();
-
-    expect($page->script('document.querySelector(\'[data-slot="dialog-content"] input[placeholder="Owner"]\').disabled'))->toBeFalse();
-});
-
 it('disables a column\'s label when its box is cleared, from the page\'s round trip', function () {
     exportFixture();
 

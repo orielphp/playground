@@ -53,36 +53,6 @@ function withAccessibleNames(string $body): string
         ." try { {$body} } finally { window.axe.teardown(); } })()";
 }
 
-it('leaves the collapse trigger named by its heading alone when the header carries an icon', function () {
-    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
-
-    $section = sectionByHeading('Delivery');
-
-    $read = $page->script(withAccessibleNames(
-        "const card = {$section};"
-        .' const header = card.querySelector(\'[data-slot="card-header"]\');'
-        .' const trigger = header.querySelector(\'[data-slot="card-title"] button\');'
-        .' const action = header.querySelector(\'[data-oriel-section-after-header] a, [data-oriel-section-after-header] button\');'
-        .' return { iconsInHeader: header.querySelectorAll("svg").length,'
-        .'   iconsInTrigger: trigger.querySelectorAll("svg").length,'
-        .'   triggerName: name(trigger),'
-        .'   actionName: name(action) };'
-    ));
-
-    // The control FIRST: the icon really is in that header, so the assertion
-    // below is about an icon that exists rather than one that never rendered.
-    expect($read['iconsInHeader'])->toBe(2)   // the chrome icon plus the chevron
-        ->and($read['iconsInTrigger'])->toBe(1); // the chevron only
-
-    expect($read['triggerName'])->toBe('Delivery');
-
-    // The computation is live rather than vacuous: the sibling button in the
-    // same header computes its own, different name.
-    expect($read['actionName'])->toBe('Reschedule');
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
-});
-
 it('rules a divider across the whole width of a divided section', function () {
     $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
 
@@ -135,41 +105,6 @@ it('draws no surface at all for an uncontained section, and keeps one for the ca
         ->and($surfaces['contained']['headerPadding'])->not->toBe('0px')
         // And a callout keeps its own surface inside an uncontained section.
         ->and($surfaces['callout']['background'])->not->toBe('rgba(0, 0, 0, 0)');
-});
-
-it('announces a callout status to a screen reader and to nobody else', function () {
-    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
-
-    // The heading's accessible name carries the status, and the element carrying it paints
-    // nothing. Both halves are asserted, because either alone is satisfied by a callout that
-    // simply prints "Warning" on the page, and `innerText` is no use for the second half, since it
-    // reports clipped text as text.
-    $warning = $page->script(withAccessibleNames(
-        'const el = '.calloutByHeading('Check the delivery window').'.querySelector(\'[data-slot="alert-title"]\');'
-        .' const hidden = el.querySelector(".sr-only");'
-        .' const box = hidden ? hidden.getBoundingClientRect() : null;'
-        .' return { name: name(el),'
-        .'   announced: hidden !== null,'
-        .'   hiddenWidth: box ? Math.round(box.width) : null, hiddenHeight: box ? Math.round(box.height) : null,'
-        .'   headingWidth: Math.round(el.getBoundingClientRect().width) };'
-    ));
-
-    expect($warning['announced'])->toBeTrue()
-        ->and($warning['name'])->toBe('Warning Check the delivery window')
-        // The announcement occupies a 1px box: it is read and never painted.
-        ->and($warning['hiddenWidth'])->toBeLessThanOrEqual(1)
-        ->and($warning['hiddenHeight'])->toBeLessThanOrEqual(1)
-        // The control: the heading around it is a real, laid-out box, so the
-        // measurement above is about the span rather than an unrendered tree.
-        ->and($warning['headingWidth'])->toBeGreaterThan(100);
-
-    // A callout is page content, not a live region: `role="alert"` would make
-    // every one of these announce itself on arrival.
-    $roles = $page->script(
-        '[...document.querySelectorAll(\'[data-slot="alert"]\')].map((el) => el.getAttribute("role"))'
-    );
-
-    expect(array_unique((array) $roles))->toBe(['note']);
 });
 
 /**

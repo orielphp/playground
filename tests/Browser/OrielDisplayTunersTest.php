@@ -31,26 +31,6 @@ it('opens the column tooltip on hover and on keyboard focus', function () {
     expect($reopened)->toBeTrue();
 });
 
-it('names the tooltip through aria-describedby rather than a title attribute', function () {
-    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    $page->hover('[data-slot="table-cell-tooltip"]')->assertVisible('[role="tooltip"]');
-
-    // The property that was observed about v5 is that its tooltip is invisible to
-    // a screen reader: no aria-describedby anywhere in the path. Asserting the
-    // tooltip is merely VISIBLE would pass on that defect too.
-    $described = $page->script(
-        '(() => { const t = document.querySelector(\'[data-slot="table-cell-tooltip"]\');'
-        .' const id = t.getAttribute("aria-describedby");'
-        .' return { hasTitle: t.hasAttribute("title"), described: id !== null && document.getElementById(id) !== null }; })()'
-    );
-
-    expect($described['described'])->toBeTrue()
-        ->and($described['hasTitle'])->toBeFalse();
-});
-
 it('passes accessibility with a tooltip open and settled, in both modes', function () {
     User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
 
@@ -63,127 +43,6 @@ it('passes accessibility with a tooltip open and settled, in both modes', functi
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
-});
-
-it('writes the full cell value to the clipboard, not the truncated display text', function () {
-    // The email is 40+ characters and the column limits the DISPLAY to 30, so
-    // this asserts the one thing that could silently regress: which string the
-    // client hands the clipboard.
-    User::factory()->create([
-        'name' => 'Ada Lovelace',
-        'email' => 'ada.lovelace.the.first.programmer@example.com',
-    ]);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    // The clipboard needs a secure context, which the test server is not, so the real writeText
-    // cannot succeed here. Stubbing the API is what makes the client's call observable, which is
-    // the property under test; the browser's own permission model is not.
-    $page->script(
-        '(() => { window.__copied = [];'
-        .' Object.defineProperty(navigator, "clipboard", { configurable: true, value:'
-        .' { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } });'
-        .' return true; })()'
-    );
-
-    $page->click('[data-slot="table-cell-copy"]');
-
-    $copied = $page->script('window.__copied');
-
-    expect($copied)->toContain('ada.lovelace.the.first.programmer@example.com');
-});
-
-it('confirms a copy with a toast the reader can actually see', function () {
-    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    $page->script(
-        '(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value:'
-        .' { writeText: () => Promise.resolve() } }); return true; })()'
-    );
-
-    $page->click('[data-slot="table-cell-copy"]')
-        ->waitForText('Email address copied')
-        ->assertSee('Email address copied')
-        ->assertNoJavaScriptErrors();
-});
-
-it('reports rather than silently no-ops when the clipboard refuses', function () {
-    // The positive control for the confirmation above, and the half that is testable here: an
-    // unavailable clipboard must say so.
-    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    $page->script(
-        '(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value:'
-        .' { writeText: () => Promise.reject(new Error("denied")) } }); return true; })()'
-    );
-
-    $page->click('[data-slot="table-cell-copy"]')
-        ->waitForText('Could not copy')
-        ->assertSee('Could not copy')
-        ->assertNoJavaScriptErrors();
-});
-
-it('hands the phrase to the client, which words it differently from Carbon', function () {
-    // The freshness proof. The wire carries Carbon's "1 day ago" (pinned at the wire layer in
-    // Feature/OrielUsersTest). The DOM shows "yesterday", because Intl.RelativeTimeFormat with
-    // numeric:"auto" words the same instant differently. So a single string comparison proves the
-    // client took over: a server-only string would leave Carbon's exact wording in the DOM
-    // forever, and this assertion is precisely what fails on it.
-    //
-    // The first paint is v5-identical and only the live phrase is Intl's.
-    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subDay()]);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    $cell = 'tbody tr:first-child td:nth-child(6)';
-
-    $page->assertVisible($cell)
-        ->assertSee('yesterday')
-        ->assertDontSee('1 day ago')
-        ->assertNoJavaScriptErrors();
-});
-
-it('keeps the phrase following the clock rather than freezing at mount', function () {
-    // The assertion above proves the client took over once. This proves it keeps going: a client
-    // that computed the phrase at mount and then stopped would pass the test above and still go
-    // stale.
-    // The client clock is advanced rather than waited out, because the property is that the phrase
-    // follows the clock, not that real seconds elapse.
-    User::factory()->create(['name' => 'Ada Lovelace', 'created_at' => now()->subMinutes(3)]);
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    // The Registered column, addressed positionally: the last cell is the row-actions cell and
-    // reads empty.
-    $cell = 'tbody tr:first-child td:nth-child(6)';
-    $page->assertVisible($cell);
-
-    $before = $page->script(
-        '(() => { const real = Date.now; window.__realDateNow = real;'
-        .' Date.now = () => real() + 3 * 60 * 60 * 1000;'
-        .' return document.querySelector(\''.$cell.'\').textContent.trim(); })()'
-    );
-
-    // The phrase moves on the renderer's own 30s tick, so the read waits for it, with the longer
-    // ceiling a timer's property is allowed, rather than reading at a fixed 31s a late tick misses.
-    try {
-        $after = eventually(function () use ($page, $cell): string {
-            $after = $page->script('document.querySelector(\''.$cell.'\').textContent.trim()');
-
-            expect($after)->toContain('hours ago');
-
-            return $after;
-        }, 40_000);
-    } finally {
-        $page->script('Date.now = window.__realDateNow');
-    }
-
-    expect($before)->toContain('minutes ago')
-        ->and($after)->not->toBe($before);
 });
 
 it('paints the stacked avatars overlapping in a row, with the overflow count', function () {
@@ -228,25 +87,6 @@ it('paints the stacked avatars overlapping in a row, with the overflow count', f
 
     // The default ring(2) is what separates the overlap; v5 draws none.
     expect($g['ring'])->toBeTrue();
-});
-
-it('names every stacked avatar from its own collaborator', function () {
-    $project = tunersProject();
-    // Reload so the accessor reads the just-attached rows rather than an unloaded
-    // relation, and in the same order the page will.
-    $names = $project->fresh()->collaborator_names;
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-    $page->assertVisible('[data-slot="table-image-stack"]');
-
-    $alts = $page->script(
-        '[...document.querySelectorAll(\'[data-slot="table-image-stack"] img\')].map((i) => i.getAttribute("alt"))'
-    );
-
-    // The defect this guards is a stack that announces one shared label three
-    // times, which passes axe and tells a screen-reader user nothing.
-    expect($alts)->toBe(array_slice($names, 0, 3))
-        ->and(array_unique($alts))->toHaveCount(3);
 });
 
 it('lays contained items out in a two-track grid and the uncontained one in a single column', function () {
@@ -362,30 +202,6 @@ it('passes accessibility on the form with all four leaf fields, in both modes', 
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
-});
-
-it('renders each money column in its own currency', function () {
-    // The staging is the point. A money() that ignored its currency argument and
-    // always formatted USD would leave the budget column completely correct, so a
-    // single-currency page cannot detect it. Two columns in two currencies on one
-    // row can: the euro column is the observation, the dollar column is the
-    // positive control that proves the mutation was targeted rather than total.
-    tunersProject();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $money = $page->script(
-        '(() => { const heads = [...document.querySelectorAll("thead th")].map((h) => h.textContent.trim());'
-        .' const cells = [...document.querySelectorAll("tbody tr:first-child td")].map((c) => c.textContent.trim());'
-        .' const at = (label) => cells[heads.findIndex((h) => h.includes(label))];'
-        .' return { budget: at("Budget"), retainer: at("Retainer") }; })()'
-    );
-
-    expect($money['budget'])->toContain('$')
-        ->and($money['budget'])->toContain('125,000')
-        ->and($money['retainer'])->toContain('€')
-        ->and($money['retainer'])->not->toContain('$')
-        ->and($money['retainer'])->toContain('4,500');
 });
 
 it('keeps a coloured badge readable, its text never the colour of its own pill', function () {

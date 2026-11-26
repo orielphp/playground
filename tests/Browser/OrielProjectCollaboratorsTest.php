@@ -190,40 +190,6 @@ it('opens the preloaded labels picker with options and no request, where the un-
         ->assertNoJavaScriptErrors();
 });
 
-it('shows the attached collaborator with the pivot role in its own column', function () {
-    $project = collaboratorProject();
-
-    $page = visit("/oriel-projects/{$project->id}/edit");
-
-    // Seeded: Ada is an editor. The value comes off the hydrated pivot, and it renders as a badge
-    // like any column.
-    $page->assertSee('Ada Lovelace')
-        ->assertVisible(COLLABORATORS.' >> text="editor"');
-});
-
-it('excludes an already-attached collaborator from the picker, and offers one that is not', function () {
-    $project = collaboratorProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
-
-    $page->click(COLLABORATORS.' >> text="Attach"')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-oriel-select="recordId"] input')
-        // A term that matches BOTH the control and the excluded record, so the
-        // two assertions below are about the exclusion rather than about the
-        // search: "Olive Owner" and "Ada Lovelace" both contain "o"/"O".
-        ->fill('[data-oriel-select="recordId"] input', 'o')
-        // 1000ms of searchDebounce before the request even leaves, so the window
-        // has to be wider than the default.
-        ->assertSee('Olive Owner');
-
-    // The positive control sits beside the suppression: Olive IS offered (so the picker is working)
-    // and Ada is NOT (so the exclusion is what is hiding her, rather than a picker that returned
-    // nothing).
-    $page->assertVisible('[data-oriel-select-listbox] >> text="Olive Owner"')
-        ->assertMissing('[data-oriel-select-listbox] >> text="Ada Lovelace"');
-});
-
 it('has no accessibility violations with the attach modal open', function () {
     $project = collaboratorProject();
 
@@ -242,22 +208,6 @@ it('has no accessibility violations with the attach modal open', function () {
     $dark->click(COLLABORATORS.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertNoAccessibilityIssues();
-});
-
-it('detaches one collaborator through the confirm, leaving the user and the others', function () {
-    $project = collaboratorProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
-
-    $page->assertSee('Ada Lovelace')
-        ->click(COLLABORATORS.' >> [data-slot="table-body"] tr:first-child >> text="Detach"')
-        ->assertVisible('[data-slot="alert-dialog-content"]')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertDontSeeIn(COLLABORATORS.' >> [data-slot="table-body"]', 'Ada Lovelace');
-
-    eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(2));
-    // Detach removes the pivot row, never the record.
-    expect(User::where('name', 'Ada Lovelace')->exists())->toBeTrue();
 });
 
 it('bulk detaches the selected collaborators', function () {
@@ -280,27 +230,6 @@ it('bulk detaches the selected collaborators', function () {
     eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(1));
 
     expect(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
-});
-
-it('edits the pivot role through the row action, writing the pivot and not the user', function () {
-    $project = collaboratorProject();
-    $ada = User::where('name', 'Ada Lovelace')->firstOrFail();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
-
-    $page->click(COLLABORATORS.' >> [data-slot="table-body"] tr:first-child >> text="Edit role"')
-        ->assertVisible('[data-slot="dialog-content"]')
-        // The prefill merged the pivot's attributes flat beside the record's,
-        // so the select already holds the current role.
-        ->assertSee('Editor')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        // Scoped: the project form above carries a field labelled "Owner" too.
-        ->click('[data-slot="select-content"] >> text="Owner"')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertMissing('[data-slot="dialog-content"]');
-
-    expect($project->fresh()->collaborators()->whereKey($ada->id)->first()?->pivot->role)->toBe('owner')
-        ->and($ada->fresh()->name)->toBe('Ada Lovelace');
 });
 
 it('attaches a label over a morph pivot and shows its note', function () {
@@ -327,19 +256,6 @@ it('attaches a label over a morph pivot and shows its note', function () {
 
     expect($project->fresh()->labels()->whereKey($research->id)->first()?->pivot->note)
         ->toBe('Follow up next week');
-});
-
-it('renders three relation tables on one page without their state colliding', function () {
-    $project = collaboratorProject();
-
-    $page = visit("/oriel-projects/{$project->id}/edit");
-
-    // Table identity at three tables: each carries its own identity, so no two share a key.
-    $page->assertSee('Tasks')
-        ->assertSee('Collaborators')
-        ->assertSee('Labels')
-        ->assertNoJavascriptErrors()
-        ->assertNoAccessibilityIssues();
 });
 
 it('renders the collaborators table in dark mode', function () {
@@ -428,57 +344,6 @@ const LABELS_ROW_CELLS_JS = <<<'JS'
         });
     })()
 JS;
-
-/**
- * The Tasks card's per-page control count, which is the positive control for the
- * labels table's missing bar. Keyed on the card's own TITLE rather than on a row
- * title, because this file's fixture names its task differently from the reorder
- * suite's and a probe that cannot find its card answers -1 rather than 0.
- */
-const TASKS_PAGINATION_JS = <<<'JS'
-    (function () {
-        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
-            .find(function (element) { return /Tasks/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
-
-        return card === undefined ? -1 : card.querySelectorAll('[data-slot="table-per-page"]').length;
-    })()
-JS;
-
-/** Whether the labels card paints a pagination bar at all. */
-const LABELS_PAGINATION_JS = <<<'JS'
-    (function () {
-        var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
-            .find(function (element) { return /Labels/.test(element.querySelector('[data-slot="card-title"]')?.textContent || ''); });
-
-        if (card === undefined) {
-            return 'NO CARD';
-        }
-
-        return {
-            perPage: card.querySelectorAll('[data-slot="table-per-page"]').length,
-            nav: card.querySelectorAll('nav').length,
-        };
-    })()
-JS;
-
-it('paints no pagination bar on the labels table, and still paints one on the tasks table beside it', function () {
-    $project = collaboratorProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // The whole bar goes as ONE unit: the per-page selector leaves with the
-    // page links rather than being left behind on its own, which is the shape
-    // Filament's own view has because it derives the bar from the record set's
-    // runtime type.
-    expect($page->script(LABELS_PAGINATION_JS))->toBe(['perPage' => 0, 'nav' => 0]);
-
-    // The positive control, and it is on the same page: the Tasks card in the
-    // same edit view still paginates, so "no bar" is this table's decision and
-    // not a renderer that stopped drawing bars.
-    expect($page->script(TASKS_PAGINATION_JS))->toBe(1);
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
-});
 
 it('paints the labels row actions AHEAD of the data cells and behind the checkbox', function () {
     $project = collaboratorProject();

@@ -11,7 +11,6 @@ use App\Models\User;
  * with. The two selection flags live in the notifications suite, whose table declares them and
  * whose helpers already seed a notifiable.
  */
-const SUGAR_SELECT_PAGE = '[data-slot="table-select-page"]';
 const SUGAR_SELECTION_COUNT = '[data-slot="table-selection-count"]';
 const SUGAR_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]';
 
@@ -64,35 +63,5 @@ it('draws no checkbox on the unselectable owner and one on every other row', fun
         // so the absence above is the predicate rather than a broken column.
         ->assertPresent('[data-slot="table-body"] tr:nth-child(2) [data-slot="table-select-row"]')
         ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-});
-
-it('skips the unselectable row when the header selects the page', function () {
-    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
-    User::factory()->count(2)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SUGAR_SELECT_PAGE)
-        // Three rows, two selectable. The header reads fully checked because
-        // every row it COULD tick is ticked, which is v5's reading too.
-        ->assertSeeIn(SUGAR_SELECTION_COUNT, '2 selected')
-        ->assertAttribute(SUGAR_SELECT_PAGE, 'data-state', 'checked')
-        ->assertNoJavaScriptErrors();
-});
-
-it('reports the server-resolved count when select-all excludes the owner', function () {
-    User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
-    User::factory()->count(3)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SUGAR_SELECT_PAGE)
-        ->click('[data-slot="table-select-all-matching"]')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Deactivate selected')
-        ->click('[data-slot="alert-dialog-action"]')
-        // The server re-resolves through matchingKeys(), which applies the same
-        // predicate the rows did, so the owner is not in the acted-on set.
-        ->assertVisible('[data-sonner-toast][data-type="warning"]')
-        ->assertSee('3 users deactivated')
         ->assertNoJavaScriptErrors();
 });

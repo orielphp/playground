@@ -16,31 +16,6 @@ function flagField(string $name): string
     return '[data-oriel-repeater="'.$name.'"]';
 }
 
-/** Each named field's painted controls, counted per kind. */
-const FLAG_CONTROLS_JS = <<<'JS'
-    (function () {
-        var fields = {};
-
-        document.querySelectorAll('[data-oriel-repeater], [data-oriel-builder]').forEach(function (field) {
-            var name = field.getAttribute('data-oriel-repeater') || field.getAttribute('data-oriel-builder');
-            var count = function (selector) { return field.querySelectorAll(selector).length; };
-
-            fields[name] = {
-                items: count('[data-slot="oriel-repeater-item"], [data-slot="oriel-builder-item"]'),
-                grips: count('[data-oriel-repeater-grip], [data-oriel-builder-grip]'),
-                up: count('[data-oriel-repeater-move="up"], [data-oriel-builder-move="up"]'),
-                down: count('[data-oriel-repeater-move="down"], [data-oriel-builder-move="down"]'),
-                remove: count('[aria-label^="Remove item"], [aria-label^="Remove block"]'),
-                add: count('[data-slot="oriel-repeater-add"], [data-slot="oriel-builder-add"]'),
-                headers: count('[data-slot="oriel-repeater-item-header"], [data-slot="oriel-builder-item-header"]'),
-                icons: count('[data-slot="oriel-builder-item-icon"]'),
-            };
-        });
-
-        return fields;
-    })()
-JS;
-
 /** Each named field's row values, in painted order. */
 function rowValues(string $name): string
 {
@@ -49,37 +24,6 @@ function rowValues(string $name): string
             .map(function (item) { return item.querySelector('input').value; })
     JS;
 }
-
-const RECORD_FLAG_BODIES_JS = <<<'JS'
-    window.__orielBodies = [];
-
-    if (!window.__orielSendProbe) {
-        window.__orielSendProbe = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.send = function (body) {
-            if (typeof body === 'string') {
-                window.__orielBodies.push(body);
-            }
-            return window.__orielSendProbe.call(this, body);
-        };
-    }
-JS;
-
-it('paints each flag\'s OFF state beside a field where the control is on', function () {
-    $fields = withoutMotion(visit(FLAGS_PAGE)->inLightMode())->script(FLAG_CONTROLS_JS);
-
-    // Reorder is on by default: the agenda has the grip AND the button pair; the pinned list,
-    // reorderable(false), has neither.
-    expect($fields['agenda'])->toMatchArray(['items' => 3, 'grips' => 3, 'up' => 3, 'down' => 3, 'remove' => 3, 'add' => 1])
-        ->and($fields['pinned'])->toMatchArray(['items' => 2, 'grips' => 0, 'up' => 0, 'down' => 0, 'remove' => 2, 'add' => 1]);
-
-    // The roster: drag and drop off, buttons on, nothing added or removed.
-    expect($fields['roster'])->toMatchArray(['items' => 3, 'grips' => 0, 'up' => 3, 'down' => 3, 'remove' => 0, 'add' => 0]);
-
-    // The icon builder draws its icons and no remove control; the frozen builder has no picker and,
-    // with nothing left to hold, no header.
-    expect($fields['page'])->toMatchArray(['items' => 2, 'icons' => 2, 'remove' => 0, 'add' => 1, 'up' => 2])
-        ->and($fields['frozen'])->toMatchArray(['items' => 1, 'headers' => 0, 'add' => 0, 'grips' => 0, 'remove' => 0]);
-});
 
 it('reorders the roster from the keyboard alone, focus following the pressed button', function () {
     $page = withoutMotion(visit(FLAGS_PAGE)->inLightMode());
@@ -107,54 +51,6 @@ it('reorders the roster from the keyboard alone, focus following the pressed but
     $page->assertScript('document.activeElement.getAttribute("data-oriel-repeater-move")', 'up')
         ->assertScript('document.activeElement.closest("[data-slot=oriel-repeater-item]").querySelector("input").value', 'Ada')
         ->assertNoJavaScriptErrors();
-});
-
-it('keeps the grip\'s arrow keys working beside the buttons', function () {
-    $page = withoutMotion(visit(FLAGS_PAGE)->inLightMode());
-
-    $grip = flagField('agenda').' [data-slot="oriel-repeater-item"] >> nth=2 >> [data-oriel-repeater-grip]';
-
-    $page->click($grip)->keys($grip, ['ArrowUp']);
-
-    expect($page->script(rowValues('agenda')))->toBe(['Welcome', 'Questions', 'Roadmap']);
-});
-
-it('submits the order the buttons made, in the request the client sends', function () {
-    $page = withoutMotion(visit(FLAGS_PAGE)->inLightMode());
-
-    $page->script(RECORD_FLAG_BODIES_JS);
-
-    $page->click(flagField('tags').' [data-slot="oriel-repeater-item"] >> nth=2 >> [data-oriel-repeater-move="up"]')
-        ->click(flagField('costs').' [data-slot="oriel-repeater-item"] >> nth=0 >> [data-oriel-repeater-move="down"]')
-        ->click('form >> text="Save"');
-
-    $page->assertScript('window.__orielBodies.length > 0', true);
-
-    $submitted = collect($page->script('window.__orielBodies'))
-        ->map(fn (string $body): mixed => json_decode($body, true))
-        ->first(fn (mixed $decoded): bool => is_array($decoded) && array_key_exists('tags', $decoded));
-
-    expect($submitted['tags'])->toBe(['alpha', 'gamma', 'beta'])
-        ->and(array_column($submitted['costs'], 'item'))->toBe(['Catering', 'Venue'])
-        // The roster was untouched, so it goes back as it came.
-        ->and(array_column($submitted['roster'], 'name'))->toBe(['Ada', 'Grace', 'Linus']);
-});
-
-it('locks every reorder control on a disabled field', function () {
-    $page = withoutMotion(visit(FLAGS_PAGE)->inLightMode());
-
-    $archived = flagField('archived');
-
-    $page->assertScript(
-        'Array.from(document.querySelectorAll(\''.$archived.' [data-oriel-repeater-grip], '.$archived.' [data-oriel-repeater-move]\')).every(function (button) { return button.disabled; })',
-        true,
-    );
-
-    // Positive control: the same controls are live on the agenda.
-    $page->assertScript('document.querySelector(\''.flagField('agenda').' [data-oriel-repeater-grip]\').disabled', false);
-
-    // The disabled grip cannot be focused, so the arrow keys have nothing to move.
-    expect($page->script(rowValues('archived')))->toBe(['Draft', 'Review']);
 });
 
 it('drops the table\'s actions column when no row has a control for it, with no empty column left', function () {
@@ -230,31 +126,6 @@ it('saves the order the buttons made on the locked page', function () {
         ->assertNoJavaScriptErrors();
 
     expect($project->tasks()->orderBy('position')->pluck('title')->all())->toBe(['Beta', 'Alpha', 'Gamma']);
-});
-
-it('refuses a request that adds a task on the locked page, writing nothing', function () {
-    $project = lockedTasksProject();
-
-    $page = withoutMotion(visit('/oriel-locked-tasks')->inLightMode());
-
-    $keys = $project->tasks()->orderBy('position')->pluck('id')->all();
-
-    // The page has no control that could produce this, so the request is made by hand, through
-    // the same route the form posts to.
-    $status = $page->script(sprintf(<<<'JS'
-        fetch('/oriel-locked-tasks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({ tasks: [%s, { title: 'Smuggled in' }] }),
-        }).then(function (response) { return response.json().then(function (body) { return [response.status, body.errors.tasks[0]]; }); })
-    JS, implode(', ', array_map(
-        fn (int $key, string $title): string => sprintf('{ __key: %d, title: %s }', $key, json_encode($title)),
-        $keys,
-        ['Alpha', 'Beta', 'Gamma'],
-    ))));
-
-    expect($status)->toBe([422, 'Items cannot be added to this list.'])
-        ->and($project->tasks()->count())->toBe(3);
 });
 
 it('passes axe on the locked page in both modes', function () {

@@ -7,22 +7,16 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 
 /**
- * The per-column search and the filter placements, at the level the feature suite cannot reach.
+ * The per-column search's bulk ride-along end to end, and the filter placements' painted geometry
+ * and axe. The input writing `column_search` is the renderer's
+ * tests/retired-oriel-filter-search.test.ts; the server narrowing is
+ * tests/Feature/OrielUsersSearchTest.php.
  *
- * Per-column search is something the client does: it writes a query-string key and navigates. A
- * server-side assertion proves the server reads `column_search[name]` correctly and says nothing
- * at all about whether the input ever writes it. So the requests are read off the performance
- * timeline, and both transports are counted, because Precognition rides fetch rather than XHR and
- * a filter that watched only XMLHttpRequest would miss half of what this app sends.
+ * Requests are read off the performance timeline over both transports, because Precognition rides
+ * fetch rather than XHR.
  */
 
-/**
- * The staging for the narrowing pin, and it is deliberately non-degenerate: the
- * term "nova" matches the NAME of one row and the EMAIL of a DIFFERENT row. A
- * per-column search mutated to search every column returns both, so the test
- * fails with two rows where one belongs, rather than passing on a table where
- * the two candidates happen to be the same record.
- */
+/** Three users on one team, so every placement table has rows to draw. */
 function seedCrossMatchingUsers(): void
 {
     $team = Team::factory()->create(['name' => 'Platform']);
@@ -50,47 +44,6 @@ function requestsCarrying(string $fragment): string
     })()
     JS;
 }
-
-it('writes the column_search key on the request when a per-column input is typed in', function () {
-    seedCrossMatchingUsers();
-
-    visit('/oriel-users')->inLightMode()
-        ->assertPresent('[data-slot="table-column-search-row"]')
-        // The positive control for the suppression below: before typing, no
-        // request carries the key at all.
-        ->assertScript(requestsCarrying('column_search[name]'), 'no')
-        ->type('[data-slot="table-column-search-name"]', 'nova')
-        ->waitForText('Nova Adams')
-        ->assertScript(requestsCarrying('column_search[name]'), 'yes');
-});
-
-it('narrows on the searched column and not on a sibling whose value matches the same term elsewhere', function () {
-    seedCrossMatchingUsers();
-
-    // "nova" is Nova Adams' NAME and Priya Kapoor's EMAIL. Searching the name
-    // column must return the first and only the first.
-    visit('/oriel-users')->inLightMode()
-        ->type('[data-slot="table-column-search-name"]', 'nova')
-        ->waitForText('Nova Adams')
-        ->assertSee('Nova Adams')
-        ->assertDontSee('Priya Kapoor')
-        // And the mirror, so neither direction passes by accident.
-        ->navigate('/oriel-users')
-        ->type('[data-slot="table-column-search-email"]', 'nova')
-        ->waitForText('Priya Kapoor')
-        ->assertSee('Priya Kapoor')
-        ->assertDontSee('Nova Adams');
-});
-
-it('composes a column search with the sort and page already on the URL', function () {
-    seedCrossMatchingUsers();
-
-    visit('/oriel-users?sort=-name&page=1')->inLightMode()
-        ->type('[data-slot="table-column-search-email"]', 'example')
-        ->waitForText('Nova Adams')
-        ->assertScript(requestsCarrying('column_search[email]'), 'yes')
-        ->assertScript(requestsCarrying('sort=-name'), 'yes');
-});
 
 it('carries the column search on the select-all ride-along so the server resolves the same set', function () {
     // The ride-along only carries anything in ALL mode, where the client posts
@@ -200,35 +153,6 @@ it('paints the reset beside the heading inline, and after Apply in the modal', f
 
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     }
-});
-
-// A schema filter's chips come from its author's indicateUsing(), keyed by field, so each chip
-// removes one end of the range and leaves the other applied. The removal is something the client
-// does, so the URL it writes is the assertion, not only the chips that come back.
-it('removes only the field a keyed chip names, and counts the badge per chip', function () {
-    seedCrossMatchingUsers();
-
-    $page = withoutMotion(visit('/oriel-filter-placement?dropdown[filter][registered][from]=2020-01-01&dropdown[filter][registered][to]=2030-12-31')->inLightMode());
-
-    $chips = fn () => $page->script('[...document.querySelectorAll(\'[data-filter-chip^="registered:"]\')].map((c) => c.getAttribute("data-filter-chip") + "=" + c.textContent.trim()).join("|")');
-
-    expect($chips())->toBe('registered:from=Registered from Jan 1, 2020|registered:to=Registered until Dec 31, 2030')
-        // v5's badge: one per chip on a filter with no count of its own.
-        ->and($page->script('document.querySelector(\'[data-slot="table-filters-count"]\').textContent.trim()'))->toBe('2');
-
-    $page->click('[aria-label="Remove Registered from Jan 1, 2020 filter"]')
-        ->assertMissing('[data-filter-chip="registered:from"]');
-
-    // The nested keys are read off the decoded URL: the browser plugin's own
-    // query-string assertion does not parse bracketed names.
-    $page->assertScript('decodeURIComponent(window.location.search).includes("[registered][from]")', false);
-    $search = $page->script('decodeURIComponent(window.location.search)');
-
-    expect($search)->toContain('dropdown[filter][registered][to]=2030-12-31')
-        ->and($search)->not->toContain('[registered][from]')
-        ->and($chips())->toBe('registered:to=Registered until Dec 31, 2030');
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
 it('replaces the trigger word and glyph, and the two words around the form', function () {

@@ -5,15 +5,9 @@ declare(strict_types=1);
 /**
  * Validation composition at the layer a reader actually stands in.
  *
- * The feature layer proves which keys a composed FormRequest refuses. What only a browser can
- * say is where those refusals are drawn, and that is the whole reason the rules are scoped: the
- * forms contract is that "a form may never hide a validation failure", so a `required` that
- * fired on a field with nothing on screen would be a message no reader could act on.
- *
- * The two halves are asserted together and neither is enough alone. Row zero charges by the
- * hour and carries the message; row one charges a fixed price and has no Hours field at all, so
- * it can carry neither the field nor a message about it. That is the positive-control pairing,
- * since "no message on row one" would pass just as happily on rules that never ran anywhere.
+ * Which keys a composed FormRequest refuses, and that each message lands on the row showing its
+ * field, are pinned lower (the playground feature test and the renderer's repeater suite). What
+ * stays here is the required marker, the settled 422 under axe, and the browser location.
  */
 
 /** Every row of the `lines` repeater: its labels verbatim, its inputs, its own messages. */
@@ -64,32 +58,6 @@ function compositionStagedPage(bool $light = true): object
     return $page;
 }
 
-it('draws the row message under the row that shows the field, and leaves its sibling bare', function () {
-    $page = compositionStagedPage();
-
-    // Before the submit: row zero has the field, row one does not. The positive
-    // control for the reveal, and the state the messages below are placed onto.
-    $before = json_decode((string) $page->script(COMPOSITION_ROWS_JS), true);
-
-    expect($before[0]['hoursInputs'])->toBe(1)
-        ->and($before[1]['hoursInputs'])->toBe(0);
-
-    $page->click('form >> text="Save account"')
-        ->assertSee('The hours field is required.');
-
-    $rows = json_decode((string) $page->script(COMPOSITION_ROWS_JS), true);
-
-    // THE OBSERVED PROPERTY. Row zero carries the message; row one carries no
-    // message and no Hours field to draw one on, so the rule was never even
-    // registered for it.
-    expect($rows[0]['errors'])->toContain('The hours field is required.')
-        ->and($rows[1]['errors'])->toBe([])
-        ->and($rows[1]['hoursInputs'])->toBe(0)
-        ->and($rows[1]['labels'])->not->toContain('Hours *');
-
-    $page->assertNoJavaScriptErrors();
-});
-
 it('marks the row field required with the asterisk its rule comes from', function () {
     // One declaration does both jobs, so the asterisk and the rule cannot disagree: the marker
     // below and the message above have one source.
@@ -102,29 +70,6 @@ it('marks the row field required with the asterisk its rule comes from', functio
         // marker is this field's rather than the row's chrome.
         ->and($rows[0]['labels'])->toContain('Description')
         ->and($rows[0]['labels'])->toContain('Rate');
-});
-
-it('draws the branch message on the branch field the reader can see', function () {
-    $page = compositionStagedPage();
-
-    $page->click('form >> text="Save account"')
-        ->assertSee('The company name field is required.')
-        // The other branch is not on the page, so no verdict about it can be
-        // drawn: the same submit that blames the visible branch says nothing
-        // about the hidden one.
-        ->assertDontSee('The full name field is required.')
-        ->assertNoJavaScriptErrors();
-
-    // And the field the message belongs to carries the invalid marker, which is
-    // the part a message alone does not prove.
-    expect($page->script(<<<'JS'
-        (function () {
-            var label = [...document.querySelectorAll('label')].find((el) => el.textContent.trim().startsWith('Company name'));
-            var input = label && document.getElementById(label.getAttribute('for'));
-
-            return input ? String(input.getAttribute('aria-invalid')) : 'no-input';
-        })()
-    JS))->toBe('true');
 });
 
 it('is accessible on the settled 422 in light mode', function () {

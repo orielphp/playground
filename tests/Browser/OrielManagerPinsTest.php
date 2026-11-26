@@ -5,9 +5,9 @@ declare(strict_types=1);
 use App\Models\Project;
 use App\Models\Task;
 
-// One relation manager's table under three features built for ordinary tables: the stacked mobile
-// layout, a saved view and a deferred region. Geometry for the layout, the rows the reader sees
-// for the view and the region, since a hidden or unarrived table passes a presence assertion.
+// One relation manager's table, in its deferred region, under the stacked mobile layout: computed
+// geometry either side of the breakpoint, and axe. The saved view inside the region is
+// tests/Feature/OrielManagerPinsTest.php.
 
 function managerPinsPage(int $width, string $query = '', string $mode = 'light')
 {
@@ -52,14 +52,6 @@ it('stacks the manager table below sm and is a table again above it', function (
     'phone' => [390, 'block', 0],
     'desktop' => [1100, 'table-row', 1],
 ]);
-
-it('applies a saved view to the manager table inside its deferred region', function (): void {
-    $page = managerPinsPage(1100, '?tasks[view]=open');
-
-    $rows = $page->script("Array.from(document.querySelectorAll('tbody tr[data-oriel-row-key]')).map(function (r) { return r.textContent; }).join('|')");
-
-    expect($rows)->toContain('Open mine')->not->toContain('Done mine');
-});
 
 it('keeps the manager table accessible in both modes', function (string $mode): void {
     managerPinsPage(1100, '', $mode)->assertNoAccessibilityIssues();

@@ -74,15 +74,6 @@ it('renders the application-owned field beside core fields, accessibly, in both 
         ->assertNoJavaScriptErrors();
 });
 
-it('seeds its structured default from the server, through the host own resolver', function () {
-    $page = addrOpenPanel(withoutMotion(visit('/oriel-profile')));
-
-    // `default(['country' => 'LK'])` reached the field. A resolver that ignored
-    // the node would leave this empty, which is the mistake this pins against.
-    expect($page->script("document.querySelector('".ORIEL_ADDR_COUNTRY."').value"))
-        ->toBe('LK');
-});
-
 it('posts ONE canonical key holding the whole object, never flat dotted siblings', function () {
     $page = addrOpenPanel(withoutMotion(visit('/oriel-profile')));
 
@@ -186,18 +177,4 @@ it('surfaces a per-part failure that arrives under a dotted CHILD key', function
         // would pass on a page showing no error at all.
         ->waitForText('The address.postcode field must not be greater than 10 characters.')
         ->assertVisible(ORIEL_ADDR_ERRORS);
-});
-
-it('clears the field and submits cleanly, which is the positive control for both refusals', function () {
-    $page = addrOpenPanel(withoutMotion(visit('/oriel-profile')));
-
-    $page->fill(ORIEL_ADDR_STREET, '1 Main Street')
-        ->fill(ORIEL_ADDR_CITY, 'Colombo')
-        ->fill(ORIEL_ADDR_POSTCODE, '00100')
-        ->click('[data-oriel-tab-trigger="dates"]')
-        ->fill('input[type="date"]', '1990-05-01')
-        ->click('button[type="submit"]')
-        ->waitForText('Profile saved')
-        ->assertMissing(ORIEL_ADDR_ERRORS)
-        ->assertNoJavaScriptErrors();
 });

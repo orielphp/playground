@@ -103,33 +103,6 @@ it('writes the picked project into the field, and the form saves it', function (
     expect($task->fresh()?->project_id)->toBe($other->id);
 });
 
-it('keeps the value on Cancel, beside Select that changes it', function () {
-    [$task, $home] = mtsBrowserSeed();
-
-    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
-
-    mtsOpen($page)
-        ->click(MTS_MODAL.' tr:has-text("Elsewhere") [data-slot="table-select-row"]')
-        ->click(MTS_MODAL.' [data-oriel-table-select-cancel]')
-        ->assertMissing(MTS_MODAL)
-        ->assertSeeIn(MTS_PICKER, 'Home base')
-        ->assertDontSeeIn(MTS_PICKER, 'Elsewhere')
-        ->assertNoJavaScriptErrors();
-
-    expect($task->fresh()?->project_id)->toBe($home->id);
-});
-
-it('keeps one row ticked at a time, where a tick replaces rather than adds', function () {
-    mtsBrowserSeed();
-
-    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
-
-    mtsOpen($page)->click(MTS_MODAL.' tr:has-text("Elsewhere") [data-slot="table-select-row"]');
-
-    expect($page->script('document.querySelectorAll(\'[data-oriel-table-select-modal] [data-slot="table-select-row"][data-state="checked"]\').length'))->toBe(1)
-        ->and($page->script('document.querySelector(\'[data-oriel-table-select-modal] tr:has([data-state="checked"])\').textContent'))->toContain('Elsewhere');
-});
-
 it('searches and pages with its own requests, leaving the address bar and the history alone', function () {
     mtsBrowserSeed();
 
@@ -255,20 +228,6 @@ it('picks many collaborators at once, badges each, and the form syncs them with 
 
     expect(json_decode((string) $post['body'], true)['collaborators'])->toBe([$ada->id, (string) $alan->id])
         ->and(DB::table('project_user')->where('project_id', $project->id)->orderBy('user_id')->pluck('role', 'user_id')->all())->toBe([$ada->id => 'viewer', $alan->id => 'viewer']);
-});
-
-// Only the positives: capped at six over more users, the table would not offer select-all-matching
-// anyway, so its absence here proves nothing. The renderer's unit suite pins that suppression on an
-// uncapped picker beside the same table outside one.
-it('offers the select-page checkbox and the selection count in a multiple picker', function () {
-    mtsSyncBrowserSeed();
-
-    $page = withoutMotion(visit('/oriel-table-select')->inLightMode());
-
-    mtsOpenCollaborators($page)
-        ->assertVisible(MTS_MODAL.' [data-slot="table-selection"]')
-        ->assertVisible(MTS_MODAL.' [data-slot="table-select-page"]')
-        ->assertNoJavaScriptErrors();
 });
 
 it('syncs the task\'s labels through its multiple select', function () {

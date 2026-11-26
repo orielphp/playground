@@ -7,18 +7,12 @@ use App\Models\Team;
 use App\Models\User;
 
 /**
- * The host-mounted global search palette against the real endpoint, at the level neither the core
- * suite nor the renderer suite reaches.
- *
- * Debouncing is something the client does: a server-side test proves the endpoint answers
- * `?search=` correctly and says nothing at all about whether one settled term produced one request
- * or five. Both transports are counted, because the non-visit seam rides fetch and an XHR-only
- * filter would miss it.
+ * The host-mounted global search palette against the real endpoint: painted geometry, real key
+ * presses on the caret, the archive write end to end, and axe on each drawn state. What the
+ * endpoint sends is tests/Feature/OrielGlobalSearchTest.php; the request, grid and keyboard model
+ * are the renderer's tests/global-search.test.ts.
  */
 const SEARCH_INPUT = '[data-slot="global-search-input"]';
-const SEARCH_RESULTS = '[data-slot="global-search-results"]';
-const SEARCH_RESULT = '[data-slot="global-search-result"]';
-const SEARCH_GROUP_LABEL = '[data-slot="global-search-group-label"]';
 
 /**
  * Two resources with genuinely different result shapes, plus the archived project the scoping
@@ -37,125 +31,6 @@ function seedGlobalSearchDemo(): void
     // getGlobalSearchEloquentQuery()'s whereNull('archived_at').
     Project::factory()->create(['name' => 'Novaline Archive', 'archived_at' => now()]);
 }
-
-/** Requests whose URL carries the fragment, over BOTH transports. */
-function searchRequestsCarrying(string $fragment): string
-{
-    $needle = json_encode($fragment);
-
-    return <<<JS
-    (function () {
-        return window.performance.getEntriesByType('resource').filter(function (e) {
-            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
-                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
-        }).length;
-    })()
-    JS;
-}
-
-it('fires ONE request for a settled term, not one per keystroke', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Reyes');
-
-    // Five characters typed, one request. A DOM-only assertion passes identically on a palette
-    // that fetched five times.
-    expect($page->script(searchRequestsCarrying('/oriel/search?search=')))->toBe(1);
-
-    $page->assertNoJavaScriptErrors();
-});
-
-it('groups results per resource under each label, with details only where the resource declares them', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Reyes');
-
-    // Users declares details, Projects declares none, which is the split the
-    // demo exists to exercise.
-    $page->assertSeeIn(SEARCH_RESULTS, 'Platform')
-        ->assertSeeIn(SEARCH_RESULTS, 'Novaline Rollout')
-        ->assertNoJavaScriptErrors();
-
-    $labels = $page->script('Array.from(document.querySelectorAll(\''.SEARCH_GROUP_LABEL.'\')).map(function (n) { return n.textContent.trim(); })');
-
-    expect($labels)->toBe(['projects', 'users']);
-});
-
-it('lands on the result\'s own url, asserted as a url rather than as a navigation', function () {
-    seedGlobalSearchDemo();
-
-    $user = User::where('name', 'Novaline Reyes')->firstOrFail();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline Reyes')
-        ->waitForText('Novaline Reyes')
-        ->click(SEARCH_RESULT)
-        ->waitForText('Novaline Reyes');
-
-    // The index-only UserResource overrides getGlobalSearchResultUrl() onto the
-    // app's own show route, so the URL is the thing worth pinning: "it
-    // navigated somewhere" passes on the wrong page just as happily.
-    // The result's own text is on the palette before the click, so the wait is on the url itself.
-    eventually(fn () => expect($page->script('window.location.pathname'))->toBe("/oriel-users/{$user->id}"));
-
-    $page->assertNoJavaScriptErrors();
-});
-
-it('excludes a record the scope drops, and the SAME record appears once the scope cannot apply', function () {
-    seedGlobalSearchDemo();
-
-    // The negative: the archived project is missing from results that do
-    // contain its unarchived sibling, so this cannot be passing on an empty
-    // panel or a term that matched nothing.
-    visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout')
-        ->assertSeeIn(SEARCH_RESULTS, 'Novaline Rollout')
-        ->assertDontSee('Novaline Archive')
-        ->assertNoJavaScriptErrors();
-
-    // The positive control: un-archive it and the very same record appears. The absence above is
-    // therefore a scope doing work, not a record that was never reachable.
-    Project::where('name', 'Novaline Archive')->update(['archived_at' => null]);
-
-    visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Archive')
-        ->assertSeeIn(SEARCH_RESULTS, 'Novaline Archive')
-        ->assertNoJavaScriptErrors();
-});
-
-it('walks results with the keyboard and opens the active one on Enter', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout');
-
-    // aria-activedescendant is the pinned property, because that is what
-    // assistive tech reads; a highlight class would pass with no semantics.
-    $active = $page->keys(SEARCH_INPUT, ['ArrowDown'])
-        ->script('document.querySelector(\''.SEARCH_INPUT.'\').getAttribute("aria-activedescendant")');
-
-    expect($active)->not->toBeNull();
-
-    $page->keys(SEARCH_INPUT, ['Enter'])->waitForText('Novaline Rollout');
-
-    eventually(fn () => expect($page->script('window.location.pathname'))->toContain('/oriel-projects/'));
-});
-
-it('says so when a term matches nothing, rather than showing an empty panel', function () {
-    seedGlobalSearchDemo();
-
-    visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'zzzznothing')
-        ->waitForText('No search results found.')
-        ->assertNoJavaScriptErrors();
-});
 
 it('is axe-clean with the palette open on results, in light', function () {
     seedGlobalSearchDemo();
@@ -259,93 +134,7 @@ it('draws the hint legibly in dark mode too', function () {
         ->assertNoJavaScriptErrors();
 });
 
-const SEARCH_ACTION = '[data-slot="global-search-result-action"]';
 const SEARCH_ACTION_CONTROL = '[data-slot="global-search-result-action-control"]';
-
-/**
- * The grid popup. What the unit tests cannot reach is whether the roles a real browser computes
- * let an anchor sit inside a result at all. A listbox popup raises `nested-interactive` on every
- * option that holds an anchor, so these are the tests that say the grid one does not.
- */
-it('draws a grid popup whose result rows carry their own action cells', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout');
-
-    $shape = $page->script(<<<'JS'
-    (function () {
-        var box = document.querySelector('[data-slot="global-search-listbox"]');
-        var rows = Array.prototype.slice.call(document.querySelectorAll('[data-slot="global-search-result"]'));
-
-        return JSON.stringify({
-            container: box.getAttribute('role'),
-            haspopup: document.querySelector('[data-slot="global-search-input"]').getAttribute('aria-haspopup'),
-            groups: Array.prototype.map.call(document.querySelectorAll('[data-slot="global-search-group"]'), function (g) { return g.getAttribute('role'); }),
-            rows: rows.map(function (r) { return r.getAttribute('role'); }),
-            // Ragged on purpose: Users declares no actions, Projects declares two.
-            actions_per_row: rows.map(function (r) { return r.querySelectorAll('[data-slot="global-search-result-action"]').length; }),
-            // The structural fact the listbox popup could not carry.
-            anchors: document.querySelectorAll('[data-slot="global-search-result-action-control"][href]').length,
-            buttons: document.querySelectorAll('button[data-slot="global-search-result-action-control"]').length,
-        });
-    })()
-    JS);
-
-    $shape = json_decode(is_string($shape) ? $shape : (string) json_encode($shape), true);
-
-    expect($shape['container'])->toBe('grid');
-    expect($shape['haspopup'])->toBe('grid');
-    expect($shape['groups'])->each->toBe('rowgroup');
-    expect($shape['rows'])->each->toBe('row');
-
-    // Two users with no actions, one project with two.
-    expect($shape['actions_per_row'])->toContain(0)->toContain(2);
-    expect($shape['anchors'])->toBe(1);
-    expect($shape['buttons'])->toBe(1);
-
-    $page->assertNoJavaScriptErrors();
-});
-
-it('walks into a row\'s action cells with real arrow keys, and back out again', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout');
-
-    // aria-activedescendant is the pinned property throughout, because that is
-    // what assistive tech reads; a highlight class would pass with no semantics.
-    $read = <<<'JS'
-    (function () {
-        var id = document.querySelector('[data-slot="global-search-input"]').getAttribute('aria-activedescendant');
-        var el = id ? document.getElementById(id) : null;
-        return JSON.stringify({ role: el && el.getAttribute('role'), name: el && el.textContent.trim() });
-    })()
-    JS;
-
-    // Walk to the projects row, which is the one carrying actions.
-    $page->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowDown']);
-
-    $onRow = json_decode((string) $page->script($read), true);
-    expect($onRow['role'])->toBe('gridcell');
-    // The TITLE cell, not the row: a row's accessible name would concatenate
-    // its action labels, so this assertion is also what pins the announcement.
-    expect($onRow['name'])->toBe('Novaline Rollout');
-
-    $page->keys(SEARCH_INPUT, ['ArrowRight']);
-    expect(json_decode((string) $page->script($read), true))->toMatchArray(['role' => 'gridcell', 'name' => 'Edit']);
-
-    $page->keys(SEARCH_INPUT, ['ArrowRight']);
-    expect(json_decode((string) $page->script($read), true))->toMatchArray(['role' => 'gridcell', 'name' => 'Archive']);
-
-    // Wraps back inside the row rather than rolling into another record.
-    $page->keys(SEARCH_INPUT, ['ArrowRight']);
-    expect(json_decode((string) $page->script($read), true))->toMatchArray(['name' => 'Novaline Rollout']);
-
-    $page->assertNoJavaScriptErrors();
-});
 
 it('leaves the caret alone until a row is active, which is the whole absorbability question', function () {
     seedGlobalSearchDemo();
@@ -370,31 +159,6 @@ it('leaves the caret alone until a row is active, which is the whole absorbabili
     $after = $page->script('document.querySelector(\''.SEARCH_INPUT.'\').selectionStart');
 
     expect($after)->toBe($before);
-
-    $page->assertNoJavaScriptErrors();
-});
-
-it('lands on the navigating action\'s own url, which is not the result\'s', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout');
-
-    // The anchor's href is asserted as a url rather than by navigating, and it must differ from
-    // the row's own link, or the action is a duplicate.
-    $urls = $page->script(<<<'JS'
-    (function () {
-        var row = document.querySelector('[data-slot="global-search-result-action"]').closest('[data-slot="global-search-result"]');
-        return JSON.stringify({
-            action: row.querySelector('a[data-slot="global-search-result-action-control"]').getAttribute('href'),
-        });
-    })()
-    JS);
-
-    $urls = json_decode(is_string($urls) ? $urls : (string) json_encode($urls), true);
-
-    expect($urls['action'])->toContain('/edit');
 
     $page->assertNoJavaScriptErrors();
 });
@@ -460,28 +224,4 @@ it('is axe-clean with a cell entered, which is the state activedescendant exists
         ->keys(SEARCH_INPUT, ['ArrowDown'])->keys(SEARCH_INPUT, ['ArrowRight']);
 
     $page->assertNoAccessibilityIssues();
-});
-
-it('keeps every action control out of the tab order, so focus stays in the field', function () {
-    seedGlobalSearchDemo();
-
-    $page = visit('/oriel-check')->inLightMode()
-        ->type(SEARCH_INPUT, 'Novaline')
-        ->waitForText('Novaline Rollout');
-
-    // An aria-activedescendant combobox keeps DOM focus on the input. A
-    // tabbable control inside a transient popup would be a tab stop that
-    // vanishes, so every control is tabindex="-1" and a real Tab press must
-    // leave the popup rather than enter it.
-    expect($page->script(<<<'JS'
-    (function () {
-        var controls = Array.prototype.slice.call(document.querySelectorAll('[data-slot="global-search-result-action-control"]'));
-        return JSON.stringify({
-            count: controls.length,
-            all_untabbable: controls.every(function (c) { return c.getAttribute('tabindex') === '-1'; }),
-        });
-    })()
-    JS))->toBe('{"count":2,"all_untabbable":true}');
-
-    $page->assertNoJavaScriptErrors();
 });

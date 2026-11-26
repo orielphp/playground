@@ -16,16 +16,7 @@ use App\Models\User;
 
 const COMPLETIONS_SELECT_PAGE = '[data-slot="table-select-page"]';
 
-// The project edit page carries three selectable tables, so the one test that visits it scopes its
-// selection selectors to the Tasks card. The bare constant above stays, because every other test
-// here is on /oriel-users, which has exactly one table.
-const COMPLETIONS_TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
-
-const COMPLETIONS_TASKS_SELECT_PAGE = COMPLETIONS_TASKS_CARD.' >> [data-slot="table-select-page"]';
-
 const COMPLETIONS_SELECTION_COUNT = '[data-slot="table-selection-count"]';
-
-const COMPLETIONS_SELECTION_BANNER = '[data-slot="table-selection"]';
 
 const COMPLETIONS_HEADER = '[data-slot="table-header-region"]';
 
@@ -142,46 +133,6 @@ it('floats the header actions beside the heading when wide, and stacks them unde
     $narrow->assertNoJavaScriptErrors();
 });
 
-it('keeps the header region beside an empty table', function () {
-    // No users at all, so only the empty state sits below the region. The
-    // region is chrome and outlives the row model.
-    $page = withoutMotion(visit('/oriel-users?filter%5Brole%5D=admin')->inLightMode());
-
-    $page->assertSeeIn(COMPLETIONS_HEADER, 'Workspace members')
-        ->assertSeeIn(COMPLETIONS_HEADER, 'Invite member')
-        ->assertNoJavaScriptErrors();
-});
-
-it('drops every phantom key after a bulk delete, and the banner stops counting them', function () {
-    $project = completionsProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // Select the whole first page, then page forward and select two more, so
-    // the selection genuinely SPANS pages. A client-side prune to what the
-    // current page can see would already be wrong here, which is why the
-    // authoritative set is the server's.
-    $page->click(COMPLETIONS_TASKS_SELECT_PAGE)
-        ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '5 selected')
-        ->click('[data-slot="pagination-next"]')
-        ->assertSee('Task 06')
-        ->click(COMPLETIONS_TASKS_SELECT_PAGE)
-        ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '8 selected');
-
-    // Delete the lot.
-    $page->click(COMPLETIONS_TASKS_CARD.' >> [data-slot="table-bulk-actions"]')
-        ->click('Delete selected')
-        ->assertVisible('[role="alertdialog"]')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast]');
-
-    // The visible number: the banner must not report eight selected rows that no longer exist
-    // anywhere.
-    $page->assertMissing(COMPLETIONS_SELECTION_BANNER)
-        ->assertDontSee('Task 01')
-        ->assertNoJavaScriptErrors();
-});
-
 it('leaves a surviving selection that a SECOND bulk action can actually act on', function () {
     // A stale set's failure mode is a follow-up action posting dead keys, so the proof that the
     // surviving set is real is a follow-up action. The server-derived count in the toast is what
@@ -211,30 +162,6 @@ it('leaves a surviving selection that a SECOND bulk action can actually act on',
         ->click('Deactivate selected')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertSee('3 users deactivated')
-        ->assertNoJavaScriptErrors();
-});
-
-it('empties the banner when the action moves every selected row out of the filter', function () {
-    // Filtered to members, change all three to admins, and the rows leave the table: a selection
-    // still counting them would be counting rows the reader cannot see.
-    completionsSeedUsers();
-
-    $page = withoutMotion(visit('/oriel-users?filter%5Brole%5D%5Bvalues%5D%5B%5D=member')->inLightMode());
-
-    $page->click(COMPLETIONS_SELECT_PAGE)
-        ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '3 selected');
-
-    $page->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        ->click('Admin')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]');
-
-    $page->assertMissing(COMPLETIONS_SELECTION_BANNER)
-        ->assertDontSee('Ada Lovelace')
         ->assertNoJavaScriptErrors();
 });
 

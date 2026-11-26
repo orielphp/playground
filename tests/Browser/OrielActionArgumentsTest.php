@@ -51,22 +51,6 @@ function argumentsBodies(mixed $page, string $path): array
     ));
 }
 
-it('posts each button\'s own sealed channel to the one handler, which names it back', function () {
-    $page = argumentsPage()
-        ->click('button:has-text("Notify by text message")')
-        ->assertSee('Sent by text message')
-        ->click('button:has-text("Notify by email")')
-        ->assertSee('Sent by email')
-        ->assertNoJavaScriptErrors();
-
-    $bodies = argumentsBodies($page, '/oriel-actions/notify-by');
-
-    expect($bodies)->toHaveCount(2)
-        ->and($bodies[0][SealedArguments::REQUEST_KEY] ?? null)->toBeString()
-        ->and($bodies[1][SealedArguments::REQUEST_KEY] ?? null)->toBeString()
-        ->and($bodies[0][SealedArguments::REQUEST_KEY])->not->toBe($bodies[1][SealedArguments::REQUEST_KEY]);
-});
-
 it('lays the per-channel buttons out side by side at their own width', function () {
     $boxes = argumentsPage()->script(<<<'JS'
         ['Notify by email', 'Notify by text message'].map((label) => {

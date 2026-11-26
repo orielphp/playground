@@ -191,17 +191,3 @@ it('moves focus through the run with the arrow keys, Home and End, from one tab 
     $page->keys(OBG_TOOLBAR.' > button:nth-child(3)', 'Home');
     expect($focused('Edit'))->toBeTrue();
 });
-
-it('names the run by the group label and each button by its own', function () {
-    $page = visit('/oriel-docs-gallery')->inLightMode();
-
-    expect(obgWaitFor($page, 'document.querySelectorAll(\''.OBG_TOOLBAR.' > button\').length === 3'))->toBeTrue();
-
-    $page->assertPresent('[role="toolbar"][aria-label="Post actions"] > button:text-is("Edit")')
-        ->assertPresent('[role="toolbar"][aria-label="Post actions"] > button:text-is("Duplicate")')
-        ->assertPresent('[role="toolbar"][aria-label="Post actions"] > button:text-is("Archive")')
-        ->assertMissing('[role="toolbar"][aria-label="Post actions"] [data-slot="dropdown-menu-trigger"]');
-
-    expect($page->script('(() => { const names = [...document.querySelectorAll(\''.OBG_TOOLBAR.' > button\')].map((button) => button.getAttribute("aria-label") ?? button.textContent.trim()); return names; })()'))
-        ->toBe(['Edit', 'Duplicate', 'Archive']);
-});

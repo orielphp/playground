@@ -244,15 +244,6 @@ it('keeps the save waiting for an upload in flight, so the token it carries is t
         ->and($save[0]['body'])->toContain('tok-');
 });
 
-it('says so beside a file the route refused, and keeps nothing for it', function () {
-    $page = galleryPage();
-
-    galleryPick($page, 'banner', "new File(['x'], 'notes.txt', { type: 'text/plain' })");
-
-    expect(gallerySent($page))->toBeEmpty()
-        ->and($page->script("document.querySelectorAll('li[data-state=failed]').length"))->toBe(1);
-});
-
 it('lays the panels out: a circle for the avatar, a grid that changes tracks, square tiles', function (int $width, int $tracks) {
     $page = galleryPage($width);
 

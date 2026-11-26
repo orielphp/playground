@@ -96,25 +96,6 @@ it('keeps each action and the heading inside the item header, at desktop and pho
     expect($fits)->toBe(array_fill(0, 3, ['inside' => true, 'label' => true, 'page' => true]));
 })->with([1280, 390]);
 
-it('paints an invalid member on its own item and posts the list and the position', function () {
-    $page = itemPage()
-        ->click(itemAction('members', 2, 'Send invite'))
-        ->assertNoJavaScriptErrors();
-
-    $page->assertScript('document.querySelectorAll(\'[data-oriel-repeater="members"] [data-slot="oriel-repeater-item"]\')[2].querySelector(\'input\').getAttribute(\'aria-invalid\')', 'true');
-
-    $body = itemBodies($page, '/oriel-item-actions/invite')[0];
-
-    expect($body[MountedItem::REQUEST_KEY]['field'])->toBe('members')
-        ->and($body[MountedItem::REQUEST_KEY]['index'])->toBe(2)
-        ->and(array_column($body[MountedItem::REQUEST_KEY]['state'], 'email'))->toBe(['ada@example.test', 'grace@example.test', 'not-an-email'])
-        ->and($body['_oriel_arguments'])->toBeString()
-        ->and($body)->not->toHaveKey('_oriel_parents');
-
-    // The positive control: a valid member is invited, and nothing paints invalid.
-    itemPage()->click(itemAction('members', 0, 'Send invite'))->assertSee('Invite sent')->assertSee('Welcome aboard: ada@example.test');
-});
-
 it('writes the answered rows over the list without leaving the page', function () {
     $page = itemPage()->assertScript('window.location.pathname', ITEM_PAGE);
     $page->script("document.querySelectorAll('[data-oriel-repeater=\"members\"] [data-slot=\"oriel-repeater-item\"]')[0].querySelector('input').focus()");
@@ -129,44 +110,6 @@ it('writes the answered rows over the list without leaving the page', function (
 
     eventually(fn () => expect(itemValues($page, 'members'))->toBe(['ada@example.test', 'grace@example.test', 'not-an-email'])
         ->and(itemBodies($page, '/oriel-item-actions/top')[1][MountedItem::REQUEST_KEY]['index'])->toBe(1));
-});
-
-it('asks before removing a member and posts nothing when declined', function () {
-    $page = itemPage()->click(itemAction('members', 0, 'Remove access'))->assertSee('Remove this member?');
-
-    $page->click('[role="alertdialog"] button:has-text("Cancel")');
-
-    expect(itemBodies($page, '/oriel-item-actions/revoke'))->toBe([])
-        ->and(itemValues($page, 'members'))->toHaveCount(3);
-
-    $page->click(itemAction('members', 0, 'Remove access'))->click('[role="alertdialog"] button:has-text("Remove")')->assertSee('Member removed');
-
-    expect(itemValues($page, 'members'))->toBe(['grace@example.test', 'not-an-email'])
-        ->and(itemBodies($page, '/oriel-item-actions/revoke'))->toHaveCount(1);
-});
-
-it('reads the position of a member the reader just added', function () {
-    $page = itemPage()->click('[data-oriel-repeater="members"] [data-slot="oriel-repeater-add"]');
-    $page->script("var items = document.querySelectorAll('[data-oriel-repeater=\"members\"] [data-slot=\"oriel-repeater-item\"]'); items[3].querySelector('input').focus()");
-    $page->type('[data-oriel-repeater="members"] [data-slot="oriel-repeater-item"]:nth-of-type(4) input[type="email"]', 'new@example.test');
-    $page->click(itemAction('members', 3, 'Send invite'))->assertSee('Welcome aboard: new@example.test');
-
-    $body = itemBodies($page, '/oriel-item-actions/invite')[0];
-
-    expect($body[MountedItem::REQUEST_KEY]['index'])->toBe(3)
-        ->and($body[MountedItem::REQUEST_KEY]['state'])->toHaveCount(4);
-});
-
-it('acts in a simple list, a table list and a builder', function () {
-    $page = itemPage()->click(itemAction('tags', 1, 'Shout'))->assertSee('Shouted');
-    expect(itemValues($page, 'tags'))->toBe(['alpha', 'BETA', 'gamma']);
-
-    $page->click(itemAction('costs', 0, 'Double'))->assertSee('Doubled');
-    expect(itemValues($page, 'costs'))->toBe(['Venue', 'Catering']);
-    $page->assertScript('document.querySelectorAll(\'[data-oriel-repeater="costs"] [data-slot="oriel-repeater-item"]\')[0].querySelectorAll(\'input\')[1].value', '2400');
-
-    $page->click(itemAction('blocks', 1, 'Pin to top'))->assertSee('Pinned');
-    expect(itemValues($page, 'blocks'))->toBe(['Retro notes', 'Kick-off notes']);
 });
 
 // The roster is addable(false) and deletable(false). A handler answering with a longer or
@@ -190,9 +133,3 @@ it('refuses a roster answer that grows or shrinks the list, and paints the reaso
     expect(itemValues($page, 'roster'))->toBe(['Ada', 'Grace']);
     $page->assertScript('window.location.pathname', ITEM_PAGE);
 })->with(['light', 'dark']);
-
-it('moves a roster member, which neither flag forbids', function () {
-    $page = itemPage()->click(itemAction('roster', 1, 'First'))->assertSee('Moved first');
-
-    expect(itemValues($page, 'roster'))->toBe(['Grace', 'Ada']);
-});

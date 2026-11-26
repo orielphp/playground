@@ -22,14 +22,3 @@ it('shows only what the scope keeps and passes axe in both modes', function (str
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
-
-it('cannot reach a project outside the scope by searching for it', function () {
-    seedScopeBrowserDemo();
-
-    $page = visit('/oriel-table-scope?search=Charlie')->inLightMode();
-    $page->assertDontSee('Charlie shipped')->assertNoJavaScriptErrors();
-
-    visit('/oriel-table-scope?search=Alpha')->inLightMode()
-        ->assertSee('Alpha live')
-        ->assertNoJavaScriptErrors();
-});

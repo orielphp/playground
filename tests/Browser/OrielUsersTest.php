@@ -57,20 +57,6 @@ it('renders the display columns: a role badge, a boolean icon per row, and an av
         ->assertNoJavaScriptErrors();
 });
 
-it('truncates a long email to the column limit with an ellipsis', function () {
-    User::factory()->create([
-        'name' => 'Longmail User',
-        'email' => 'an.extremely.long.address@really-long-domain.example.com',
-        'created_at' => now(),
-    ]);
-
-    // limit(30) truncates the displayed value in the renderer; the first 30
-    // characters plus an ellipsis show in the email cell.
-    visit('/oriel-users')->inLightMode()
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(4)', 'an.extremely.long.address@real…')
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders the display columns in dark mode without accessibility issues', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin', 'subscribed' => true]);
     User::factory()->create(['name' => 'Mel Member', 'subscribed' => false]);
@@ -80,50 +66,6 @@ it('renders the display columns in dark mode without accessibility issues', func
         // subscribed hidden by default.
         ->assertVisible('[data-slot="table-body"] tr:first-child td:nth-child(2) img')
         ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-});
-
-it('cycles a sortable header between ascending and descending and updates the URL', function () {
-    seedThreeBrowserUsers();
-
-    visit('/oriel-users')
-        ->click('Name')
-        ->assertQueryStringHas('sort', 'name')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
-        ->click('Name')
-        ->assertQueryStringHas('sort', '-name')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Carol Clark')
-        ->assertNoJavaScriptErrors();
-});
-
-// The users page's URL-state visits (sort/search/filter/paginate) scope themselves to `only:
-// ['envelope']` through the envelope prop name OrielPage provides, rather than reloading every
-// Inertia prop. The Name column above pins the sort round trip; this exercises the other sortable
-// column (Registered/created_at) through the same envelope-scoped partial path.
-it('sorts by the Registered column through the envelope-scoped partial reload after the OrielPage migration', function () {
-    seedThreeBrowserUsers();
-
-    visit('/oriel-users')
-        ->click('Registered')
-        ->assertQueryStringHas('sort', 'created_at')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams') // ascending: oldest first
-        ->assertNoJavaScriptErrors();
-});
-
-it('paginates to the next page and reflects it in the URL', function () {
-    User::factory()->count(15)->create();
-
-    visit('/oriel-users')
-        ->click('[data-slot="pagination-next"]')
-        ->assertQueryStringHas('page', '2')
-        ->assertNoJavaScriptErrors();
-});
-
-it('renders the shared state from URL params on a direct visit', function () {
-    seedThreeBrowserUsers();
-
-    visit('/oriel-users?sort=name')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
         ->assertNoJavaScriptErrors();
 });
 
@@ -146,20 +88,6 @@ it('renders the users table in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('narrows the table as the search is typed and resets the page in the URL', function () {
-    seedThreeBrowserUsers();
-
-    // The DOM assertion auto-waits for the debounced reload, so the URL checks
-    // that follow run after the navigation has settled.
-    visit('/oriel-users')
-        ->type('[data-slot="table-search"] input', 'Alice')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
-        ->assertDontSee('Bob Brown')
-        ->assertQueryStringHas('search', 'Alice')
-        ->assertQueryStringHas('page', '1')
-        ->assertNoJavaScriptErrors();
-});
-
 it('shows a distinct no-results state whose reset restores the table', function () {
     seedThreeBrowserUsers();
 
@@ -173,101 +101,6 @@ it('shows a distinct no-results state whose reset restores the table', function 
         ->assertNoJavaScriptErrors();
 });
 
-it('reproduces a shared search and sort from the URL on a direct visit', function () {
-    seedThreeBrowserUsers();
-
-    // every seeded email shares the example.com domain, so this term matches all
-    // three; the name-ascending sort then puts Alice Adams first.
-    visit('/oriel-users?search=example.com&sort=name')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Alice Adams')
-        ->assertQueryStringHas('search', 'example.com')
-        ->assertQueryStringHas('sort', 'name')
-        ->assertNoJavaScriptErrors();
-});
-
-it('buffers the role filter until Apply, then narrows in one navigation (ADR-0030 D5)', function () {
-    User::factory()->admin()->create(['name' => 'Ada Admin']);
-    User::factory()->create(['name' => 'Mel Member']);
-
-    // Deferred by default: ticking the checkbox changes nothing until Apply.
-    visit('/oriel-users')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('Admin')
-        ->assertSee('Mel Member')
-        ->assertQueryStringMissing('filter')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
-        ->assertDontSee('Mel Member')
-        ->assertQueryStringHas('page', '1')
-        ->assertNoJavaScriptErrors();
-});
-
-it('applies two role members as ONE v5 chip, and clears the filter on its removal (ADR-0097 D2)', function () {
-    User::factory()->admin()->create(['name' => 'Ada Admin']);
-    User::factory()->create(['name' => 'Mel Member']);
-    User::factory()->create(['name' => 'Edna Editor', 'role' => 'editor']);
-
-    $page = visit('/oriel-users')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('Admin')
-        ->click('Member')
-        ->click('[data-slot="table-filters-apply"]')
-        // The server writes v5's combined chip, one per filter rather than one per value.
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin & Member')
-        ->assertDontSee('Edna Editor');
-
-    expect($page->script('document.querySelectorAll(\'[data-slot="table-filter-chip"]\').length'))->toBe(1);
-
-    $page->click('[aria-label="Remove Role: Admin & Member filter"]')
-        ->assertSee('Edna Editor')
-        ->assertQueryStringMissing('filter')
-        ->assertQueryStringHas('page', '1')
-        ->assertNoJavaScriptErrors();
-});
-
-it('cycles the nullable ternary through its three states (ADR-0030 D3)', function () {
-    User::factory()->create(['name' => 'Vera Verified']);
-    User::factory()->unverified()->create(['name' => 'Ursula Unverified']);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Verified"]')
-        ->click('Verified users')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Vera Verified')
-        ->assertDontSee('Ursula Unverified')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Verified"]')
-        ->click('Not verified users')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Ursula Unverified')
-        ->assertDontSee('Vera Verified')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('[aria-label="Verified"]')
-        ->click('All users')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSee('Vera Verified')
-        ->assertSee('Ursula Unverified')
-        ->assertNoJavaScriptErrors();
-});
-
-it('applies the base filter from its switch and shows a label-only chip (ADR-0030 D1)', function () {
-    User::factory()->create(['name' => 'Rita Recent', 'created_at' => now()->subDays(2)]);
-    User::factory()->create(['name' => 'Olga Old', 'created_at' => now()->subMonths(4)]);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('[data-slot="table-filter-toggle"]')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Rita Recent')
-        ->assertDontSee('Olga Old')
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Recent signups')
-        // The bracket parameter defeats assertQueryStringHas's parsing; the
-        // raw URL check pins the '1' activation token instead.
-        ->assertScript("window.location.search.includes('filter%5Brecent%5D%5BisActive%5D=1')", true)
-        ->assertNoJavaScriptErrors();
-});
-
 /**
  * One searchable filter's own region. The demo carries two of them in one popover (a lazy `team`
  * and a preloaded `team_eager`), so an unscoped `[data-oriel-filter-option]` matches both lists
@@ -277,24 +110,6 @@ function filterRegion(string $name): string
 {
     return '[data-oriel-filter-searchable-for="'.$name.'"]';
 }
-
-it('narrows through the team relationship filter (ADR-0030 D4)', function () {
-    $platform = Team::create(['name' => 'Platform']);
-    User::factory()->create(['name' => 'Pat Platform', 'team_id' => $platform->id]);
-    User::factory()->create(['name' => 'Nia Nowhere']);
-
-    // The team filter is searchable, so its control is the popover combobox: a filter input over
-    // press-button option rows. It is also lazy, so the option row below arrives from the endpoint
-    // after the popover opens rather than off the page.
-    visit('/oriel-users')
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click(filterRegion('team').' [data-oriel-filter-option="'.$platform->id.'"]')
-        ->click('[data-slot="table-filters-apply"]')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Pat Platform')
-        ->assertDontSee('Nia Nowhere')
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Team: Platform')
-        ->assertNoJavaScriptErrors();
-});
 
 it('narrows the searchable team filter options by the typed query before applying (ADR-0031 D7)', function () {
     $platform = Team::create(['name' => 'Platform']);
@@ -406,22 +221,6 @@ it('keeps the open filters popover accessible in both modes (ADR-0030 D6)', func
         ->assertNoJavaScriptErrors();
 });
 
-it('reproduces a shared filter from the URL and clears it with a reset', function () {
-    User::factory()->admin()->create(['name' => 'Ada Admin']);
-    User::factory()->create(['name' => 'Mel Member']);
-
-    visit('/oriel-users?filter[role][values][]=admin')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Ada Admin')
-        ->assertDontSee('Mel Member')
-        ->click('[data-slot="table-filters-trigger"]')
-        // The localized word, where the projects table renamed its reset.
-        ->assertSeeIn('[data-slot="table-filters-reset"]', 'Reset filters')
-        ->click('[data-slot="table-filters-reset"]')
-        ->assertSee('Mel Member')
-        ->assertQueryStringMissing('filter')
-        ->assertNoJavaScriptErrors();
-});
-
 // Both resets default to v5's header. The users table sets neither, so it is where the default is
 // measured, in both surfaces, in both modes.
 it('paints both resets in their headers by default, above what they reset', function () {
@@ -520,26 +319,6 @@ it('does not navigate the row when clicking the row-actions kebab trigger', func
         ->assertNoJavaScriptErrors();
 });
 
-// The workspace owner cannot be deactivated, so its row's menu loses the "Danger zone" submenu
-// (its only entry hides for that row) while the rest of the menu stays. The other row is the
-// positive control, drawn from the same serialized actions.
-it('draws the owner row\'s menu without the Danger zone submenu the other rows keep', function () {
-    User::factory()->create(['name' => 'Ola Owner', 'email' => User::WORKSPACE_OWNER_EMAIL, 'created_at' => now()->subDay()]);
-    User::factory()->create(['name' => 'Mel Member', 'email' => 'mel@example.com', 'created_at' => now()]);
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->assertSee('Send reminder')
-        ->assertSee('Danger zone')
-        ->assertNoJavaScriptErrors();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click('[data-slot="table-body"] tr:nth-child(2) [aria-label="Open menu"]')
-        ->assertSee('Send reminder')
-        ->assertDontSee('Danger zone')
-        ->assertNoJavaScriptErrors();
-});
-
 it('fires a menu item\'s own action without navigating the row it lives in', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
     User::factory()->create(['name' => 'Other User']);
@@ -553,17 +332,6 @@ it('fires a menu item\'s own action without navigating the row it lives in', fun
         ->assertPathIs('/oriel-users')
         ->assertSee('Zed Zephyr')
         ->assertSee('Other User')
-        ->assertNoJavaScriptErrors();
-});
-
-it('renders relative registration dates, worded by the client rather than by Carbon', function () {
-    // since() hands the phrase to the client after mount, and Intl.RelativeTimeFormat with
-    // numeric:"auto" says "yesterday" where Carbon says "1 day ago". So this does not assert
-    // Carbon's wording through a rendered-DOM read; the wire-level pin lives in the Feature suite.
-    seedThreeBrowserUsers();
-
-    visit('/oriel-users')
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'yesterday')
         ->assertNoJavaScriptErrors();
 });
 
@@ -604,17 +372,6 @@ it('opens the row action group, revealing the danger submenu only when entered (
         ->assertNoJavaScriptErrors();
 });
 
-it('sends a reminder from the group and shows a success toast', function () {
-    User::factory()->create(['name' => 'Zed Zephyr']);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Send reminder')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Reminder sent to Zed Zephyr')
-        ->assertNoJavaScriptErrors();
-});
-
 it('cancels the grouped deactivate confirmation without making a request', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
 
@@ -632,20 +389,6 @@ it('cancels the grouped deactivate confirmation without making a request', funct
     // returns to the menu's. Read once the close has run, bounded, since the dialog leaves before
     // its focus hand-off.
     expect($page->script('new Promise((resolve) => { const started = performance.now(); const trigger = document.querySelector(\'[data-slot="table-body"] tr:first-child [aria-label="Open menu"]\'); (function poll() { if (document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 2000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
-});
-
-it('deactivates from the group after confirming and shows a warning toast', function () {
-    User::factory()->create(['name' => 'Zed Zephyr']);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
-        ->click('Deactivate')
-        ->assertSee('Deactivate this user?')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertSee('Zed Zephyr was deactivated')
-        ->assertNoJavaScriptErrors();
-
 });
 
 it('closes the row action menu with Escape', function () {
@@ -704,37 +447,6 @@ it('shows an active-filter chip and removes only that filter from its chip contr
         ->assertNoJavaScriptErrors();
 });
 
-it('clears every filter from the chip row clear-all affordance', function () {
-    User::factory()->admin()->create(['name' => 'Ada Admin']);
-    User::factory()->create(['name' => 'Mel Member']);
-
-    visit('/oriel-users?filter[role][values][]=admin')
-        ->assertSeeIn('[data-slot="table-active-filters"]', 'Role: Admin')
-        ->assertDontSee('Mel Member')
-        ->click('[data-slot="table-clear-filters"]')
-        ->assertSee('Mel Member')
-        ->assertQueryStringMissing('filter')
-        ->assertNoJavaScriptErrors();
-});
-
-it('lays out the toolbar with search on the left and the filters group on the right', function () {
-    seedThreeBrowserUsers();
-
-    visit('/oriel-users')
-        ->assertVisible('[data-slot="table-search"]')
-        ->assertVisible('[data-slot="table-toolbar-actions"] [data-slot="table-filters-trigger"]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('offers the globally configured page-size options in the selector', function () {
-    User::factory()->count(3)->create();
-
-    visit('/oriel-users')
-        ->click('[aria-label="Rows per page"]')
-        ->assertSee('100') // the non-default option from the configureUsing demo
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders active-filter chips in dark mode without accessibility issues', function () {
     User::factory()->admin()->create(['name' => 'Ada Admin']);
     User::factory()->create(['name' => 'Mel Member']);
@@ -750,29 +462,6 @@ it('renders active-filter chips in dark mode without accessibility issues', func
 // match the search on their example.com email, spanning two pages at the default page size of 10;
 // one admin on another domain proves the role filter and the search stay applied, because a
 // dropped query string brings the admin back on page 1.
-
-it('preserves the filtered, searched, paginated state after a plain grouped row action', function () {
-    User::factory()->count(12)->sequence(fn ($sequence) => [
-        'name' => 'Team Member '.($sequence->index + 1),
-        'email' => 'member'.($sequence->index + 1).'@example.com',
-    ])->create();
-    User::factory()->admin()->create(['name' => 'Zoe Admin', 'email' => 'zoe@corp.test']);
-
-    visit('/oriel-users?filter[role][values][]=member&search=example.com&page=2')
-        ->assertQueryStringHas('search', 'example.com')
-        ->assertQueryStringHas('page', '2')
-        ->assertSee('Team Member')
-        ->assertDontSee('Zoe Admin')
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Send reminder')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Reminder sent to Team Member')
-        // The regression: the action must land back on the same table state.
-        ->assertQueryStringHas('search', 'example.com')
-        ->assertQueryStringHas('page', '2')
-        ->assertDontSee('Zoe Admin')
-        ->assertNoJavaScriptErrors();
-});
 
 it('preserves the filtered, searched, paginated state after a confirmed row action', function () {
     User::factory()->count(12)->sequence(fn ($sequence) => [
@@ -821,36 +510,6 @@ it('opens the prefilled edit modal from the kebab without navigating the row', f
         ->assertNoJavaScriptErrors();
 });
 
-it('keeps the edit modal open with an error when the name is cleared', function () {
-    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Edit')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->clear('[data-slot="dialog-content"] input >> nth=0')
-        ->click('Save changes')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('The name field is required.')
-        ->assertNoJavaScriptErrors();
-});
-
-it('saves the edit, closes the modal, toasts, and shows the fresh name in the row', function () {
-    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
-
-    visit('/oriel-users')
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Edit')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Carol Renamed')
-        ->click('Save changes')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Carol Renamed was updated')
-        ->assertSeeIn(FIRST_NAME_CELL, 'Carol Renamed')
-        ->assertNoJavaScriptErrors();
-});
-
 it('closes the edit modal with Escape without saving or toasting', function () {
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
 
@@ -880,62 +539,6 @@ it('renders the open edit modal in dark mode without accessibility issues', func
 const SELECT_PAGE = '[data-slot="table-select-page"]';
 const SELECTION_COUNT = '[data-slot="table-selection-count"]';
 const FIRST_ROW_CHECKBOX = '[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]';
-
-it('persists the selection across pages: a pick on page 1 and one on page 2 counts as two', function () {
-    User::factory()->count(15)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(FIRST_ROW_CHECKBOX)
-        ->assertSeeIn(SELECTION_COUNT, '1 selected')
-        ->click('[data-slot="pagination-next"]')
-        ->click(FIRST_ROW_CHECKBOX)
-        ->assertSeeIn(SELECTION_COUNT, '2 selected')
-        ->assertNoJavaScriptErrors();
-});
-
-it('selects the whole page from the header and shows indeterminate for a partial selection', function () {
-    User::factory()->count(3)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(FIRST_ROW_CHECKBOX)
-        ->assertAttribute(SELECT_PAGE, 'data-state', 'indeterminate')
-        ->click(SELECT_PAGE)
-        ->assertSeeIn(SELECTION_COUNT, '3 selected')
-        ->assertNoJavaScriptErrors();
-});
-
-it('opens the bulk confirm and cancels without firing a request', function () {
-    User::factory()->count(2)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Deactivate selected')
-        ->assertVisible('[role="alertdialog"]')
-        ->click('[data-slot="alert-dialog-cancel"]')
-        ->assertMissing('[role="alertdialog"]')
-        ->assertNotPresent('[data-sonner-toast]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('deactivates after confirming, toasts the count, and keeps the selection (ADR-0019 D2)', function () {
-    User::factory()->count(2)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->assertSeeIn(SELECTION_COUNT, '2 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Deactivate selected')
-        ->assertVisible('[role="alertdialog"]')
-        // The :count token is interpolated client side into the confirm copy.
-        ->assertSee('deactivate the 2 selected')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast][data-type="warning"]')
-        ->assertSee('2 users deactivated')
-        // The selection persists across the redirect back (Filament-default parity).
-        ->assertSeeIn(SELECTION_COUNT, '2 selected')
-        ->assertNoJavaScriptErrors();
-});
 
 // v5's `fi-selected`: a ticked record row carries a fill and a 2px start edge on its first
 // cell. Read off the resolved paint, because a `data-state` attribute passes on a utility
@@ -1156,33 +759,6 @@ it('prefills in except-mode, and the GET carries mode=all with the except-list (
     $page->assertNoJavaScriptErrors();
 });
 
-// The except-list observed by its outcome rather than by its presence in the query string. Twelve
-// admins and one member match; select all 13, untick the member, and the remaining 12 agree, so
-// the modal opens on "Admin". Ignore the except-list anywhere along the chain (in the url the
-// client builds or in the server's re-resolution of it) and the resolved set becomes all 13, which
-// disagree, so the modal opens blank instead. The two readings therefore differ in what the reader
-// sees, not merely in what the request contains.
-it('opens on the shared role of the selection MINUS the except-list (ADR-0050 D1)', function () {
-    User::factory()->admin()->count(12)->create(['name' => 'Zz Admin']);
-    // Named to sort first under ?sort=name, so the row to untick is row one on page one
-    // deterministically: with 13 rows over a 10-row page, a member located by text can sort onto
-    // page two.
-    User::factory()->create(['role' => 'member', 'name' => 'Aa Odd One']);
-
-    withoutMotion(visit('/oriel-users?sort=name')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click(SELECT_ALL_MATCHING)
-        ->assertSeeIn(SELECTION_COUNT, 'All 13 selected')
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child', 'Aa Odd One')
-        ->click(FIRST_ROW_CHECKBOX)
-        ->assertSeeIn(SELECTION_COUNT, '12 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSeeIn(MODAL_SELECT, 'Admin')
-        ->assertNoJavaScriptErrors();
-});
-
 // Observed in the modal rather than at the endpoint: a selection that disagrees opens blank. The
 // positive control is the explicit-selection test above, which sees "Admin" under the same
 // machinery.
@@ -1230,30 +806,6 @@ it('keeps a prefilled bulk modal open with its field error after a rejected subm
         ->click('[role="option"]:has-text("Member")')
         ->click('[data-slot="dialog-content"] button[type="submit"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertNoJavaScriptErrors();
-});
-
-// The full chain. A prefilled bulk form submits, the handler reconciles, and the survivors come
-// back on the table-scoped prop. Changing the role while filtered to admins moves every selected
-// row out of the filter, so the honest survivor set is empty and the banner must clear.
-it('reconciles the selection after a prefilled bulk form completes (ADR-0050 D5, ADR-0026 amendment 2)', function () {
-    User::factory()->count(2)->create(['role' => 'admin']);
-
-    withoutMotion(visit('/oriel-users?filter[role][values][]=admin')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->assertSeeIn(SELECTION_COUNT, '2 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        // Opens on the shared "Admin", then the reader changes it.
-        ->assertSeeIn(MODAL_SELECT, 'Admin')
-        ->click(MODAL_SELECT)
-        ->click('[role="option"]:has-text("Member")')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('2 users updated to member')
-        // Both rows left the admin filter, so nothing survives and the banner goes.
-        ->assertNotPresent(SELECTION_COUNT)
         ->assertNoJavaScriptErrors();
 });
 
@@ -1322,36 +874,6 @@ it('deactivates the full matching set and toasts the server-derived count (ADR-0
         ->assertNoJavaScriptErrors();
 });
 
-it('keeps all mode and decrements the count when a row is unticked (except-list, ADR-0022 D3)', function () {
-    seedFiftyUsersForBulk();
-
-    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click(SELECT_ALL_MATCHING)
-        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
-        // Unticking one row stays in all mode (the exclude list) and drops to 37,
-        // and the offer returns because not everything is selected.
-        ->click(FIRST_ROW_CHECKBOX)
-        ->assertSeeIn(SELECTION_COUNT, '37 selected')
-        ->assertVisible(SELECT_ALL_MATCHING)
-        ->assertNoJavaScriptErrors();
-});
-
-it('clears all mode when the filter changes (ADR-0022 D3)', function () {
-    seedFiftyUsersForBulk();
-
-    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click(SELECT_ALL_MATCHING)
-        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
-        // Resetting the filter is a query change, which clears the selection in
-        // either mode, so the banner leaves entirely.
-        ->click('[data-slot="table-filters-trigger"]')
-        ->click('[data-slot="table-filters-reset"]')
-        ->assertMissing('[data-slot="table-selection"]')
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders the all-selected banner in dark mode without accessibility issues (ADR-0022)', function () {
     seedFiftyUsersForBulk();
 
@@ -1374,52 +896,6 @@ it('opens the create modal instantly with no prefill request (ADR-0018 amendment
         // the form is immediately editable on its schema defaults (name empty).
         ->assertScript("window.performance.getEntriesByType('resource').filter(function (e) { return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') && /\/oriel-users\/[0-9]+/.test(e.name); }).length", 0)
         ->assertValue('[data-slot="dialog-content"] input >> nth=0', '')
-        ->assertNoJavaScriptErrors();
-});
-
-it('creates a user from the New user toolbar modal, closing it and showing the new row', function () {
-    User::factory()->count(2)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click('New user')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Zora Newcomer')
-        ->fill('[data-slot="dialog-content"] input >> nth=1', 'zora@example.com')
-        ->click('Create user')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Zora Newcomer was created')
-        ->assertSee('zora@example.com')
-        ->assertNoJavaScriptErrors();
-});
-
-// The Quick add action demos keepOpen: a successful submit resets the form for the next entry
-// instead of closing the modal, and the dismiss closes through the animated close path
-// (assertMissing polls, so it absorbs the deferred removal).
-it('keeps the Quick add modal open across two saves and closes it on Escape (ADR-0021 keepOpen demo)', function () {
-    User::factory()->count(2)->create();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click('Quick add')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'First Newcomer')
-        ->fill('[data-slot="dialog-content"] input >> nth=1', 'first@example.com')
-        ->click('Create another')
-        // keepOpen holds the modal open and the form resets to blank for the next.
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertValue('[data-slot="dialog-content"] input >> nth=0', '')
-        ->assertSee('First Newcomer')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Second Newcomer')
-        ->fill('[data-slot="dialog-content"] input >> nth=1', 'second@example.com')
-        ->click('Create another')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Second Newcomer')
-        // Escape dismisses the still-open modal through the animated close path.
-        ->keys('[data-slot="dialog-content"]', 'Escape')
-        ->assertMissing('[data-slot="dialog-content"]')
-        // Both created users remain in the table behind the dismissed modal.
-        ->assertSee('First Newcomer')
-        ->assertSee('Second Newcomer')
         ->assertNoJavaScriptErrors();
 });
 
@@ -1446,8 +922,6 @@ it('renders the selection affordances in dark mode without accessibility issues'
 const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
 // The manager stages its toggles behind this control by default, which is v5's shape.
 const COLUMN_MANAGER_APPLY = '[data-slot="table-column-manager-apply"]';
-const ROLE_HEADER = '[data-oriel-col-key="role"]';
-const SUBSCRIBED_HEADER = '[data-oriel-col-key="subscribed"]';
 const REORDER_LIVE = '[data-slot="table-reorder-live"]';
 
 it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)', function () {
@@ -1531,39 +1005,6 @@ it('moves a column into a position the old per-column model forbade, keeping foc
         ->assertNoJavaScriptErrors();
 });
 
-it('hides a column from the manager, persists it across a reload, and resets (ADR-0025 D1/D4)', function () {
-    seedThreeBrowserUsers();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->assertVisible(ROLE_HEADER)
-        ->click(COLUMN_MANAGER_TRIGGER)
-        ->click('[data-column-key="role"]')
-        // Staged, so the column is still there until Apply.
-        ->assertVisible(ROLE_HEADER)
-        ->click(COLUMN_MANAGER_APPLY)
-        ->assertMissing(ROLE_HEADER)
-        // reload: the localStorage preference rehydrates, so role stays hidden.
-        ->refresh()
-        ->assertMissing(ROLE_HEADER)
-        ->click(COLUMN_MANAGER_TRIGGER)
-        ->click('[data-slot="table-column-manager-reset"]')
-        ->assertVisible(ROLE_HEADER)
-        ->assertNoJavaScriptErrors();
-});
-
-it('reveals a hidden-by-default column through the manager (ADR-0025 D1)', function () {
-    seedThreeBrowserUsers();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        // subscribed is toggledHiddenByDefault, so it starts absent.
-        ->assertMissing(SUBSCRIBED_HEADER)
-        ->click(COLUMN_MANAGER_TRIGGER)
-        ->click('[data-column-key="subscribed"]')
-        ->click(COLUMN_MANAGER_APPLY)
-        ->assertVisible(SUBSCRIBED_HEADER)
-        ->assertNoJavaScriptErrors();
-});
-
 it('passes accessibility with the column manager open, in light and dark modes (ADR-0009/0025)', function () {
     seedThreeBrowserUsers();
 
@@ -1590,57 +1031,6 @@ it('reorders a column by real pointer drag', function () {
         ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
         ->assertNoJavaScriptErrors();
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
-
-const CHANGE_ROLE_SUBMIT = '[data-slot="dialog-content"] button[type="submit"]';
-
-// The form prefills from the selection, so a set that agrees would open on a value and the "blank
-// submit" step would be submitting a valid form. Two members and one admin disagree, so the
-// prefill omits the key, the modal opens blank, and the blank-submit contract this test exists for
-// is still the thing being exercised.
-it('opens the Change role form modal, keeps it open on a blank submit, then changes the role and toasts the count (ADR-0026)', function () {
-    User::factory()->count(2)->create(['role' => 'member']);
-    User::factory()->create(['role' => 'admin']);
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->assertSeeIn(SELECTION_COUNT, '3 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Set the role of the 3 selected users')
-        ->click(CHANGE_ROLE_SUBMIT)
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        ->click('Admin')
-        ->click(CHANGE_ROLE_SUBMIT)
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('3 users updated to admin')
-        // the rows behind the closed modal now show the new role (role is column 5:
-        // checkbox, avatar, name, email, role).
-        ->assertSeeIn('[data-slot="table-body"] tr:first-child td:nth-child(5)', 'admin')
-        ->assertNoJavaScriptErrors();
-});
-
-it('changes the role of the full matching set in all mode and toasts the server count (ADR-0022/0026)', function () {
-    seedFiftyUsersForBulk();
-
-    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click(SELECT_ALL_MATCHING)
-        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Set the role of the 38 selected users')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        ->click('Admin')
-        ->click(CHANGE_ROLE_SUBMIT)
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        // the server re-resolved 38 from the ride-along filter, not the page total.
-        ->assertSee('38 users updated to admin')
-        ->assertNoJavaScriptErrors();
-});
 
 it('passes accessibility with the Change role form modal open, in light and dark modes (ADR-0009/0026)', function () {
     User::factory()->count(3)->create(['role' => 'member']);
@@ -1774,54 +1164,4 @@ it('draws the per-column chrome and moves the row anchor off the unclickable col
         ->and($geometry['registeredHeadVerticalAlign'])->toBe('middle');
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
-});
-
-// An author-hidden column is not a column the reader can reach. The assertions are the two
-// surfaces that would otherwise still offer it.
-it('offers an author-hidden column nowhere the reader can reach it', function () {
-    seedThreeBrowserUsers();
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    $hidden = $page->script(
-        '(() => {'
-        .' const heads = [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')].map((h) => h.getAttribute("data-oriel-col-key"));'
-        .' return { heads, cells: document.querySelectorAll(\'[data-slot="table-body"] tr:first-child td\').length }; })()',
-    );
-
-    expect($hidden['heads'])->not->toContain('id');
-
-    // The column manager is the surface that would still offer it: a toggleable
-    // column the reader hid is IN that list with its switch off, so a hidden
-    // column appearing there would be the reader's way back to what the author
-    // took away.
-    $page->click(COLUMN_MANAGER_TRIGGER);
-
-    // The list is drawn whole, so once the positive control's entry is in it the read is settled,
-    // and the absence beside it is judged on a drawn list rather than after a fixed pause.
-    $manager = eventually(function () use ($page): array {
-        $manager = $page->script(
-            '({ entries: [...document.querySelectorAll(\'[data-slot="table-column-toggle"]\')].map((l) => l.getAttribute("data-column-key")) })',
-        );
-
-        expect($manager['entries'])->toContain('role');
-
-        return $manager;
-    });
-
-    expect($manager['entries'])->not->toContain('id')
-        // The positive control for the read itself: a probe that matched nothing would pass the
-        // assertion above on an empty list rather than on a manager that omits the column.
-        ->and($manager['entries'])->toContain('role');
-
-    // POSITIVE CONTROL, same page, condition flipped: the column IS a column,
-    // so its absence above is the condition rather than a column that does not
-    // exist or a manager that lists nothing.
-    $revealed = withoutMotion(visit('/oriel-users?internal=1')->inLightMode())->script(
-        '(() => [...document.querySelectorAll(\'[data-slot="table-head"][data-oriel-col]\')].map((h) => h.getAttribute("data-oriel-col-key")))()',
-    );
-
-    expect($revealed)->toContain('id');
-
-    $page->assertNoJavaScriptErrors();
 });

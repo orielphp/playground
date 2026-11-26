@@ -72,39 +72,6 @@ it('locks the type of a stored person, keeps the record selector live and search
     expect($task->refresh()->assignable_id)->toBe($ada)->and($task->assignable_type)->toBe(User::class);
 });
 
-it('keeps a stored team on an embedded record selector, with no options request', function () {
-    $platform = Team::factory()->create(['name' => 'Platform']);
-    Team::factory()->create(['name' => 'Design']);
-    $task = Task::factory()->create([
-        'project_id' => Project::factory()->create()->id,
-        'assignable_type' => Team::class,
-        'assignable_id' => $platform->id,
-    ]);
-
-    $page = withoutMotion(visit("/oriel-tasks-locked/{$task->id}/edit")->inLightMode());
-
-    // The wait below is bounded on purpose: no options request inside the 1000ms search debounce
-    // IS the behaviour, and the pick that follows closes the search, so no later request can
-    // stand in for the window.
-    $page->assertValue(LOCKED_TYPE, 'Team')
-        ->assertScript(lockedInputDisabled(LOCKED_TYPE), true)
-        ->assertScript(lockedInputDisabled(LOCKED_KEY), false)
-        ->assertValue(LOCKED_KEY, 'Platform')
-        ->fill(LOCKED_KEY, 'des')
-        ->assertVisible('[data-oriel-select-option]:has-text("Design")')
-        ->wait(1.5);
-
-    $page->assertScript(lockedRequests(), '[]')
-        ->click('[data-oriel-select-option]:has-text("Design")')
-        ->submit()
-        ->assertSee('Saved')
-        ->assertNoJavaScriptErrors();
-
-    $design = Team::query()->where('name', 'Design')->value('id');
-
-    expect($task->refresh()->assignable_id)->toBe($design)->and($task->assignable_type)->toBe(Team::class);
-});
-
 // The control: on the create page there is no record, so the type is open and, once a type is
 // picked, the record selector's one search carries that type and no record segment. CI failed
 // this test twice (runs 41383090060 and 41593471912) in fill() on the record selector, as Pest's

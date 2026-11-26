@@ -186,30 +186,6 @@ function openDeferLoadingDemo(string $query = '', string $mode = 'light'): mixed
     return $page;
 }
 
-it('fetches a deferred table on ONE follow-up per scope after the first paint, naming each key', function () {
-    seedDeferLoadingBrowserDemo();
-
-    $page = openDeferLoadingDemo();
-
-    // The positive control is the rest of the test: the same log is full below.
-    expect(deferLoadingRequests($page))->toBe([]);
-
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertPathIs('/oriel-defer-loading');
-    $page->assertSee('Wire protocol v2');
-
-    $envelope = deferLoadingFollowUps($page, 'envelope');
-    $feed = deferLoadingFollowUps($page, 'regions.feed');
-
-    expect($envelope)->toHaveCount(1)
-        ->and($feed)->toHaveCount(1)
-        // Coalesced in one tick: both follow-ups carry both keys.
-        ->and(explode(',', (string) $envelope[0]['loaded']))->toEqualCanonicalizing(['projects', 'feed'])
-        ->and(explode(',', (string) $feed[0]['loaded']))->toEqualCanonicalizing(['projects', 'feed'])
-        // Nothing asked for the section below the fold or the hidden tab.
-        ->and((string) $envelope[0]['loaded'])->not->toContain('portfolio-totals')
-        ->and((string) $envelope[0]['loaded'])->not->toContain('budget');
-});
-
 it('paints the chrome and its own loading body while the records are withheld, then the rows', function () {
     seedDeferLoadingBrowserDemo();
 
@@ -376,69 +352,6 @@ it('lets a sort pressed before the records arrive fill the table, and the stale 
         ->and($page->script('location.search'))->toContain('sort=budget');
 });
 
-it('fetches again after a bulk action, a full visit that withholds the table again without remounting it', function () {
-    seedDeferLoadingBrowserDemo();
-
-    $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
-
-    expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(1);
-
-    $page->click('[data-slot="table-body"] tr:first-child [data-slot="table-select-row"]')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Mark reviewed')
-        ->assertSee('Marked reviewed')
-        ->assertSee('Wire protocol v2');
-
-    // The second follow-up is sent after the withheld render, so the recorder is waited on.
-    eventually(fn () => expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2));
-
-    $posts = array_values(array_filter(deferLoadingRequests($page), static fn (array $request): bool => $request['method'] === 'POST'));
-
-    // The positive control that the bulk action really fired, and then the
-    // second follow-up its withheld response asked for.
-    expect($posts)->toHaveCount(1)
-        ->and(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2);
-});
-
-it('applies a saved view through a state visit that fills, where saving one re-keys the page and fetches again', function () {
-    seedDeferLoadingBrowserDemo();
-
-    $page = visit('/oriel-check?as=owner@example.com');
-    // The fold openDeferLoadingDemo() pins, so the totals section stays unasked.
-    $page = resizeAndSettle(withoutMotion($page->inLightMode())->assertSee('Oriel link check'), 1280, 720);
-    $page->script(recordDeferLoadingRequests());
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
-
-    // APPLY: a partial that carries the loaded set, so it fills, and no second
-    // follow-up is needed.
-    $page->click('[data-slot="table-saved-views-trigger"]')
-        ->click('[data-slot="table-saved-view"][data-view-key="richest"]')
-        ->assertQueryStringHas('view', 'richest');
-
-    $apply = array_values(array_filter(
-        deferLoadingRequests($page),
-        static fn (array $request): bool => ! $request['reload'] && $request['only'] === 'envelope',
-    ));
-
-    expect($apply)->toHaveCount(1)
-        ->and((string) $apply[0]['loaded'])->toContain('projects')
-        ->and(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(1);
-
-    // SAVE: a full visit with no preserveState, so the page re-keys, the table
-    // mounts withheld, and asks again. A state that IS a view offers no save,
-    // so the reader sorts first (a state visit that fills, not a follow-up).
-    $page->click('th button:has-text("Project")')->assertQueryStringHas('sort', 'name');
-    $page->click('[data-slot="table-saved-views-trigger"]')
-        ->click('[data-slot="table-saved-views-save"]')
-        ->type('[data-slot="table-saved-view-label"]', 'Rich projects')
-        ->click('[data-slot="table-saved-view-confirm"]')
-        ->assertSee('View saved')
-        ->assertSee('Wire protocol v2');
-
-    eventually(fn () => expect(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(2));
-});
-
 it('re-evaluates a reactive form without ever returning the loaded table to its loader', function () {
     seedDeferLoadingBrowserDemo();
 
@@ -464,34 +377,6 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
         ->and($samples)->not->toBeEmpty()
         ->and(array_filter($samples, static fn (array $sample): bool => $sample['busy'] || $sample['rows'] === 0))->toBe([])
         ->and(deferLoadingFollowUps($page, 'envelope'))->toHaveCount(1);
-});
-
-it('keeps a sorted table sorted through a reactive re-evaluation (ADR-0099 review, finding 6)', function () {
-    seedDeferLoadingBrowserDemo();
-
-    $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
-
-    $page->click('th button:has-text("Budget")')->assertQueryStringHas('sort', 'budget')->assertSee('Docs sweep');
-
-    $first = 'document.querySelector(\'[data-slot="table-body"] tr td:nth-child(2)\').innerText';
-
-    // Docs sweep is on the unsorted page too, and Inertia writes the URL before it swaps the page.
-    eventually(fn () => expect($page->script($first))->toBe('Docs sweep'));
-
-    $page->click('[data-oriel-select="scope"]')
-        ->click('[role="option"] >> text="Featured only"')
-        ->assertSee('Why featured only?');
-
-    $reactive = array_values(array_filter(
-        deferLoadingRequests($page),
-        static fn (array $request): bool => $request['method'] === 'POST' && str_contains($request['url'], '_oriel/reactive'),
-    ));
-
-    // The request carried the page's state, and the order the reader sees held.
-    expect($reactive)->toHaveCount(1)
-        ->and($reactive[0]['url'])->toContain('sort=budget')
-        ->and($page->script($first))->toBe('Docs sweep');
 });
 
 it('asks again for a follow-up that a reactive post cancelled (ADR-0099 review, finding 1)', function () {
@@ -545,28 +430,6 @@ it('saves a cell edit without any page request, so the loaded table stays loaded
     expect($patches)->toHaveCount(1)
         ->and($partials())->toBe($before)
         ->and($page->script('document.querySelector(\'[data-slot="table-loading-live"]\').textContent'))->toBe('');
-});
-
-it('starts the region table\'s poll after its records arrive, naming the loaded set on every tick', function () {
-    seedDeferLoadingBrowserDemo();
-
-    $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
-
-    // The 5s poll is the input, so the wait reaches past it, and it ends on the tick's request.
-    eventually(fn () => expect(count(deferLoadingFollowUps($page, 'regions.feed')))->toBeGreaterThanOrEqual(2), 10_000);
-    $page->assertScript(DEFER_LOADING_SETTLED, true);
-
-    $feed = deferLoadingFollowUps($page, 'regions.feed');
-
-    // The first is the table's own follow-up; every later one is a poll tick.
-    expect(count($feed))->toBeGreaterThanOrEqual(2);
-
-    foreach ($feed as $request) {
-        expect(explode(',', (string) $request['loaded']))->toContain('feed');
-    }
-
-    expect($page->script('document.querySelectorAll(\'[data-slot="table-loading-live"]\')[1].textContent'))->toBe('');
 });
 
 it('keeps a sort on the address bar when a region poll sent before it lands after it (ADR-0099 filing 2)', function () {

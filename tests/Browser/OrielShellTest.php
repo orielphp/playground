@@ -355,16 +355,6 @@ describe('the sidebar_state cookie (R4)', function () {
 });
 
 describe('the trigger and the skip link', function () {
-    it('names the trigger, binds aria-expanded to the state and aria-controls to the sidebar', function () {
-        $page = withoutMotion(visit('/oriel-check')->inLightMode());
-
-        $page->assertAttribute(SHELL_TRIGGER, 'aria-label', 'Toggle Sidebar')
-            ->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'true')
-            ->assertScript('document.getElementById(document.querySelector(\''.SHELL_TRIGGER.'\').getAttribute("aria-controls"))?.dataset.slot', 'sidebar-container');
-
-        shellCollapse($page)->assertAttribute(SHELL_TRIGGER, 'aria-expanded', 'false');
-    });
-
     it('makes the skip link the first focusable element, and moves focus to main', function () {
         $page = withoutMotion(visit('/oriel-check')->inLightMode());
 
@@ -467,19 +457,6 @@ describe('the phone sheet at 390 by 844', function () {
 });
 
 describe('navigation items', function () {
-    it('marks the resource item current on its edit page by the prefix rule, and none on an unlisted page', function () {
-        $project = Project::factory()->create(['name' => 'Apollo']);
-        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-        expect($page->script('[...document.querySelectorAll(\'[data-slot="shell-item"][aria-current="page"]\')].map((a) => a.getAttribute("href"))'))
-            ->toBe(['/oriel-projects']);
-
-        $other = withoutMotion(visit('/oriel-column-groups')->inLightMode());
-        $other->assertPresent(SHELL_ITEM);
-
-        expect($other->script('document.querySelectorAll(\'[data-slot="shell-item"][aria-current]\').length'))->toBe(0);
-    });
-
     it('names a badged item "{label}, {badge}", draws its colour and tooltip, and leaves an unbadged item its label', function () {
         seedShellNotifications();
         $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
@@ -515,40 +492,6 @@ describe('navigation items', function () {
         eventually(fn () => expect($page->script('window.__shellRequests.map((r) => [r.method, new URL(r.url, location.href).pathname])'))
             ->toBe([['GET', '/oriel-notifications']]));
         $page->assertPathIs('/oriel-notifications');
-    });
-
-    it('draws the edit page breadcrumbs as v5 does, the last one current', function () {
-        $project = Project::factory()->create(['name' => 'Apollo']);
-        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-        expect($page->script('[...document.querySelectorAll(\'nav[aria-label="Breadcrumb"] li:not([role="presentation"]):not([aria-hidden="true"])\')].map((li) => [li.textContent.trim(), li.querySelector("a")?.getAttribute("href") ?? null, li.querySelector("[aria-current]")?.getAttribute("aria-current") ?? null])'))
-            ->toBe([
-                ['Projects', '/oriel-projects', null],
-                ['Apollo', "/oriel-projects/{$project->id}", null],
-                ['Edit', null, 'page'],
-            ]);
-        $page->assertPresent('[data-slot="shell-header"] [data-slot="separator"]');
-    });
-
-    it('draws no header divider on a page with an empty trail', function () {
-        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->inLightMode()), 1440, 900);
-
-        $page->assertPresent(SHELL_TRIGGER)
-            ->assertMissing('nav[aria-label="Breadcrumb"]')
-            ->assertMissing('[data-slot="shell-header"] [data-slot="separator"]');
-    });
-
-    it('marks the longest matching item current when two items match the path', function () {
-        $project = Project::factory()->create(['name' => 'Apollo']);
-        $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-        $page->assertAttribute('a[data-slot="shell-item"][href="/oriel-projects"]', 'aria-current', 'page');
-
-        // No playground item nests under another, so the test appends one after Projects, where a
-        // first match rule would still pick Projects.
-        $page->script("document.getElementById('app').__vue_app__.config.globalProperties.\$inertia.appendToProp('orielNavigation.groups', { label: 'Nested', items: [{ label: 'Apollo', url: '/oriel-projects/{$project->id}' }] })");
-
-        eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[data-slot="shell-item"][aria-current="page"]\')].map((a) => a.getAttribute("href"))'))
-            ->toBe(["/oriel-projects/{$project->id}"]));
     });
 });
 

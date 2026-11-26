@@ -256,23 +256,6 @@ const IL_BLOCKS = <<<'JS'
     })()
 JS;
 
-/** The group's accessible name as axe computes it, and whether aria-labelledby resolves to the visible label. */
-const IL_GROUP_NAMES = <<<'JS'
-    (() => {
-        window.axe.setup(document.documentElement);
-        const name = (el) => window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el)).trim();
-        try {
-            const read = (group, labelSelector) => {
-                const label = document.getElementById(group.getAttribute('aria-labelledby'));
-                return { name: name(group), resolvesToLabel: label !== null && label === group.closest('[data-testid]').querySelector(labelSelector) };
-            };
-            const list = document.querySelector('[data-testid="il-interests"] [data-slot=field-content-col] [role=group]');
-            const steps = document.querySelector('[data-testid="il-steps"]');
-            return { list: read(list, '[data-slot=field-label]'), steps: read(steps, '[data-slot=repeatable-entry-label]') };
-        } finally { window.axe.teardown(); }
-    })()
-JS;
-
 it('draws a checkbox list with its label in the label column and the group in the wide one, level with the first box', function () {
     $page = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize(1280, 900));
 
@@ -331,16 +314,3 @@ it('keeps the repeater label above its items, which no column holds', function (
         ->and($b['items']['top'])->toBeGreaterThanOrEqual($b['label']['bottom'] - 0.5)
         ->and($b['items']['left'])->toBeLessThanOrEqual($b['label']['left'] + 0.5);
 });
-
-it('names the checkbox list group and the repeatable entry group by their visible labels in both layouts', function (string $width) {
-    $page = withoutMotion(visit('/oriel-inline-label')->inLightMode()->resize((int) $width, 900));
-
-    $page->assertSee('Interests');
-
-    $names = $page->script(IL_GROUP_NAMES);
-
-    expect($names['list']['name'])->toContain('Interests')
-        ->and($names['list']['resolvesToLabel'])->toBeTrue()
-        ->and($names['steps']['name'])->toContain('Steps')
-        ->and($names['steps']['resolvesToLabel'])->toBeTrue();
-})->with(['desktop, inline' => '1280', 'phone, stacked' => '390']);

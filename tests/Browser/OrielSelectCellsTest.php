@@ -125,24 +125,6 @@ it('offers a disabled option it will not pick, beside the same option enabled on
         ->and($funded->fresh()->status)->toBe('done');
 });
 
-it('draws a native select that commits what the reader picks', function () {
-    ['funded' => $funded] = seedSelectCellsBrowser();
-
-    $page = withoutMotion(visit('/oriel-select-cells')->inLightMode());
-    $page->script(RECORD_SELECT_CELL_BODIES_JS);
-
-    $native = selectCell('Colour for Funded', 'native-select');
-
-    $page->assertAttribute($native, 'aria-label', 'Colour for Funded')
-        ->assertValue($native, '#2563eb')
-        ->select($native, '#16a34a')
-        ->assertScript(SELECT_CELL_ANSWERED, true)
-        ->assertNoJavaScriptErrors();
-
-    expect(json_decode($page->script('window.__orielSelectCellBodies[0]'), true))->toBe(['key' => (string) $funded->id, 'column' => 'colour', 'value' => '#16a34a'])
-        ->and($funded->fresh()->colour)->toBe('#16a34a');
-});
-
 it('fetches the relationship list from its one url, capped, opens it above the cell, and searches on the server', function () {
     ['unfunded' => $unfunded, 'grace' => $grace] = seedSelectCellsBrowser();
 

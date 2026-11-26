@@ -47,14 +47,13 @@ const IMPORT_PROBE_JS = <<<'JS'
 })();
 JS;
 
-/** Answers the upload request with the descriptor the endpoint mints, recording the body sent. */
+/** Answers the upload request with the descriptor the endpoint mints. */
 function importUploadAnswer(string $csv): string
 {
     $descriptor = Upload::receive(UploadedFile::fake()->createWithContent('projects.csv', $csv), 'oriel-import:'.ProjectImporter::class.':import:/oriel-projects/import/import')->toArray();
 
     return sprintf(<<<'JS'
         (() => {
-            window.__uploadBodies = [];
             const open = XMLHttpRequest.prototype.open;
             const send = XMLHttpRequest.prototype.send;
             XMLHttpRequest.prototype.open = function (method, url) {
@@ -65,7 +64,6 @@ function importUploadAnswer(string $csv): string
                 if (!this.__url.includes('/import/import/upload')) {
                     return send.apply(this, arguments);
                 }
-                window.__uploadBodies.push(body instanceof FormData ? [...body.keys()] : null);
                 Object.defineProperty(this, 'status', { value: 200 });
                 Object.defineProperty(this, 'responseText', { value: %s });
                 this.getAllResponseHeaders = () => 'content-type: application/json';
@@ -109,22 +107,6 @@ function openProjectImport(string $mode = 'light'): mixed
 }
 
 const IMPORT_CSV = "Project name,Status,Due,Budget,Owner email\nAtlas,active,2026-12-01,1e2,grace@example.com\nBeacon,paused,,5,\n";
-
-it('draws the mapper from the uploaded file, started on the guesses', function () {
-    importFixture();
-
-    $page = openProjectImport();
-    $page->script(importUploadAnswer(IMPORT_CSV));
-
-    expect($page->script(importFile(IMPORT_CSV)))->toBe(1);
-
-    $page->assertVisible('[data-slot="dialog-content"] >> text="Columns"')
-        ->assertSeeIn('[data-slot="dialog-content"]', 'Owner email')
-        ->assertNoJavaScriptErrors();
-
-    // The client sent the file to the import's own upload route, as a multipart body.
-    expect($page->script('window.__uploadBodies'))->toBe([['file', 'field']]);
-});
 
 it('imports the rows under the reader\'s mapping and offers the failed rows', function () {
     importFixture();

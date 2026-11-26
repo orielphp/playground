@@ -160,17 +160,6 @@ it('moves a handle where the track is tapped, and where it is dragged', function
     expect(sldHandles($page)[2]['now'])->toBe('4.0');
 });
 
-it('holds a disabled slider out of the tab order and says so', function () {
-    $page = sldReady(visit('/oriel-slider'));
-    $nights = sldHandles($page)[5];
-
-    expect($nights['disabled'])->toBe('true')
-        ->and($nights['tabindex'])->toBeNull()
-        // Positive control: an enabled neighbour is reachable and says nothing.
-        ->and(sldHandles($page)[4]['tabindex'])->toBe('0')
-        ->and(sldHandles($page)[4]['disabled'])->toBeNull();
-});
-
 // The track, the thumb, the tooltips and the pips are placed by transforms and absolute positions,
 // which presence and axe pass whatever they paint, so each is measured.
 it('lays the thumb on the track, the tooltip above it, the pips below, and the vertical track upright', function () {

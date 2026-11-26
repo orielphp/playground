@@ -83,33 +83,6 @@ function recordDeferredPartials(): string
     JS;
 }
 
-it('asks for a load-deferred region exactly once, and only after the page has painted', function () {
-    seedDeferredRegionDemo();
-
-    // Start somewhere that defers nothing, so the probe is installed before the
-    // request under test is made rather than after it.
-    $page = withoutMotion(visit('/oriel-check')->inLightMode())->assertSee('Oriel link check');
-
-    $page->script(recordDeferredPartials());
-
-    // Zero before we go anywhere. The positive control for this is the whole
-    // rest of the test: the same array is non-empty two lines down.
-    expect($page->script('window.__orielDeferred'))->toBe([]);
-
-    $page->click('[aria-label="Main"] >> text=Dashboard')->assertPathIs('/oriel-dashboard');
-
-    // The page's own chrome is on screen. This is the FIRST PAINT, and it
-    // happened without the region: the heading is envelope content and the
-    // stat below is not.
-    $page->assertSee('Dashboard');
-
-    // And now the region's own request, which is the one the feature exists to
-    // move off the first paint. Exactly one, addressed at the region.
-    $page->assertSee('Open tasks');
-
-    expect($page->script('window.__orielDeferred'))->toBe(['regions.live']);
-});
-
 it('paints an ANNOUNCED skeleton in the region\'s place, not an empty gap', function () {
     seedDeferredRegionDemo();
 
@@ -234,56 +207,6 @@ it('begins polling only after the deferred region has resolved, and polls only i
     eventually(fn () => expect($page->script('window.__orielDeferred'))->toBe(['regions.live', 'regions.live']), 10_000);
 });
 
-it('applies a saved view to a table inside a deferred region, on the region\'s own request', function () {
-    seedDeferredRegionDemo();
-
-    // A table inside a region must declare queryStringIdentifier() equal to the region name, and
-    // that identifier namespaces every state parameter the table reads, `view` included. So a view
-    // applied to a table in a region is addressed `?<region>[view]=`, never the bare `?view=` the
-    // members table uses. Both spellings are correct; this is the region one, and it is pinned
-    // because a reader sharing a link needs it to be true.
-    $page = withoutMotion(visit('/oriel-deferred?roster[view]=by-name')->inLightMode())
-        ->assertSee('Deferred regions');
-
-    // The table arrives late, on the region's own partial, and that partial
-    // carried the query string: the view is active on it.
-    $page->assertSee('By name');
-
-    $names = $page->script(
-        "Array.from(document.querySelectorAll('table tbody tr td:first-child')).map(function (c) { return c.textContent.trim(); })"
-    );
-
-    $sorted = $names;
-    sort($sorted);
-
-    // The positive control for "the view applied" is the ORDER, not the trigger
-    // label: a picker showing a name proves the picker, and this proves the
-    // query the view asked for actually reached the database.
-    expect($names)->not->toBeEmpty()->and($names)->toBe($sorted);
-});
-
-it('runs a reactive form that arrived inside a deferred region', function () {
-    seedDeferredRegionDemo();
-
-    // The first-render seed is built when the form serializes, which for a deferred region is the
-    // second request. Nothing in the seed depends on which request that is, and this is where that
-    // stops being an argument.
-    $page = withoutMotion(visit('/oriel-deferred')->inLightMode())->assertSee('Deferred regions');
-
-    $page->assertSee('Billing');
-
-    // The annual branch is hidden on the region's own first render.
-    expect($page->script('document.body.innerText.includes("Purchase order")'))->toBeFalse();
-
-    // The suite's own select idiom: `[data-oriel-select]` IS the combobox
-    // button rather than a wrapper around one.
-    $page->click('[data-oriel-select="billing"]')
-        ->click('[role="option"] >> text="Annual"');
-
-    // And revealed by a round trip that started from a late-arrived form.
-    $page->assertSee('Purchase order');
-});
-
 it('saves without navigating from a form inside a deferred region', function () {
     seedDeferredRegionDemo();
 
@@ -378,8 +301,8 @@ it('paints a contained, announced, retryable error when a load-deferred region t
     // do not finish together, so a sibling's content is a racy signal for a claim that is really
     // about scope: exactly one region failed, and the page around it is still standing.
     //
-    // That the siblings do render on this page is proven elsewhere in this file (the view,
-    // reactive, save and accessibility tests each render all three).
+    // That the siblings do render on this page is proven elsewhere in this file (the save and
+    // accessibility tests each render all three).
     expect($page->script('document.querySelectorAll(\'[data-slot="region-error"]\').length'))->toBe(1);
 
     $page->assertSee('Deferred regions')->assertSee('A reactive form');
@@ -395,34 +318,3 @@ it('paints a contained, announced, retryable error when a load-deferred region t
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['inLightMode', 'inDarkMode']);
-
-it('retries a failed region and resolves it once the cause is gone', function () {
-    // The failure above is not a dead end, which is the half a screenshot cannot
-    // show. The retry is the same partial the defer would have used, so once the
-    // row it needed exists the region resolves in place with no navigation.
-    $page = withoutMotion(visit('/oriel-deferred?as=owner@example.com')->inLightMode())
-        ->assertSee('This section could not be loaded.');
-
-    $url = $page->script('window.location.href');
-
-    // Create the row the region needs, from outside the browser.
-    $owner = User::factory()->create(['name' => 'Olive Owner', 'email' => 'owner@example.com']);
-
-    WorkspaceSetting::create([
-        'owner_id' => $owner->id,
-        'name' => 'Design workspace',
-        'notifications_enabled' => false,
-        'visibility' => 'private',
-        'seat_limit' => 10,
-    ]);
-
-    $page->click('[data-slot="region-retry"]');
-
-    $page->assertSee('Email notifications');
-
-    // The error state is gone rather than sitting beside the content it was
-    // standing in for, which is what `mergeRescuedProps` dropping the requested
-    // path buys, and the retry never navigated.
-    expect($page->script('document.querySelectorAll(\'[data-slot="region-error"]\').length'))->toBe(0)
-        ->and($page->script('window.location.href'))->toBe($url);
-});

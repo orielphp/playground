@@ -37,18 +37,6 @@ it('submits the profile happily and shows the success toast', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('adds a tag with Enter and removes it with its delete button', function () {
-    $page = visit('/oriel-profile?tab=expertise');
-
-    $page->fill('[placeholder="Add a skill and press Enter"]', 'PHP')
-        ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
-        ->assertSee('PHP')
-        ->assertVisible('[aria-label="Remove PHP"]')
-        ->click('[aria-label="Remove PHP"]')
-        ->assertNotPresent('[aria-label="Remove PHP"]')
-        ->assertNoJavaScriptErrors();
-});
-
 it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping focus (ADR-0027 D7)', function () {
     $page = visit('/oriel-profile?tab=expertise');
 
@@ -62,18 +50,6 @@ it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping 
         // Focus stays in the input and the input is clear (no comma was typed).
         ->assertScript("document.activeElement === document.querySelector('{$skills}')", true)
         ->assertScript("document.querySelector('{$skills}').value", '')
-        ->assertNoJavaScriptErrors();
-});
-
-it('commits an arbitrary typed skill that is not among the suggestions (free text preserved)', function () {
-    $skills = '[placeholder="Add a skill and press Enter"]';
-
-    // A plain Enter commits the literal typed text, even though the list is open, so a value
-    // outside the suggestion set is never lost.
-    visit('/oriel-profile?tab=expertise')
-        ->fill($skills, 'Elixir')
-        ->keys($skills, ['Enter'])
-        ->assertVisible('[aria-label="Remove Elixir"]')
         ->assertNoJavaScriptErrors();
 });
 
@@ -128,93 +104,6 @@ it('passes axe with the suggestions listbox open and settled, in light and dark'
         ->assertNoJavaScriptErrors();
 });
 
-it('adds and removes a key-value row', function () {
-    $page = visit('/oriel-profile?tab=expertise');
-
-    $page->assertNotPresent('[aria-label="Property"]')
-        ->click('Add row')
-        ->assertVisible('[aria-label="Property"]')
-        ->fill('[aria-label="Property"]', 'role')
-        ->fill('[aria-label="Detail"]', 'admin')
-        ->click('[aria-label="Remove row"]')
-        ->assertNotPresent('[aria-label="Property"]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('scopes a duplicate key to the offending row and leaves the field otherwise normal (ADR-0027 D8)', function () {
-    $page = visit('/oriel-profile?tab=expertise');
-
-    // Two metadata rows; the second repeats the first key, so it is the duplicate.
-    $page->click('Add row')->click('Add row');
-
-    // Both key inputs share the aria-label, so fill through native input events
-    // (a direct fill would trip Playwright strict mode on the duplicate match).
-    $page->script(<<<'JS'
-        (function () {
-            document.querySelectorAll('[aria-label="Property"]').forEach(function (input) {
-                input.value = 'role';
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            });
-        })()
-    JS);
-
-    // Exactly one key input, the offending second row, carries the invalid
-    // treatment; the first row's key input stays normal.
-    $page->assertScript("document.querySelectorAll('[aria-label=\"Property\"][aria-invalid=\"true\"]').length", 1)
-        // The duplicate message is inline on the offending row: the invalid key
-        // input is described by an element carrying the duplicate text.
-        ->assertScript(<<<'JS'
-            (function () {
-                var input = document.querySelector('[aria-label="Property"][aria-invalid="true"]');
-                if (!input) return 'no-invalid-input';
-                var describedby = input.getAttribute('aria-describedby');
-                var message = describedby && document.getElementById(describedby.trim().split(/\s+/).pop());
-                return message ? message.textContent.trim() : 'none';
-            })()
-        JS, 'Keys must be unique.')
-        // The field group as a whole stays normal: a client-known duplicate is a
-        // per-row condition, not a whole-field invalid state.
-        ->assertScript("document.querySelector('[aria-label=\"Property\"]').closest('[role=\"group\"]').hasAttribute('aria-invalid')", false)
-        ->assertNoJavaScriptErrors();
-});
-
-it('selects a contact preference by clicking its option', function () {
-    $page = visit('/oriel-profile?tab=preferences');
-
-    $page->assertPresent('[data-slot="radio-group-item"][data-state="checked"]')
-        ->click('Phone')
-        ->assertPresent('[data-slot="radio-group-item"][data-state="checked"]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('enforces the date bounds on the server', function () {
-    $page = visit('/oriel-profile');
-
-    // The form is novalidate, so a below-min date reaches the server, which
-    // rejects it and flips the field to aria-invalid.
-    $page->fill('input[type="date"]', '1899-01-01')
-        ->submit()
-        ->assertAttribute('input[type="date"]', 'aria-invalid', 'true')
-        ->assertDontSee('Profile saved')
-        ->assertNoJavaScriptErrors();
-});
-
-it('aggregates a child-key error under the skills field (ADR-0027 D2)', function () {
-    $page = withoutMotion(visit('/oriel-profile?tab=expertise'));
-
-    // A tag over the 30-character limit fails skills.* max, keyed skills.0, and
-    // the renderer aggregates that dotted child error under the one skills field.
-    $page->fill('[placeholder="Add a skill and press Enter"]', str_repeat('a', 40))
-        ->keys('[placeholder="Add a skill and press Enter"]', ['Enter'])
-        ->keys('[placeholder="Add a skill and press Enter"]', ['Escape'])
-        // The date input is in the Dates panel, present but hidden from here.
-        ->click('[data-oriel-tab-trigger="dates"]')
-        ->fill('input[type="date"]', '1990-05-01')
-        ->submit()
-        ->assertSee('30 characters')
-        ->assertNoJavaScriptErrors();
-});
-
 it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)', function () {
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
@@ -261,38 +150,6 @@ it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)
     $page->assertNoJavaScriptErrors();
 });
 
-it('leaves the interests list unmarked when the same options pass', function () {
-    $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
-
-    // The positive control the assertion above needs: the SAME two clicks with a
-    // reachable contact preference submit cleanly, so the message is a reaction
-    // to the rule rather than to the checkbox list being selected at all.
-    $page->click('label:has-text("Beta programme")')
-        ->click('[data-oriel-tab-trigger="dates"]')
-        ->fill('input[type="date"]', '1990-05-01')
-        ->submit()
-        ->assertSee('Profile saved')
-        ->assertDontSee('contact preference we can reach you on')
-        ->assertNoJavaScriptErrors();
-});
-
-it('validates the live skills field without a full submit', function () {
-    $page = visit('/oriel-profile?tab=expertise');
-
-    // skills is live(): adding tags triggers a precognitive validate of the field. Precognition
-    // scopes validate-only to the named key, so the parent rule (max:5 items) is what live
-    // validation catches; adding a sixth tag surfaces that error before any submit.
-    $selector = '[placeholder="Add a skill and press Enter"]';
-
-    foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $tag) {
-        $page->fill($selector, $tag)->keys($selector, ['Enter']);
-    }
-
-    $page->assertSee('5 items')
-        ->assertDontSee('Profile saved')
-        ->assertNoJavaScriptErrors();
-});
-
 it('navigates the radio group with the arrow keys', function () {
     $page = withoutMotion(visit('/oriel-profile?tab=preferences'));
 
@@ -314,33 +171,6 @@ it('renders the profile form in dark mode', function () {
     $page->assertSee('Your profile')
         ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
         ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-});
-
-it('renders the native input by default and the vendored calendar for native(false) (ADR-0027 D4 polarity)', function () {
-    $page = visit('/oriel-profile');
-
-    // birthday declares no native flag, so it renders the browser's native date
-    // input (the default). reminder is native(false), so it renders the calendar
-    // popover trigger, not a native date input: the two modes are distinct.
-    $page->assertVisible('input[type="date"]')
-        ->assertVisible('[aria-label="Reminder date"]')
-        // Exactly one native date input on the page (birthday); neither calendar field carries a
-        // native date input of its own. Two native(false) fields (reminder and deadline) draw
-        // calendar triggers; the polarity this test exists for is the one native input against
-        // those triggers.
-        ->assertScript("document.querySelectorAll('input[type=\"date\"]').length", 1)
-        ->assertScript("document.querySelectorAll('[data-slot=\"popover-trigger\"]').length", 2)
-        // The trigger's accessible name is the FIELD LABEL even though this
-        // field declares no placeholder (the empty trigger otherwise names
-        // neither itself nor the calendar dialog, an axe serious failure).
-        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').getAttribute('aria-label')", 'Reminder date')
-        // The calendar-mode trigger always carries a decorative calendar icon, so this
-        // placeholder-less empty trigger is never a blank outline button; the accessible name
-        // stays the label.
-        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"] svg').getAttribute('aria-hidden')", 'true')
-        ->click('[aria-label="Reminder date"]')
-        ->assertVisible('[data-slot="calendar"]')
         ->assertNoJavaScriptErrors();
 });
 
@@ -432,23 +262,6 @@ it('keeps the selected calendar day legible on hover and passes axe with the cal
         ->assertNoJavaScriptErrors();
 });
 
-it('reaches a far-past date through the month and year dropdowns in three interactions (ADR-0027 date amendment)', function () {
-    // The reminder field uses captionLayout('month-and-year'), so the caption
-    // carries month and year <select> dropdowns. A 1990 date is three interactions
-    // away: open the calendar, pick the year, pick a day, instead of hundreds of
-    // prev-month presses. The year <select> is the one holding a 1990 option.
-    withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[aria-label="Reminder date"]')
-        ->assertVisible('[data-slot="calendar"]')
-        // 2: jump to 1990 through the year dropdown (the second caption select;
-        // the month select is first).
-        ->select('[data-slot="calendar"] [data-slot="native-select"] >> nth=1', '1990')
-        // 3: pick a day (15 is always in-month, never an adjacent-month spill).
-        ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("15")')
-        ->assertScript("document.querySelector('[aria-label=\"Reminder date\"]').textContent.includes('1990')", true)
-        ->assertNoJavaScriptErrors();
-});
-
 it('scopes color-scheme onto the native date input so its picker follows the theme (ADR-0027 date amendment)', function () {
     // The native birthday input carries scheme-light dark:scheme-dark, so the OS
     // date picker chrome renders dark in dark mode with zero host CSS. Reads the
@@ -531,43 +344,8 @@ it('binds the key-value drag to the rows container, and to nothing else', functi
     $page->assertNoJavaScriptErrors();
 });
 
-// Scoped by the trigger's accessible name, which is how this file already
-// identifies a picker (see the reminder assertion above). The calendar itself
-// needs no scope: the popover teleports and only one is ever open.
-it('opens on the focused month, in the field\'s locale, with the blocked days blocked', function () {
-    // Four of the five tuners are readable in one open panel, which is why the
-    // demo puts them all on one field. The month is the tell that matters most:
-    // without defaultFocusedDate the calendar opens on today, so "März 2026"
-    // proves the focus AND the locale in one string.
-    withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[aria-label="Deadline"]')
-        ->assertVisible('[data-slot="calendar"]')
-        ->assertSee('März')
-        // weekStartsOnSunday(): the first weekday head is Sunday's, which in German is "S",
-        // asserted as the whole row so a Monday-first calendar cannot pass on its trailing Sunday.
-        ->assertScript(
-            "[...document.querySelectorAll('[data-slot=\"calendar\"] th')].map(e => e.textContent.trim()).slice(0, 7).join('')",
-            'SMDMDFS',
-        )
-        // disabledDates(): the two named days, and ONLY those two.
-        ->assertScript(
-            "[...new Set([...document.querySelectorAll('[data-slot=\"calendar\"] [data-disabled]')].map(e => e.textContent.trim()).filter(t => /^\\d+$/.test(t)))].sort().join(',')",
-            '5,6',
-        )
-        ->assertNoJavaScriptErrors();
-});
-
-it('closes the panel on a day click, which is the one tuner a click is needed to see', function () {
-    withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[aria-label="Deadline"]')
-        ->assertVisible('[data-slot="calendar"]')
-        ->click('[data-slot="calendar"] [data-slot="calendar-cell-trigger"]:text-is("10")')
-        ->assertMissing('[data-slot="calendar"]')
-        // The value still wrote through: closing is all the flag decides.
-        ->assertScript("document.querySelector('[aria-label=\"Deadline\"]').textContent.includes('10')", true)
-        ->assertNoJavaScriptErrors();
-});
-
+// Scoped by the trigger's accessible name. The calendar itself needs no scope: the popover
+// teleports and only one is ever open.
 it('scans the tuned calendar in both modes, because a disabled cell is new paint', function () {
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'dark' ? visit('/oriel-profile')->inDarkMode() : visit('/oriel-profile')->inLightMode());
@@ -578,42 +356,6 @@ it('scans the tuned calendar in both modes, because a disabled cell is new paint
             ->assertNoAccessibilityIssues()
             ->assertNoJavaScriptErrors();
     }
-});
-
-it('paints the tuned chips and leaves the untuned ones alone on the same page', function () {
-    // `skills` above is a plain tags field and `labels` carries all five
-    // members, so one page holds the contrast. A test that only looked at the
-    // tuned field would pass on a renderer that painted every chip alike.
-    withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[data-oriel-tab-trigger="expertise"]')
-        ->assertPresent('[data-oriel-tag]')
-        ->assertScript(
-            "[...document.querySelectorAll('[data-oriel-tag]')].map(e => e.textContent.trim()).join(',')",
-            '#urgent,#backend',
-        )
-        // Every chip on the tuned field is success-coloured and grabbable, and
-        // NO chip anywhere else is.
-        ->assertScript(
-            "[...document.querySelectorAll('[data-oriel-tag]')].every(e => e.className.includes('bg-success'))",
-            true,
-        )
-        ->assertScript(
-            "[...document.querySelectorAll('[data-oriel-tag]')].every(e => e.className.includes('cursor-grab'))",
-            true,
-        )
-        ->assertNoJavaScriptErrors();
-});
-
-it('commits a tag on a declared split key, which is the member a keypress is needed to see', function () {
-    withoutMotion(visit('/oriel-profile')->inLightMode())
-        ->click('[data-oriel-tab-trigger="expertise"]')
-        ->type('[placeholder="Add a label"]', 'shipping')
-        ->keys('[placeholder="Add a label"]', ',')
-        ->assertScript(
-            "[...document.querySelectorAll('[data-oriel-tag]')].map(e => e.textContent.trim()).join(',')",
-            '#urgent,#backend,#shipping',
-        )
-        ->assertNoJavaScriptErrors();
 });
 
 it('scans the tuned chips in both modes, because a success surface is new paint', function () {

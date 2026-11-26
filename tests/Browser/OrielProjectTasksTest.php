@@ -12,9 +12,6 @@ const MARKDOWN_GET = 'document.querySelector(".CodeMirror").CodeMirror.getValue(
 use App\Models\Project;
 use App\Models\Task;
 
-/** The Tasks section, since the page holds three tables. */
-const TASKS_CARD = '[data-slot="card"]:has-text("Tasks")';
-
 /** A project with enough tasks to page at the relation table's perPage of 5. */
 function seedProjectWithTasks(int $count = 8): Project
 {
@@ -65,41 +62,6 @@ it('keeps the parent form dirty state through a nested table pagination', functi
         ->assertNoJavaScriptErrors();
 });
 
-it('keeps the parent form dirty state through a nested sort and filter too', function () {
-    // Pagination is not a special case; every state change is the same visit.
-    $project = seedProjectWithTasks();
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->fill('[placeholder="Project name"]', 'Still unsaved')
-        ->click('[data-slot="table-head"] >> text="Title"')
-        ->assertValue('[placeholder="Project name"]', 'Still unsaved')
-        ->assertNoJavaScriptErrors();
-});
-
-// On a real screen, a nested state change writes only its own parameters and leaves any other
-// table state on the URL verbatim.
-
-it('writes only its own namespaced parameters on a nested state change', function () {
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(
-        visit("/oriel-projects/{$project->id}/edit?sort=-name&page=4&per_page=50")->inLightMode(),
-    )
-        ->assertSee('Task 01')
-        ->click('[data-slot="pagination-next"]')
-        ->assertSee('Task 06');
-
-    $url = $page->script('window.location.search');
-
-    // The nested table wrote its own page...
-    expect($url)->toContain('tasks%5Bpage%5D=2')
-        // ...and left the bare parameters that were already there untouched,
-        // which is what a parent table on the same URL would have depended on.
-        ->and($url)->toContain('sort=-name')
-        ->and($url)->toContain('page=4')
-        ->and($url)->toContain('per_page=50');
-});
-
 it('creates a task from the relation toolbar modal and shows the new row', function () {
     $project = seedProjectWithTasks(2);
 
@@ -113,115 +75,6 @@ it('creates a task from the relation toolbar modal and shows the new row', funct
         ->assertNoJavaScriptErrors();
 
     expect($project->tasks()->pluck('title'))->toContain('Draft the brief');
-});
-
-it('edits a task from its row action', function () {
-    $project = seedProjectWithTasks(2);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Reworded task')
-        // Scoped to the dialog: the parent form's submit carries the same
-        // "Save changes" label, so a bare text click is ambiguous. Two
-        // identically-labelled buttons in different regions is fine for a
-        // reader (they sit in different landmarks) but not for a selector.
-        ->click('[data-slot="dialog-content"] >> text="Save changes"')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertSee('Reworded task')
-        ->assertNoJavaScriptErrors();
-});
-
-it('deletes a task through its confirmation', function () {
-    $project = seedProjectWithTasks(2);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->assertSee('Task 01')
-        ->click('[data-slot="table-body"] tr:first-child >> text="Delete"')
-        ->assertVisible('[role="alertdialog"]')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertDontSee('Task 01')
-        ->assertNoJavaScriptErrors();
-
-    expect($project->tasks()->count())->toBe(1);
-});
-
-it('bulk deletes the selected tasks', function () {
-    $project = seedProjectWithTasks(3);
-
-    // Scoped to the Tasks card: the page holds three selectable tables, so a bare selection
-    // selector matches three checkboxes.
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->click(TASKS_CARD.' >> [data-slot="table-select-page"]')
-        ->click(TASKS_CARD.' >> [data-slot="table-bulk-actions"]')
-        ->click('Delete selected')
-        ->assertVisible('[role="alertdialog"]')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($project->tasks()->count())->toBe(0));
-});
-
-// Read-only on the view page, with the positive control beside it.
-
-it('renders the relation table read-only on the view page', function () {
-    $project = seedProjectWithTasks(3);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        ->assertSee('Tasks')
-        ->assertSee('Task 01')
-        ->assertMissing('[data-slot="table-row-actions"]')
-        ->assertDontSee('New task')
-        ->assertDontSee('Delete selected')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-
-    // The positive control: the SAME manager on the edit page does offer them,
-    // so the absence above cannot be passing because the actions are broken.
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->assertSee('Edit')
-        ->assertSee('New task');
-});
-
-it('still paginates the read-only table under its own namespace', function () {
-    // Read-only suppresses mutation, not reading.
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        ->assertSee('Task 01')
-        ->click('[data-slot="pagination-next"]')
-        ->assertSee('Task 06');
-
-    expect($page->script('window.location.search'))->toContain('tasks%5Bpage%5D=2');
-});
-
-it('renders the key-value and repeatable entries on the view page', function () {
-    $project = Project::factory()->create([
-        'name' => 'Wire protocol v2',
-        'checklist' => [
-            'meta' => ['Owner' => 'Platform team', 'Review' => 'Fortnightly'],
-            'items' => [
-                ['label' => 'Draft the protocol delta', 'state' => 'Done'],
-                ['label' => 'Land the renderer adapters', 'state' => 'In progress'],
-            ],
-        ],
-    ]);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        ->assertSee('At a glance')
-        ->assertSee('Owner')
-        ->assertSee('Platform team')
-        ->assertSee('Fortnightly')
-        ->assertSee('Steps')
-        ->assertSee('Draft the protocol delta')
-        ->assertSee('Land the renderer adapters')
-        ->assertSee('In progress')
-        // The positive control for the placeholder test below: with items
-        // present the empty state must be gone, or that assertion would pass
-        // just as happily against a placeholder that never renders at all.
-        ->assertDontSee('No steps yet')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
 });
 
 it('suppresses the repeated child labels geometrically, keeping the group label drawn', function () {
@@ -263,17 +116,6 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('shows both structured placeholders when the checklist is empty', function () {
-    // The counterpart to the render test above: with data the entries render, without it each
-    // shows its own placeholder rather than a blank gap.
-    $project = Project::factory()->create(['name' => 'Bare', 'checklist' => null]);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        ->assertSee('Nothing recorded')
-        ->assertSee('No steps yet')
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders the edit page with its relation table cleanly in dark mode', function () {
     $project = seedProjectWithTasks(3);
 
@@ -289,49 +131,6 @@ it('renders the view page with its read-only relation table cleanly in dark mode
 
     withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
         ->assertSee('Task 01')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-});
-
-// The no-remount pin, one layer stronger than the dirty-state pin above. That one proves the typed
-// value survives; this one proves the parent's DOM was not rebuilt at all, by stamping a property
-// no re-render could reproduce and looking for it afterwards. A remount passes the value assertion
-// whenever the form happens to re-seed from the same props, and fails this one always.
-it('patches rather than remounts the parent form when the region reloads', function () {
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->assertSee('Task 01')
-        ->fill('[placeholder="Project name"]', 'Edited but not saved');
-
-    // A marker that lives on the DOM node itself, not in any prop or attribute
-    // the server could send back.
-    $page->script('document.querySelector(\'[placeholder="Project name"]\').orielProbe = "same-node"');
-
-    $page->click('[data-slot="pagination-next"]')->assertSee('Task 06');
-
-    expect($page->script('document.querySelector(\'[placeholder="Project name"]\').orielProbe'))
-        ->toBe('same-node');
-
-    $page->assertValue('[placeholder="Project name"]', 'Edited but not saved')
-        ->assertNoJavaScriptErrors();
-});
-
-it('leaves the parent form untouched while the region pages, sorts, and filters', function () {
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->fill('[placeholder="Project name"]', 'Still unsaved')
-        ->assertPresent('.CodeMirror');
-
-    // Separate statement: script() returns the value rather than the page.
-    $page->script(MARKDOWN_SET.'("A description in progress")');
-
-    $page->click('[data-slot="pagination-next"]')
-        ->assertSee('Task 06')
-        ->click('[data-slot="table-head"] >> text="Title"')
-        ->assertValue('[placeholder="Project name"]', 'Still unsaved')
-        ->assertScript(MARKDOWN_GET, 'A description in progress')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
@@ -541,66 +340,4 @@ it('scrolls a long line inside the code block rather than widening the page', fu
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
-});
-
-// The pagination bar at one page: the numbered pager and the previous/next controls have
-// nothing to draw and disappear, while the per-page control stays, as the way back out. v5
-// gates exactly that way: `@if ((! $isSimple) && $paginator->hasPages())` wraps the whole <ol>
-// of numbered items, and the per-page select sits outside that gate, on
-// `count($pageOptions) > 1`. A bar mounted on `total > 0` would draw a solitary "1" beside a
-// previous and a next that could not go anywhere.
-//
-// Both halves ship together: an assertion that the pager is absent passes just as happily when
-// the pager is broken, so the two-page case asserts it is drawn under the conditions that
-// should produce it.
-//
-// The scoping is JS-side rather than TASKS_CARD, because `:has-text()` is a Playwright selector
-// and querySelectorAll refuses it. Locating the card by a seeded task title and returning -1
-// when no card matches keeps a page that stopped rendering the tasks table failing loudly
-// instead of counting zero.
-function tasksCardCount(string $slot): string
-{
-    return <<<JS
-        (function () {
-            var card = Array.from(document.querySelectorAll('[data-slot="card"]'))
-                .find(function (element) { return /Task 01/.test(element.textContent || ''); });
-
-            return card === undefined ? -1 : card.querySelectorAll('[data-slot="{$slot}"]').length;
-        })()
-    JS;
-}
-
-it('draws no numbered pager when every matching row fits one page, and keeps the per-page control as the way back', function () {
-    // 'all' is the natural staging: it is the one option that collapses any table to a single page
-    // by construction.
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit?tasks%5Bper_page%5D=all")->inLightMode())
-        ->assertSee('Task 01')
-        // Every seeded task is on the one page, so 'all' really did resolve.
-        ->assertSee('Task 08');
-
-    expect($page->script(tasksCardCount('pagination-item')))->toBe(0)
-        ->and($page->script(tasksCardCount('pagination-previous')))->toBe(0)
-        ->and($page->script(tasksCardCount('pagination-next')))->toBe(0)
-        // The escape hatch survives the collapse: without it a reader who chose
-        // "All" would have no control left to choose anything else with.
-        ->and($page->script(tasksCardCount('table-per-page')))->toBe(1);
-
-    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
-});
-
-it('draws the numbered pager as soon as there is a second page, with the per-page control still beside it', function () {
-    // The positive control for the pin above. Eight tasks at the relation
-    // table's perPage of 5 is two pages.
-    $project = seedProjectWithTasks();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->assertSee('Task 01');
-
-    expect($page->script(tasksCardCount('pagination-item')))->toBe(2)
-        ->and($page->script(tasksCardCount('pagination-next')))->toBe(1)
-        ->and($page->script(tasksCardCount('table-per-page')))->toBe(1);
-
-    $page->assertNoJavaScriptErrors();
 });

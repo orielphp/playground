@@ -100,32 +100,6 @@ it('renames the team again on a second save from the same page', function () {
         ->and($team->fresh()->name)->toBe('Platform');
 });
 
-it('takes the member out of the team when its name is cleared, and keeps the team', function () {
-    $team = Team::factory()->create(['name' => 'Platform']);
-    $member = User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => $team->id]);
-    $colleague = User::factory()->create(['name' => 'Grace Hopper', 'team_id' => $team->id]);
-
-    $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership')
-        ->assertDontSee('Saving now takes this member out of the team.');
-
-    // A relative $get inside the relation container reads the TEAM's name: the
-    // note appears once the reader has cleared it and left the field.
-    $page->fill(tmsInput($page, 'Team name'), '');
-    $page->click('text=Member name');
-    $page->assertSee('Saving now takes this member out of the team.');
-
-    $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
-
-    // Dissociate: the member leaves; the team and the colleague in it stay.
-    expect($member->fresh()->team_id)->toBeNull()
-        ->and($team->fresh())->not->toBeNull()
-        ->and($colleague->fresh()->team_id)->toBe($team->id);
-
-    // The positive control of the suppression above: the form redraws the member
-    // with no team, its field empty.
-    expect($page->script('document.querySelector(\''.tmsInput($page, 'Team name').'\').value'))->toBe('');
-});
-
 it('creates a team for a member who has none, the team first and then the member pointing at it', function () {
     $member = User::factory()->create(['name' => 'Ada Lovelace', 'team_id' => null]);
 

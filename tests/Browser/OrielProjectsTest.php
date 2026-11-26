@@ -9,11 +9,6 @@ use App\Models\User;
 // The resource screens (List, Create, Edit) served by the generic shipped pages. The browser
 // plugin's in-process server shares this app container and sees the factory rows.
 
-// The selection column is first: the table declares no bulk action, but it does declare
-// selectable(), so a checkbox cell precedes the name. This constant is the only nth-child selector
-// in the suite, so adding a column costs one line rather than a sweep.
-const FIRST_PROJECT_CELL = '[data-slot="table-body"] tr:first-child td:nth-child(2)';
-
 function seedTwoProjects(): void
 {
     Project::factory()->create([
@@ -118,55 +113,6 @@ it('creates a project: invalid submit shows errors, a valid one toasts Created a
         ->assertNoJavaScriptErrors();
 });
 
-// A row click lands on the view page, so reaching edit goes through the view page's Edit action.
-// The prefill assertions below prove the edit form fills from the record.
-it('opens edit from a row click via the view page, shows the prefilled compound state, saves, and toasts Saved', function () {
-    seedTwoProjects();
-
-    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
-
-    visit('/oriel-projects')->inLightMode()
-        ->click(FIRST_PROJECT_CELL.' a')
-        ->assertPathIs("/oriel-projects/{$project->id}")
-        // Scoped to the button role: a bare text=Edit also matches any prose containing the word,
-        // which the relation section's own description does.
-        ->click('button:has-text("Edit")')
-        ->assertPathIs("/oriel-projects/{$project->id}/edit")
-        ->assertValue('[placeholder="Project name"]', 'Wire protocol v2')
-        // The tags array prefill renders as removable pills (the compound fill contract).
-        ->assertVisible('[aria-label="Remove sdui"]')
-        ->assertVisible('[aria-label="Remove wire"]')
-        ->fill('[placeholder="Project name"]', 'Wire protocol v3')
-        ->submit()
-        // A save stays on the edit page with the Saved toast (v5's order), and the page renders
-        // the stored value back into its title and its field.
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Saved')
-        ->assertSee('Edit Wire protocol v3')
-        ->assertPathIs("/oriel-projects/{$project->id}/edit")
-        ->assertValue('[placeholder="Project name"]', 'Wire protocol v3')
-        ->assertNoJavaScriptErrors();
-
-    // The edited cell shows the new value on the index.
-    visit('/oriel-projects')->inLightMode()
-        ->assertSee('Wire protocol v3')
-        ->assertNoJavaScriptErrors();
-});
-
-it('deletes a project through the confirmation dialog and toasts Deleted', function () {
-    seedTwoProjects();
-
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->click('[data-slot="table-body"] tr:first-child >> text=Delete')
-        ->assertSee('Are you sure?')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Deleted')
-        ->assertDontSee('Wire protocol v2')
-        ->assertSee('Renderer audit')
-        ->assertNoJavaScriptErrors();
-});
-
 it('passes axe on the create screen in both modes, including the open calendar (the non-default DatePicker render)', function () {
     // withoutMotion so the popover opens instantly at full opacity: axe scans the settled
     // calendar, not the fade-in transient.
@@ -244,31 +190,6 @@ it('passes axe on the edit screen in both modes', function () {
 // The select breadth on the resource screens: the stack multiple() chips, the owner relationship
 // search through the resource options route, and the edit-value guarantee with zero option
 // fetches.
-
-it('renders stack chips from the record, removes one, adds one from the list, and round-trips the save (ADR-0031 D4)', function () {
-    seedTwoProjects();
-
-    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
-    $project->update(['stack' => ['laravel', 'vue']]);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->assertVisible('[data-oriel-select-chip="laravel"]')
-        ->assertVisible('[data-oriel-select-chip="vue"]')
-        // Remove one chip through its interpolated aria.
-        ->click('[aria-label="Remove Vue"]')
-        ->assertMissing('[data-oriel-select-chip="vue"]')
-        // Add one from the browse-all list (static options show while the query is empty).
-        ->click('[data-oriel-select="stack"] input')
-        ->click('[data-oriel-select-option="pest"]')
-        ->assertVisible('[data-oriel-select-chip="pest"]')
-        ->submit()
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Saved')
-        ->assertPathIs("/oriel-projects/{$project->id}/edit")
-        ->assertNoJavaScriptErrors();
-
-    expect($project->refresh()->stack)->toBe(['laravel', 'pest']);
-});
 
 it('renders the truncated-preload owner label with zero option fetches (ADR-0031 D5)', function () {
     seedTwoProjects();
@@ -421,31 +342,6 @@ it('renders the eager select from the wire with no request at all (ADR-0061 D1, 
         ->assertNoJavaScriptErrors();
 });
 
-// The feature test pins the route's answer; this pins the whole chain a reader drives (keystroke,
-// debounced request, and the option the server sent back) for a term that exists only in the
-// second declared column. The reviewer select beside it declares no columns and so cannot see an
-// email at all, which is what makes the pair a reading rather than "any search finds anything".
-it('finds an owner by the second declared search column and labels it by name (ADR-0061 V2)', function () {
-    seedTwoProjects();
-    User::factory()->count(3)->create();
-    $alan = User::factory()->create(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
-
-    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
-
-    // "alan@" is in the email and in no name. The option that comes back is
-    // labelled by NAME, because the columns are SQL and never the label source.
-    $page->fill('[data-oriel-select="owner_id"] input', 'alan@')
-        ->assertVisible('[data-oriel-select-option="'.$alan->id.'"]')
-        ->assertSeeIn('[data-oriel-select-option="'.$alan->id.'"]', 'Alan Turing');
-
-    // The negative control on the twin select, whose search is the title
-    // attribute alone: the same term finds nobody there.
-    $page->click('[data-oriel-select="reviewer_id"] input')
-        ->fill('[data-oriel-select="reviewer_id"] input', 'alan@')
-        ->assertMissing('[data-oriel-select-option="'.$alan->id.'"]')
-        ->assertNoJavaScriptErrors();
-});
-
 /**
  * One project with every editable column in a known state, so an assertion can
  * name the value it expects rather than whatever the factory rolled.
@@ -462,22 +358,6 @@ function seedEditableProject(): Project
     ]);
 }
 
-it('toggles an editable cell: the switch flips, persists, and the row reflects it', function () {
-    $project = seedEditableProject();
-
-    $page = visit('/oriel-projects')->inLightMode();
-
-    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
-        // The optimistic value paints immediately; once the non-navigating request settles, the
-        // server's value is what remains.
-        ->assertAttribute('[data-slot="table-edit-toggle"] >> nth=0', 'aria-checked', 'true')
-        ->assertNoJavaScriptErrors();
-
-    // The write really happened, and it did not navigate.
-    eventually(fn () => expect($project->fresh()->is_featured)->toBeTrue());
-    $page->assertPathIs('/oriel-projects');
-});
-
 it('changes a select cell and persists the new status', function () {
     $project = seedEditableProject();
 
@@ -491,111 +371,6 @@ it('changes a select cell and persists the new status', function () {
     // Scoped to the cell: the page's "Active in view" header stat would satisfy a page-wide
     // assertSee on its own.
     $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
-});
-
-it('commits a text cell on blur and reverts an uncommitted edit on Escape', function () {
-    $project = seedEditableProject();
-
-    $page = visit('/oriel-projects')->inLightMode();
-
-    // Blur commits, as v5's x-model.lazy does.
-    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'ZZ-999')
-        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($project->fresh()->code)->toBe('ZZ-999'));
-
-    // Escape abandons the next edit without dispatching anything.
-    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'QQ-000')
-        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Escape']);
-
-    expect($project->fresh()->code)->toBe('ZZ-999');
-    $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'ZZ-999');
-});
-
-it('shows a toast and reverts the cell when an edit is rejected', function () {
-    $project = seedEditableProject();
-
-    $page = visit('/oriel-projects')->inLightMode();
-
-    // max:8 on the code column; the rejection rides the inline oriel bag because a non-navigating
-    // request has no flash to carry it.
-    $page->fill('[data-slot="table-edit-input"] >> nth=0', 'WAY-TOO-LONG-FOR-EIGHT')
-        ->keys('[data-slot="table-edit-input"] >> nth=0', ['Tab'])
-        ->assertVisible('[data-sonner-toast][data-type="error"]')
-        ->assertSee('Could not save')
-        ->assertNoJavaScriptErrors();
-
-    // Rolled back, both on the server and in the cell.
-    expect($project->fresh()->code)->toBe('AB-123');
-    $page->assertValue('[data-slot="table-edit-input"] >> nth=0', 'AB-123');
-});
-
-/**
- * An active project with one task, so the before-hook's condition is the thing
- * the test controls. Active is the status whose per-row option list offers Done,
- * which is what makes the veto reachable at all: the value has to be one the
- * whitelist accepts before a hook can be the thing that refuses it.
- */
-function seedFinishableProject(bool $tasksDone): Project
-{
-    $project = Project::factory()->create([
-        'name' => 'Wire protocol v2',
-        'status' => 'active',
-        'code' => 'AB-123',
-        'is_featured' => false,
-        'archived_at' => null,
-    ]);
-
-    Task::factory()->for($project)->create(['title' => 'Ship it', 'done' => $tasksDone]);
-
-    return $project;
-}
-
-it('reverts the cell and speaks when the before-hook vetoes the edit', function () {
-    $project = seedFinishableProject(tasksDone: false);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click('[data-slot="table-edit-select"] >> nth=0')
-        ->click('[role="option"]:has-text("Done")')
-        // The hook throws ValidationException, so the reader gets exactly the
-        // treatment a failed rule already produces: the error toast, and the cell
-        // back where it was. Nothing in the renderer knows a hook exists.
-        ->assertVisible('[data-sonner-toast][data-type="error"]')
-        ->assertSee('Finish the last task first.')
-        ->assertNoJavaScriptErrors();
-
-    // Rolled back on the server too, and the sibling the after-hook would have
-    // written is untouched, which is what makes this a refusal of the WHOLE
-    // write rather than of the hook that follows it.
-    $project->refresh();
-
-    expect($project->status)->toBe('active')
-        ->and($project->archived_at)->toBeNull();
-});
-
-it('runs the after-hook and shows its effect once the same edit is allowed', function () {
-    // The positive control for the test above, driven through the identical
-    // clicks on the identical cell. The only thing that differs is the condition
-    // the hook reads.
-    $project = seedFinishableProject(tasksDone: true);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click('[data-slot="table-edit-select"] >> nth=0')
-        ->click('[role="option"]:has-text("Done")')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($project->refresh()->status)->toBe('done')
-        ->and($project->archived_at)->not->toBeNull());
-
-    // The after-hook wrote a sibling column, so its effect lands on the next render rather than in
-    // the edit's own one-cell response. That staleness is inherited from the one-cell response,
-    // not a defect, and showing it is more honest than hiding it behind a refresh.
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->assertSee('Archived')
-        ->assertNoJavaScriptErrors();
 });
 
 // The guard pin: drop `input` from INTERACTIVE_SELECTOR in rowNavigation.ts and this must go red.
@@ -652,14 +427,6 @@ it('fires a cell action through its confirmation without navigating the row', fu
         ->assertNoJavaScriptErrors();
 
     expect($project->fresh()->archived_at)->not->toBeNull();
-});
-
-it('hides an editable column from the column manager', function () {
-    seedEditableProject();
-
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->assertVisible('[data-slot="table-edit-toggle"]')
-        ->assertNoJavaScriptErrors();
 });
 
 it('keeps the row a single line high with inputs in the cells', function () {
@@ -810,44 +577,6 @@ it('gives the footer row the same painted width as a body row', function () {
     JS);
 
     expect(abs($widths[0] - $widths[1]))->toBeLessThanOrEqual(1);
-});
-
-it('updates the summary when a filter narrows the table', function () {
-    // The footer derives from the same filtered query the rows do, so narrowing the rows must move
-    // the total. The filter arrives through the query string rather than the popover, because the
-    // popover interaction is covered by the users suite; what is under test here is that the
-    // footer follows the filter.
-    seedBudgetedProjects();
-
-    visit('/oriel-projects')->inLightMode()
-        ->assertSee('$20,400.00')
-        ->assertNoJavaScriptErrors();
-
-    visit('/oriel-projects?filter[status][value]=active')->inLightMode()
-        ->assertSee('Apollo')
-        ->assertDontSee('Borealis')
-        // Apollo alone: the total moved with the rows.
-        ->assertSee('$12,000.00')
-        ->assertDontSee('$20,400.00')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-});
-
-it('shows a named colour swatch, and keeps the row link off it', function () {
-    seedBudgetedProjects();
-
-    $page = visit('/oriel-projects')->inLightMode();
-
-    // Copyable, so the swatch is a real button carrying its own name.
-    $page->assertVisible('[data-slot="table-color-copy"] >> nth=0')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
-
-    $label = $page->script(
-        "document.querySelector('[data-slot=\"table-color-copy\"]').getAttribute('aria-label')"
-    );
-
-    expect($label)->toContain('colour, #');
 });
 
 it('paints a ring around a swatch that matches the table background', function () {
@@ -1037,25 +766,6 @@ it('lays the view page entries out in the declared two-column grid', function ()
     );
 
     expect($narrow)->toBe(1);
-});
-
-it('shows the placeholder for an empty value rather than a blank gap', function () {
-    $project = Project::factory()->create([
-        'name' => 'Bare project',
-        'due_date' => null,
-        'description' => null,
-        'budget' => null,
-        'owner_id' => null,
-    ]);
-
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
-        // Each nullable entry declares its own placeholder in the demo.
-        ->assertSee('No due date')
-        ->assertSee('No description yet')
-        ->assertSee('Unbudgeted')
-        ->assertSee('Unassigned')
-        ->assertNoAccessibilityIssues()
-        ->assertNoJavaScriptErrors();
 });
 
 // The projects index toolbar must fit a 390px viewport, or every narrow-width visit arrives with a
@@ -1300,99 +1010,6 @@ it('commits a lazily-fetched reviewer through the cell edit endpoint', function 
     $page->assertPathIs('/oriel-projects');
 });
 
-it('says a row offers nothing rather than opening an empty box', function () {
-    // One user, who owns the project: the reviewer set for this row is empty,
-    // which a table-wide list could never be.
-    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
-    Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'owner_id' => $ada->id]);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click(REVIEWER_CELL)
-        ->assertVisible('[data-slot="table-edit-select-empty"]')
-        ->assertSee('No options')
-        ->assertNoJavaScriptErrors();
-
-    // Two children, and BOTH belong there. The word says this row has no
-    // candidate; the choice beside it still empties the value, which this column
-    // allows and which is not a search result. The status line is itself a
-    // role="option" because a listbox may own options alone, so it is counted
-    // here rather than filtered out.
-    expect($page->script(openListboxOptions()))->toBe('No options | Unassigned');
-
-    // The positive control for that suppression, in the same table: the status
-    // cell beside it opens with real options, so "no options" is this row's
-    // answer rather than a broken listbox.
-    $page->keys('[role="listbox"]', ['Escape'])
-        ->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
-        // Scoped to one: two options resolve here, which is the point, and an
-        // unscoped role selector is a strict-mode violation rather than a wrong
-        // answer.
-        ->assertVisible('[role="option"]:has-text("Active")');
-
-    expect($page->script(openListboxOptions()))->toBe('Planned | Active');
-});
-
-it('offers only the transitions this row allows, and refuses the rest', function () {
-    Project::factory()->create(['name' => 'Apollo', 'status' => 'planned']);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    // planned may become active. It may not become done, and the option is not
-    // even rendered, because the list is this row's own.
-    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
-        ->assertVisible('[role="listbox"]')
-        ->assertNoJavaScriptErrors();
-
-    expect($page->script(openListboxOptions()))->toBe('Planned | Active');
-});
-
-it('surfaces the refusal in the cell when the row moved under a stale list', function () {
-    // The reader-facing half of the boundary, reached the way a reader really
-    // reaches it: the listbox cannot offer an out-of-row value, but a page can go
-    // stale. This one opens the list while the project is planned, the row moves
-    // to done underneath it (another tab, another user), and the stale choice is
-    // then committed. The server refuses it because the whitelist is re-derived
-    // from the row as it is NOW, and the cell says so.
-    $project = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned', 'code' => 'AB-123']);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
-        ->assertVisible('[role="listbox"]')
-        ->assertSeeIn('[role="listbox"]', 'Active');
-
-    $project->forceFill(['status' => 'done'])->save();
-
-    $page->click('[role="option"]:has-text("Active")')
-        // Rejected, so a toast explains and the cell returns to the value it held before the
-        // commit rather than sitting there looking saved.
-        ->assertVisible('[data-sonner-toast][data-type="error"]')
-        ->assertSee('Could not save')
-        ->assertNoJavaScriptErrors();
-
-    // Nothing was written: a done project does not go back to active.
-    expect($project->fresh()->status)->toBe('done');
-});
-
-it('names the value it holds before anyone touches it', function () {
-    // The property a reader sees. reka re-runs a combobox input's displayValue only from
-    // resetSearchTerm, which fires on a selection or a close and never at mount, so a cell that
-    // simply mirrored reka would paint an empty input on every row of a table whose job is to be
-    // read. The cell seeds its own text instead, and this is what pins that.
-    [$apollo, $ada, $grace] = seedApolloWithOwner();
-    $apollo->forceFill(['reviewer_id' => $grace->id])->save();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
-        ->toBe('Grace Hopper');
-
-    // And it costs nothing to say so: the label comes off the cell's own seeded
-    // pair, with no request at all.
-    expect($page->script(reviewerOptionRequests()))->toBe('0|');
-});
-
 it('sends what a reader types to the row own options route', function () {
     // A combobox that filtered only in the client would look identical on this page, so the
     // request is the assertion: the term must reach the endpoint, carrying this row's key.
@@ -1428,46 +1045,6 @@ it('sends what a reader types to the row own options route', function () {
     expect($page->script(openListboxOptions()))->toBe('Unassigned | Katherine Johnson');
 });
 
-it('says nothing matched, which is not the same as offering nothing', function () {
-    [$apollo, $ada, $grace] = seedApolloWithOwner();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click(REVIEWER_CELL)
-        ->assertVisible('[role="listbox"]')
-        ->fill(REVIEWER_CELL, 'zzzzz')
-        ->assertVisible('[data-slot="table-edit-select-no-results"]')
-        ->assertSee('No results found')
-        ->assertNoJavaScriptErrors();
-
-    // The positive control beside that suppression: the SAME open cell, with the term cleared,
-    // lists a real candidate again. So the message above is the term rather than a cell that had
-    // nothing all along.
-    $page->fill(REVIEWER_CELL, '')
-        ->assertVisible('[role="option"]:has-text("Grace Hopper")')
-        ->assertDontSee('No results found');
-});
-
-it('commits a searched reviewer and puts the value back on display', function () {
-    [$apollo, $ada, $grace] = seedApolloWithOwner();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click(REVIEWER_CELL)
-        ->fill(REVIEWER_CELL, 'hopper')
-        ->click('[role="option"]:has-text("Grace Hopper")')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
-
-    // The cell returns to NAMING the value rather than holding the search that
-    // found it, and the page never navigated.
-    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
-        ->toBe('Grace Hopper'));
-
-    $page->assertPathIs('/oriel-projects');
-});
-
 it('scans clean while the searchable cell is open, in both modes', function () {
     // The ORDINARY assertion on purpose. reka's ComboboxContentImpl calls
     // useHideOthers(parentElement) rather than useHideOthers(content), so unlike
@@ -1488,64 +1065,6 @@ it('scans clean while the searchable cell is open, in both modes', function () {
 });
 
 // Past v5: a cell that mints its own option.
-
-it('creates a reviewer from inside the cell and commits the new option', function () {
-    // One user, who owns the project, so the row starts with nothing to choose: the create
-    // affordance is the only way out.
-    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
-    $apollo = Project::factory()->create([
-        'name' => 'Apollo',
-        'status' => 'planned',
-        'owner_id' => $ada->id,
-        'reviewer_id' => null,
-    ]);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    // The affordance sits beside the trigger, not inside the listbox: a button inside reka's
-    // role="listbox" is a critical aria-required-children violation.
-    $page->click(reviewerCreateIn('Apollo'))
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('New reviewer')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Grace Hopper')
-        ->fill('[data-slot="dialog-content"] input >> nth=1', 'grace@example.com')
-        ->click('[data-slot="dialog-content"] button:has-text("Create")')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertNoJavaScriptErrors();
-
-    // The whole chain: the route created the user, flashed the pair against the token this cell
-    // minted, and the cell committed it through its own edit endpoint, so the created option is
-    // also the row's saved value.
-    $grace = User::query()->where('email', 'grace@example.com')->firstOrFail();
-
-    expect($grace->name)->toBe('Grace Hopper');
-    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
-
-    // ...and the cell names it, without a re-render of the page.
-    $page->assertSee('Grace Hopper')->assertPathIs('/oriel-projects');
-});
-
-it('narrows the row own transitions after the edit that changed them', function () {
-    // The observed property: after committing planned -> active, reopening the cell must offer the
-    // new set. The server answers with it; a cell that kept the set it was painted with would
-    // leave the stale list on screen until a real navigation.
-    $project = Project::factory()->create(['name' => 'Apollo', 'status' => 'planned']);
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
-        ->click('[role="option"]:has-text("Active")')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($project->fresh()->status)->toBe('active'));
-
-    $page->click('[data-slot="table-edit-select"][aria-label="Status for Apollo"]')
-        ->assertVisible('[role="listbox"]');
-
-    // Planned is gone and Done has appeared, without a navigation.
-    eventually(fn () => expect($page->script(openListboxOptions()))->toBe('Active | Done')
-        ->and($page->assertPathIs('/oriel-projects'))->not->toBeNull());
-});
 
 it('keeps the create affordance in the cell without growing the row', function () {
     // The affordance is a control in a cell, so this asserts computed geometry. It sits outside

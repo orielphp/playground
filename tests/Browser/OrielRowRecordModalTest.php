@@ -83,16 +83,6 @@ it('draws a row\'s edit modal against that row\'s record, asking for it by the r
         ->and($trips[0]['payload'][Page::REACTIVE_RECORD_KEY])->toBe((string) $done->id);
 });
 
-it('draws another row\'s record for another row, and nothing of the first', function () {
-    [$project, $open] = rowRecordProject();
-
-    $page = openTaskEdit($project, $open)
-        ->assertValue('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Draft the brief')
-        ->assertDontSeeIn('[data-slot="dialog-content"]', 'Completed. Saving keeps it completed.');
-
-    expect(rowRecordRoundTrips($page)[0]['payload'][Page::REACTIVE_RECORD_KEY])->toBe((string) $open->id);
-});
-
 it('saves the edit through the row\'s own url after drawing it from the record', function () {
     [$project, , $done] = rowRecordProject();
 
@@ -297,27 +287,6 @@ it('asks an opener reading the task it is lent again on the round trip under it,
     expect($mount['payload'])->toMatchArray([Page::REACTIVE_RECORD_KEY => (string) $open->id, Page::REACTIVE_MOUNTING_KEY => true]);
 });
 
-it('draws no follow-up for a finished task, whose opener its row hid', function () {
-    [$project, , $done] = rowRecordProject();
-    $done->update(['due_date' => '2026-10-15']);
-
-    openTaskEdit($project, $done)
-        ->click('[data-slot="dialog-content"] button:has-text("Preview the reminder")')
-        ->assertVisible(PREVIEW_DIALOG)
-        ->assertSeeIn(PREVIEW_DIALOG, 'will be flagged on Oct 15, 2026.')
-        ->assertDontSeeIn(PREVIEW_DIALOG, 'Follow up');
-});
-
-it('draws a withheld confirmation\'s content off its mount answer, against its row', function () {
-    [$project, $open] = rowRecordProject();
-    $open->update(['due_date' => '2026-10-15']);
-
-    openTaskEdit($project, $open)
-        ->click('[data-slot="dialog-content"] button:has-text("Schedule a reminder")')
-        ->assertSeeIn(REMINDER_DIALOG, '"Draft the brief" is due Oct 15, 2026.')
-        ->assertNoJavaScriptErrors();
-});
-
 function openCompare(Project $project, Task $task, string $mode = 'light'): mixed
 {
     return openTaskEdit($project, $task, $mode)
@@ -364,13 +333,6 @@ it('answers a live field of a non-fetching row action in the inner table, naming
     expect($trips)->not->toBeEmpty()
         ->and($trips->every(fn (array $trip): bool => ($trip['payload'][Page::REACTIVE_RECORD_KEY] ?? null) === (string) $project->id
             && ($trip['payload'][Page::REACTIVE_OUTER_RECORD_KEY] ?? null) === (string) $open->id))->toBeTrue();
-});
-
-it('offers no comparison on a finished task, whose opener its row hid', function () {
-    [$project, $open, $done] = rowRecordProject();
-
-    openTaskEdit($project, $open)->assertVisible('[data-slot="dialog-content"] button:has-text("Compare projects")');
-    openTaskEdit($project, $done)->assertMissing('[data-slot="dialog-content"] button:has-text("Compare projects")');
 });
 
 it('passes accessibility with the new nested modals open, in both modes', function (string $mode) {

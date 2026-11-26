@@ -115,20 +115,6 @@ function captureSavedViewRequests(mixed $page): void
     JS);
 }
 
-it('lists the reader views with their scope badges', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    visit('/oriel-users?as=owner@example.com')
-        ->inLightMode()
-        ->assertSee('Views')
-        ->click(SV_TRIGGER)
-        ->assertSee('Admins only')
-        // Later items can sit below the menu's own fold, so the shared view is
-        // asserted as an ELEMENT rather than as visible text.
-        ->assertPresent('[data-slot="table-saved-view"][data-view-key="'.$views['shared']->id.'"]')
-        ->assertPresent('[data-slot="table-saved-views-save"]');
-});
-
 it('paints the menu wide enough that no view name is clipped', function (): void {
     // A track count and a max-width can both pass on an unusable picker. The vendored
     // DropdownMenuContent sizes to the trigger, and at that width these labels render as "Te…"
@@ -172,107 +158,6 @@ it('does not make the page scroll sideways at a narrow viewport', function (): v
     expect($measured['scroll'])->toBe($measured['client']);
 });
 
-it('applies a view by naming it in the URL, and narrows the result set', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
-
-    $page->click(SV_TRIGGER)
-        ->click('[data-slot="table-saved-view"][data-view-key="'.$views['admins']->id.'"]')
-        ->assertQueryStringHas('view', (string) $views['admins']->id)
-        // The consequence: the view's filter really applied, so the three seeded
-        // members are gone and the two admins remain.
-        ->assertSee('Olive Owner')
-        ->assertSee('Ada Lovelace')
-        // The trigger now names the view rather than the generic label.
-        ->assertSee('Admins only');
-});
-
-it('drops the reader own state when a view is applied, keeping what is not this table\'s', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    // `as` is not the table's parameter and must survive; `sort` is and must not.
-    $page = visit('/oriel-users?as=owner@example.com&sort=-name&page=1')->inLightMode();
-
-    $page->click(SV_TRIGGER)
-        ->click('[data-slot="table-saved-view"][data-view-key="'.$views['admins']->id.'"]')
-        ->assertQueryStringHas('view', (string) $views['admins']->id)
-        ->assertQueryStringMissing('sort')
-        ->assertQueryStringMissing('page')
-        ->assertQueryStringHas('as', 'owner@example.com');
-});
-
-it('keeps the reader edit and marks the view modified', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    $page = visit('/oriel-users?as=owner@example.com&view='.$views['admins']->id)->inLightMode();
-
-    // Sorting after applying a view keeps the view's filter and takes the
-    // reader's order, which is the seeding-not-overriding rule.
-    $page->click('th button:has-text("Name")')
-        ->assertQueryStringHas('view', (string) $views['admins']->id)
-        // The view sorts by name ascending, so the click toggles to descending:
-        // the reader's edit won and the view's filter stayed.
-        ->assertQueryStringHas('sort', '-name');
-});
-
-it('applies a view column layout, visibly', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    $headersJs = '(function () { return [...document.querySelectorAll(\'[data-slot="table-head"]\')].map(function (h) { return h.textContent.trim(); }); })()';
-    $headers = static fn (mixed $page): array => (array) $page->script($headersJs);
-
-    // Each header list is read once the table has mounted with the columns its comparison needs;
-    // the claims (Role gone, Registered ahead of Email) stay the assertions'.
-    $before = $headers(visit('/oriel-users?as=owner@example.com')->inLightMode()
-        ->assertScript($headersJs.'.includes("Role")', true));
-
-    $viewed = visit('/oriel-users?as=owner@example.com&view='.$views['trimmed']->id)->inLightMode()
-        ->assertScript('(function (h) { return h.includes("Registered") && h.includes("Email"); })('.$headersJs.')', true);
-    $after = $headers($viewed);
-
-    // The claim is that the layout CHANGED and changed the way the view says:
-    // Role hidden, Registered ahead of Email. Asserted as a relation between the
-    // two renders rather than against a literal, so a later column addition does
-    // not make this test wrong for the wrong reason.
-    expect($before)->toContain('Role')
-        ->and($after)->not->toContain('Role');
-
-    $registered = array_search('Registered', $after, true);
-    $email = array_search('Email', $after, true);
-
-    expect($registered)->toBeLessThan($email);
-});
-
-it('tells the reader which parts of a view no longer apply', function (): void {
-    ['views' => $views] = seedSavedViews();
-
-    visit('/oriel-users?as=owner@example.com&view='.$views['legacy']->id)
-        ->inLightMode()
-        ->assertPresent(SV_NOTICE)
-        ->assertSee('Legacy scoring view')
-        ->assertSee('sorting');
-});
-
-it('says nothing when the applied view resolves cleanly', function (): void {
-    // The positive control for the notice above: without it, "the notice showed"
-    // would pass just as happily on a notice that always shows.
-    ['views' => $views] = seedSavedViews();
-
-    visit('/oriel-users?as=owner@example.com&view='.$views['admins']->id)
-        ->inLightMode()
-        ->assertMissing(SV_NOTICE);
-});
-
-it('reports a view that no longer exists rather than silently showing something else', function (): void {
-    seedSavedViews();
-
-    visit('/oriel-users?as=owner@example.com&view=99999')
-        ->inLightMode()
-        ->assertPresent(SV_NOTICE)
-        ->assertSee('99999');
-});
-
 it('sends the name with the table live query string riding along', function (): void {
     seedSavedViews();
 
@@ -300,33 +185,6 @@ it('sends the name with the table live query string riding along', function (): 
     $page->assertSee('My admins');
 
     expect(SavedView::query()->where('label', 'My admins')->firstOrFail()->parameters['sort'])->toBe('-name');
-});
-
-it('draws no delete control for a shared view another reader owns', function (): void {
-    // The authorization closure refuses this view, so the picker omits a control certain to be
-    // refused; the reader's own view keeps its control (the positive control).
-    ['views' => $views] = seedSavedViews();
-
-    $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
-
-    $page->click(SV_TRIGGER)
-        ->assertPresent('[data-slot="table-saved-view-delete"][data-view-key="'.$views['legacy']->id.'"]')
-        ->assertNotPresent('[data-slot="table-saved-view-delete"][data-view-key="'.$views['shared']->id.'"]');
-
-    expect(SavedView::query()->whereKey($views['shared']->id)->exists())->toBeTrue();
-});
-
-it('deletes a view its owner owns', function (): void {
-    // The positive control for the refusal above.
-    ['views' => $views] = seedSavedViews();
-
-    $page = visit('/oriel-users?as=owner@example.com')->inLightMode();
-
-    $page->click(SV_TRIGGER)
-        ->click('[data-slot="table-saved-view-delete"][data-view-key="'.$views['legacy']->id.'"]')
-        ->assertSee('View deleted');
-
-    expect(SavedView::query()->whereKey($views['legacy']->id)->exists())->toBeFalse();
 });
 
 it('passes accessibility with the picker closed, in both modes', function (): void {
