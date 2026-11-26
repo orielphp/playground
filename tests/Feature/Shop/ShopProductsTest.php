@@ -1,0 +1,249 @@
+<?php
+
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Comment;
+use App\Models\Shop\Brand;
+use App\Models\Shop\Customer;
+use App\Models\Shop\Product;
+use App\Models\Shop\ProductCategory;
+use App\Models\User;
+use App\Resources\Shop\ProductResource;
+use App\Support\DemoNotifiable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Page;
+
+// The Shop products resource at the envelope layer: what each page sends and what each route writes.
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    Storage::fake('public');
+});
+
+/** @return array<string, mixed> The products table's props for a query string. */
+function shopProductsTable(string $query = ''): array
+{
+    return findFirstNodeOfType(shopProps('/shop/products'.$query)['envelope']['schema'], 'table')['props'];
+}
+
+/** @return array<string, mixed> A valid create or update body. */
+function shopProductPayload(array $overrides = []): array
+{
+    return [
+        'name' => 'Trail runner',
+        'slug' => 'trail-runner',
+        'description' => '<p>Light and quick.</p>',
+        'price' => '120.00',
+        'old_price' => '150.00',
+        'cost' => '60.00',
+        'sku' => 'TR-001',
+        'barcode' => '4006381333931',
+        'qty' => 12,
+        'security_stock' => 3,
+        'backorder' => false,
+        'requires_shipping' => true,
+        'type' => 'deliverable',
+        'weight_value' => '0.4',
+        'weight_unit' => 'kg',
+        'is_visible' => true,
+        'published_at' => '2026-11-01',
+        'productCategories' => [ProductCategory::factory()->create()->id],
+        ...$overrides,
+    ];
+}
+
+it('lists the demo\'s columns, query builder constraints and collapsible filter layout, sorted by name', function () {
+    Product::factory()->create();
+
+    $table = shopProductsTable();
+
+    expect(array_column($table['columns'], 'key'))->toBe(['images', 'name', 'brand.name', 'is_visible', 'price', 'sku', 'qty', 'security_stock', 'published_at'])
+        ->and($table['filtersLayout'])->toBe('above-content-collapsible')
+        ->and($table['filters'][0]['type'])->toBe('query-builder')
+        ->and(array_column($table['filters'][0]['schema'][0]['props']['constraints'], 'name'))->toBe([
+            'name', 'slug', 'sku', 'barcode', 'description', 'old_price', 'price', 'cost', 'qty', 'security_stock',
+            'is_visible', 'featured', 'backorder', 'requires_shipping', 'published_at',
+        ])
+        ->and($table['sort'])->toMatchArray(['column' => 'name']);
+});
+
+it('draws the row menu with one visibility toggle per record and the bulk actions', function () {
+    $shown = Product::factory()->create(['name' => 'Alpha', 'is_visible' => true]);
+    $hidden = Product::factory()->create(['name' => 'Beta', 'is_visible' => false]);
+
+    $table = shopProductsTable();
+    $menu = $table['recordActions'][0];
+
+    expect(array_map(fn (array $action): string => $action['props']['label'], $menu['children']))->toBe(['Edit', 'Hide', 'Show', 'Adjust price', 'Adjust stock', 'Delete'])
+        ->and($table['rows'][0]['_hiddenActions'])->toBe(['show'])
+        ->and($table['rows'][1]['_hiddenActions'])->toBe(['hide'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Toggle visibility', 'Delete selected']);
+});
+
+it('counts the header stats over the filtered rows', function () {
+    Product::factory()->create(['name' => 'Alpha boot', 'qty' => 4, 'price' => 10]);
+    Product::factory()->create(['name' => 'Beta sock', 'qty' => 6, 'price' => 30]);
+
+    $stats = fn (string $query): array => array_map(
+        fn (array $stat): string => (string) $stat['props']['value'],
+        findFirstNodeOfType(shopProps('/shop/products'.$query)['envelope']['schema'], 'grid')['children'],
+    );
+
+    expect($stats(''))->toBe(['2', '10', '$20.00'])
+        ->and($stats('?search=boot'))->toBe(['1', '4', '$10.00']);
+});
+
+it('warns above the records about stock below safety, and draws nothing when none is', function () {
+    Product::factory()->create(['qty' => 20, 'security_stock' => 5]);
+
+    expect(findFirstNodeOfType(shopProps('/shop/products')['envelope']['schema'], 'callout'))->toBeNull();
+
+    Product::factory()->create(['qty' => 1, 'security_stock' => 5]);
+
+    expect(findFirstNodeOfType(shopProps('/shop/products')['envelope']['schema'], 'callout')['props'])
+        ->toMatchArray(['heading' => 'One product is below its safety stock.', 'status' => 'warning']);
+});
+
+it('draws the form in the demo\'s order, with the type and dimension fields beside it', function () {
+    expect(shopFieldNames(shopProps('/shop/products/create')['envelope']['schema']))->toBe([
+        'name', 'slug', 'description', 'images', 'price', 'old_price', 'cost', 'sku', 'barcode', 'qty', 'security_stock',
+        'backorder', 'requires_shipping', 'type',
+        'weight_value', 'weight_unit', 'volume_value', 'volume_unit', 'height_value', 'height_unit', 'width_value', 'width_unit', 'depth_value', 'depth_unit',
+        'is_visible', 'published_at', 'brand_id', 'productCategories',
+    ]);
+});
+
+it('creates a product with its categories and claimed images', function () {
+    $token = $this->post(route('shop.products.images'), ['field' => 'images', 'file' => UploadedFile::fake()->image('front.jpg')], ['Accept' => 'application/json'])
+        ->assertOk()
+        ->json('value');
+    $brand = Brand::factory()->create();
+
+    $this->post('/shop/products', shopProductPayload(['brand_id' => $brand->id, 'images' => [$token]]))->assertRedirect();
+
+    $product = Product::query()->sole();
+
+    expect($product->only(['name', 'slug', 'price', 'brand_id', 'type']))->toEqual(['name' => 'Trail runner', 'slug' => 'trail-runner', 'price' => 120, 'brand_id' => $brand->id, 'type' => 'deliverable'])
+        ->and($product->productCategories)->toHaveCount(1)
+        ->and($product->images)->toHaveCount(1)
+        ->and($product->images[0])->toStartWith('shop/products/');
+
+    Storage::disk('public')->assertExists($product->images[0]);
+});
+
+it('refuses an image that is not a JPEG at the upload route', function () {
+    $this->post(route('shop.products.images'), ['field' => 'images', 'file' => UploadedFile::fake()->image('front.png')], ['Accept' => 'application/json'])
+        ->assertUnprocessable();
+});
+
+it('refuses a taken sku, a price with three decimals and no category', function () {
+    Product::factory()->create(['sku' => 'TR-001']);
+
+    $this->post('/shop/products', shopProductPayload(['price' => '1.005', 'productCategories' => []]))
+        ->assertSessionHasErrors(['sku', 'price', 'productCategories']);
+
+    expect(Product::query()->count())->toBe(1);
+});
+
+it('updates a product, keeping its own slug and sku', function () {
+    $product = Product::factory()->create(['slug' => 'trail-runner', 'sku' => 'TR-001']);
+
+    $this->put("/shop/products/{$product->id}", shopProductPayload(['name' => 'Trail runner 2']))->assertSessionHasNoErrors();
+
+    expect($product->fresh()->name)->toBe('Trail runner 2');
+});
+
+it('deletes a product from its edit page header', function () {
+    $product = Product::factory()->create();
+
+    expect(findFirstNodeOfType(shopProps("/shop/products/{$product->id}/edit")['envelope']['schema'], 'action')['props']['label'])->toBe('Delete');
+
+    $this->delete("/shop/products/{$product->id}")->assertRedirect('/shop/products');
+
+    expect(Product::query()->count())->toBe(0);
+});
+
+it('toggles visibility, adjusts the price and refuses a negative stock', function () {
+    $product = Product::factory()->create(['is_visible' => true, 'qty' => 5]);
+
+    $this->post("/shop/products/{$product->id}/visibility")->assertRedirect();
+    $this->patch("/shop/products/{$product->id}/price", ['price' => '99.50', 'old_price' => '120'])->assertRedirect();
+    $this->patch("/shop/products/{$product->id}/stock", ['qty' => -1])->assertSessionHasErrors('qty');
+    $this->patch("/shop/products/{$product->id}/stock", ['qty' => 40])->assertSessionHasNoErrors();
+
+    expect($product->fresh()->only(['is_visible', 'price', 'qty']))->toEqual(['is_visible' => false, 'price' => 99.5, 'qty' => 40]);
+});
+
+it('sets the visibility of a selection and deletes a selection', function () {
+    [$a, $b, $c] = Product::factory()->count(3)->create(['is_visible' => true]);
+
+    $this->post('/shop/products/bulk-visibility', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id], 'is_visible' => '0'])->assertRedirect();
+
+    expect(Product::query()->where('is_visible', false)->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
+
+    $this->delete('/shop/products/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $c->id]])->assertRedirect();
+
+    expect(Product::query()->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
+});
+
+it('answers 403 on the list for a reader viewAny refuses, and 200 otherwise', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get('/shop/products')->assertOk();
+
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'viewAny' ? false : null);
+
+    $this->get('/shop/products')->assertForbidden();
+});
+
+it('finds a product by its brand in global search and names the brand', function () {
+    $product = Product::factory()->create(['brand_id' => Brand::factory()->create(['name' => 'Northwind'])->id]);
+
+    expect(ProductResource::getGlobalSearchResultDetails($product))->toBe(['Brand' => 'Northwind'])
+        ->and(ProductResource::getGloballySearchableAttributes())->toBe(['name', 'sku', 'brand.name']);
+});
+
+it('lists a product\'s comments on its edit page and creates one with a database notification', function () {
+    $reader = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+    $product = Product::factory()->create(['name' => 'Trail runner']);
+    $customer = Customer::factory()->create(['name' => 'Grace Hopper']);
+    Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'Fits well', 'customer_id' => $customer->id]);
+
+    $table = shopProps("/shop/products/{$product->id}/edit")['regions']['comments'][0]['props'];
+
+    expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
+        ->and($table['rows'][0]['title'])->toBe('Fits well')
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['New comment', 'Delete selected']);
+
+    $this->post("/shop/products/{$product->id}/comments", ['title' => 'Great grip', 'customer_id' => $customer->id, 'is_visible' => true, 'content' => '<p>Yes.</p>'])->assertRedirect();
+
+    expect($product->comments()->pluck('title')->all())->toContain('Great grip')
+        ->and($reader->notifications()->sole()->data)->toMatchArray(['title' => 'New comment', 'body' => 'Grace Hopper commented on product (Trail runner).']);
+});
+
+it('draws a comment\'s view modal against the row it names', function () {
+    $product = Product::factory()->create();
+    $comment = Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'Fits well', 'content' => '<p>Runs <strong>small</strong>.</p>']);
+
+    $answer = $this->post("/shop/products/{$product->id}/edit/".Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_REGION_KEY => 'comments', Page::REACTIVE_RECORD_KEY => (string) $comment->id],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect(json_encode($answer))->toContain('Fits well')->toContain('<strong>small<\/strong>');
+});
+
+it('deletes a comment through the product\'s manager', function () {
+    $product = Product::factory()->create();
+    $comment = Comment::factory()->create(['commentable_id' => $product->id]);
+
+    $this->delete("/shop/products/{$product->id}/comments/{$comment->id}")->assertRedirect();
+
+    expect(Comment::query()->count())->toBe(0);
+});

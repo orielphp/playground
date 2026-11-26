@@ -33,7 +33,7 @@ class Product extends Model
             'is_visible' => 'boolean',
             'backorder' => 'boolean',
             'requires_shipping' => 'boolean',
-            'published_at' => 'date',
+            'published_at' => 'date:Y-m-d',
             'images' => 'array',
         ];
     }

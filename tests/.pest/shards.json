@@ -89,7 +89,9 @@
         "Tests\\Browser\\OrielWizardDeferralTest": 9.925,
         "Tests\\Browser\\OrielWizardTest": 45.5113,
         "Tests\\Browser\\OrielWorkItemLabelsTest": 10.2387,
-        "Tests\\Browser\\OrielWorkspaceSettingsTest": 10.0667
+        "Tests\\Browser\\OrielWorkspaceSettingsTest": 10.0667,
+        "Tests\\Browser\\ShopProductImagesTest": 10.0,
+        "Tests\\Browser\\ShopProductsBulkTest": 10.0
     },
     "checksum": "c4df59fabaf780132059bf9104a59c08",
     "updated_at": "2026-11-15T09:15:09+00:00"

@@ -36,6 +36,7 @@ use App\Http\Controllers\ProjectUploadController;
 use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SelectCellsController;
+use App\Http\Controllers\Shop\ProductActionsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
 use App\Http\Controllers\TaskReminderController;
@@ -94,6 +95,8 @@ use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use App\Resources\RelationManagers\TasksRelationManager;
 use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
+use App\Resources\Shop\ProductResource;
+use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
 use App\Support\AxeGateRecorder;
@@ -597,3 +600,16 @@ if (app()->environment('testing')) {
         return response()->noContent();
     })->withoutMiddleware([ValidateCsrfToken::class]);
 }
+
+// The Shop, after the Filament demo's Shop. The table's own write routes sit above each resource's
+// routes, whose `{record}` would otherwise swallow their literal segments.
+Route::prefix('shop/products')->name('shop.products.')->controller(ProductActionsController::class)->group(function (): void {
+    Route::post('images', 'upload')->middleware('throttle:30,1')->name('images');
+    Route::post('bulk-visibility', 'bulkVisibility')->name('bulk-visibility');
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete');
+    Route::post('{product}/visibility', 'toggleVisibility')->name('visibility');
+    Route::patch('{product}/price', 'adjustPrice')->name('price');
+    Route::patch('{product}/stock', 'adjustStock')->name('stock');
+});
+ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
+ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);

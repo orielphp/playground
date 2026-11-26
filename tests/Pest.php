@@ -524,3 +524,32 @@ function usersTableProps(string $query = ''): array
 
     return $captured;
 }
+
+/**
+ * The Inertia props of a Shop page, decoded to arrays.
+ *
+ * @return array<string, mixed>
+ */
+function shopProps(string $url): array
+{
+    return json_decode(json_encode(test()->get($url)->assertOk()->viewData('page')['props']), associative: true);
+}
+
+/**
+ * Every named field of a wire tree, in drawing order, modals included.
+ *
+ * @param  array<string, mixed>  $node
+ * @return list<string>
+ */
+function shopFieldNames(array $node): array
+{
+    $names = is_string($node['props']['name'] ?? null) && ! in_array($node['type'] ?? null, ['table', 'action'], true) ? [$node['props']['name']] : [];
+
+    foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
+        foreach ($children as $child) {
+            $names = [...$names, ...shopFieldNames($child)];
+        }
+    }
+
+    return $names;
+}
