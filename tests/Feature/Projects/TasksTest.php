@@ -166,3 +166,10 @@ it('refuses a task for an assignee the form would not offer', function () {
     $this->post('/tasks', [...$valid, 'assigned_to' => Employee::factory()->create()->id])->assertSessionHasNoErrors();
     expect(Task::query()->count())->toBe(1);
 });
+
+it('titles a status or priority group by the enum\'s label', function () {
+    Task::factory()->create(['status' => TaskStatus::InProgress, 'priority' => TaskPriority::Critical]);
+
+    expect(json_encode(shopProps('/tasks?group=status')['envelope']))->toContain('Status: In Progress')->not->toContain('Status: in_progress')
+        ->and(json_encode(shopProps('/tasks?group=priority')['envelope']))->toContain('Priority: Critical')->not->toContain('Priority: critical');
+});

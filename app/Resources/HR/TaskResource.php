@@ -121,8 +121,9 @@ class TaskResource extends Resource
             ])
             ->groups([
                 ...($projectScoped ? [] : [Group::make('project')->column('project.name')->label('Project')]),
-                Group::make('status')->label('Status'),
-                Group::make('priority')->label('Priority'),
+                // v5 titles a group by an enum's label; Oriel's default title is the stored value.
+                Group::make('status')->label('Status')->getTitleFromRecordUsing(fn (Task $record): string => $record->status->getLabel()),
+                Group::make('priority')->label('Priority')->getTitleFromRecordUsing(fn (Task $record): string => $record->priority->getLabel()),
                 Group::make('assignee')->column('assignee.name')->label('Assignee'),
             ])
             ->filters([
