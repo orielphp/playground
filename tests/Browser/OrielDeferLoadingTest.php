@@ -105,6 +105,8 @@ function recordDeferLoadingRequests(): string
                 return send.call(this, body);
             };
         }
+        // Not a function: Playwright calls an evaluated function, which would invoke the patched send.
+        true;
     JS;
 }
 
@@ -291,12 +293,19 @@ it('fetches a deferred tab when it is chosen', function () {
     // Nothing has named the tab yet: the positive control for the ask below.
     expect(implode(',', array_column(deferLoadingRequests($page), 'loaded')))->not->toContain('budget');
 
-    // The withheld read below is an absence, so it waits for the settled list first: the
-    // viewport-deferred section beside the tab sends its own follow-ups around the click, and one
-    // sent before the click does not name the tab.
+    // The reader scrolls down to the tabs and the sections above them fill in first. A click made
+    // while they still grow can be retried after the page shifts, which leaves the tab's panel
+    // below the fold, where a withheld panel never asks.
+    expect($page->script('(() => { document.querySelector(\'[data-oriel-tab-trigger="budget"]\').scrollIntoView({ block: "center" }); return true; })()'))->toBeTrue();
+    $page->assertSee('Open tasks')->assertScript(DEFER_LOADING_SETTLED, true);
+
     $page->click('[data-oriel-tab-trigger="budget"]')
-        ->assertSee('Largest budget')
-        ->assertScript(DEFER_LOADING_SETTLED, true);
+        ->assertAttribute('[data-oriel-tab-trigger="budget"]', 'data-state', 'active');
+
+    expect($page->script('(() => { document.querySelector(\'[data-oriel-tab-panel="budget"]\').scrollIntoView({ block: "center" }); return true; })()'))->toBeTrue();
+
+    // The withheld read below is an absence, so it waits for the settled list first.
+    $page->assertSee('Largest budget')->assertScript(DEFER_LOADING_SETTLED, true);
 
     // At least one: once the key is in the loaded set every later follow-up
     // names it too, which is the memory working rather than a second ask.
