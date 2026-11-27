@@ -365,7 +365,10 @@ it('re-evaluates a reactive form without ever returning the loaded table to its 
     seedDeferLoadingBrowserDemo();
 
     $page = openDeferLoadingDemo();
-    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2');
+    // The table's rows are the settled signal: its follow-up has landed, so the reactive post below
+    // cannot cancel it (a slow follow-up would be asked again, which another test covers).
+    $page->click('[aria-label="Main"] >> text=Defer loading')->assertSee('Wire protocol v2')
+        ->assertPresent('[data-slot="table-body"] [data-slot="table-select-row"]');
 
     $page->script(DEFER_LOADING_SAMPLE_JS);
 

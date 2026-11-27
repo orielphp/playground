@@ -65,6 +65,9 @@ it('keeps the order edit page\'s items and payments usable on a phone', function
 
     $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
     resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="oriel-item-actions"] button');
+    // The payments manager asks for its rows when it scrolls into view, and the notes editor's held
+    // minimum box puts it below a phone's first screen.
+    showManagers($page)->assertPresent('[data-slot="table-row-actions"] button');
 
     // Both stack: the items as v5's table repeater does below its xl container width, the payments as a stacked table.
     expect(shopReach($page, ['[data-slot="oriel-item-actions"] button', '[data-slot="table-row-actions"] button']))
