@@ -10,10 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * @property ProjectStatus $status
  * @property TaskPriority $priority
+ * @property Carbon $start_date
+ * @property Carbon|null $end_date
  */
 class Project extends Model
 {

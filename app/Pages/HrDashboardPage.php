@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Pages;
+
+use App\Enums\HR\EmploymentType;
+use App\Enums\HR\ExpenseStatus;
+use App\Enums\HR\LeaveStatus;
+use App\Enums\HR\ProjectStatus;
+use App\Models\HR\Department;
+use App\Models\HR\Employee;
+use App\Models\HR\Expense;
+use App\Models\HR\LeaveRequest;
+use App\Models\HR\Project;
+use App\Models\HR\Timesheet;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
+use Oriel\Oriel\Resources\PolicyCheck;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+/**
+ * The demo's HR dashboard (`app/Filament/Pages/HrDashboard.php` and its five widgets): the workforce
+ * stats over the four charts, two a row, each loaded after the page as v5's lazy widgets are. No
+ * filters, as the demo has none.
+ */
+class HrDashboardPage extends Page
+{
+    use InteractsWithHeader;
+
+    protected static ?string $title = 'HR Dashboard';
+
+    protected static ?string $navigationIcon = 'briefcase';
+
+    protected static ?int $navigationSort = 2;
+
+    /** The widgets read the employees, departments, leave, projects, timesheets and expenses. */
+    public static function canAccess(): bool
+    {
+        foreach ([Employee::class, Department::class, LeaveRequest::class, Project::class, Timesheet::class, Expense::class] as $model) {
+            if (! PolicyCheck::allows('viewAny', $model)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return array<Component> */
+    protected function content(): array
+    {
+        return $this->withHeader([]);
+    }
+
+    /** @return array<Component> */
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            Grid::make(['md' => 2, 'xl' => 4])->columnSpanFull()->schema($this->workforceInsights()),
+            $this->departmentLeaveLoad(),
+            $this->projectHealth(),
+            $this->utilizationRate(),
+            $this->budgetBurnRate(),
+        ];
+    }
+
+    /**
+     * v5's dashboard grid: two columns.
+     *
+     * @return int|array<string, int>
+     */
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 2;
+    }
+
+    /**
+     * The demo's WorkforceInsightsStats: tenure and the contractor share over the active staff,
+     * turnover over everyone ever hired, open capacity under the active departments' limits.
+     *
+     * @return list<Stat>
+     */
+    private function workforceInsights(): array
+    {
+        $active = Employee::query()->where('is_active', true)->get(['hire_date', 'employment_type']);
+        $everyone = Employee::withTrashed()->count();
+        $departed = Employee::withTrashed()->where('is_active', false)->count();
+        $totalActive = $active->count();
+        $tenure = round((float) ($active->avg(fn (Employee $employee): float => $employee->hire_date->diffInMonths(now()) / 12) ?? 0), 1);
+        $turnover = $everyone > 0 ? round($departed / $everyone * 100, 1) : 0;
+        $limit = (int) Department::query()->where('is_active', true)->sum('headcount_limit');
+        $capacity = max(0, $limit - $totalActive);
+        $contractors = $active->where('employment_type', EmploymentType::Contractor)->count();
+        $contractorRatio = $totalActive > 0 ? round($contractors / $totalActive * 100, 1) : 0;
+
+        // shortcut: the demo's color() tints the description and leaves the value plain (v5's getDescriptionColor() falls back to the colour), Oriel's color() tints the value and not the description, which fails contrast at warning, so the colour goes on descriptionColor(); v5's colour semantics on Stat unlock it.
+        return [
+            Stat::make('Avg Tenure', "{$tenure} yrs")->description("{$totalActive} active employees")->descriptionIcon('clock')->descriptionColor('primary'),
+            // shortcut: the demo tints a turnover of 20% or less amber, Oriel's warning text is 1.9:1 on a card in light mode (its warning token is a surface colour), so that description stays gray; a text grade warning colour unlocks it.
+            Stat::make('Turnover Rate', "{$turnover}%")->description("{$departed} departed of {$everyone}")->descriptionIcon('log-out')->descriptionColor($turnover > 20 ? 'danger' : 'gray'),
+            Stat::make('Open Capacity', (string) $capacity)->description("Limit: {$limit}, filled: {$totalActive}")->descriptionIcon('user-plus')->descriptionColor($capacity > 0 ? 'success' : 'gray'),
+            Stat::make('Contractor Ratio', "{$contractorRatio}%")->description("{$contractors} contractors")->descriptionIcon('briefcase')->descriptionColor('info'),
+        ];
+    }
+
+    /** The demo's DepartmentLeaveLoadChart: this year's approved and taken leave days by department, most first. */
+    private function departmentLeaveLoad(): Chart
+    {
+        $days = LeaveRequest::query()
+            ->whereIn('status', [LeaveStatus::Approved, LeaveStatus::Taken])
+            ->whereYear('start_date', now()->year)
+            ->with('employee.department')
+            ->get()
+            ->filter(fn (LeaveRequest $request): bool => $request->employee?->department !== null)
+            ->groupBy(fn (LeaveRequest $request): string => (string) $request->employee?->department?->name)
+            ->map(fn ($requests): float => round((float) $requests->sum('days_requested'), 1))
+            ->sortDesc();
+
+        return Chart::make('Department Leave Load')
+            ->chartType('bar')
+            ->labels($days->keys()->all())
+            ->dataset('Leave Days', $days->values()->all(), options: ['backgroundColor' => '#8b5cf6', 'borderColor' => '#8b5cf6']);
+    }
+
+    /** The demo's ProjectHealthChart: the first ten active projects by name, budget used against time elapsed, each capped at 200%. */
+    private function projectHealth(): Chart
+    {
+        $projects = Project::query()->where('status', ProjectStatus::Active)->orderBy('name')->limit(10)->get();
+        $percent = fn (float $part, float $whole): float => $whole > 0 ? min(200, round($part / $whole * 100, 1)) : 0;
+
+        return Chart::make('Project Health')
+            ->chartType('bar')
+            ->labels($projects->map(fn (Project $project): string => Str::length($project->name) > 20 ? Str::substr($project->name, 0, 20).'...' : $project->name)->all())
+            ->dataset('Budget Used %', $projects->map(fn (Project $project): float => $percent((float) $project->spent, (float) $project->budget))->all(), options: ['backgroundColor' => '#3b82f6'])
+            ->dataset('Timeline Elapsed %', $projects->map(fn (Project $project): float => $project->end_date === null
+                ? 0
+                : $percent($project->start_date->diffInDays(now()), $project->start_date->diffInDays($project->end_date)))->all(), options: ['backgroundColor' => '#f59e0b']);
+    }
+
+    /** The demo's UtilizationRateChart: billable hours a week over the full timers' 40 hour capacity, the last twelve weeks, against an 80% target. */
+    private function utilizationRate(): Chart
+    {
+        $capacity = max(1, Employee::query()->where('is_active', true)->where('employment_type', EmploymentType::FullTime)->count() * 40);
+        $weeks = collect(range(11, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subWeeks($ago)->startOfWeek());
+        $hours = Timesheet::query()
+            ->where('is_billable', true)
+            ->whereBetween('date', [$weeks->first(), $weeks->last()->endOfWeek()])
+            ->get(['date', 'hours'])
+            ->groupBy(fn (Timesheet $timesheet): string => $timesheet->date->startOfWeek()->toDateString())
+            ->map(fn ($timesheets): float => (float) $timesheets->sum('hours'));
+
+        return Chart::make('Utilization Rate')
+            ->chartType('line')
+            ->labels($weeks->map(fn (CarbonImmutable $week): string => $week->format('M d'))->all())
+            ->dataset('Utilization %', $weeks->map(fn (CarbonImmutable $week): float => round($hours->get($week->toDateString(), 0) / $capacity * 100, 1))->all(), options: ['borderColor' => '#8b5cf6', 'backgroundColor' => 'rgba(139, 92, 246, 0.1)', 'fill' => 'start'])
+            ->dataset('Target (80%)', array_fill(0, 12, 80), options: ['borderColor' => '#ef4444', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
+    }
+
+    /** The demo's BudgetBurnRateChart: approved and reimbursed expenses summed month on month over the last twelve, against the active projects' total budget. */
+    private function budgetBurnRate(): Chart
+    {
+        $months = collect(range(11, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subMonthsNoOverflow($ago)->startOfMonth());
+        $spent = Expense::query()
+            ->whereIn('status', [ExpenseStatus::Approved, ExpenseStatus::Reimbursed])
+            ->where('created_at', '>=', $months->first())
+            ->get(['created_at', 'total_amount'])
+            ->groupBy(fn (Expense $expense): string => (string) $expense->created_at?->format('Y-m'))
+            ->map(fn ($expenses): float => (float) $expenses->sum('total_amount'));
+        $budget = round((float) Project::query()->where('status', ProjectStatus::Active)->sum('budget'), 2);
+        $cumulative = 0.0;
+
+        return Chart::make('Budget Burn Rate')
+            ->chartType('line')
+            ->labels($months->map(fn (CarbonImmutable $month): string => $month->format('M Y'))->all())
+            ->dataset('Cumulative Expenses', $months->map(function (CarbonImmutable $month) use ($spent, &$cumulative): float {
+                $cumulative += $spent->get($month->format('Y-m'), 0);
+
+                return round($cumulative, 2);
+            })->all(), options: ['borderColor' => '#ef4444', 'backgroundColor' => 'rgba(239, 68, 68, 0.1)', 'fill' => 'start'])
+            ->dataset('Total Budget', array_fill(0, 12, $budget), options: ['borderColor' => '#22c55e', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
+    }
+}

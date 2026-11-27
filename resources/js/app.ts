@@ -46,6 +46,7 @@ import {
     ListChecks,
     ListOrdered,
     Loader,
+    LogOut,
     MessageSquare,
     Minus,
     Monitor,
@@ -191,6 +192,8 @@ registerIcons({
     'git-branch': GitBranch,
     layers: Layers,
     rocket: Rocket,
+    // The HR dashboard's turnover stat.
+    'log-out': LogOut,
 });
 
 createInertiaApp({

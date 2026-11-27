@@ -3,6 +3,7 @@
         "Tests\\Browser\\BlogTest": 10.0,
         "Tests\\Browser\\BrowserServerBodylessResponseTest": 0.845,
         "Tests\\Browser\\DemoNavTest": 17.1792,
+        "Tests\\Browser\\HrDashboardTest": 8.0,
         "Tests\\Browser\\HrDepartmentsTest": 10.0,
         "Tests\\Browser\\HrEmployeesTest": 12.0,
         "Tests\\Browser\\HrExpensesTest": 12.0,

@@ -58,6 +58,7 @@ use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\TeamMembershipController;
 use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
+use App\Pages\HrDashboardPage;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielColumnGroupsPage;
@@ -693,6 +694,9 @@ Route::prefix('shop/categories')->name('shop.categories.')->middleware(Authorize
 });
 CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
 CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);
+
+// The demo's HR dashboard, at the demo's `/hr`. Its page asks viewAny of every model its widgets read.
+Page::route('hr', HrDashboardPage::class, 'hr.dashboard');
 
 // HR, after the Filament demo's HR. Departments is a manage records resource: its modals post to
 // the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
