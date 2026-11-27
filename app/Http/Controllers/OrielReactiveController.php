@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Pages\OrielReactivePage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 
@@ -91,14 +92,11 @@ class OrielReactiveController extends Controller
     /** Its own request, so its own schema's rules. */
     public function storeOrder(SavedOrderRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $lines = count(Arr::wrap($request->validated('saved_lines')));
 
         Notification::make()
             ->title('Order saved')
-            ->body(sprintf('Stored %d line%s.',
-                count($validated['saved_lines'] ?? []),
-                count($validated['saved_lines'] ?? []) === 1 ? '' : 's',
-            ))
+            ->body(sprintf('Stored %d line%s.', $lines, $lines === 1 ? '' : 's'))
             ->success()
             ->send();
 

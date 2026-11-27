@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -61,8 +62,8 @@ final class SlowSubmits
         }
 
         $delay = match (true) {
-            ! $request->isMethod('GET') => (int) $request->session()->get(self::SESSION_KEY, 0),
-            $request->headers->has(self::LOADED_HEADER) => (int) $request->session()->get(self::LOAD_SESSION_KEY, 0),
+            ! $request->isMethod('GET') => Arr::integer($request->session()->all(), self::SESSION_KEY, 0),
+            $request->headers->has(self::LOADED_HEADER) => Arr::integer($request->session()->all(), self::LOAD_SESSION_KEY, 0),
             default => 0,
         };
 

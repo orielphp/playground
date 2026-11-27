@@ -32,7 +32,7 @@ class OrielProjectOwnerController extends Controller
             'password' => Hash::make(Str::random(40)),
         ]);
 
-        CreatedOption::make($user->getKey(), $user->name)->send();
+        CreatedOption::make($user->id, $user->name)->send();
 
         return back();
     }
@@ -47,12 +47,12 @@ class OrielProjectOwnerController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2'],
-            'email' => ['required', 'email', 'unique:users,email,'.$user->getKey()],
+            'email' => ['required', 'email', 'unique:users,email,'.$user->id],
         ]);
 
         $user->update($data);
 
-        UpdatedOption::make($user->getKey(), $user->name)->send();
+        UpdatedOption::make($user->id, $user->name)->send();
 
         return back();
     }

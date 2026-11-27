@@ -56,7 +56,7 @@ class LeaveRequestActionsController extends Controller
             return response()->json([
                 'message' => $exception->getMessage(),
                 'errors' => $exception->errors(),
-                'oriel' => ['notifications' => [Notification::make()->title('Could not save')->body((string) (collect($exception->errors())->flatten()->first() ?? 'That change was rejected.'))->danger()->toArray()]],
+                'oriel' => ['notifications' => [Notification::make()->title('Could not save')->body($exception->validator->errors()->first() ?: 'That change was rejected.')->danger()->toArray()]],
             ], 422);
         }
 

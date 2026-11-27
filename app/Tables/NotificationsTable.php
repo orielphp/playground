@@ -5,6 +5,7 @@ namespace App\Tables;
 use App\Models\User;
 use App\Support\DemoNotifiable;
 use App\Support\RequestMemo;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Oriel\Oriel\Notifications\Notification;
@@ -110,7 +111,7 @@ final class NotificationsTable
                             ->sortable(),
                         TextColumn::make('created_at')
                             ->label('Received')
-                            ->formatStateUsing(fn (mixed $state): string => $state->diffForHumans())
+                            ->formatStateUsing(fn (CarbonInterface $state): string => $state->diffForHumans())
                             ->sortable(),
                     ])
                         // The trailing block keeps its natural width so the

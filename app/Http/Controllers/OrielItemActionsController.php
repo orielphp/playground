@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Pages\OrielItemActionsPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Actions\MountedItem;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
@@ -21,8 +22,8 @@ class OrielItemActionsController extends Controller
     public function invite(Request $request): JsonResponse
     {
         $item = $this->item($request, OrielItemActionsPage::members());
-        $email = $item->getItemState()['email'];
-        $subject = OrielItemActionsPage::inviteAction()->argumentsFromRequest($request)['subject'] ?? '';
+        $email = Arr::string($this->row($item), 'email');
+        $subject = Arr::string(OrielItemActionsPage::inviteAction()->argumentsFromRequest($request), 'subject', '');
 
         return $this->answer(Notification::make()->title('Invite sent')->body($subject.': '.$email)->success());
     }
@@ -50,7 +51,11 @@ class OrielItemActionsController extends Controller
     {
         $item = $this->item($request, OrielItemActionsPage::tags());
         $rows = $item->getState();
-        $rows[$item->getIndex()] = mb_strtoupper((string) $item->getItemState());
+        $tag = $item->getItemState();
+
+        abort_unless(is_string($tag), 409, 'A tag is a string.');
+
+        $rows[$item->getIndex()] = mb_strtoupper($tag);
 
         return $this->answer(Notification::make()->title('Shouted')->success(), $item->fillState($rows));
     }
@@ -60,7 +65,12 @@ class OrielItemActionsController extends Controller
     {
         $item = $this->item($request, OrielItemActionsPage::costs());
         $rows = $item->getState();
-        $rows[$item->getIndex()]['amount'] = (string) ($item->getItemState()['amount'] * 2);
+        $row = $this->row($item);
+        $amount = $row['amount'] ?? null;
+
+        abort_unless(is_numeric($amount), 409, 'An amount is a number.');
+
+        $rows[$item->getIndex()] = [...$row, 'amount' => (string) ($amount * 2)];
 
         return $this->answer(Notification::make()->title('Doubled')->success(), $item->fillState($rows));
     }
@@ -108,6 +118,16 @@ class OrielItemActionsController extends Controller
         abort_if($item === null, 409, 'An item action runs from inside an item of its list.');
 
         return $item;
+    }
+
+    /** @return array<array-key, mixed> */
+    private function row(MountedItem $item): array
+    {
+        $row = $item->getItemState();
+
+        abort_unless(is_array($row), 409, 'A row is a list of fields.');
+
+        return $row;
     }
 
     /** @return list<mixed> */

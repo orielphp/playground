@@ -28,7 +28,7 @@ class DeferLoadingViewController extends Controller
                 'max:60',
                 Rule::unique('saved_views', 'label')
                     ->where('table_key', OrielDeferLoadingPage::VIEWS_TABLE_KEY)
-                    ->where('user_id', $viewer?->getKey()),
+                    ->where('user_id', $viewer?->id),
             ],
         ]);
 
@@ -42,7 +42,7 @@ class DeferLoadingViewController extends Controller
 
         SavedView::create([
             'table_key' => OrielDeferLoadingPage::VIEWS_TABLE_KEY,
-            'user_id' => $viewer?->getKey(),
+            'user_id' => $viewer?->id,
             'label' => $validated['label'],
             'parameters' => $captured['parameters'],
             'columns' => $captured['columns'] ?? null,

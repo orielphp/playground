@@ -42,7 +42,7 @@ class ProjectCellController extends Controller
                 'oriel' => $this->bag(
                     Notification::make()
                         ->title('Could not save')
-                        ->body(collect($exception->errors())->flatten()->first() ?? 'That change was rejected.')
+                        ->body($exception->validator->errors()->first() ?: 'That change was rejected.')
                         ->danger(),
                 ),
             ], 422);

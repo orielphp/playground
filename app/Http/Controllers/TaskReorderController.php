@@ -35,7 +35,7 @@ class TaskReorderController extends Controller
                     'notifications' => [
                         Notification::make()
                             ->title('Could not save the new order')
-                            ->body(collect($exception->errors())->flatten()->first() ?? 'That order was rejected.')
+                            ->body($exception->validator->errors()->first() ?: 'That order was rejected.')
                             ->danger()
                             ->toArray(),
                     ],

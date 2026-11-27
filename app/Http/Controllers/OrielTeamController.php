@@ -26,7 +26,7 @@ class OrielTeamController extends Controller
     {
         $team = Team::create($request->validated());
 
-        CreatedOption::make($team->getKey(), $team->name)->send();
+        CreatedOption::make($team->id, $team->name)->send();
 
         Notification::make()
             ->title('Team created')
@@ -54,7 +54,7 @@ class OrielTeamController extends Controller
 
         // The KEY is unchanged and the label is new, which is exactly what an edit
         // means: the select keeps its selection and re-reads what it says.
-        UpdatedOption::make($team->getKey(), $team->name)->send();
+        UpdatedOption::make($team->id, $team->name)->send();
 
         Notification::make()
             ->title('Team renamed')

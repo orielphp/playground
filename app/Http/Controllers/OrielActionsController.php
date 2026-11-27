@@ -6,6 +6,7 @@ use App\Http\Requests\SetupWizardRequest;
 use App\Pages\OrielActionsPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
@@ -193,7 +194,7 @@ class OrielActionsController extends Controller
         $validated = $request->validated();
 
         Notification::make()
-            ->title($validated['project'].' set up')
+            ->title(Arr::string($validated, 'project').' set up')
             ->body('Three steps, one route, one FormRequest.')
             ->success()
             ->send();

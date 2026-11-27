@@ -7,6 +7,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -61,13 +62,13 @@ class OrielGalleryController extends Controller
         $claimed = [];
 
         foreach (self::FIELDS as $field => $definition) {
-            $tokens = $field === 'photos' ? ($data['photos'] ?? []) : array_filter([$data[$field] ?? null]);
+            $tokens = array_filter(Arr::wrap($data[$field] ?? null), is_string(...));
 
             // A single field's directory holds its one file, so the old one goes when it is
             // replaced. A retained token claims to its own path, so an untouched field writes
             // nothing.
             $paths = array_values(array_map(
-                static fn (mixed $token): string => Upload::claim((string) $token, $field, $definition['disk'], OrielGalleryPage::DIRECTORY.'/'.$field),
+                static fn (string $token): string => Upload::claim($token, $field, $definition['disk'], OrielGalleryPage::DIRECTORY.'/'.$field),
                 $tokens,
             ));
 
@@ -101,10 +102,10 @@ class OrielGalleryController extends Controller
     private function assertFilesPresent(array $data): void
     {
         foreach (self::FIELDS as $field => $definition) {
-            $tokens = $field === 'photos' ? ($data['photos'] ?? []) : array_filter([$data[$field] ?? null]);
+            $tokens = array_filter(Arr::wrap($data[$field] ?? null), is_string(...));
 
             foreach ($tokens as $token) {
-                $payload = Upload::verify((string) $token, $field);
+                $payload = Upload::verify($token, $field);
 
                 if ($payload !== null && ! Storage::disk($payload['d'])->exists($payload['p'])) {
                     throw ValidationException::withMessages([$field => 'A file is no longer there. Reload the page and try again.']);

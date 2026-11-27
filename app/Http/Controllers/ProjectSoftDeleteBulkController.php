@@ -62,7 +62,7 @@ class ProjectSoftDeleteBulkController extends Controller
             ->withoutGlobalScopes([SoftDeletingScope::class])
             ->whereIn('id', $keys)
             ->get()
-            ->keyBy(static fn (Project $project): string => (string) $project->getKey());
+            ->keyBy(static fn (Project $project): string => (string) $project->id);
 
         foreach ($keys as $key) {
             $project = $projects->get((string) $key);

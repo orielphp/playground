@@ -38,7 +38,7 @@ class SavedViewController extends Controller
                 // Two views with the same name are indistinguishable in the
                 // picker, which is the reader-facing half of the same reason core
                 // refuses two views sharing a KEY at construction.
-                Rule::unique('saved_views', 'label')->where('table_key', 'members')->where('user_id', $viewer?->getKey()),
+                Rule::unique('saved_views', 'label')->where('table_key', 'members')->where('user_id', $viewer?->id),
             ],
         ]);
 
@@ -50,7 +50,7 @@ class SavedViewController extends Controller
 
         SavedView::create([
             'table_key' => 'members',
-            'user_id' => $viewer?->getKey(),
+            'user_id' => $viewer?->id,
             'label' => $validated['label'],
             'parameters' => $captured['parameters'],
             'columns' => $captured['columns'] ?? null,
@@ -82,7 +82,7 @@ class SavedViewController extends Controller
             return $this->refuse($exception->getMessage());
         }
 
-        $label = SavedView::query()->whereKey($view->key())->value('label') ?? $view->key();
+        $label = SavedView::query()->whereKey($view->key())->first()->label ?? $view->key();
 
         SavedView::query()->whereKey($view->key())->delete();
 

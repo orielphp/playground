@@ -27,7 +27,7 @@ class DepartmentRequest extends SchemaFormRequest
     protected function ownRules(): array
     {
         // The demo's relationship query: only a top level department, never the department itself.
-        return ['parent_id' => ['nullable', Rule::exists('hr_departments', 'id')->whereNull('parent_id')->whereNot('id', $this->department()?->getKey() ?? 0)]];
+        return ['parent_id' => ['nullable', Rule::exists('hr_departments', 'id')->whereNull('parent_id')->whereNot('id', $this->department()->id ?? 0)]];
     }
 
     private function department(): ?Department

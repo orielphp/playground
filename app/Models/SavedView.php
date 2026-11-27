@@ -66,7 +66,7 @@ class SavedView extends Model
      */
     public function toOriel(): OrielSavedView
     {
-        $view = OrielSavedView::make((string) $this->getKey(), $this->label)
+        $view = OrielSavedView::make((string) $this->id, $this->label)
             ->parameters($this->parameters)
             ->shared($this->shared)
             ->default($this->is_default);

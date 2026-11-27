@@ -19,7 +19,7 @@ class OrielLabelController extends Controller
     {
         $label = Label::create($request->validated());
 
-        CreatedOption::make($label->getKey(), $label->name)->send();
+        CreatedOption::make($label->id, $label->name)->send();
 
         Notification::make()
             ->title('Label created')

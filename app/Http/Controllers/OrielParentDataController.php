@@ -7,6 +7,7 @@ use App\Pages\OrielParentDataPage;
 use App\Pages\OrielRelationshipPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Notifications\Notification;
 
@@ -39,10 +40,10 @@ class OrielParentDataController extends Controller
 
         Task::create([
             'project_id' => OrielRelationshipPage::project()->id,
-            'title' => 'Draft: '.$data['title'],
+            'title' => 'Draft: '.Arr::string($data, 'title'),
         ]);
 
-        Notification::make()->title('Draft saved')->body('"'.$data['title'].'" was added to Renderer audit as a draft.')->success()->send();
+        Notification::make()->title('Draft saved')->body('"'.Arr::string($data, 'title').'" was added to Renderer audit as a draft.')->success()->send();
 
         return back();
     }
@@ -57,7 +58,7 @@ class OrielParentDataController extends Controller
 
         $data = $parent->getValidatedData();
 
-        Notification::make()->title('Review requested')->body($reviewer.' was asked to review "'.$data['title'].'".')->success()->send();
+        Notification::make()->title('Review requested')->body($reviewer.' was asked to review "'.Arr::string($data, 'title').'".')->success()->send();
 
         return back();
     }
@@ -71,7 +72,7 @@ class OrielParentDataController extends Controller
 
         $data = $parent->getValidatedData();
 
-        Notification::make()->title('Plan shared')->body('The team was told about "'.$data['title'].'".')->success()->send();
+        Notification::make()->title('Plan shared')->body('The team was told about "'.Arr::string($data, 'title').'".')->success()->send();
 
         return back();
     }

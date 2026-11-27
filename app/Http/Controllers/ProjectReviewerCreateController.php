@@ -33,7 +33,7 @@ class ProjectReviewerCreateController extends Controller
             'password' => bcrypt('password'),
         ]);
 
-        CreatedOption::make($user->getKey(), $user->name)->send();
+        CreatedOption::make($user->id, $user->name)->send();
 
         Notification::make()
             ->title('Reviewer created')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SetupWizardRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
 
 class OrielWizardController extends Controller
@@ -18,7 +19,7 @@ class OrielWizardController extends Controller
         $validated = $request->validated();
 
         Notification::make()
-            ->title($validated['project'].' created')
+            ->title(Arr::string($validated, 'project').' created')
             ->body('One route, one FormRequest, three gated steps.')
             ->success()
             ->send();
