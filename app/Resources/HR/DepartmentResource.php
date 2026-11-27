@@ -6,6 +6,7 @@ use App\Models\HR\Department;
 use App\Resources\HR\Pages\ManageDepartments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -78,7 +79,8 @@ class DepartmentResource extends Resource
                 ->live(onBlur: true)
                 // A department is only created in a modal with no record, so the slug follows the name there alone.
                 ->afterStateUpdated(fn (?Department $record, mixed $state, Set $set) => $record === null ? $set('slug', Str::slug((string) $state)) : null),
-            TextInput::make('slug')->label('Slug')->disabled()->dehydrated()->required()->maxLength(255),
+            TextInput::make('slug')->label('Slug')->disabled()->dehydrated()->required()->maxLength(255)
+                ->rules(fn (?Department $record): array => [Rule::unique('hr_departments', 'slug')->ignore($record)]),
             Select::make('parent_id')
                 ->label('Parent department')
                 // The demo's relationship('parent', 'name', top level only) with preload(): a page header action's modal has no model for relationship(), so the same options are listed whole.

@@ -109,6 +109,18 @@ it('creates a department, refusing a taken slug and a parent that is not top lev
     expect(Department::query()->where('slug', 'research')->sole()->only(['name', 'parent_id', 'headcount_limit']))->toBe(['name' => 'Research', 'parent_id' => $top->id, 'headcount_limit' => 3]);
 });
 
+it('keeps the slug field\'s own required and length rules beside its uniqueness, and lets a department keep its own slug', function () {
+    $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design']);
+    $valid = ['name' => 'Research', 'slug' => 'research', 'budget' => '1000', 'headcount_limit' => 3, 'is_active' => true];
+
+    $this->post('/hr/departments', [...$valid, 'slug' => null])->assertSessionHasErrors(['slug' => 'The slug field is required.']);
+    $this->post('/hr/departments', [...$valid, 'slug' => str_repeat('a', 256)])->assertSessionHasErrors(['slug' => 'The slug field must not be greater than 255 characters.']);
+    $this->post('/hr/departments', [...$valid, 'slug' => 'design'])->assertSessionHasErrors(['slug' => 'The slug has already been taken.']);
+    $this->put("/hr/departments/{$department->id}", [...$valid, 'name' => 'Design', 'slug' => 'design'])->assertSessionHasNoErrors();
+
+    expect(Department::query()->count())->toBe(1);
+});
+
 it('opens Edit and Adjust budget with the row\'s values and writes them', function () {
     $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design', 'budget' => 500, 'headcount_limit' => 4]);
 

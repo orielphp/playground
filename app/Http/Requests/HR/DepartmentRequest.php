@@ -18,7 +18,7 @@ class DepartmentRequest extends SchemaFormRequest
 
     protected function schema(): Form
     {
-        return Form::make()->schema(DepartmentResource::fields());
+        return Form::make()->record($this->department())->schema(DepartmentResource::fields());
     }
 
     /**
@@ -26,13 +26,14 @@ class DepartmentRequest extends SchemaFormRequest
      */
     protected function ownRules(): array
     {
-        $department = $this->route('department');
-        $department = $department instanceof Department ? $department : null;
+        // The demo's relationship query: only a top level department, never the department itself.
+        return ['parent_id' => ['nullable', Rule::exists('hr_departments', 'id')->whereNull('parent_id')->whereNot('id', $this->department()?->getKey() ?? 0)]];
+    }
 
-        return [
-            'slug' => [Rule::unique('hr_departments', 'slug')->ignore($department)],
-            // The demo's relationship query: only a top level department, never the department itself.
-            'parent_id' => ['nullable', Rule::exists('hr_departments', 'id')->whereNull('parent_id')->whereNot('id', $department?->getKey() ?? 0)],
-        ];
+    private function department(): ?Department
+    {
+        $department = $this->route('department');
+
+        return $department instanceof Department ? $department : null;
     }
 }
