@@ -103,7 +103,7 @@ it('fits each leave status to its dates and its review', function () {
     expect($misfit)->toBeEmpty()
         ->and($badDates)->toBeEmpty()
         ->and(LeaveRequest::query()->toBase()->selectRaw('status, count(*) as requests')->groupBy('status')->orderBy('status')->pluck('requests', 'status')->all())
-        ->toBe(['approved' => 42, 'cancelled' => 57, 'pending' => 41, 'rejected' => 56, 'taken' => 304]);
+        ->toBe(['approved' => 39, 'cancelled' => 61, 'pending' => 53, 'rejected' => 55, 'taken' => 292]);
 });
 
 it('never lets anyone approve their own leave, and every review has an approver already hired', function () {
@@ -133,7 +133,7 @@ it('seeds the curated rows', function () {
     foreach (HrSeeder::SALARY_ANOMALIES as $id => [$monthsAgo, $salary]) {
         $employee = Employee::findOrFail($id);
         expect((float) $employee->salary)->toBe((float) $salary)
-            ->and($employee->hire_date->toDateString())->toBe(today()->subMonthsNoOverflow($monthsAgo)->toDateString());
+            ->and($employee->hire_date->toDateString())->toBe(today()->subDays(30 * $monthsAgo)->toDateString());
     }
 
     expect(Employee::find(HrSeeder::DELETED_EMPLOYEE))->toBeNull()

@@ -141,7 +141,7 @@ class HrProjectsSeeder extends Seeder
         foreach ($plans as $id => [$budget, , $status]) {
             $budget ??= $this->faker->numberBetween(100, 5000) * 100;
             [$start, $end] = match ($status) {
-                ProjectStatus::Planning => [$s = $this->today->addDays($this->faker->numberBetween(7, 60)), $s->addMonths($this->faker->numberBetween(3, 12))],
+                ProjectStatus::Planning => [$s = $this->today->addDays($this->faker->numberBetween(7, 60)), $s->addDays(30 * $this->faker->numberBetween(3, 12))],
                 ProjectStatus::Active => [
                     $id === self::JUST_STARTED_PROJECT ? $this->today->subDays(14) : $this->today->subDays($this->faker->numberBetween(30, 300)),
                     $this->faker->boolean(70) ? $this->today->addDays($this->faker->numberBetween(30, 300)) : null,
@@ -158,7 +158,7 @@ class HrProjectsSeeder extends Seeder
                 ProjectStatus::Cancelled => [[10, 60], [10, 50]],
             };
             $estimated = $this->faker->numberBetween(1000, 20000);
-            $created = min($start->setTime(10, 0)->subDays($this->faker->numberBetween(7, 30)), $this->now->subDay());
+            $created = min($start->setTime(10, 0)->subDays($this->faker->numberBetween(7, 30)), $this->today->subDay()->setTime(10, 0));
             $name = self::NAMES[$id - 1];
             $this->projects[$id] = ['status' => $status, 'start' => $start, 'end' => $end, 'created' => $created];
 
@@ -177,7 +177,7 @@ class HrProjectsSeeder extends Seeder
                 'actual_hours' => number_format(round($estimated * $this->faker->numberBetween(...$hoursShare) / 100) / 10, 1, '.', ''),
                 'start_date' => $start->toDateString(),
                 'end_date' => $end?->toDateString(),
-                'plan' => json_encode($this->plan($start, $end ?? $start->addMonths(6))),
+                'plan' => json_encode($this->plan($start, $end ?? $start->addDays(182))),
                 'created_at' => $this->at($created),
                 'updated_at' => $this->at(min($end ?? $this->now, $this->now)),
                 'deleted_at' => $id === self::DELETED_PROJECT ? $this->at($this->now->subWeek()) : null,
@@ -206,7 +206,7 @@ class HrProjectsSeeder extends Seeder
             $overdue = in_array($id, self::OVERDUE_TASKS, true);
             $projectId = $overdue ? $this->faker->randomElement($running) : $this->weighted(array_map(fn (array $project): int => $project['status'] === ProjectStatus::Planning ? 1 : 3, $this->projects));
             $project = $this->projects[$projectId];
-            $until = min($project['end'] ?? $this->now, $overdue ? $this->today->subDays(2) : $this->now);
+            $until = min($project['end'] ?? $this->today, $overdue ? $this->today->subDays(2) : $this->today);
             $created = $project['created']->addSeconds($this->faker->numberBetween(0, max(0, $until->getTimestamp() - $project['created']->getTimestamp())));
 
             $status = TaskStatus::from($this->weighted(match (true) {
@@ -261,26 +261,31 @@ class HrProjectsSeeder extends Seeder
         $staff = array_keys(array_filter($this->employees, fn (array $employee): bool => $employee['active']));
 
         for ($id = 1; $id <= self::TIMESHEETS; $id++) {
-            // The demo's weekday heavy dates, so the daily billable hours chart dips at weekends.
+            // The demo's weekday heavy dates, so the daily billable hours chart dips at weekends. Whether a day
+            // falls at a weekend depends on today, so the weekend draw is always taken and every pick below holds
+            // a day either side, wherever the weekend moves the entry.
             do {
-                $date = $this->today->subDays($this->faker->numberBetween(0, 90));
-
-                if ($date->isWeekend() && $this->faker->boolean(90)) {
-                    $date = $date->isSaturday() ? $date->subDay() : $date->addDay();
-                }
-
+                $daysAgo = $this->faker->numberBetween(1, 90);
+                $moved = $this->faker->boolean(90);
+                [$earliest, $latest] = [$this->today->subDays($daysAgo + 1), $this->today->subDays($daysAgo - 1)];
                 $projects = array_keys(array_filter($this->projects, fn (array $project, int $projectId): bool => $project['status'] !== ProjectStatus::Planning
                     && $projectId !== self::DELETED_PROJECT
-                    && $project['start']->lte($date)
-                    && ($project['end'] === null || $project['end']->gte($date)), ARRAY_FILTER_USE_BOTH));
-                $employees = array_values(array_filter($staff, fn (int $employee): bool => $this->employees[$employee]['hired']->lte($date)));
-            } while ($date->gt($this->today) || $projects === [] || $employees === []);
+                    && $project['start']->lte($earliest)
+                    && ($project['end'] === null || $project['end']->gte($latest)), ARRAY_FILTER_USE_BOTH));
+                $employees = array_values(array_filter($staff, fn (int $employee): bool => $this->employees[$employee]['hired']->lte($earliest)));
+            } while ($projects === [] || $employees === []);
+
+            $date = $this->today->subDays($daysAgo);
+
+            if ($date->isWeekend() && $moved) {
+                $date = $date->isSaturday() ? $date->subDay() : $date->addDay();
+            }
 
             $project = $this->faker->randomElement($projects);
             $tasks = array_keys(array_filter($this->tasks, fn (array $task): bool => $task['project'] === $project
                 && $task['status'] !== TaskStatus::Cancelled
-                && $task['created']->startOfDay()->lte($date)
-                && ($task['completed'] === null || $task['completed']->startOfDay()->gte($date))));
+                && $task['created']->startOfDay()->lte($earliest)
+                && ($task['completed'] === null || $task['completed']->startOfDay()->gte($latest))));
             $task = $tasks === [] ? null : $this->faker->randomElement($tasks);
             $assignee = $task === null ? null : $this->tasks[$task]['assignee'];
             $employee = $assignee !== null && in_array($assignee, $employees, true) && $this->faker->boolean(60) ? $assignee : $this->faker->randomElement($employees);
@@ -321,9 +326,9 @@ class HrProjectsSeeder extends Seeder
 
         for ($id = 1; $id <= self::EXPENSES; $id++) {
             $employee = $this->faker->randomElement($claimants);
-            $from = max($this->employees[$employee]['hired']->setTime(9, 0), $this->now->subYear());
-            $created = $from->addSeconds($this->faker->numberBetween(0, max(0, $this->now->getTimestamp() - $from->getTimestamp())));
-            $age = $created->diffInDays($this->now);
+            $from = max($this->employees[$employee]['hired']->setTime(9, 0), $this->today->subDays(365)->setTime(9, 0));
+            $created = $from->addSeconds($this->faker->numberBetween(0, max(0, $this->today->getTimestamp() - $from->getTimestamp())));
+            $age = $created->diffInDays($this->today);
 
             $status = ExpenseStatus::from($this->weighted(match (true) {
                 $age < 14 => [ExpenseStatus::Draft->value => 35, ExpenseStatus::Submitted->value => 45, ExpenseStatus::Approved->value => 10, ExpenseStatus::Rejected->value => 10],

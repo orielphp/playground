@@ -1,0 +1,96 @@
+<?php
+
+use App\Models\Blog\Post;
+use Carbon\CarbonImmutable;
+use Database\Seeders\BlogSeeder;
+use Database\Seeders\HrProjectsSeeder;
+use Database\Seeders\HrSeeder;
+use Database\Seeders\ShopSeeder;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Every seeded row with its date columns dropped and any date inside a value (a plan's JSON) masked,
+ * keyed by table.
+ *
+ * @return array<string, list<array<string, mixed>>>
+ */
+function seededRowsWithoutDates(): array
+{
+    $tables = [
+        'shop_brands' => 'id', 'shop_product_categories' => 'id', 'shop_products' => 'id', 'shop_product_category_product' => 'id',
+        'shop_customers' => 'id', 'shop_addresses' => 'id', 'shop_addressables' => 'address_id', 'shop_orders' => 'id',
+        'shop_order_items' => 'id', 'shop_order_addresses' => 'id', 'shop_payments' => 'id', 'comments' => 'id',
+        'hr_departments' => 'id', 'hr_employees' => 'id', 'hr_leave_requests' => 'id',
+        'hr_projects' => 'id', 'hr_tasks' => 'id', 'hr_timesheets' => 'id', 'hr_expenses' => 'id', 'hr_expense_lines' => 'id',
+        'blog_post_categories' => 'id', 'blog_authors' => 'id', 'blog_posts' => 'id',
+    ];
+    $snapshot = [];
+
+    foreach ($tables as $table => $key) {
+        $dates = array_column(array_filter(Schema::getColumns($table), fn (array $column): bool => in_array($column['type_name'], ['date', 'datetime', 'timestamp', 'time'], true)), 'name');
+        $snapshot[$table] = DB::table($table)->orderBy($key)->get()->map(fn (object $row): array => array_map(
+            fn (mixed $value): mixed => is_string($value) ? preg_replace('/\d{4}-\d{2}-\d{2}/', 'date', $value) : $value,
+            array_diff_key((array) $row, array_flip($dates)),
+        ))->all();
+    }
+
+    // The Shop's product reviews and the Blog's post comments share a table.
+    $comments = collect($snapshot['comments']);
+    $snapshot['comments'] = $comments->where('commentable_type', '!=', Post::class)->values()->all();
+    $snapshot['blog_comments'] = $comments->where('commentable_type', Post::class)->values()->all();
+
+    return $snapshot;
+}
+
+/**
+ * Seeds the showcase under a frozen clock into a fresh database of its own.
+ *
+ * @return array<string, list<array<string, mixed>>>
+ */
+function seedShowcaseAt(string $now): array
+{
+    $path = tempnam(sys_get_temp_dir(), 'clock-twin-');
+    config(['database.connections.clock_twin' => [...config('database.connections.sqlite'), 'database' => $path]]);
+
+    try {
+        Artisan::call('migrate', ['--database' => 'clock_twin', '--force' => true]);
+        DB::setDefaultConnection('clock_twin');
+        Storage::fake('public');
+        test()->travelTo(CarbonImmutable::parse($now));
+        test()->seed([ShopSeeder::class, HrSeeder::class, HrProjectsSeeder::class, BlogSeeder::class]);
+
+        return seededRowsWithoutDates();
+    } finally {
+        DB::setDefaultConnection('sqlite');
+        DB::purge('clock_twin');
+        unlink($path);
+    }
+}
+
+/** @param  array<string, list<array<string, mixed>>>  $snapshot */
+function tablesThatDiffer(array $snapshot, array $other): array
+{
+    return array_keys(array_filter($snapshot, fn (array $rows, string $table): bool => $other[$table] !== $rows, ARRAY_FILTER_USE_BOTH));
+}
+
+it('seeds the same records on a weekday morning and on a weekend night', function () {
+    $weekdayMorning = seedShowcaseAt('2026-11-04 08:30:00');
+    $weekendNight = seedShowcaseAt('2026-11-22 23:30:00');
+
+    expect(CarbonImmutable::parse('2026-11-04')->isWeekday())->toBeTrue()
+        ->and(CarbonImmutable::parse('2026-11-22')->isWeekend())->toBeTrue()
+        ->and(array_sum(array_map('count', $weekendNight)))->toBeGreaterThan(10000)
+        ->and(tablesThatDiffer($weekdayMorning, $weekendNight))->toBe([]);
+});
+
+it('seeds the same HR, Projects and Blog records in another month', function () {
+    $november = seedShowcaseAt('2026-11-04 08:30:00');
+    $february = seedShowcaseAt('2027-02-27 23:30:00');
+
+    // The Shop weights its orders by calendar month (the November peak), so which month it is moves an
+    // order's age, and with it its status, its customer and the reviews its buyers write.
+    expect(tablesThatDiffer($november, $february))->toBe(['shop_orders', 'shop_order_items', 'shop_order_addresses', 'shop_payments', 'comments']);
+});

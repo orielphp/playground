@@ -32,7 +32,7 @@ class HrSeeder extends Seeder
 
     public const int INACTIVE_DEPARTMENT = 10;
 
-    /** The demo's salary anomalies for the hire date against salary chart: [months ago, salary]. */
+    /** The demo's salary anomalies for the hire date against salary chart: [months of 30 days ago, salary]. */
     public const array SALARY_ANOMALIES = [101 => [4, 168000], 102 => [8, 158000], 103 => [48, 45000], 104 => [36, 42000], 105 => [2, 41000], 106 => [24, 170000]];
 
     public const int DELETED_EMPLOYEE = 100;
@@ -134,7 +134,7 @@ class HrSeeder extends Seeder
         }
 
         foreach (self::SALARY_ANOMALIES as $id => [$monthsAgo, $salary]) {
-            $this->employee($id, EmploymentType::FullTime, $this->today->subMonthsNoOverflow($monthsAgo), $salary * 100, true);
+            $this->employee($id, EmploymentType::FullTime, $this->today->subDays(30 * $monthsAgo), $salary * 100, true);
         }
 
         $headcount = array_count_values(array_column(array_filter($this->rows['hr_employees'], fn (array $row): bool => $row['deleted_at'] === null), 'department_id'));
@@ -202,8 +202,8 @@ class HrSeeder extends Seeder
             // A request comes a month after the hire at the earliest; a leaver's requests all lie behind.
             do {
                 $employee = $this->faker->randomElement($staff);
-                $from = max($this->employees[$employee]['hired']->addDays(30), $this->today->subYears(2));
-                $until = $this->employees[$employee]['active'] ? $this->today->addMonths(3) : $this->today->subDays(30);
+                $from = max($this->employees[$employee]['hired']->addDays(30), $this->today->subDays(730));
+                $until = $this->employees[$employee]['active'] ? $this->today->addDays(91) : $this->today->subDays(30);
             } while ($from->gt($until));
 
             $start = $from->addDays($this->faker->numberBetween(0, (int) $from->diffInDays($until)));
@@ -218,7 +218,7 @@ class HrSeeder extends Seeder
             }));
 
             $created = $start->setTime(9, 0)->subDays($this->faker->numberBetween(3, 30));
-            $created = min(max(min($created, $this->now->subHours($this->faker->numberBetween(1, 72))), $this->employees[$employee]['hired']->setTime(9, 0)), $this->now);
+            $created = min(max(min($created, $this->today->subHours($this->faker->numberBetween(1, 72))), $this->employees[$employee]['hired']->setTime(9, 0)), $this->now);
             $reviewed = in_array($status, [LeaveStatus::Approved, LeaveStatus::Taken, LeaveStatus::Rejected], true)
                 ? min($created->addHours($this->faker->numberBetween(1, 48)), $this->now)
                 : null;

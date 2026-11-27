@@ -134,7 +134,7 @@ it('fits each expense status to its submission and approval, never approved by t
 
     expect($misfit)->toBeEmpty()
         ->and(Expense::query()->toBase()->selectRaw('status, count(*) as expenses')->groupBy('status')->orderBy('status')->pluck('expenses', 'status')->all())
-        ->toBe(['approved' => 26, 'draft' => 17, 'reimbursed' => 179, 'rejected' => 50, 'submitted' => 28]);
+        ->toBe(['approved' => 44, 'draft' => 15, 'reimbursed' => 165, 'rejected' => 57, 'submitted' => 19]);
 });
 
 it('builds every Projects model from its factory', function () {
