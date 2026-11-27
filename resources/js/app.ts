@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import {
+    AtSign,
     BadgeCheck,
     Ban,
     Banknote,
@@ -29,6 +30,7 @@ import {
     Folder,
     FolderKanban,
     Gift,
+    GitBranch,
     Globe,
     GraduationCap,
     Group,
@@ -38,6 +40,7 @@ import {
     IdCard,
     Images,
     Inbox,
+    Layers,
     LayoutDashboard,
     List,
     ListChecks,
@@ -58,6 +61,7 @@ import {
     Receipt,
     RefreshCw,
     Repeat,
+    Rocket,
     RotateCcw,
     Send,
     Settings,
@@ -182,6 +186,11 @@ registerIcons({
     repeat: Repeat,
     'square-pen': SquarePen,
     'user-plus': UserPlus,
+    // Blog: navigation, the publish actions and the authors' handles.
+    'at-sign': AtSign,
+    'git-branch': GitBranch,
+    layers: Layers,
+    rocket: Rocket,
 });
 
 createInertiaApp({

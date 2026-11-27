@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Blog\AuthorActionsController;
+use App\Http\Controllers\Blog\CategoryActionsController as BlogCategoryActionsController;
+use App\Http\Controllers\Blog\PostActionsController;
 use App\Http\Controllers\ColumnGroupViewController;
 use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\DeferredFormController;
@@ -99,6 +102,10 @@ use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
+use App\Resources\Blog\AuthorResource;
+use App\Resources\Blog\CategoryResource as BlogCategoryResource;
+use App\Resources\Blog\PostResource;
+use App\Resources\Blog\RelationManagers\PostCommentsRelationManager;
 use App\Resources\HR\DepartmentResource;
 use App\Resources\HR\EmployeeResource;
 use App\Resources\HR\ExpenseResource;
@@ -772,3 +779,33 @@ Route::prefix('timesheets')->name('hr.timesheets.')->middleware(AuthorizeResourc
     Route::post('{timesheet}/billable', 'toggleBillable')->name('billable')->defaults('resource', TimesheetResource::class);
 });
 TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);
+
+// The Blog, after the Filament demo's Blog, at the demo's `/blog/...` urls. Categories and Authors are manage records resources: their modals post to the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
+Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class)->controller(PostActionsController::class)->group(function (): void {
+    Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', PostResource::class);
+    Route::post('{post}/toggle-publish', 'togglePublish')->name('toggle-publish')->defaults('resource', PostResource::class);
+    Route::post('{post}/publish', 'publish')->name('publish')->defaults('resource', PostResource::class);
+    Route::post('{post}/unpublish', 'unpublish')->name('unpublish')->defaults('resource', PostResource::class);
+});
+PostResource::routes('blog/posts', except: ['restore', 'forceDelete']);
+PostCommentsRelationManager::routes(PostResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
+
+Route::prefix('blog/categories')->name('blog.categories.')->middleware(AuthorizeResourceAccess::class)->controller(BlogCategoryActionsController::class)->group(function (): void {
+    Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', BlogCategoryResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', BlogCategoryResource::class);
+    Route::get('{category}', 'show')->name('show')->defaults('resource', BlogCategoryResource::class);
+    Route::put('{category}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', BlogCategoryResource::class);
+    Route::delete('{category}', 'destroy')->name('destroy')->defaults('resource', BlogCategoryResource::class);
+    Route::post('{category}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', BlogCategoryResource::class);
+});
+BlogCategoryResource::routes('blog/categories');
+
+Route::prefix('blog/authors')->name('blog.authors.')->middleware(AuthorizeResourceAccess::class)->controller(AuthorActionsController::class)->group(function (): void {
+    Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', AuthorResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', AuthorResource::class);
+    Route::get('{author}', 'show')->name('show')->defaults('resource', AuthorResource::class);
+    Route::put('{author}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', AuthorResource::class);
+    Route::delete('{author}', 'destroy')->name('destroy')->defaults('resource', AuthorResource::class);
+});
+AuthorResource::routes('blog/authors');

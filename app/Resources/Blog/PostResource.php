@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Resources\Blog;
+
+use App\Http\Requests\Blog\PostRequest;
+use App\Models\Blog\Post;
+use App\Resources\Blog\Pages\EditPost;
+use App\Resources\Blog\Pages\ViewPost;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Support\SortExpression;
+use Oriel\Oriel\Uploads\Upload;
+
+/** The demo's blog posts (`app/Filament/Resources/Blog/Posts`), at the demo's `/blog/posts`. */
+class PostResource extends Resource
+{
+    public const string IMAGES_DIRECTORY = 'blog/posts';
+
+    protected static ?string $model = Post::class;
+
+    /** The route names' prefix, apart from the Shop's; the urls are the demo's. */
+    protected static ?string $slug = 'blog-posts';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $navigationIcon = 'file-text';
+
+    protected static ?string $navigationGroup = 'Blog';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static ?string $storeRequest = PostRequest::class;
+
+    protected static ?string $updateRequest = PostRequest::class;
+
+    public static function getPages(): array
+    {
+        return [...parent::getPages(), 'view' => ViewPost::class, 'edit' => EditPost::class];
+    }
+
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug', 'author.name', 'postCategory.name'];
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Post $record */
+        return array_filter(['Author' => $record->author?->name, 'Category' => $record->postCategory?->name], fn (?string $detail): bool => $detail !== null);
+    }
+
+    /** @return Builder<covariant Model> */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with(['author', 'postCategory']);
+    }
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Section::make()->columns(2)->columnSpanFull()->schema([
+                TextInput::make('title')->label('Title')
+                    ->required()
+                    ->live(onBlur: true)
+                    ->maxLength(255)
+                    ->afterStateUpdated(fn (?string $operation, mixed $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug((string) $state)) : null),
+                TextInput::make('slug')->label('Slug')
+                    ->disabled()
+                    ->dehydrated()
+                    ->required()
+                    ->maxLength(255)
+                    ->rules(fn (?Post $record): array => [Rule::unique('blog_posts', 'slug')->ignore($record)]),
+                RichEditor::make('content')->label('Content')->required()->columnSpanFull(),
+                Select::make('author_id')->label('Author')->relationship('author', 'name')->searchable()->required(),
+                Select::make('post_category_id')->label('Post category')->relationship('postCategory', 'name')->searchable()->required(),
+                DatePicker::make('published_at')->label('Publishing date'),
+                // shortcut: the demo's SpatieTagsInput stores tags in their own tables, Oriel has no Spatie tags plugin, so a JSON list holds them; a tags relationship member unlocks it.
+                TagsInput::make('tags')->label('Tags')->placeholder('New tag'),
+            ]),
+            Section::make('Image')->collapsible()->columnSpanFull()->schema([static::imageField()]),
+        ]);
+    }
+
+    /**
+     * Shared with the upload route, so the endpoint validates what the field declares.
+     *
+     * shortcut: the demo's SpatieMediaLibraryFileUpload keeps the file in a media collection with a 40px thumb conversion, Oriel has no media library plugin, so the post holds one path on the public disk; a media library member unlocks it.
+     */
+    public static function imageField(): FileUpload
+    {
+        return FileUpload::make('image')
+            ->label('Image')
+            ->hiddenLabel()
+            ->uploadUrl(fn (): string => route('blog.posts.image', absolute: false))
+            ->disk('public')
+            ->acceptedFileTypes(['image/jpeg']);
+    }
+
+    /**
+     * Claims a new token into the public disk; a retained token returns the path it already had.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        if (is_string($data['image'] ?? null) && $data['image'] !== '') {
+            $data['image'] = Upload::claim($data['image'], 'image', 'public', self::IMAGES_DIRECTORY);
+        }
+
+        return $data;
+    }
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        return static::mutateFormDataBeforeSave($data);
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            Section::make()->columnSpanFull()->schema([
+                Flex::make([
+                    Grid::make(2)->schema([
+                        Stack::make()->schema([
+                            TextEntry::make('title')->label('Title'),
+                            TextEntry::make('slug')->label('Slug')->copyable(),
+                            TextEntry::make('published_at')->label('Publishing date')->badge()->date()->color('success')->placeholder('Not published'),
+                        ]),
+                        Stack::make()->schema([
+                            TextEntry::make('author.name')->label('Author')->placeholder('No author'),
+                            TextEntry::make('postCategory.name')->label('Category')->placeholder('Uncategorized'),
+                            TextEntry::make('tags')->label('Tags')->badge()->color('primary'),
+                        ]),
+                    ]),
+                    ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageSize(160)->grow(false),
+                ])->from('lg'),
+            ]),
+            Section::make('Content')->collapsible()->columnSpanFull()->schema([
+                // shortcut: the demo draws the content with prose() and markdown(), Oriel's TextEntry has no prose() yet (the framework lane is building it), so the rich editor's HTML draws through html() without the typographic styles; prose() unlocks it.
+                TextEntry::make('content')->label('Content')->hiddenLabel()->html(),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['author', 'postCategory']))
+            ->columns([
+                ImageColumn::make('image')
+                    ->label('Image')
+                    ->disk('public')
+                    ->alt(fn (Post $record): string => "View {$record->title}"),
+                TextColumn::make('title')->searchable()->sortable()->weight('medium'),
+                TextColumn::make('slug')->searchable()->sortable()->copyable()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('author.name')->searchable()->sortable()->toggleable(),
+                TextColumn::make('status')
+                    ->badge()
+                    ->state(fn (Post $record): string => $record->isPublished() ? 'Published' : 'Draft')
+                    ->color(fn (string $state): string => $state === 'Published' ? 'success' : 'primary'),
+                TextColumn::make('postCategory.name')->searchable()->sortable()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('published_at')->label('Publishing date')->date()->sortable(),
+            ])
+            ->filters([
+                Filter::make('published_at')
+                    ->label('Published at')
+                    ->schema([
+                        DatePicker::make('published_from')->label('Published from')->placeholder(fn (): string => 'Dec 18, '.now()->subYear()->format('Y')),
+                        DatePicker::make('published_until')->label('Published until')->placeholder(fn (): string => now()->format('M d, Y')),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['published_from'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('published_at', '>=', $date))
+                        ->when($data['published_until'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('published_at', '<=', $date)))
+                    ->indicateUsing(fn (array $data): array => array_filter([
+                        'published_from' => ($data['published_from'] ?? null) ? 'Published from '.Carbon::parse($data['published_from'])->toFormattedDateString() : null,
+                        'published_until' => ($data['published_until'] ?? null) ? 'Published until '.Carbon::parse($data['published_until'])->toFormattedDateString() : null,
+                    ])),
+            ])
+            // Drafts first, then the newest publishing date, as the demo lists them.
+            ->defaultSort(SortExpression::column('published_at')->descending()->nullsFirst())
+            ->recordActions([
+                ActionGroup::make([
+                    Action::make('Publish')
+                        ->key('toggle_publish')
+                        ->label(fn (Post $record): string => $record->isPublished() ? 'Unpublish' : 'Publish')
+                        ->icon(fn (Post $record): string => $record->isPublished() ? 'circle-x' : 'rocket')
+                        ->color(fn (Post $record): string => $record->isPublished() ? 'warning' : 'success')
+                        ->action('/blog/posts/{key}/toggle-publish'),
+                    Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
+                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    static::deleteAction(),
+                ])->key('row-actions'),
+            ])
+            ->toolbarActions([
+                DeleteBulkAction::make()->action('/blog/posts/bulk-delete'),
+            ]);
+    }
+
+    /** The view page's Quick publish, on a draft, with the demo's key binding. */
+    public static function quickPublishAction(Post $post): Action
+    {
+        return Action::make('Quick publish')
+            ->key('quick_publish')
+            ->icon('rocket')
+            ->color('success')
+            ->keyBindings(['mod+shift+p'])
+            ->visible(! $post->isPublished())
+            ->action("/blog/posts/{$post->getKey()}/publish");
+    }
+
+    public static function unpublishAction(Post $post): Action
+    {
+        return Action::make('Unpublish')
+            ->key('unpublish')
+            ->icon('circle-x')
+            ->color('warning')
+            ->visible($post->isPublished())
+            ->action("/blog/posts/{$post->getKey()}/unpublish");
+    }
+}

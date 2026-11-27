@@ -15,7 +15,7 @@ it('places the Shop group after the ungrouped items and before Work, with the lo
 
     $groups = shopProps('/shop/products')['orielNavigation']['groups'];
 
-    expect(array_map(fn (array $group): ?string => $group['label'] ?? null, $groups))->toBe([null, 'Shop', 'HR', 'Projects', 'Work', 'People', 'Settings', 'Forms', 'Tables', 'Showcase'])
+    expect(array_map(fn (array $group): ?string => $group['label'] ?? null, $groups))->toBe([null, 'Shop', 'HR', 'Projects', 'Blog', 'Work', 'People', 'Settings', 'Forms', 'Tables', 'Showcase'])
         ->and($groups[1]['items'])->toBe([
             ['label' => 'Products', 'url' => '/shop/products', 'icon' => 'package', 'badge' => ['value' => '7', 'tooltip' => 'Below safety stock']],
             ['label' => 'Orders', 'url' => '/shop/orders', 'icon' => 'shopping-bag', 'badge' => ['value' => '16']],
