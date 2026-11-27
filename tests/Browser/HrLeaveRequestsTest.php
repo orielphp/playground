@@ -77,7 +77,7 @@ it('draws a row Delete confirmation with its trash icon and scans it clean, open
         ->click('[role="menuitem"] >> text=Delete');
 
     awaitDialogOpen($page)
-        ->assertVisible('[role="alertdialog"] [data-slot="modal-icon"]')
+        ->assertVisible('[role="alertdialog"] [data-slot="modal-icon"] .lucide-trash-2')
         ->assertSee('Are you sure you would like to do this?')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
