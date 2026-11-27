@@ -118,6 +118,29 @@ it('saves the parent with the created team, closing the whole loop', function ()
     expect(User::query()->where('email', 'carol@example.com')->sole()->team_id)->toBe($team->getKey());
 });
 
+it('clears a held team with v5\'s clear button inside the control, posting the empty choice', function () {
+    $team = Team::create(['name' => 'Platform']);
+    User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member', 'team_id' => $team->getKey()]);
+
+    $page = withoutMotion(visit('/oriel-users'))
+        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
+        ->click('Edit')
+        ->assertSeeIn(TEAM_SELECT, 'Platform');
+
+    $page->script(RECORD_BODIES_JS);
+
+    $page->click('[data-slot="field"]:has('.TEAM_SELECT.') button[aria-label="Clear selection"]')
+        ->assertSeeIn(TEAM_SELECT, 'Select an option')
+        ->click('Save changes')
+        ->assertMissing('[data-slot="dialog-content"]')
+        ->assertNoJavaScriptErrors();
+
+    $saved = collect($page->script('window.__orielBodies'))->map(fn (string $body): mixed => json_decode($body, true))->last(fn (mixed $body): bool => is_array($body) && array_key_exists('team_id', $body));
+
+    expect($saved['team_id'])->toBe('')
+        ->and(User::query()->where('email', 'carol@example.com')->sole()->team_id)->toBeNull();
+});
+
 it('reaches the create affordance from the keyboard and returns focus to the field it serves', function () {
     seedCarolWithTeams();
 
@@ -163,9 +186,10 @@ it('gates accessibility on the stacked modals, settled, in dark mode', function 
 
 it('leaves the geometry of a select with no create form unchanged', function () {
     // The affordance ships inside a flex row that is present either way, so the claim "the
-    // control's width is unchanged without a button" is asserted as computed geometry rather than
-    // assumed. The Role select on the same modal declares no create form and is the control case;
-    // the Team select beside it is the positive control.
+    // control spans its field without a button" is asserted as computed geometry rather than
+    // assumed. The Role select on the same modal declares no create form and holds a value, so its
+    // clear button is drawn too, inside the control as v5 draws it; the Team select beside it is
+    // the positive control.
     seedCarolWithTeams();
 
     withoutMotion(visit('/oriel-users'))
@@ -175,17 +199,18 @@ it('leaves the geometry of a select with no create form unchanged', function () 
         ->assertScript(<<<'JS'
             (function () {
                 var role = document.querySelector('[data-oriel-select="role"]');
-                var row = role.parentElement;
+                var field = role.closest('[data-slot="field"]');
 
-                return Math.abs(role.getBoundingClientRect().width - row.getBoundingClientRect().width) < 1;
+                return field.querySelector('[data-oriel-select-clear]') !== null
+                    && Math.abs(role.getBoundingClientRect().width - field.getBoundingClientRect().width) < 1;
             })()
         JS, true)
         ->assertScript(<<<'JS'
             (function () {
                 var team = document.querySelector('[data-oriel-select="team_id"]');
-                var row = team.parentElement;
+                var field = team.closest('[data-slot="field"]');
 
-                return team.getBoundingClientRect().width < row.getBoundingClientRect().width - 24;
+                return team.getBoundingClientRect().width < field.getBoundingClientRect().width - 24;
             })()
         JS, true)
         ->assertNoJavaScriptErrors();
@@ -315,7 +340,7 @@ it('leaves the control room for two affordances without overflowing at 390', fun
         ->assertScript(<<<'JS'
             (function () {
                 var team = document.querySelector('[data-oriel-select="team_id"]');
-                var row = team.parentElement;
+                var row = team.closest('[data-slot="field"]');
                 var buttons = row.querySelectorAll('button[data-oriel-select-create], button[data-oriel-select-edit]');
 
                 return buttons.length === 2 && team.getBoundingClientRect().width > row.getBoundingClientRect().width * 0.5;
