@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="Oriel playground: Laravel pages and resources built from PHP schemas and drawn by a Vue renderer.">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -23,7 +24,8 @@
              only when an assertion asks for it, and its assertion reads only `result.violations`,
              so needs-review findings never reach the suite. This wraps `window.axe.run`, whenever
              axe arrives, to post the whole result to the suite's collector, which applies the
-             gate. Inert wherever no axe harness loads axe. --}}
+             gate. Inert wherever no axe harness loads axe, and sent only where the suite runs. --}}
+        @env(['local', 'testing'])
         @verbatim
         <script>
             (function () {
@@ -145,6 +147,7 @@
             })();
         </script>
         @endverbatim
+        @endenv
 
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
@@ -164,6 +167,9 @@
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
+        @foreach (\App\Support\LazyChunkPreloads::for($page) as $chunk)
+            <link rel="modulepreload" href="{{ $chunk }}">
+        @endforeach
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>
