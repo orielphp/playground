@@ -7,8 +7,7 @@ use App\Models\Shop\Order;
 use App\Models\Shop\Payment;
 use Illuminate\Support\Facades\Storage;
 
-// The Shop customers resource at the envelope layer, with its addresses manager and the payments
-// table standing in for the demo's payments manager.
+// The Shop customers resource at the envelope layer, with its addresses and payments managers.
 
 beforeEach(function (): void {
     Storage::fake('public');
@@ -89,7 +88,9 @@ it('draws the edit page with its header actions, timestamps and the addresses an
         ->and($payments['stackedOnMobile'] ?? null)->toBeTrue()
         ->and($payments['rows'])->toHaveCount(1)
         ->and($payments['rows'][0])->toMatchArray(['order.number' => ['value' => 'OR-100200', 'url' => "/shop/orders/{$order->id}/edit"], 'amount' => '¥209', 'provider' => 'Stripe', 'method' => 'Credit card'])
-        ->and($payments)->not->toHaveKey('recordActions')->not->toHaveKey('headerActions');
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['headerActions']))->toBe(['New payment'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['recordActions']))->toBe(['Edit', 'Delete'])
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $payments['toolbarActions']))->toBe(['Delete selected']);
 });
 
 it('creates, attaches and detaches a customer\'s addresses', function () {
@@ -142,4 +143,42 @@ it('tells a customer without payments how to get one', function () {
     expect($payments['rows'] ?? [])->toBe([])
         ->and($payments['emptyStateHeading'])->toBe('No payments')
         ->and($payments['emptyStateDescription'])->toBe('Create a payment to get started.');
+});
+
+it('creates a payment on one of the customer\'s orders, offering only those, and refuses another customer\'s order', function () {
+    $customer = Customer::factory()->create();
+    $order = Order::factory()->create(['customer_id' => $customer->id, 'number' => 'OR-1']);
+    $foreign = Order::factory()->create(['number' => 'OR-2']);
+    $payment = ['reference' => 'PAY-1', 'amount' => '12.50', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal'];
+
+    $this->getJson("/shop/customers/{$customer->id}/payments/options/order_id?search=OR")->assertOk()->assertJsonFragment(['label' => 'OR-1'])->assertJsonMissing(['label' => 'OR-2']);
+    $this->postJson("/shop/customers/{$customer->id}/payments", $payment)->assertJsonValidationErrors(['order_id']);
+    $this->postJson("/shop/customers/{$customer->id}/payments", ['order_id' => $foreign->id, ...$payment])->assertJsonValidationErrors(['order_id']);
+    expect(Payment::query()->count())->toBe(0);
+
+    $this->post("/shop/customers/{$customer->id}/payments", ['order_id' => $order->id, ...$payment])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(Payment::query()->sole()->only(['order_id', 'reference']))->toBe(['order_id' => $order->id, 'reference' => 'PAY-1']);
+});
+
+it('edits and deletes the customer\'s payments without moving one to another order, and answers 404 for another customer\'s', function () {
+    $customer = Customer::factory()->create();
+    $order = Order::factory()->create(['customer_id' => $customer->id]);
+    $other = Order::factory()->create(['customer_id' => $customer->id]);
+    $payment = Payment::factory()->create(['order_id' => $order->id]);
+    $foreign = Payment::factory()->create(['order_id' => Order::factory()->create()->id]);
+    $body = ['order_id' => $other->id, 'reference' => 'EDITED', 'amount' => '3', 'currency' => 'USD', 'provider' => 'paypal', 'method' => 'credit_card'];
+
+    $table = shopProps("/shop/customers/{$customer->id}/edit?relation=payments")['regions']['payments'][0]['props'];
+    $this->put("/shop/customers/{$customer->id}/payments/{$payment->id}", $body)->assertRedirect()->assertSessionHasNoErrors();
+    $this->put("/shop/customers/{$customer->id}/payments/{$foreign->id}", $body)->assertNotFound();
+    $this->delete("/shop/customers/{$customer->id}/payments/{$foreign->id}")->assertNotFound();
+
+    expect($payment->fresh()->only(['order_id', 'reference']))->toBe(['order_id' => $order->id, 'reference' => 'EDITED'])
+        ->and(json_encode($table['headerActions'][0], JSON_UNESCAPED_SLASHES))->toContain('"order_id"')->toContain("/shop/customers/{$customer->id}/payments/options/order_id")
+        ->and(json_encode($table['recordActions'][0]))->not->toContain('"order_id"');
+
+    $this->delete("/shop/customers/{$customer->id}/payments/{$payment->id}")->assertRedirect();
+
+    expect(Payment::query()->pluck('id')->all())->toBe([$foreign->id]);
 });

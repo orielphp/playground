@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -34,7 +35,17 @@ class OrderPaymentsRelationManager extends RelationManager
 
     public function form(Form $form): Form
     {
-        return $form->schema([
+        return $form->schema(static::fields());
+    }
+
+    /**
+     * The demo's payment fields, shared with the customer's payments manager.
+     *
+     * @return list<Field>
+     */
+    public static function fields(): array
+    {
+        return [
             TextInput::make('reference')->label('Reference')->columnSpanFull()->required(),
             TextInput::make('amount')->label('Amount')->numeric()->rules(['min:0', 'regex:/^\d{1,6}(\.\d{0,2})?$/'])->required(),
             Select::make('currency')->label('Currency')->options(CurrencyCode::class)->searchable()->required(),
@@ -45,7 +56,7 @@ class OrderPaymentsRelationManager extends RelationManager
                 ->options(['stripe' => 'Stripe', 'paypal' => 'PayPal'])
                 ->required(),
             ToggleButtons::make('method')->label('Method')->inline()->options(PaymentMethod::class)->required(),
-        ]);
+        ];
     }
 
     public function table(Table $table): Table
@@ -53,7 +64,7 @@ class OrderPaymentsRelationManager extends RelationManager
         return $table
             ->columns(static::columns())
             ->stackedOnMobile()
-            // shortcut: the demo's defaultSort('created_at', 'desc') sorts by a column the table does not draw, Oriel's defaultSort() takes declared columns only, a default sort over any attribute unlocks it.
+            // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
     }
 

@@ -117,6 +117,7 @@ use App\Resources\Shop\RelationManagers\BrandAddressesRelationManager;
 use App\Resources\Shop\RelationManagers\BrandProductsRelationManager;
 use App\Resources\Shop\RelationManagers\CategoryProductsRelationManager;
 use App\Resources\Shop\RelationManagers\CustomerAddressesRelationManager;
+use App\Resources\Shop\RelationManagers\CustomerPaymentsRelationManager;
 use App\Resources\Shop\RelationManagers\OrderPaymentsRelationManager;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
@@ -661,6 +662,7 @@ Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeRe
 });
 CustomerResource::routes('shop/customers');
 CustomerAddressesRelationManager::routes(CustomerResource::class);
+CustomerPaymentsRelationManager::routes(CustomerResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
     Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);

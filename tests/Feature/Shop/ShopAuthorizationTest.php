@@ -143,6 +143,7 @@ it('answers 403 on the resource routes for the ability each asks, and writes not
     'customer update' => ['update', 'put', '/shop/customers/{customer}'],
     'customer delete' => ['delete', 'delete', '/shop/customers/{customer}'],
     'customer address create' => ['update', 'post', '/shop/customers/{customer}/addresses'],
+    'customer payment create' => ['update', 'post', '/shop/customers/{customer}/payments'],
 ]);
 
 it('answers 403 on restore and force delete for the ability each asks, on a trashed order and customer', function (string $ability, string $method, string $url) {
@@ -227,6 +228,9 @@ it('answers 403 on every payment and address manager route for a reader the owne
     'payment update' => ['put', '/shop/orders/{order}/payments/{payment}', fn (): array => ['reference' => 'X', 'amount' => '1', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal']],
     'payment delete' => ['delete', '/shop/orders/{order}/payments/{payment}', fn (): array => []],
     'payment bulk delete' => ['post', '/shop/orders/{order}/payments/bulk-destroy', fn (): array => ['mode' => 'all']],
+    'customer payment update' => ['put', '/shop/customers/{customer}/payments/{payment}', fn (): array => ['reference' => 'X', 'amount' => '1', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal']],
+    'customer payment delete' => ['delete', '/shop/customers/{customer}/payments/{payment}', fn (): array => []],
+    'customer payment bulk delete' => ['post', '/shop/customers/{customer}/payments/bulk-destroy', fn (): array => ['mode' => 'all']],
     'address update' => ['put', '/shop/customers/{customer}/addresses/{address}', fn (): array => ['street' => 'X']],
     'address delete' => ['delete', '/shop/customers/{customer}/addresses/{address}', fn (): array => []],
     'address detach' => ['delete', '/shop/customers/{customer}/addresses/{address}/detach', fn (): array => []],
