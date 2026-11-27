@@ -230,7 +230,7 @@ class PostResource extends Resource
                         ->action('/blog/posts/{key}/toggle-publish'),
                     Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    static::deleteAction()->icon('trash-2'),
+                    static::deleteAction(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

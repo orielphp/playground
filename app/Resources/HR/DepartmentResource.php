@@ -167,7 +167,6 @@ class DepartmentResource extends Resource
                         ->action('/hr/departments/{key}/activate')
                         ->visible(fn (?Department $record): bool => $record === null || ! $record->is_active),
                     ReplicateAction::make()
-                        ->icon('copy')
                         ->action('/hr/departments/{key}/replicate')
                         ->requiresConfirmation()
                         ->modalIcon('copy')

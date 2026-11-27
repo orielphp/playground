@@ -178,7 +178,7 @@ class TaskResource extends Resource
 
     public static function replicateAction(): ReplicateAction
     {
-        return ReplicateAction::make()->icon('copy')->action('/tasks/{key}/replicate')->requiresConfirmation();
+        return ReplicateAction::make()->action('/tasks/{key}/replicate')->requiresConfirmation();
     }
 
     /**

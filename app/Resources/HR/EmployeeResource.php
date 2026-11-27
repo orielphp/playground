@@ -165,7 +165,6 @@ class EmployeeResource extends Resource
                     ViewAction::make()
                         ->key('view_profile')
                         ->label('View profile')
-                        ->icon('eye')
                         ->slideOver()
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalHeading('View profile')

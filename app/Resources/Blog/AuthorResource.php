@@ -84,7 +84,7 @@ class AuthorResource extends Resource
         $action = Action::make('New author')
             ->key('create')
             ->action('/blog/authors')
-            ->modalHeading(static::chrome('resources.create_title', ['label' => static::titleCase(static::getModelLabel())]))
+            ->modalHeading(static::chrome('resources.create_title', ['label' => static::getTitleCaseModelLabel()]))
             ->modalWidth(Width::FourExtraLarge)
             ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
@@ -136,7 +136,7 @@ class AuthorResource extends Resource
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalSubmitActionLabel('Save changes')
                         ->schema(static::fields()),
-                    DeleteAction::make()->icon('trash-2')->action('/blog/authors/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                    DeleteAction::make()->action('/blog/authors/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

@@ -233,7 +233,7 @@ it('lists a post\'s comments on its view and edit pages, a row opening View, wit
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
         ->and(array_column($table['rows'], 'title'))->toBe(['Nice read'])
         ->and(hrLabels($table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
-        ->and(array_map(fn (array $action): ?string => $action['props']['icon'] ?? null, $table['recordActions']))->toBe(['eye', 'pencil', 'trash-2'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['icon'] ?? null, $table['recordActions']))->toBe(['eye', 'square-pen', 'trash-2'])
         ->and($table['recordActions'][0]['props']['modal'])->toMatchArray(['width' => '4xl'])
         ->and($table['rows'][0]['_actionProps']['view']['modal']['heading'])->toBe('View Nice read')
         ->and($table['rows'][0]['_recordAction'])->toBe('view')

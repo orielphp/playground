@@ -85,8 +85,7 @@ class ProductCommentsRelationManager extends RelationManager
 
         return $owned->getTable()
             ->recordActions([
-                // v5's ViewAction draws an eye; Oriel's preset draws none by default.
-                $owned->viewAction()->icon('eye')->modalHeading('View comment'),
+                $owned->viewAction()->modalHeading('View comment'),
                 $owned->editAction(),
                 $owned->deleteAction(),
             ])

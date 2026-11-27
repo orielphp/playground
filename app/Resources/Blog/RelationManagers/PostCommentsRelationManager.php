@@ -79,10 +79,9 @@ class PostCommentsRelationManager extends RelationManager
 
         return $owned->getTable()
             ->recordActions([
-                $owned->viewAction()->icon('eye')->modalWidth(Width::FourExtraLarge),
-                // v5's table icons for its row presets.
-                $owned->editAction()->icon('pencil'),
-                $owned->deleteAction()->icon('trash-2'),
+                $owned->viewAction()->modalWidth(Width::FourExtraLarge),
+                $owned->editAction(),
+                $owned->deleteAction(),
             ])
             ->headerActions([$owned->createAction()])
             ->toolbarActions([$owned->deleteBulkAction()]);

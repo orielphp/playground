@@ -91,7 +91,7 @@ class CategoryResource extends Resource
         $action = Action::make('New post category')
             ->key('create')
             ->action('/blog/categories')
-            ->modalHeading(static::chrome('resources.create_title', ['label' => static::titleCase(static::getModelLabel())]))
+            ->modalHeading(static::chrome('resources.create_title', ['label' => static::getTitleCaseModelLabel()]))
             ->modalWidth(Width::FourExtraLarge)
             ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
@@ -120,7 +120,7 @@ class CategoryResource extends Resource
                         ->icon(fn (PostCategory $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->color('gray')
                         ->action('/blog/categories/{key}/visibility'),
-                    ViewAction::make()->icon('eye')->modalHeading(static::recordConfirmationHeading('resources.view_title'))->schema([
+                    ViewAction::make()->modalHeading(static::recordConfirmationHeading('resources.view_title'))->schema([
                         TextEntry::make('name')->label('Name')->inlineLabel(),
                         TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),
                         TextEntry::make('description')->label('Description')->html()->placeholder('No description')->inlineLabel(),
@@ -137,7 +137,7 @@ class CategoryResource extends Resource
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalSubmitActionLabel('Save changes')
                         ->schema(static::fields()),
-                    DeleteAction::make()->icon('trash-2')->action('/blog/categories/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                    DeleteAction::make()->action('/blog/categories/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
