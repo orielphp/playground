@@ -49,6 +49,7 @@ import {
     ListChecks,
     ListOrdered,
     Loader,
+    LogIn,
     LogOut,
     MessageSquare,
     Minus,
@@ -198,9 +199,10 @@ registerIcons({
     rocket: Rocket,
     // The HR dashboard's turnover stat.
     'log-out': LogOut,
-    // The welcome page: its navigation item, the framework card's documentation link and the feature categories.
+    // The welcome page: its navigation item, the account card's Log in, the framework card's documentation link and the feature categories.
     house: House,
     'book-open': BookOpen,
+    'log-in': LogIn,
     table: Table,
     'layout-grid': LayoutGrid,
 });

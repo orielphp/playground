@@ -86,9 +86,11 @@ class WelcomePage extends Page
                     Heading::make('Welcome')->level(2),
                     Text::make($user === null ? 'Guest' : $user->name)->color('gray')->size('sm'),
                 ]),
-                $user === null
+                Stack::make()->schema([
+                    $user === null
                     ? Action::make('Log in')->key('log-in')->url(route('login', absolute: false))->icon('log-in')->color('gray')
                     : Action::make('Sign out')->key('sign-out')->action(route('logout', absolute: false))->icon('log-out')->color('gray'),
+                ])->grow(false),
             ])->verticalAlignment('center'),
         ]);
     }
