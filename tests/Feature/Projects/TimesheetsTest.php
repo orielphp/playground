@@ -157,3 +157,13 @@ it('refuses a timesheet for an employee or a task the form would not offer', fun
     $this->post('/timesheets', timesheetPayload())->assertSessionHasNoErrors();
     expect(Timesheet::query()->count())->toBe(2);
 });
+
+it('ranges the dates of the page\'s rows on the page summary and of every row on the total', function () {
+    Timesheet::factory()->create(['date' => '2026-01-05']);
+    Timesheet::factory()->count(9)->create(['date' => '2026-10-01']);
+    Timesheet::factory()->create(['date' => '2026-10-03']);
+
+    $summaries = findFirstNodeOfType(shopProps('/timesheets')['envelope']['schema'], 'table')['props']['summaries'];
+
+    expect(array_column(array_column($summaries, 'values'), 'date'))->toBe(['Oct 1, 2026 - Oct 3, 2026', 'Jan 5, 2026 - Oct 3, 2026']);
+});

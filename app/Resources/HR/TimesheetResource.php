@@ -11,6 +11,7 @@ use App\Resources\HR\Pages\ListTimesheets;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
@@ -207,7 +208,8 @@ class TimesheetResource extends Resource
      */
     private static function dateRange(Builder $query): ?string
     {
-        $bounds = (clone $query)->reorder()->toBase()->selectRaw('min(date) as low, max(date) as high')->first();
+        // Over a subquery, so the page summary's limit and offset pick the rows before the aggregate.
+        $bounds = DB::query()->fromSub((clone $query)->toBase()->select($query->qualifyColumn('date')), 'rows')->selectRaw('min(date) as low, max(date) as high')->first();
         $low = is_string($bounds?->low) ? CarbonImmutable::parse($bounds->low)->toFormattedDateString() : null;
         $high = is_string($bounds?->high) ? CarbonImmutable::parse($bounds->high)->toFormattedDateString() : null;
 
