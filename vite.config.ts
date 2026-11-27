@@ -3,7 +3,7 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { local } from 'laravel-vite-plugin/fonts';
 import path from 'node:path';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 
@@ -12,9 +12,16 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
+            // Local woff2 files: the plugin writes one @font-face per format for a remote family,
+            // so every page also downloaded the three woff fallbacks. Only the body weight is
+            // preloaded, so the other two do not compete with the scripts for the first paint.
             fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
+                local('Instrument Sans', {
+                    preload: [{ weight: 400 }],
+                    variants: [400, 500, 600].map((weight) => ({
+                        src: `resources/fonts/instrument-sans/instrument-sans-${weight}-normal.woff2`,
+                        weight,
+                    })),
                 }),
             ],
         }),
