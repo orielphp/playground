@@ -173,7 +173,9 @@ class PostResource extends Resource
                             TextEntry::make('tags')->label('Tags')->badge()->color('primary'),
                         ]),
                     ]),
-                    ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageHeight('8rem')->grow(false),
+                    ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageHeight('8rem')->grow(false)
+                        // The view's largest paint, so it outranks the page's other requests once drawn.
+                        ->extraImgAttributes(['fetchpriority' => 'high']),
                 ])->from('lg'),
             ]),
             Section::make('Content')->collapsible()->columnSpanFull()->schema([
