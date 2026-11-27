@@ -65,6 +65,7 @@ it('lists the demo\'s columns sorted newest first, with money summaries, the ord
 
     expect(array_column($table['columns'], 'key'))->toBe(['number', 'customer.name', 'status', 'total_price', 'shipping_price', 'created_at'])
         ->and(array_column($table['columns'], 'label'))->toBe(['Number', 'Customer', 'Status', 'Total price', 'Shipping cost', 'Order date'])
+        ->and(array_keys(array_filter(array_column($table['columns'], 'copyable', 'key'))))->toBe(['number'])
         ->and(array_column($table['rows'], 'status'))->toBe([
             ['value' => 'New', 'color' => 'info', 'icon' => 'sparkles'],
             ['value' => 'Processing', 'color' => 'warning', 'icon' => 'refresh-cw'],

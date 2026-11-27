@@ -296,8 +296,7 @@ class OrderResource extends Resource
     {
         return $table
             ->columns([
-                // The live demo draws the number as a plain link; its source also calls copyable().
-                TextColumn::make('number')->searchable()->sortable()->weight('medium'),
+                TextColumn::make('number')->searchable()->sortable()->copyable()->weight('medium'),
                 TextColumn::make('customer.name')->searchable()->sortable()->toggleable(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('total_price')
