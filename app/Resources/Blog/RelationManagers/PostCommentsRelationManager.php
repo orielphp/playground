@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -39,7 +38,7 @@ class PostCommentsRelationManager extends RelationManager
             TextInput::make('title')->label('Title')->required(),
             Select::make('customer_id')->label('Customer')->relationship('customer', 'name')->searchable()->required(),
             Toggle::make('is_visible')->label('Public visibility')->default(true),
-            RichEditor::make('content')->label('Content')->required(),
+            PostResource::richEditor('content')->label('Content')->required(),
         ]);
     }
 

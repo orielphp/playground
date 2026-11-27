@@ -14,7 +14,6 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -73,7 +72,7 @@ class AuthorResource extends Resource
         return [Grid::make(2)->schema([
             TextInput::make('name')->label('Name')->required()->maxLength(255),
             TextInput::make('email')->label('Email address')->required()->maxLength(255)->email(),
-            RichEditor::make('bio')->label('Bio')->columnSpanFull(),
+            PostResource::richEditor('bio')->label('Bio')->columnSpanFull(),
             TextInput::make('github_handle')->label('GitHub handle')->maxLength(255),
             TextInput::make('twitter_handle')->label('Twitter handle')->maxLength(255),
         ])];

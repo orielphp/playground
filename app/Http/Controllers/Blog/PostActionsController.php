@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Uploads\Upload;
 
-/** The posts' own routes: the image upload, the table's publish toggle, the view page's Quick publish and Unpublish, and the bulk delete. */
+/** The posts' own routes: the image upload, the Blog editors' attachments, the table's publish toggle, the view page's Quick publish and Unpublish, and the bulk delete. */
 class PostActionsController extends Controller
 {
     public function upload(Request $request): JsonResponse
@@ -56,6 +56,14 @@ class PostActionsController extends Controller
         Notification::make()->title('Post unpublished')->warning()->send();
 
         return back();
+    }
+
+    /** Attach files for every Blog rich editor. */
+    public function attach(Request $request): JsonResponse
+    {
+        $editor = PostResource::richEditor('content');
+
+        return response()->json($editor->saveUploadedFileAttachment($editor->validateFileAttachment($request)));
     }
 
     public function bulkDelete(Request $request): RedirectResponse

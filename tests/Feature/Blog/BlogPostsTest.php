@@ -186,6 +186,29 @@ it('refuses an upload that is not a jpeg', function () {
     $this->postJson('/blog/posts/image', ['file' => UploadedFile::fake()->image('cover.png')])->assertUnprocessable();
 });
 
+it('gives every Blog rich editor v5\'s Attach files, storing an image on the public disk and refusing a file that is not one', function () {
+    Storage::fake('public');
+    $post = Post::factory()->create();
+
+    foreach ([
+        findFirstNodeNamed(shopProps('/blog/posts/create')['envelope']['schema'], 'rich-editor', 'content'),
+        findFirstNodeNamed(shopHeaderActions('/blog/categories')[1], 'rich-editor', 'description'),
+        findFirstNodeNamed(shopHeaderActions('/blog/authors')[1], 'rich-editor', 'bio'),
+        findFirstNodeNamed(shopManager("/blog/posts/{$post->id}", 'comments')[0]['props']['headerActions'][0], 'rich-editor', 'content'),
+    ] as $editor) {
+        // The default toolbar, Attach files in it, is implied by the url and does not travel.
+        expect($editor['props'])->not->toHaveKey('toolbarButtons')
+            ->and($editor['props']['fileAttachmentsUrl'])->toBe('/blog/posts/attachments');
+    }
+
+    $answer = $this->post('/blog/posts/attachments', ['file' => UploadedFile::fake()->image('diagram.png')])->assertOk()->json();
+
+    expect($answer['url'])->toContain('/storage/blog/attachments/');
+    Storage::disk('public')->assertExists('blog/attachments/'.basename((string) parse_url($answer['url'], PHP_URL_PATH)));
+
+    $this->post('/blog/posts/attachments', ['file' => UploadedFile::fake()->create('notes.txt', 1, 'text/plain')])->assertSessionHasErrors('file');
+});
+
 it('titles the edit page by the post with View and Delete, and deletes a post and a selection', function () {
     [$one, $two, $three] = Post::factory()->count(3)->create();
 

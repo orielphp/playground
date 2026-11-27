@@ -787,6 +787,7 @@ TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);
 // The Blog, after the Filament demo's Blog, at the demo's `/blog/...` urls. Categories and Authors are manage records resources: their modals post to the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
 Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class)->controller(PostActionsController::class)->group(function (): void {
     Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
+    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', PostResource::class);
     Route::post('{post}/toggle-publish', 'togglePublish')->name('toggle-publish')->defaults('resource', PostResource::class);
     Route::post('{post}/publish', 'publish')->name('publish')->defaults('resource', PostResource::class);

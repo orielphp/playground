@@ -98,7 +98,7 @@ class PostResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->rules(fn (?Post $record): array => [Rule::unique('blog_posts', 'slug')->ignore($record)]),
-                RichEditor::make('content')->label('Content')->required()->columnSpanFull(),
+                static::richEditor('content')->label('Content')->required()->columnSpanFull(),
                 Select::make('author_id')->label('Author')->relationship('author', 'name')->searchable()->required(),
                 Select::make('post_category_id')->label('Post category')->relationship('postCategory', 'name')->searchable()->required(),
                 DatePicker::make('published_at')->label('Publishing date'),
@@ -107,6 +107,18 @@ class PostResource extends Resource
             ]),
             Section::make('Image')->collapsible()->columnSpanFull()->schema([static::imageField()]),
         ]);
+    }
+
+    /**
+     * v5's rich editor with its default Attach files, for every Blog editor: the images land on the
+     * public disk through one route, which rebuilds this field to validate and store them.
+     */
+    public static function richEditor(string $name): RichEditor
+    {
+        return RichEditor::make($name)
+            ->fileAttachmentsUsing('/blog/posts/attachments')
+            ->fileAttachmentsDisk('public')
+            ->fileAttachmentsDirectory('blog/attachments');
     }
 
     /**

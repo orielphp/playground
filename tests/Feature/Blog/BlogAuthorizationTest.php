@@ -18,6 +18,7 @@ function blogTableRoutes(): array
 {
     return [
         'post image upload' => ['post', '/blog/posts/image', fn (): array => ['file' => UploadedFile::fake()->image('cover.jpg')]],
+        'post editor attachment' => ['post', '/blog/posts/attachments', fn (): array => ['file' => UploadedFile::fake()->image('inline.png')]],
         'post toggle publish' => ['post', '/blog/posts/{draft}/toggle-publish', fn (): array => []],
         'post publish' => ['post', '/blog/posts/{draft}/publish', fn (): array => []],
         'post unpublish' => ['post', '/blog/posts/{post}/unpublish', fn (): array => []],

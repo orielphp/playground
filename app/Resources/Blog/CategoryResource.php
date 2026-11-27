@@ -14,7 +14,6 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
@@ -81,7 +80,7 @@ class CategoryResource extends Resource
                 // Created only in a modal with no record, so the slug follows the name there alone.
                 ->afterStateUpdated(fn (?PostCategory $record, mixed $state, Set $set) => $record === null ? $set('slug', Str::slug((string) $state)) : null),
             TextInput::make('slug')->label('Slug')->disabled()->dehydrated()->required()->maxLength(255),
-            RichEditor::make('description')->label('Description')->columnSpanFull(),
+            PostResource::richEditor('description')->label('Description')->columnSpanFull(),
             Toggle::make('is_visible')->label('Visibility')->default(true),
         ])];
     }
