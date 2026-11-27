@@ -96,8 +96,9 @@ it('creates, edits, toggles and deletes a category, refusing a taken slug', func
     $category = PostCategory::query()->where('slug', 'testing')->sole();
 
     $this->getJson("/blog/categories/{$category->id}")->assertOk()->assertExactJson(['name' => 'Testing', 'slug' => 'testing', 'description' => '<p>Tests.</p>', 'is_visible' => true]);
-    $this->put("/blog/categories/{$category->id}", [...$valid, 'name' => 'QA'])->assertSessionHasNoErrors();
-    $this->post("/blog/categories/{$category->id}/visibility")->assertRedirect();
+    $this->put("/blog/categories/{$category->id}", [...$valid, 'name' => 'QA'])->assertSessionHasNoErrors()->assertSessionHas('oriel::notifications');
+    // The demo's toggle sends no notification, where the edit beside it says Saved.
+    $this->post("/blog/categories/{$category->id}/visibility")->assertRedirect()->assertSessionMissing('oriel::notifications');
 
     expect($category->fresh()->only(['name', 'slug', 'is_visible']))->toBe(['name' => 'QA', 'slug' => 'testing', 'is_visible' => false]);
 

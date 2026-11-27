@@ -87,10 +87,12 @@ it('draws the row menu with Publish or Unpublish following the record, then View
 it('toggles a post between draft and published from its row', function () {
     $post = Post::factory()->draft()->create();
 
-    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect();
+    $toast = fn (string $title): Closure => fn (array $toasts): bool => [end($toasts)['title'], end($toasts)['status']] === [$title, 'success'];
+
+    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published'));
     expect($post->fresh()->published_at?->toDateString())->toBe(now()->toDateString());
 
-    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect();
+    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished'));
     expect($post->fresh()->published_at)->toBeNull();
 });
 
@@ -111,11 +113,13 @@ it('publishes and unpublishes from the view page, refusing a forged request for 
     $post = Post::factory()->draft()->create();
 
     $this->post("/blog/posts/{$post->id}/unpublish")->assertStatus(409);
-    $this->post("/blog/posts/{$post->id}/publish")->assertRedirect();
+    $toast = fn (string $title, string $status): Closure => fn (array $toasts): bool => [end($toasts)['title'], end($toasts)['status']] === [$title, $status];
+
+    $this->post("/blog/posts/{$post->id}/publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published', 'success'));
     expect($post->fresh()->isPublished())->toBeTrue();
 
     $this->post("/blog/posts/{$post->id}/publish")->assertStatus(409);
-    $this->post("/blog/posts/{$post->id}/unpublish")->assertRedirect();
+    $this->post("/blog/posts/{$post->id}/unpublish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished', 'warning'));
     expect($post->fresh()->published_at)->toBeNull();
 });
 
@@ -138,7 +142,7 @@ it('lays the view page out as the demo: the details beside the cover from lg, a 
     $content = $infolist['children'][1];
 
     expect($flex['props']['from'])->toBe('lg')
-        ->and($flex['children'][1]['props']['grow'])->toBeFalse()
+        ->and($flex['children'][1]['props'])->toMatchArray(['grow' => false, 'imageHeight' => '8rem'])
         ->and($content['props'])->toMatchArray(['heading' => 'Content', 'collapsible' => true]);
 });
 
@@ -149,7 +153,7 @@ it('draws the demo\'s form on create, filling the slug from the title as it blur
     ], ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema');
 
     expect(shopFieldNames(findFirstNodeOfType($schema, 'form')))->toBe(['title', 'slug', 'content', 'author_id', 'post_category_id', 'published_at', 'tags', 'image'])
-        ->and(findFirstNodeNamed($schema, 'tags-input', 'tags')['props']['placeholder'])->toBe('New tag')
+        ->and(findFirstNodeNamed($schema, 'tags-input', 'tags')['props'])->toMatchArray(['placeholder' => 'New tag', 'color' => 'primary'])
         ->and(findFirstNodeNamed($schema, 'file-upload', 'image')['props'])->toMatchArray(['acceptedFileTypes' => ['image/jpeg']])
         ->and(findFirstNodeNamed($answer, 'text-input', 'slug')['props']['default'])->toBe('hello-world');
 });

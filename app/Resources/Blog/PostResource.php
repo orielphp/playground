@@ -103,7 +103,7 @@ class PostResource extends Resource
                 Select::make('post_category_id')->label('Post category')->relationship('postCategory', 'name')->searchable()->required(),
                 DatePicker::make('published_at')->label('Publishing date'),
                 // shortcut: the demo's SpatieTagsInput stores tags in their own tables, Oriel has no Spatie tags plugin, so a JSON list holds them; a tags relationship member unlocks it.
-                TagsInput::make('tags')->label('Tags')->placeholder('New tag'),
+                TagsInput::make('tags')->label('Tags')->placeholder('New tag')->color('primary'),
             ]),
             Section::make('Image')->collapsible()->columnSpanFull()->schema([static::imageField()]),
         ]);
@@ -162,11 +162,11 @@ class PostResource extends Resource
                             TextEntry::make('tags')->label('Tags')->listWithLineBreaks(),
                         ]),
                     ]),
-                    ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageSize(160)->grow(false),
+                    ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageHeight('8rem')->grow(false),
                 ])->from('lg'),
             ]),
             Section::make('Content')->collapsible()->columnSpanFull()->schema([
-                // shortcut: the demo draws the content with prose() and markdown(), Oriel's TextEntry has no prose() yet (the framework lane is building it), so the rich editor's HTML draws through html() without the typographic styles; prose() unlocks it.
+                // The rich editor stores HTML, so html() reads it where the demo's prose()->markdown() reads Markdown; both draw in the prose treatment.
                 TextEntry::make('content')->label('Content')->hiddenLabel()->html(),
             ]),
         ]);

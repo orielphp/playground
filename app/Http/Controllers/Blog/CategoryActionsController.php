@@ -44,14 +44,12 @@ class CategoryActionsController extends Controller
         return back();
     }
 
-    /** The demo's toggle_visibility: runs at once, the label following the state. */
+    /** The demo's toggle_visibility: runs at once with no notification, the label following the state. */
     public function toggleVisibility(PostCategory $category): RedirectResponse
     {
         CategoryResource::authorizeMutation('update', $category);
 
         $category->update(['is_visible' => ! $category->is_visible]);
-
-        Notification::make()->title($category->is_visible ? 'Category shown' : 'Category hidden')->success()->send();
 
         return back();
     }
