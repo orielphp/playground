@@ -174,14 +174,7 @@ it('renders the profile form in dark mode', function () {
         ->assertNoJavaScriptErrors();
 });
 
-// The falsifier for the needs-review gate's `equalRatio` exception
-// (Tests\Support\AxeIncompleteGate). axe measures the month and year selects at a
-// 1:1 contrast ratio and it is RIGHT: the selects are `text-transparent` and a
-// sibling paints the text for them, which is how a native select is styled
-// consistently across platforms. The exception says so. It is only honest while
-// the sibling actually paints, so that is asserted here rather than asserted
-// about: if the overlay ever stops carrying the select's own text, the control
-// is blank to a sighted reader and the 1:1 ratio is a real defect.
+// The month and year selects are `text-transparent` and a sibling paints the text for them, which is how a native select is styled consistently across platforms. axe cannot judge that (the calendar's nav now overlaps the caption, so it reports `bgOverlap`), so this asserts the sibling actually paints: if the overlay ever stops carrying the select's own text, the control is blank to a sighted reader.
 it('paints the calendar month and year in a sibling, which is what makes their 1:1 ratio honest', function () {
     $page = withoutMotion(visit('/oriel-profile'))
         ->click('[aria-label="Reminder date"]')
@@ -213,7 +206,7 @@ it('paints the calendar month and year in a sibling, which is what makes their 1
 
     foreach ($painted as $select) {
         expect($select['transparent'])->toBeTrue(
-            "The {$select['label']} select is no longer text-transparent, so the equalRatio exception no longer describes it.",
+            "The {$select['label']} select is no longer text-transparent, so this test no longer describes it.",
         );
         // The overlay is not merely a duplicate of the select's own text, it is
         // the ONLY rendered value: the caption select carries no DOM selection

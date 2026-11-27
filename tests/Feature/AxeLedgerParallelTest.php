@@ -139,7 +139,6 @@ it('refuses to record as a worker it cannot name, rather than share one file and
 function exceptionScans(array $only): array
 {
     $html = [
-        'calendar-paints-its-select-text-in-a-sibling' => '<select data-slot="native-select">',
         'reka-names-a-tag-chip-with-its-own-text' => '<span data-reka-collection-item>',
     ];
 

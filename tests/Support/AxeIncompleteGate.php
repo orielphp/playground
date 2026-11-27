@@ -179,25 +179,6 @@ final class AxeIncompleteGate
                 'expiry' => 'As above.',
             ],
             [
-                'id' => 'calendar-paints-its-select-text-in-a-sibling',
-                'rule' => 'color-contrast',
-                'messageKey' => 'equalRatio',
-                'node' => '/data-slot="native-select"/',
-                'why' => 'This one DOES carry a ratio, 1:1, and it is correct: `Calendar.vue` renders the month and '
-                    .'year selects with `text-transparent` and paints the visible text in an absolutely positioned '
-                    .'sibling `div`, which is the standard way to style a native select consistently across '
-                    ."platforms. axe measures the select's own transparent text and cannot see that another element "
-                    .'paints it. Node-scoped rather than reason-scoped precisely because a computed 1:1 ratio '
-                    .'anywhere else is far more likely to be invisible text than a deliberate technique.',
-                'falsifier' => 'The sibling must exist and must paint. `OrielProfileTest` asserts it, and measured '
-                    .'something that makes the point sharper than the exception first claimed: the caption select '
-                    .'carries NO DOM selection at all (selectedIndex is -1), so the overlay is not a duplicate of the '
-                    ."select's own text, it is the ONLY rendered value. If it stops painting, the control is blank to "
-                    .'a sighted reader rather than merely low contrast, and this entry is indefensible.',
-                'expiry' => 'Retire when the calendar stops using a transparent select, at which point the node '
-                    .'matcher stops matching and `deadExceptions()` fails until the entry is removed.',
-            ],
-            [
                 'id' => 'reka-names-a-tag-chip-with-its-own-text',
                 'rule' => 'aria-prohibited-attr',
                 'messageKey' => 'noRoleSingular',

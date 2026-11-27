@@ -81,7 +81,6 @@ function wholeRunLines(): array
                 'id' => $exception['rule'],
                 'impact' => 'serious',
                 'nodes' => [['html' => match ($exception['id']) {
-                    'calendar-paints-its-select-text-in-a-sibling' => '<select data-slot="native-select">',
                     'reka-names-a-tag-chip-with-its-own-text' => '<span data-reka-collection-item>',
                     default => '<div>',
                 }, 'place' => $exception['place'] ?? null, 'checks' => [['messageKey' => $exception['messageKey'] === '-' ? null : $exception['messageKey']]]]],
