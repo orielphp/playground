@@ -134,12 +134,11 @@ class ProjectResource extends Resource
                         ->reorderableWithButtons()
                         ->columnSpanFull(),
                 ]),
-                // shortcut: the demo's minValue(0) and maxValue() also set the inputs' bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
                 Tab::make('Budget')->icon('dollar-sign')->columns(2)->schema([
-                    TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->rules(['min:0', 'max:9999999999.99'])->default(0),
-                    TextInput::make('spent')->label('Spent')->numeric()->prefix('$')->rules(['min:0', 'max:9999999999.99'])->disabled()->dehydrated()->required()->default(0),
-                    TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->suffix('hours')->rules(['min:0', 'max:9999999.9'])->required()->default(0),
-                    TextInput::make('actual_hours')->label('Actual hours')->numeric()->suffix('hours')->rules(['min:0', 'max:9999999.9'])->disabled()->dehydrated()->required()->default(0),
+                    TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99)->default(0),
+                    TextInput::make('spent')->label('Spent')->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99)->disabled()->dehydrated()->required()->default(0),
+                    TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->suffix('hours')->minValue(0)->maxValue(9999999.9)->required()->default(0),
+                    TextInput::make('actual_hours')->label('Actual hours')->numeric()->suffix('hours')->minValue(0)->maxValue(9999999.9)->disabled()->dehydrated()->required()->default(0),
                 ]),
             ]),
         ]);
@@ -179,8 +178,7 @@ class ProjectResource extends Resource
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('priority')->badge(),
-                // shortcut: the demo's placeholder('No department') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('department.name')->label('Department')->sortable()->toggleable()->default('No department'),
+                TextColumn::make('department.name')->label('Department')->sortable()->toggleable()->placeholder('No department'),
                 TextColumn::make('budget')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
                 TextColumn::make('spent')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
                 TextColumn::make('progress')->alignEnd()->state(fn (Project $record): string => self::progress($record)),

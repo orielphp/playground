@@ -86,9 +86,8 @@ class DepartmentResource extends Resource
                 ->searchable()
                 ->columnSpanFull(),
             Textarea::make('description')->label('Description')->rows(3)->maxLength(65535)->columnSpanFull(),
-            // shortcut: the demo's minValue(0) and maxValue() also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-            TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->rules(['min:0', 'max:9999999999.99'])->default(0),
-            TextInput::make('headcount_limit')->label('Headcount limit')->required()->integer()->rules(['min:0', 'max:2147483647'])->default(0),
+            TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99)->default(0),
+            TextInput::make('headcount_limit')->label('Headcount limit')->required()->integer()->minValue(0)->maxValue(2147483647)->default(0),
             ColorPicker::make('color')->label('Color'),
             Toggle::make('is_active')->label('Active')->default(true)->columnStart(1),
         ])];
@@ -115,8 +114,7 @@ class DepartmentResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
-                // shortcut: the demo's placeholder('Top level') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('parent.name')->label('Parent')->toggleable()->default('Top level'),
+                TextColumn::make('parent.name')->label('Parent')->toggleable()->placeholder('Top level'),
                 TextColumn::make('employees_count')->counts('employees')->label('Headcount')->alignEnd(),
                 TextColumn::make('budget')->money('USD')->alignEnd()->sortable(),
                 ColorColumn::make('color')->toggleable(),
@@ -151,7 +149,7 @@ class DepartmentResource extends Resource
                         ->modalWidth(Width::ExtraSmall)
                         ->modalSubmitActionLabel('Save')
                         ->schema([
-                            TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->rules(['min:0', 'max:9999999999.99']),
+                            TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99),
                         ]),
                     // Run at once, with no confirmation, as the demo's toggle does. One action per state, so each route refuses a record already in it.
                     Action::make('Deactivate')

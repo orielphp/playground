@@ -33,8 +33,10 @@ it('lists the demo\'s columns newest first, a long title cut with its tooltip, t
 
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'project.name', 'assignee.name', 'status', 'priority', 'estimated_hours', 'due_date'])
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => (bool) ($column['toggleable'] ?? false)), 'key'))->toBe(['assignee.name', 'estimated_hours', 'due_date'])
+        ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe(['estimated_hours' => '2xl', 'due_date' => '2xl'])
         ->and(array_column($table['rows'], 'title'))->toBe(['Short', ['value' => $long, 'tooltip' => $long]])
-        ->and(array_column($table['rows'], 'assignee.name'))->toBe(['Ada', 'Unassigned'])
+        ->and(array_column($table['rows'], 'assignee.name'))->toBe(['Ada', null])
+        ->and(collect($table['columns'])->firstWhere('key', 'assignee.name')['placeholder'])->toBe('Unassigned')
         ->and($table['rows'][0]['_url'])->toBe("/tasks/{$short->id}/edit")
         ->and(array_column($table['groupOptions'], 'label'))->toBe(['Project', 'Status', 'Priority', 'Assignee'])
         ->and(array_column($table['filters'], 'name'))->toBe(['status', 'priority', 'project', 'assignee'])

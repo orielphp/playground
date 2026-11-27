@@ -11,12 +11,11 @@ use App\Resources\HR\Pages\ListTimesheets;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
-use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -91,12 +90,10 @@ class TimesheetResource extends Resource
                         ->all())
                     ->searchable(),
                 DatePicker::make('date')->label('Date')->required()->default(fn (): string => now()->toDateString()),
-                // shortcut: the demo's minValue() and maxValue() also set the inputs' bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                TextInput::make('hours')->label('Hours')->numeric()->step(0.5)->rules(['min:0', 'max:999.9'])->suffix('hours')->required()->live(onBlur: true)->afterStateUpdated($total),
-                // shortcut: the demo's mask('99') keeps the minutes to two digits while typing, Oriel's TextInput has no mask(), so the rules hold it to 0 to 59 on submit; an input mask member unlocks it.
-                TextInput::make('minutes')->label('Minutes')->required()->integer()->rules(['min:0', 'max:59'])->suffix('min')->default(0),
+                TextInput::make('hours')->label('Hours')->numeric()->step(0.5)->minValue(0)->maxValue(999.9)->suffix('hours')->required()->live(onBlur: true)->afterStateUpdated($total),
+                TextInput::make('minutes')->label('Minutes')->required()->integer()->minValue(0)->maxValue(59)->mask('99')->suffix('min')->default(0),
                 Toggle::make('is_billable')->label('Billable')->default(true)->columnSpanFull(),
-                TextInput::make('hourly_rate')->label('Hourly rate')->required()->numeric()->prefix('$')->rules(['min:0', 'max:999999.99'])->live(onBlur: true)->afterStateUpdated($total),
+                TextInput::make('hourly_rate')->label('Hourly rate')->required()->numeric()->prefix('$')->minValue(0)->maxValue(999999.99)->live(onBlur: true)->afterStateUpdated($total),
                 TextInput::make('total_cost')->label('Total cost')->numeric()->prefix('$')->disabled()->dehydrated(),
                 Textarea::make('description')->label('Description')->rows(2)->maxLength(65535)->columnSpanFull(),
             ]),
@@ -127,7 +124,6 @@ class TimesheetResource extends Resource
                 // The demo's Count::make() on Employee draws nothing live (checklist, "Inventory items not found live"), so it is left out.
                 TextColumn::make('employee.name')->label('Employee')->searchable()->sortable()->weight('medium'),
                 TextColumn::make('project.name')->label('Project')->searchable()->sortable(),
-                // shortcut: the demo's placeholder('No task') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
                 TextColumn::make('task.title')
                     ->label('Task')
                     ->searchable()
@@ -136,9 +132,8 @@ class TimesheetResource extends Resource
                     ->toggleable()
                     // The demo's eight columns overflow Oriel's content width at 1280, so Task and Hourly rate (toggleable) show from 2xl.
                     ->visibleFrom('2xl')
-                    ->default('No task'),
-                // shortcut: the demo's Range::make()->minimalDateTimeDifference() draws the range as dates, Oriel's Range has no date formatting, so a using() summarizer formats the bounds; a date aware Range unlocks it.
-                TextColumn::make('date')->date()->sortable()->summarize(Summarizer::make()->using(fn (Builder $query): ?string => self::dateRange($query))),
+                    ->placeholder('No task'),
+                TextColumn::make('date')->date()->sortable()->summarize(Range::make()->minimalDateTimeDifference()),
                 TextColumn::make('hours')->numeric(1)->alignEnd()->sortable()->summarize([Sum::make()->label('Total'), Average::make()->label('Avg')]),
                 IconColumn::make('is_billable')->label('Billable')->toggleable(),
                 TextColumn::make('hourly_rate')->money('USD')->alignEnd()->sortable()->toggleable()->visibleFrom('2xl')->copyable(),
@@ -195,20 +190,5 @@ class TimesheetResource extends Resource
     public static function isLocked(Timesheet $timesheet): bool
     {
         return $timesheet->date->isBefore(now()->subDays(7));
-    }
-
-    /**
-     * "Aug 28, 2026 - Nov 26, 2026", one date when both ends fall on the same day.
-     *
-     * @param  Builder<Timesheet>  $query
-     */
-    private static function dateRange(Builder $query): ?string
-    {
-        // Over a subquery, so the page summary's limit and offset pick the rows before the aggregate.
-        $bounds = DB::query()->fromSub((clone $query)->toBase()->select($query->qualifyColumn('date')), 'rows')->selectRaw('min(date) as low, max(date) as high')->first();
-        $low = is_string($bounds?->low) ? CarbonImmutable::parse($bounds->low)->toFormattedDateString() : null;
-        $high = is_string($bounds?->high) ? CarbonImmutable::parse($bounds->high)->toFormattedDateString() : null;
-
-        return $low === null || $high === null ? null : ($low === $high ? $low : "{$low} - {$high}");
     }
 }

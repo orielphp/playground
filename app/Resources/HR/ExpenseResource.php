@@ -29,9 +29,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 use Oriel\Oriel\Schema\Components\Section;
-use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
-use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Components\Wizard;
@@ -79,11 +77,7 @@ class ExpenseResource extends Resource
                     Step::make('Details')->icon('info')->columns(2)->schema([
                         ...self::detailFields(),
                         Textarea::make('description')->label('Description')->required()->maxLength(65535)->columnSpanFull(),
-                        // shortcut: the demo draws a TextEntry with a fixed state() on the record-less create form, an Oriel entry refuses to draw without a record, so two texts stand in for its label and value; an entry whose state() needs no record unlocks it.
-                        Stack::make()->columnSpanFull()->schema([
-                            Text::make('Policy notice')->weight('medium'),
-                            Text::make('Expenses over $500 require manager approval. Expenses over $5,000 require VP approval.'),
-                        ]),
+                        TextEntry::make('policy_notice')->state('Expenses over $500 require manager approval. Expenses over $5,000 require VP approval.')->columnSpanFull(),
                     ]),
                     Step::make('Line Items')->icon('list')->schema([self::linesRepeater()]),
                     Step::make('Review')->icon('circle-check')->columns(2)->schema(self::summaryFields()),
@@ -147,9 +141,8 @@ class ExpenseResource extends Resource
             ])
             ->schema([
                 TextInput::make('description')->label('Description')->required()->maxLength(255),
-                // shortcut: the demo's minValue() and maxValue() also set the inputs' bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                TextInput::make('quantity')->label('Quantity')->integer()->rules(['min:1', 'max:2147483647'])->default(1)->required()->live(onBlur: true)->afterStateUpdated($recompute),
-                TextInput::make('unit_price')->label('Unit Price')->numeric()->prefix('$')->rules(['min:0', 'max:99999999.99'])->required()->live(onBlur: true)->afterStateUpdated($recompute),
+                TextInput::make('quantity')->label('Quantity')->integer()->minValue(1)->maxValue(2147483647)->default(1)->required()->live(onBlur: true)->afterStateUpdated($recompute),
+                TextInput::make('unit_price')->label('Unit Price')->numeric()->prefix('$')->minValue(0)->maxValue(99999999.99)->required()->live(onBlur: true)->afterStateUpdated($recompute),
                 TextInput::make('amount')->label('Amount')->numeric()->prefix('$')->disabled()->dehydrated(),
                 DatePicker::make('date')->label('Date')->required()->default(fn (): string => now()->toDateString()),
             ])
@@ -244,9 +237,8 @@ class ExpenseResource extends Resource
                 TextColumn::make('category')->badge(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('total_amount')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
-                // shortcut: the demo's placeholder('No project') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
                 // The demo's seven columns overflow Oriel's content width at 1280, so Project (toggleable) shows from 2xl.
-                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->visibleFrom('2xl')->default('No project'),
+                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->visibleFrom('2xl')->placeholder('No project'),
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
             ->paginationPageOptions([5, 10, 25, 50])

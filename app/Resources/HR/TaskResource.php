@@ -71,8 +71,7 @@ class TaskResource extends Resource
                 Select::make('assigned_to')->label('Assignee')->relationship('assignee', 'name')->searchable()->preload(),
                 ToggleButtons::make('status')->label('Status')->options(TaskStatus::class)->inline()->required()->live()->default(TaskStatus::Backlog->value)->columnSpanFull(),
                 Radio::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
-                // shortcut: the demo's minValue(0) and maxValue(99999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->rules(['min:0', 'max:99999.9'])->suffix('hours'),
+                TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->minValue(0)->maxValue(99999.9)->suffix('hours'),
                 DatePicker::make('due_date')->label('Due date'),
                 RichEditor::make('description')->label('Description')->columnSpanFull(),
                 CheckboxList::make('labels')->label('Labels')->options(self::LABELS)->columns(4)->columnSpanFull(),
@@ -111,13 +110,12 @@ class TaskResource extends Resource
                     ->limit(40)
                     ->tooltip(fn (?string $state): ?string => filled($state) && mb_strlen($state) > 40 ? $state : null),
                 ...($projectScoped ? [] : [TextColumn::make('project.name')->label('Project')->searchable()->sortable()]),
-                // shortcut: the demo's placeholder('Unassigned') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('assignee.name')->label('Assignee')->searchable()->sortable()->toggleable()->default('Unassigned'),
+                TextColumn::make('assignee.name')->label('Assignee')->searchable()->sortable()->toggleable()->placeholder('Unassigned'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('priority')->badge(),
-                // The demo's seven columns overflow Oriel's content width at 1280, so Estimated hours (toggleable) shows from 2xl.
+                // The demo's seven columns overflow Oriel's content width at 1280 with the longest seeded titles and names, so Estimated hours and Due date (both toggleable) show from 2xl.
                 TextColumn::make('estimated_hours')->numeric(1)->alignEnd()->sortable()->toggleable()->visibleFrom('2xl'),
-                TextColumn::make('due_date')->date()->sortable()->toggleable(),
+                TextColumn::make('due_date')->date()->sortable()->toggleable()->visibleFrom('2xl'),
             ])
             ->groups([
                 ...($projectScoped ? [] : [Group::make('project')->column('project.name')->label('Project')]),
@@ -221,8 +219,7 @@ class TaskResource extends Resource
 
     public static function actualHoursField(): TextInput
     {
-        // shortcut: the demo's minValue(0) and maxValue(99999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-        return TextInput::make('actual_hours')->label('Actual hours')->numeric()->step(0.5)->rules(['min:0', 'max:99999.9'])->suffix('hours');
+        return TextInput::make('actual_hours')->label('Actual hours')->numeric()->step(0.5)->minValue(0)->maxValue(99999.9)->suffix('hours');
     }
 
     /** The demo's eight labels. */

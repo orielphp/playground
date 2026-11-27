@@ -64,7 +64,8 @@ it('lists the demo\'s columns with the money summed, each row linking to its vie
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe(['project.name' => '2xl'])
         ->and(array_column($table['rows'], 'expense_number'))->toBe(['EXP-000001', 'EXP-000002', 'EXP-000003', 'EXP-000004', 'EXP-000005'])
         ->and(array_column(hrExpensesTable('?sort=submitted_at&direction=asc')['rows'], 'expense_number'))->toBe(['EXP-000005', 'EXP-000004', 'EXP-000003', 'EXP-000002', 'EXP-000001'])
-        ->and($table['rows'][0])->toMatchArray(['total_amount' => '$10.00', 'project.name' => 'No project', '_url' => "/hr/expenses/{$expenses['draft']->id}"])
+        ->and($table['rows'][0])->toMatchArray(['total_amount' => '$10.00', 'project.name' => null, '_url' => "/hr/expenses/{$expenses['draft']->id}"])
+        ->and(collect($table['columns'])->firstWhere('key', 'project.name')['placeholder'])->toBe('No project')
         ->and($table['rows'][0]['status'])->toBe(['value' => 'Draft', 'color' => 'gray', 'icon' => 'pencil'])
         ->and($table['rows'][0]['category'])->toBe(['value' => 'Travel', 'color' => 'info', 'icon' => 'globe'])
         ->and($table['summaries'])->toBe([['heading' => 'Total', 'values' => ['total_amount' => '$150.00']]])
@@ -171,7 +172,7 @@ it('draws the create wizard as the demo\'s three steps, one default line and the
 
     expect(array_map(fn (array $step): array => [$step['props']['label'], $step['props']['icon']], $wizard['children']))->toBe([['Details', 'info'], ['Line Items', 'list'], ['Review', 'circle-check']])
         ->and(shopFieldNames($wizard['children'][0]))->toBe(['expense_number', 'employee_id', 'project_id', 'category', 'description'])
-        ->and(json_encode($wizard['children'][0]))->toContain('Policy notice')->toContain('Expenses over $500 require manager approval. Expenses over $5,000 require VP approval.')
+        ->and(findFirstNodeOfType($wizard['children'][0], 'text-entry')['props'])->toMatchArray(['label' => 'Policy notice', 'value' => 'Expenses over $500 require manager approval. Expenses over $5,000 require VP approval.'])
         ->and(findFirstNodeNamed($wizard, 'text-input', 'expense_number')['props'])->toMatchArray(['disabled' => true])
         ->and(findFirstNodeNamed($wizard, 'text-input', 'expense_number')['props']['default'])->toMatch('/^EXP-\d{6}$/')
         ->and(shopFieldNames($wizard['children'][1]))->toContain('expenseLines', 'expenseLines.0.description', 'expenseLines.0.quantity', 'expenseLines.0.unit_price', 'expenseLines.0.amount', 'expenseLines.0.date')

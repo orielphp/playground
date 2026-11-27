@@ -103,15 +103,14 @@ class EmployeeResource extends Resource
                         ->email()
                         ->maxLength(255)
                         ->rules(fn (?Employee $record): array => [Rule::unique('hr_employees', 'email')->ignore($record)]),
-                    // shortcut: the demo masks the phone as (999) 999-9999 while typing, Oriel's TextInput has no mask(), an input mask member unlocks it.
-                    TextInput::make('phone')->label('Phone')->tel()->maxLength(255),
+                    TextInput::make('phone')->label('Phone')->tel()->mask('(999) 999-9999')->maxLength(255),
                     DatePicker::make('date_of_birth')->label('Date of birth')->maxDate(fn (): string => now()->toDateString()),
                     ColorPicker::make('team_color')->label('Team color')->hex(),
                     CheckboxList::make('skills')
                         ->label('Skills')
                         ->options(array_combine(self::SKILLS, self::SKILLS))
-                        // shortcut: the demo's columns(5) applies from lg and stacks on a phone, Oriel's CheckboxList::columns() takes one count for every width, so two columns keep the labels clear at 390; CheckboxList columns per breakpoint unlocks it.
-                        ->columns(2)
+                        // v5's bare columns(5) is a count from lg up.
+                        ->columns(['lg' => 5])
                         ->columnSpanFull(),
                 ])]),
                 Tab::make('Employment')->icon('briefcase')->schema([Grid::make(2)->schema([
@@ -126,9 +125,8 @@ class EmployeeResource extends Resource
                         ->default(EmploymentType::FullTime->value)
                         ->columnSpanFull(),
                     DatePicker::make('hire_date')->label('Hire date')->required()->default(fn (): string => now()->toDateString()),
-                    // shortcut: the demo's minValue(0) and maxValue() also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                    TextInput::make('salary')->label('Salary')->numeric()->prefix('$')->rules(['min:0', 'max:99999999.99'])->visible($salaried),
-                    TextInput::make('hourly_rate')->label('Hourly rate')->numeric()->prefix('$')->rules(['min:0', 'max:999999.99'])->visible(fn (Get $get): bool => ! $salaried($get) && self::employmentType($get) !== null),
+                    TextInput::make('salary')->label('Salary')->numeric()->prefix('$')->minValue(0)->maxValue(99999999.99)->visible($salaried),
+                    TextInput::make('hourly_rate')->label('Hourly rate')->numeric()->prefix('$')->minValue(0)->maxValue(999999.99)->visible(fn (Get $get): bool => ! $salaried($get) && self::employmentType($get) !== null),
                     Toggle::make('is_active')->label('Active')->default(true)->columnStart(1),
                 ])]),
                 Tab::make('Documents & Metadata')->icon('file-text')->schema([
@@ -145,8 +143,7 @@ class EmployeeResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
                 TextColumn::make('email')->searchable()->sortable()->copyable(),
-                // shortcut: the demo's placeholder('No department') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('department.name')->label('Department')->searchable()->sortable()->toggleable()->default('No department'),
+                TextColumn::make('department.name')->label('Department')->searchable()->sortable()->toggleable()->placeholder('No department'),
                 // The demo's eight columns overflow Oriel's content width at 1280, so the two widest toggleable ones show from 2xl.
                 TextColumn::make('job_title')->searchable()->sortable()->toggleable()->visibleFrom('2xl'),
                 TextColumn::make('employment_type')->badge(),

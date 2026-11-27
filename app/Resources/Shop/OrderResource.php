@@ -240,7 +240,7 @@ class OrderResource extends Resource
                 TextInput::make('qty')
                     ->label('Quantity')
                     ->integer()
-                    ->rules(['min:1', 'max:2147483647'])
+                    ->minValue(1)->maxValue(2147483647)
                     ->default(1)
                     ->required(),
                 TextInput::make('unit_price')
@@ -248,7 +248,7 @@ class OrderResource extends Resource
                     ->disabled()
                     ->dehydrated()
                     ->numeric()
-                    ->rules(['min:0', 'max:99999999.99'])
+                    ->minValue(0)->maxValue(99999999.99)
                     ->required(),
             ])
             ->extraItemActions([

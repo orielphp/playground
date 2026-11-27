@@ -75,8 +75,7 @@ class LeaveRequestResource extends Resource
                     ->afterStateUpdated(self::calculateDays(...)),
                 TimePicker::make('start_time')->label('Start time (half days)')->seconds(false),
                 TimePicker::make('end_time')->label('End time (half days)')->seconds(false),
-                // shortcut: the demo's minValue(0) and maxValue(999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                TextInput::make('days_requested')->label('Days requested')->numeric()->step(0.5)->rules(['min:0', 'max:999.9'])->disabled()->dehydrated()->required(),
+                TextInput::make('days_requested')->label('Days requested')->numeric()->step(0.5)->minValue(0)->maxValue(999.9)->disabled()->dehydrated()->required(),
                 Textarea::make('reason')->label('Reason')->required()->maxLength(65535)->columnSpanFull(),
             ]),
             Section::make('Review')->hiddenOn(Operation::Create)->columns(2)->columnSpanFull()->schema([
@@ -136,8 +135,7 @@ class LeaveRequestResource extends Resource
                 TextColumn::make('start_date')->date()->sortable(),
                 TextColumn::make('end_date')->date()->sortable(),
                 TextColumn::make('days_requested')->numeric(1)->alignEnd()->sortable()->summarize(Sum::make()),
-                // shortcut: the demo's placeholder('Not assigned') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
-                TextColumn::make('approver.name')->label('Approver')->toggleable(isToggledHiddenByDefault: true)->default('Not assigned'),
+                TextColumn::make('approver.name')->label('Approver')->toggleable(isToggledHiddenByDefault: true)->placeholder('Not assigned'),
             ])
             ->defaultSort('start_date', 'desc')
             ->paginationPageOptions([5, 10, 25, 50])

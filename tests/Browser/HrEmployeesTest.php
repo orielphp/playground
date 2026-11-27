@@ -104,13 +104,9 @@ it('fits the list at 1280 with the row menu in view, drawing Job title and Hire 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('keeps each skill\'s label inside its own column at 390', function () {
+it('lays the skills in one column at 390 and in the demo\'s five from lg, each label inside its own column', function () {
     $employee = Employee::factory()->create();
-
-    $page = awaitMounted(visit("/hr/employees/{$employee->id}/edit"));
-    resizeAndSettle($page, 390, 844);
-
-    $layout = $page->script(<<<'JS'
+    $layout = <<<'JS'
         (() => {
             const options = [...document.querySelectorAll('[data-slot="checkbox-list-option"]')];
             return {
@@ -118,10 +114,17 @@ it('keeps each skill\'s label inside its own column at 390', function () {
                 clipped: options.filter((option) => option.querySelector('label').getBoundingClientRect().right > option.getBoundingClientRect().right + 0.5).map((option) => option.textContent.trim()),
             };
         })()
-    JS);
+    JS;
 
-    expect($layout)->toBe(['columns' => 2, 'clipped' => []]);
+    $page = awaitMounted(visit("/hr/employees/{$employee->id}/edit"));
+    resizeAndSettle($page, 390, 844);
+
+    expect($page->script($layout))->toBe(['columns' => 1, 'clipped' => []]);
     $page->assertNoAccessibilityIssues();
+
+    resizeAndSettle($page, 1280, 900);
+
+    expect($page->script($layout))->toBe(['columns' => 5, 'clipped' => []]);
 });
 
 it('starts the overflowing tab strip at its first tab at 390', function () {

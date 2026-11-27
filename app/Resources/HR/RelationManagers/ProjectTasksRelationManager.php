@@ -37,8 +37,7 @@ class ProjectTasksRelationManager extends RelationManager
             Select::make('assigned_to')->label('Assignee')->relationship('assignee', 'name')->searchable()->preload(),
             ToggleButtons::make('status')->label('Status')->options(TaskStatus::class)->inline()->required()->default(TaskStatus::Backlog->value),
             ToggleButtons::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
-            // shortcut: the demo's minValue(0) and maxValue(99999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-            TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->rules(['min:0', 'max:99999.9'])->suffix('hours'),
+            TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->minValue(0)->maxValue(99999.9)->suffix('hours'),
             DatePicker::make('due_date')->label('Due date'),
         ])]);
     }

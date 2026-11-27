@@ -45,7 +45,8 @@ it('lists the demo\'s columns newest first, with the date range, hours total and
     $stats = array_map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])], shopHeaderWidgets('/timesheets'));
 
     expect(array_column($table['columns'], 'key'))->toBe(['employee.name', 'project.name', 'task.title', 'date', 'hours', 'is_billable', 'hourly_rate', 'total_cost'])
-        ->and(array_column($table['rows'], 'task.title'))->toBe(['No task', ['value' => str_repeat('Long task title ', 3), 'tooltip' => str_repeat('Long task title ', 3)]])
+        ->and(collect($table['columns'])->firstWhere('key', 'task.title')['placeholder'])->toBe('No task')
+        ->and(array_column($table['rows'], 'task.title'))->toBe([null, ['value' => str_repeat('Long task title ', 3), 'tooltip' => str_repeat('Long task title ', 3)]])
         ->and(array_column($table['rows'], 'date'))->toBe([now()->format('M j, Y'), 'Aug 28, 2026'])
         ->and($table['rows'][0]['_url'])->toEndWith('/edit')
         ->and($table['summaries'][0]['values'])->toBe(['date' => 'Aug 28, 2026 - '.now()->format('M j, Y'), 'hours' => [['label' => 'Total', 'value' => '6'], ['label' => 'Avg', 'value' => '3']], 'total_cost' => '$200.00'])
@@ -91,7 +92,7 @@ it('draws the demo\'s entry section, the minutes with their min suffix, the cost
     $schema = shopProps('/timesheets/create')['envelope']['schema'];
 
     expect(shopFieldNames($schema))->toBe(['employee_id', 'project_id', 'task_id', 'date', 'hours', 'minutes', 'is_billable', 'hourly_rate', 'total_cost', 'description'])
-        ->and(findFirstNodeNamed($schema, 'text-input', 'minutes')['props'])->toMatchArray(['suffix' => 'min', 'default' => 0])
+        ->and(findFirstNodeNamed($schema, 'text-input', 'minutes')['props'])->toMatchArray(['suffix' => 'min', 'default' => 0, 'minValue' => 0, 'maxValue' => 59, 'mask' => '99'])
         ->and(findFirstNodeNamed($schema, 'text-input', 'total_cost')['props']['disabled'])->toBeTrue()
         ->and(findFirstNodeNamed($schema, 'date-picker', 'date')['props']['default'])->toBe(now()->toDateString());
 });

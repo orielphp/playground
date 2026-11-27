@@ -169,13 +169,12 @@ class ProductResource extends Resource
                                 ->maxLength(255)
                                 ->required()
                                 ->rules(fn (?Product $record): array => [Rule::unique('shop_products', 'barcode')->ignore($record)]),
-                            // shortcut: the demo's minValue(0) also sets the input's min attribute, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
-                            TextInput::make('qty')->label('Quantity')->numeric()->integer()->rules(['min:0'])->required(),
+                            TextInput::make('qty')->label('Quantity')->numeric()->integer()->minValue(0)->required(),
                             TextInput::make('security_stock')->label('Security stock')
                                 ->helperText('The minimum quantity to keep before a low-stock warning is shown.')
                                 ->numeric()
                                 ->integer()
-                                ->rules(['min:0'])
+                                ->minValue(0)
                                 ->required(),
                         ]),
                     Section::make('Shipping')
@@ -274,7 +273,7 @@ class ProductResource extends Resource
     private static function dimension(string $name, string $label, array $units): FusedGroup
     {
         return FusedGroup::make([
-            TextInput::make("{$name}_value")->label("{$label} value")->numeric()->rules(['min:0'])->columnSpan(['md' => 2]),
+            TextInput::make("{$name}_value")->label("{$label} value")->numeric()->minValue(0)->columnSpan(['md' => 2]),
             Select::make("{$name}_unit")->label("{$label} unit")->options($units)->default(array_key_first($units)),
         ])
             ->label($label)
@@ -365,7 +364,7 @@ class ProductResource extends Resource
                         ->modalSubmitActionLabel('Save')
                         ->prefill()
                         ->schema([
-                            TextInput::make('qty')->label('Quantity')->numeric()->integer()->rules(['min:0'])->required(),
+                            TextInput::make('qty')->label('Quantity')->numeric()->integer()->minValue(0)->required(),
                         ]),
                     static::deleteAction(),
                 ])->key('row-actions'),
