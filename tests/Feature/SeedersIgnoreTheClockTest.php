@@ -37,6 +37,17 @@ function seededRowsWithoutDates(): array
         ))->all();
     }
 
+    // HR and Projects date every row a whole day offset from today; a timesheet alone moves off a weekend, and which days those are follows the calendar.
+    $today = CarbonImmutable::today();
+
+    foreach (['hr_departments', 'hr_employees', 'hr_leave_requests', 'hr_projects', 'hr_tasks', 'hr_expenses', 'hr_expense_lines'] as $table) {
+        $dates = array_column(array_filter(Schema::getColumns($table), fn (array $column): bool => in_array($column['type_name'], ['date', 'datetime', 'timestamp'], true)), 'name');
+        $snapshot["{$table} day offsets"] = DB::table($table)->orderBy('id')->get($dates)->map(fn (object $row): array => array_map(
+            fn (?string $value): ?int => $value === null ? null : (int) $today->diffInDays(CarbonImmutable::parse($value)->startOfDay(), false),
+            (array) $row,
+        ))->all();
+    }
+
     // The Shop's product reviews and the Blog's post comments share a table.
     $comments = collect($snapshot['comments']);
     $snapshot['comments'] = $comments->where('commentable_type', '!=', Post::class)->values()->all();
@@ -86,11 +97,14 @@ it('seeds the same records on a weekday morning and on a weekend night', functio
         ->and(tablesThatDiffer($weekdayMorning, $weekendNight))->toBe([]);
 });
 
-it('seeds the same HR, Projects and Blog records in another month', function () {
+it('seeds the same HR, Projects and Blog records in another month', function (string $now) {
     $november = seedShowcaseAt('2026-11-04 08:30:00');
-    $february = seedShowcaseAt('2027-02-27 23:30:00');
+    $other = seedShowcaseAt($now);
 
     // The Shop weights its orders by calendar month (the November peak), so which month it is moves an
     // order's age, and with it its status, its customer and the reviews its buyers write.
-    expect(tablesThatDiffer($november, $february))->toBe(['shop_orders', 'shop_order_items', 'shop_order_addresses', 'shop_payments', 'comments']);
-});
+    expect(tablesThatDiffer($november, $other))->toBe(['shop_orders', 'shop_order_items', 'shop_order_addresses', 'shop_payments', 'comments']);
+})->with([
+    'a leap day at its last second' => '2028-02-29 23:59:59',
+    'a month end two years after a leap day' => '2028-03-31 23:59:59',
+]);

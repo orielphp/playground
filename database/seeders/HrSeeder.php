@@ -93,7 +93,7 @@ class HrSeeder extends Seeder
     private function departments(): void
     {
         $id = 0;
-        $at = $this->at($this->now->subYears(6));
+        $at = $this->at($this->now->subDays(6 * 365));
 
         foreach (self::DEPARTMENTS as [$name, $color, $children]) {
             $parent = ++$id;
@@ -174,7 +174,8 @@ class HrSeeder extends Seeder
             'email' => Str::slug($name, '.').'.'.$id.'@example.com',
             // 555-0100 to 555-0199 are reserved for fiction.
             'phone' => '(202) 555-01'.$this->faker->numberBetween(10, 99),
-            'date_of_birth' => $hired->subYears($age)->subDays($this->faker->numberBetween(0, 364))->toDateString(),
+            // A quarter day a year keeps the age at hire whole while the date stays a day offset from today.
+            'date_of_birth' => $hired->subDays((int) round(365.25 * $age) + $this->faker->numberBetween(0, 364))->toDateString(),
             'hire_date' => $hired->toDateString(),
             'job_title' => $this->faker->jobTitle(),
             'employment_type' => $type->value,
@@ -188,8 +189,8 @@ class HrSeeder extends Seeder
             ]),
             'is_active' => $active,
             'created_at' => $at,
-            'updated_at' => $deleted ? $this->at($this->now->subMonths(2)) : $at,
-            'deleted_at' => $deleted ? $this->at($this->now->subMonths(2)) : null,
+            'updated_at' => $deleted ? $this->at($this->now->subDays(61)) : $at,
+            'deleted_at' => $deleted ? $this->at($this->now->subDays(61)) : null,
         ];
     }
 
