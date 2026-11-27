@@ -156,7 +156,7 @@ class HrDashboardPage extends Page
             ->chartType('line')
             ->labels($weeks->map(fn (CarbonImmutable $week): string => $week->format('M d'))->all())
             ->dataset('Utilization %', $weeks->map(fn (CarbonImmutable $week): float => round($hours->get($week->toDateString(), 0) / $capacity * 100, 1))->all(), options: ['borderColor' => '#8b5cf6', 'backgroundColor' => 'rgba(139, 92, 246, 0.1)', 'fill' => 'start'])
-            ->dataset('Target (80%)', array_fill(0, 12, 80), options: ['borderColor' => '#ef4444', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
+            ->dataset('Target (80%)', array_fill(0, 12, 80), options: ['borderColor' => '#ef4444', 'backgroundColor' => '#ef4444', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
     }
 
     /** The demo's BudgetBurnRateChart: approved and reimbursed expenses summed month on month over the last twelve, against the active projects' total budget. */
@@ -180,6 +180,6 @@ class HrDashboardPage extends Page
 
                 return round($cumulative, 2);
             })->all(), options: ['borderColor' => '#ef4444', 'backgroundColor' => 'rgba(239, 68, 68, 0.1)', 'fill' => 'start'])
-            ->dataset('Total Budget', array_fill(0, 12, $budget), options: ['borderColor' => '#22c55e', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
+            ->dataset('Total Budget', array_fill(0, 12, $budget), options: ['borderColor' => '#22c55e', 'backgroundColor' => '#22c55e', 'borderDash' => [5, 5], 'pointRadius' => 0, 'fill' => false]);
     }
 }

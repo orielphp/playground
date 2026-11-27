@@ -150,12 +150,12 @@ class PostResource extends Resource
             Section::make()->columnSpanFull()->schema([
                 Flex::make([
                     Grid::make(2)->schema([
-                        Stack::make()->schema([
+                        Stack::make()->gap(4)->schema([
                             TextEntry::make('title')->label('Title'),
                             TextEntry::make('slug')->label('Slug')->copyable(),
                             TextEntry::make('published_at')->label('Publishing date')->badge()->date()->color('success')->placeholder('Not published'),
                         ]),
-                        Stack::make()->schema([
+                        Stack::make()->gap(4)->schema([
                             TextEntry::make('author.name')->label('Author')->placeholder('No author'),
                             TextEntry::make('postCategory.name')->label('Category')->placeholder('Uncategorized'),
                             // shortcut: the demo's SpatieTagsEntry draws each tag as a primary badge, Oriel's TextEntry draws no badge per item of a list, so the tags draw one per line; a list of badges on TextEntry unlocks it.
