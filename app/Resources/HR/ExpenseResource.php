@@ -277,9 +277,7 @@ class ExpenseResource extends Resource
             'approve' => Action::make('Approve')->key('approve')->icon('check')->color('success')
                 ->action("{$recordUrl}/approve")
                 ->visible($on(ExpenseStatus::Submitted))
-                ->requiresConfirmation()
-                ->modalHeading('Approve')
-                ->modalDescription('Are you sure you would like to do this?'),
+                ->requiresConfirmation(),
             'reject' => Action::make('Reject')->key('reject')->icon('x')->color('danger')
                 ->action("{$recordUrl}/reject")
                 ->visible($on(ExpenseStatus::Submitted))
@@ -289,15 +287,11 @@ class ExpenseResource extends Resource
             'submit' => Action::make('Submit')->key('submit')->icon('send')->color('info')
                 ->action("{$recordUrl}/submit")
                 ->visible($on(ExpenseStatus::Draft))
-                ->requiresConfirmation()
-                ->modalHeading('Submit')
-                ->modalDescription('Are you sure you would like to do this?'),
+                ->requiresConfirmation(),
             'reimburse' => Action::make('Reimburse')->key('reimburse')->icon('banknote')->color('success')
                 ->action("{$recordUrl}/reimburse")
                 ->visible($on(ExpenseStatus::Approved))
-                ->requiresConfirmation()
-                ->modalHeading('Reimburse')
-                ->modalDescription('Are you sure you would like to do this?'),
+                ->requiresConfirmation(),
             'flag' => Action::make('Flag')->key('flag')->icon('flag')->color('warning')
                 ->action("{$recordUrl}/flag")
                 ->modalWidth(Width::Medium)

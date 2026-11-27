@@ -239,18 +239,14 @@ class ProjectResource extends Resource
                 ->visible($in(ProjectStatus::Active))
                 ->requiresConfirmation()
                 ->modalHeading('Put Project On Hold')
-                ->modalDescription('This will pause all work on this project.')
-                ->modalIcon('triangle-alert')
-                ->modalIconColor('warning'),
+                ->modalDescription('This will pause all work on this project.'),
             'resume' => Action::make('Resume')->key('resume')->icon('play')->color('success')
                 ->action("{$recordUrl}/resume")
                 ->visible($in(ProjectStatus::OnHold)),
             'complete' => Action::make('Complete')->key('complete')->icon('circle-check')->color('success')
                 ->action("{$recordUrl}/complete")
                 ->visible($in(ProjectStatus::Active, ProjectStatus::OnHold))
-                ->requiresConfirmation()
-                ->modalHeading('Complete')
-                ->modalDescription('Are you sure you would like to do this?'),
+                ->requiresConfirmation(),
         ];
     }
 

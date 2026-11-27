@@ -194,8 +194,6 @@ class EmployeeResource extends Resource
                         ->action('/hr/employees/{key}/deactivate')
                         ->requiresConfirmation()
                         ->modalIcon('x')
-                        ->modalHeading('Deactivate')
-                        ->modalDescription('Are you sure you would like to do this?')
                         ->visible(fn (?Employee $record): bool => $record === null || $record->is_active),
                     Action::make('Activate')
                         ->key('activate')
@@ -204,8 +202,6 @@ class EmployeeResource extends Resource
                         ->action('/hr/employees/{key}/activate')
                         ->requiresConfirmation()
                         ->modalIcon('check')
-                        ->modalHeading('Activate')
-                        ->modalDescription('Are you sure you would like to do this?')
                         ->visible(fn (?Employee $record): bool => $record === null || ! $record->is_active),
                     Action::make('Change department')
                         ->key('change_department')
@@ -217,7 +213,7 @@ class EmployeeResource extends Resource
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
                         ->schema([self::departmentSelect()]),
-                    static::deleteAction()->modalIcon('trash-2'),
+                    static::deleteAction(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

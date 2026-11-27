@@ -27,7 +27,7 @@ class EditEmployee extends EditRecord
         $record = ['record' => $this->employee()];
 
         return [
-            DeleteAction::make()->action(EmployeeResource::routeUrl('destroy', $record))->modalIcon('trash-2')->modalHeading("Delete {$this->employee()->name}"),
+            DeleteAction::make()->action(EmployeeResource::routeUrl('destroy', $record))->modalHeading("Delete {$this->employee()->name}"),
             RestoreAction::make()->action(EmployeeResource::routeUrl('restore', $record)),
             ForceDeleteAction::make()->action(EmployeeResource::routeUrl('forceDelete', $record)),
         ];

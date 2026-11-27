@@ -159,7 +159,6 @@ class LeaveRequestResource extends Resource
                     ->action('/hr/leave-requests/bulk-approve')
                     ->requiresConfirmation()
                     ->modalHeading('Approve selected')
-                    ->modalDescription('Are you sure you would like to do this?')
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Reject')
                     ->key('reject')
@@ -181,9 +180,7 @@ class LeaveRequestResource extends Resource
             ->color('success')
             ->action($url)
             ->visible(fn (?LeaveRequest $record): bool => $record?->status === LeaveStatus::Pending)
-            ->requiresConfirmation()
-            ->modalHeading('Approve')
-            ->modalDescription('Are you sure you would like to do this?');
+            ->requiresConfirmation();
     }
 
     public static function rejectAction(string $url): Action

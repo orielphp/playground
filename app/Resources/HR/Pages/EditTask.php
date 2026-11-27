@@ -14,6 +14,6 @@ class EditTask extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [TaskResource::deleteAction()->action(TaskResource::routeUrl('destroy', ['record' => $this->getRecord()]))->modalIcon('trash-2')];
+        return [TaskResource::deleteAction()->action(TaskResource::routeUrl('destroy', ['record' => $this->getRecord()]))];
     }
 }

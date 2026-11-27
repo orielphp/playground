@@ -14,6 +14,6 @@ class EditTimesheet extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [TimesheetResource::deleteAction()->action(TimesheetResource::routeUrl('destroy', ['record' => $this->getRecord()]))->modalIcon('trash-2')];
+        return [TimesheetResource::deleteAction()->action(TimesheetResource::routeUrl('destroy', ['record' => $this->getRecord()]))];
     }
 }

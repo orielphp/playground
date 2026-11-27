@@ -77,7 +77,8 @@ it('draws the row menu each status draws', function () {
             'Completed project' => ['put_on_hold', 'resume', 'complete'],
             'Cancelled project' => ['put_on_hold', 'resume', 'complete'],
         ])
-        ->and($table['recordActions'][0]['children'][3]['props']['modal'])->toMatchArray(['heading' => 'Put Project On Hold', 'description' => 'This will pause all work on this project.', 'icon' => 'triangle-alert', 'iconColor' => 'warning']);
+        // The icon takes the action's warning colour, the renderer's default for a modal icon.
+        ->and($table['recordActions'][0]['children'][3]['props'])->toMatchArray(['color' => 'warning', 'modal' => ['heading' => 'Put Project On Hold', 'description' => 'This will pause all work on this project.', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel', 'icon' => 'triangle-alert']]);
 });
 
 it('puts on hold, resumes, completes and changes a project\'s status, refusing a forged request for a project in the wrong status', function () {

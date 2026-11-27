@@ -18,7 +18,7 @@ class EditExpense extends EditRecord
 
         return [
             Action::make('View')->key('view')->color('gray')->url(ExpenseResource::getUrl('view', $record)),
-            ExpenseResource::deleteAction()->action(ExpenseResource::routeUrl('destroy', $record))->modalIcon('trash-2'),
+            ExpenseResource::deleteAction()->action(ExpenseResource::routeUrl('destroy', $record)),
         ];
     }
 }

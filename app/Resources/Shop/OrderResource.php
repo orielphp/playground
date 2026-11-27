@@ -350,8 +350,6 @@ class OrderResource extends Resource
                         ->color('success')
                         ->action('/shop/orders/{key}/deliver')
                         ->requiresConfirmation()
-                        ->modalHeading('Deliver')
-                        ->modalDescription('Are you sure you would like to do this?')
                         ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Shipped),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
                     Action::make('Cancel')
@@ -360,8 +358,6 @@ class OrderResource extends Resource
                         ->color('danger')
                         ->action('/shop/orders/{key}/cancel')
                         ->requiresConfirmation()
-                        ->modalHeading('Cancel')
-                        ->modalDescription('Are you sure you would like to do this?')
                         ->visible(fn (?Order $record): bool => ! in_array($record?->status, [OrderStatus::Delivered, OrderStatus::Cancelled], true))
                         ->disabled(fn (Order $record): bool => $record->status === OrderStatus::Shipped),
                     static::deleteAction(),

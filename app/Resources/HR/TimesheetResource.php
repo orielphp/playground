@@ -182,14 +182,10 @@ class TimesheetResource extends Resource
                 BulkAction::make('Mark billable')->key('mark_billable')->icon('dollar-sign')->color('success')
                     ->action('/timesheets/bulk-billable')
                     ->requiresConfirmation()
-                    ->modalHeading('Mark billable')
-                    ->modalDescription('Are you sure you would like to do this?')
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Mark non billable')->key('mark_non_billable')->icon('ban')->color('gray')
                     ->action('/timesheets/bulk-non-billable')
                     ->requiresConfirmation()
-                    ->modalHeading('Mark non billable')
-                    ->modalDescription('Are you sure you would like to do this?')
                     ->deselectRecordsAfterCompletion(),
                 DeleteBulkAction::make()->action('/timesheets/bulk-delete'),
             ]);

@@ -29,7 +29,6 @@ class EditOrder extends EditRecord
                 ->action("/shop/orders/{$this->order()->getKey()}/replicate")
                 ->requiresConfirmation()
                 ->modalHeading("Replicate {$this->order()->number}")
-                ->modalDescription('Are you sure you would like to do this?')
                 ->modalSubmitActionLabel('Replicate'),
             DeleteAction::make()->action(OrderResource::routeUrl('destroy', $record))->modalHeading("Delete {$this->order()->number}"),
             RestoreAction::make()->action(OrderResource::routeUrl('restore', $record)),

@@ -172,11 +172,9 @@ class DepartmentResource extends Resource
                         ->requiresConfirmation()
                         ->modalIcon('copy')
                         ->modalHeading('Replicate department')
-                        ->modalDescription('Are you sure you would like to do this?')
                         ->modalSubmitActionLabel('Replicate'),
                     DeleteAction::make()
                         ->action('/hr/departments/{key}')
-                        ->modalIcon('trash-2')
                         ->modalHeading('Delete department'),
                 ])->key('row-actions'),
             ])

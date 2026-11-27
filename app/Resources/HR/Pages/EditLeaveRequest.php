@@ -18,7 +18,7 @@ class EditLeaveRequest extends EditRecord
 
         return [
             Action::make('View')->key('view')->color('gray')->url(LeaveRequestResource::getUrl('view', $record)),
-            LeaveRequestResource::deleteAction()->action(LeaveRequestResource::routeUrl('destroy', $record))->modalIcon('trash-2'),
+            LeaveRequestResource::deleteAction()->action(LeaveRequestResource::routeUrl('destroy', $record)),
         ];
     }
 }

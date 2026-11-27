@@ -28,7 +28,7 @@ class EditProject extends EditRecord
 
         return [
             Action::make('View')->key('view')->color('gray')->url(ProjectResource::getUrl('view', $record)),
-            DeleteAction::make()->action(ProjectResource::routeUrl('destroy', $record))->modalIcon('trash-2')->modalHeading("Delete {$this->project()->name}"),
+            DeleteAction::make()->action(ProjectResource::routeUrl('destroy', $record))->modalHeading("Delete {$this->project()->name}"),
             RestoreAction::make()->action(ProjectResource::routeUrl('restore', $record)),
             ForceDeleteAction::make()->action(ProjectResource::routeUrl('forceDelete', $record)),
         ];
