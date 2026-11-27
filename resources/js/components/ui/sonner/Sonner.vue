@@ -4,7 +4,6 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import { Toaster as Sonner } from "vue-sonner"
 import { cn } from "@/lib/utils"
 
-import 'vue-sonner/style.css';
 
 const props = defineProps<ToasterProps>()
 </script>

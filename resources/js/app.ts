@@ -99,8 +99,7 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 import OrielDemoLayout from '@/layouts/OrielDemoLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
-// vue-sonner's stylesheet comes from @orielphp/vue3/oriel.css; the starter kit's Sonner.vue imports
-// it for non-Oriel pages.
+// vue-sonner's stylesheet comes from @orielphp/vue3/oriel.css, which app.css loads on every page.
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
