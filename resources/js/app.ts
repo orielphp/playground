@@ -5,6 +5,7 @@ import {
     Ban,
     Banknote,
     Bell,
+    BookOpen,
     Bookmark,
     Box,
     Briefcase,
@@ -37,11 +38,13 @@ import {
     Heading,
     Heart,
     Hourglass,
+    House,
     IdCard,
     Images,
     Inbox,
     Layers,
     LayoutDashboard,
+    LayoutGrid,
     List,
     ListChecks,
     ListOrdered,
@@ -71,6 +74,7 @@ import {
     Sparkles,
     SquarePen,
     Sun,
+    Table,
     TableProperties,
     Tag,
     Text,
@@ -194,14 +198,17 @@ registerIcons({
     rocket: Rocket,
     // The HR dashboard's turnover stat.
     'log-out': LogOut,
+    // The welcome page: its navigation item, the framework card's documentation link and the feature categories.
+    house: House,
+    'book-open': BookOpen,
+    table: Table,
+    'layout-grid': LayoutGrid,
 });
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'Welcome':
-                return null;
             case name === 'OrielPage':
                 return OrielDemoLayout;
             case name.startsWith('auth/'):

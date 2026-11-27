@@ -128,8 +128,8 @@ it('loads the five widgets after the page, in one header band two columns wide, 
 it('sits in the sidebar after the Shop Dashboard, as the demo places it', function () {
     $items = shopProps('/hr')['orielNavigation']['groups'][0]['items'];
 
-    expect(array_slice(array_column($items, 'label'), 0, 3))->toBe(['Team Dashboard', 'Shop Dashboard', 'HR Dashboard'])
-        ->and($items[2])->toMatchArray(['url' => '/hr', 'icon' => 'briefcase']);
+    expect(array_slice(array_column($items, 'label'), 0, 4))->toBe(['Welcome', 'Team Dashboard', 'Shop Dashboard', 'HR Dashboard'])
+        ->and($items[3])->toMatchArray(['url' => '/hr', 'icon' => 'briefcase']);
 });
 
 it('answers 403 for a reader refused viewAny on any model its widgets read, and hides its sidebar item', function (string $model) {

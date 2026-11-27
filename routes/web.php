@@ -103,6 +103,7 @@ use App\Pages\OrielWizardDeferralPage;
 use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
+use App\Pages\WelcomePage;
 use App\Resources\Blog\AuthorResource;
 use App\Resources\Blog\CategoryResource as BlogCategoryResource;
 use App\Resources\Blog\PostResource;
@@ -149,7 +150,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
 use Oriel\Oriel\Search\OrielSearch;
 
-Route::inertia('/', 'Welcome')->name('home');
+Page::route('/', WelcomePage::class, 'home');
 
 Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
 

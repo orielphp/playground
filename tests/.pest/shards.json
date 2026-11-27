@@ -106,7 +106,8 @@
         "Tests\\Browser\\ShopPhoneLayoutTest": 12.0,
         "Tests\\Browser\\ShopProductImagesTest": 10.0,
         "Tests\\Browser\\ShopProductsBulkTest": 10.0,
-        "Tests\\Browser\\ShopRecordActionsTest": 10.0
+        "Tests\\Browser\\ShopRecordActionsTest": 10.0,
+        "Tests\\Browser\\WelcomeTest": 6.0
     },
     "checksum": "c4df59fabaf780132059bf9104a59c08",
     "updated_at": "2026-11-15T09:15:09+00:00"
