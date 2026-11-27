@@ -20,7 +20,7 @@ class LeaveRequestFactory extends Factory
     public function definition(): array
     {
         $start = now()->addDays($this->faker->numberBetween(7, 60))->startOfDay();
-        $days = $this->faker->randomElement([1, 2, 3, 5]);
+        $days = [1, 2, 3, 5][$this->faker->numberBetween(0, 3)];
 
         return [
             'employee_id' => Employee::factory(),

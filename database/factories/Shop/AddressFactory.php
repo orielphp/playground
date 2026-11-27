@@ -14,7 +14,7 @@ class AddressFactory extends Factory
     public function definition(): array
     {
         return [
-            'country' => $this->faker->randomElement(CountryCode::cases())->value,
+            'country' => $this->faker->randomElement(array_column(CountryCode::cases(), 'value')),
             'street' => $this->faker->streetAddress(),
             'city' => $this->faker->city(),
             'zip' => $this->faker->postcode(),

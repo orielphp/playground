@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Faker\Factory as FakerFactory;
 use Faker\Generator;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -138,10 +139,10 @@ class HrSeeder extends Seeder
             $this->employee($id, EmploymentType::FullTime, $this->today->subDays(30 * $monthsAgo), $salary * 100, true);
         }
 
-        $headcount = array_count_values(array_column(array_filter($this->rows['hr_employees'], fn (array $row): bool => $row['deleted_at'] === null), 'department_id'));
+        $headcount = array_count_values(array_map(fn (array $row): int => Arr::integer($row, 'department_id'), array_filter($this->rows['hr_employees'], fn (array $row): bool => $row['deleted_at'] === null)));
 
         foreach ($this->rows['hr_departments'] as &$department) {
-            $count = $headcount[$department['id']] ?? 0;
+            $count = $headcount[Arr::integer($department, 'id')] ?? 0;
             $department['headcount_limit'] = in_array($department['id'], self::OVER_HEADCOUNT, true)
                 ? max(1, $count - $this->faker->numberBetween(1, 3))
                 : $count + $this->faker->numberBetween(0, 5);
@@ -203,13 +204,13 @@ class HrSeeder extends Seeder
         for ($id = 1; $id <= self::LEAVE_REQUESTS; $id++) {
             // A request comes a month after the hire at the earliest; a leaver's requests all lie behind.
             do {
-                $employee = $this->faker->randomElement($staff);
+                $employee = $this->pick($staff);
                 $from = max($this->employees[$employee]['hired']->addDays(30), $this->today->subDays(730));
                 $until = $this->employees[$employee]['active'] ? $this->today->addDays(91) : $this->today->subDays(30);
             } while ($from->gt($until));
 
             $start = $from->addDays($this->faker->numberBetween(0, (int) $from->diffInDays($until)));
-            $days = $this->faker->randomElement([0.5, 1, 1, 1, 2, 2, 3, 5, 5, 10]);
+            $days = $this->pick([0.5, 1, 1, 1, 2, 2, 3, 5, 5, 10]);
             $half = $days === 0.5;
             $end = $half ? $start : $start->addDays((int) $days - 1);
 
@@ -257,7 +258,25 @@ class HrSeeder extends Seeder
     {
         $candidates = array_values(array_filter($active, fn (int $id): bool => $id !== $employee && $this->employees[$id]['hired']->lte($at)));
 
-        return $candidates === [] ? null : $this->faker->randomElement($candidates);
+        return $candidates === [] ? null : $this->pick($candidates);
+    }
+
+    /**
+     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
+     * indexes), so the seeded rows are unchanged, but typed.
+     *
+     * @template T
+     *
+     * @param  array<T>  $items
+     * @return T
+     */
+    private function pick(array $items): mixed
+    {
+        if ($items === []) {
+            throw new LogicException('Nothing to pick from.');
+        }
+
+        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
     }
 
     /**

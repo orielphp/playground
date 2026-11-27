@@ -171,7 +171,7 @@ class HrProjectsSeeder extends Seeder
                 'description' => $this->faker->paragraphs(2, true),
                 'color' => $this->faker->hexColor(),
                 'status' => $status->value,
-                'priority' => $this->faker->randomElement(TaskPriority::cases())->value,
+                'priority' => $this->pick(TaskPriority::cases())->value,
                 'budget' => $this->money($budget * 100),
                 'spent' => $this->money((self::BUDGET_ANOMALIES[$id][1] ?? (int) round($budget * $this->faker->numberBetween(...$spentShare) / 100)) * 100),
                 'estimated_hours' => number_format($estimated / 10, 1, '.', ''),
@@ -195,7 +195,7 @@ class HrProjectsSeeder extends Seeder
             'milestone' => ['type' => 'milestone', 'data' => ['title' => rtrim($this->faker->sentence(3), '.'), 'target_date' => $date(), 'description' => $this->faker->sentence()]],
             'task_group' => ['type' => 'task_group', 'data' => ['title' => rtrim($this->faker->sentence(3), '.'), 'assignee' => null, 'tasks' => $this->faker->words($this->faker->numberBetween(2, 5))]],
             default => ['type' => 'checkpoint', 'data' => ['title' => rtrim($this->faker->sentence(3), '.'), 'date' => $date(), 'status' => $this->faker->randomElement(['pending', 'passed', 'failed'])]],
-        }, array_map(fn (): string => $this->faker->randomElement(['milestone', 'task_group', 'checkpoint']), range(1, $this->faker->numberBetween(2, 5))));
+        }, array_map(fn (): string => $this->pick(['milestone', 'task_group', 'checkpoint']), range(1, $this->faker->numberBetween(2, 5))));
     }
 
     private function tasks(): void
@@ -205,7 +205,7 @@ class HrProjectsSeeder extends Seeder
 
         foreach (range(1, self::TASKS) as $id) {
             $overdue = in_array($id, self::OVERDUE_TASKS, true);
-            $projectId = $overdue ? $this->faker->randomElement($running) : $this->weighted(array_map(fn (array $project): int => $project['status'] === ProjectStatus::Planning ? 1 : 3, $this->projects));
+            $projectId = $overdue ? $this->pick($running) : $this->weighted(array_map(fn (array $project): int => $project['status'] === ProjectStatus::Planning ? 1 : 3, $this->projects));
             $project = $this->projects[$projectId];
             $until = min($project['end'] ?? $this->today, $overdue ? $this->today->subDays(2) : $this->today);
             $created = $project['created']->addSeconds($this->faker->numberBetween(0, max(0, $until->getTimestamp() - $project['created']->getTimestamp())));
@@ -233,7 +233,7 @@ class HrProjectsSeeder extends Seeder
                 default => 0,
             };
             $hired = array_keys(array_filter($this->employees, fn (array $employee): bool => $employee['active'] && $employee['hired']->lte($created)));
-            $assignee = $hired !== [] && ($overdue || $this->faker->boolean(70)) ? $this->faker->randomElement($hired) : null;
+            $assignee = $hired !== [] && ($overdue || $this->faker->boolean(70)) ? $this->pick($hired) : null;
             $this->tasks[$id] = ['project' => $projectId, 'created' => $created, 'completed' => $completed, 'status' => $status, 'assignee' => $assignee];
             $sort[$projectId] = ($sort[$projectId] ?? 0) + 1;
 
@@ -244,7 +244,7 @@ class HrProjectsSeeder extends Seeder
                 'title' => rtrim($this->faker->sentence(4), '.'),
                 'description' => $this->faker->boolean(70) ? $this->faker->paragraph() : null,
                 'status' => $status->value,
-                'priority' => $this->faker->randomElement(TaskPriority::cases())->value,
+                'priority' => $this->pick(TaskPriority::cases())->value,
                 'estimated_hours' => number_format($estimated / 10, 1, '.', ''),
                 'actual_hours' => number_format($actual / 10, 1, '.', ''),
                 'due_date' => $due?->toDateString(),
@@ -287,9 +287,9 @@ class HrProjectsSeeder extends Seeder
                 && $task['status'] !== TaskStatus::Cancelled
                 && $task['created']->startOfDay()->lte($earliest)
                 && ($task['completed'] === null || $task['completed']->startOfDay()->gte($latest))));
-            $task = $tasks === [] ? null : $this->faker->randomElement($tasks);
+            $task = $tasks === [] ? null : $this->pick($tasks);
             $assignee = $task === null ? null : $this->tasks[$task]['assignee'];
-            $employee = $assignee !== null && in_array($assignee, $employees, true) && $this->faker->boolean(60) ? $assignee : $this->faker->randomElement($employees);
+            $employee = $assignee !== null && in_array($assignee, $employees, true) && $this->faker->boolean(60) ? $assignee : $this->pick($employees);
 
             // Half hours, as the demo rounds: mostly a full day, then part days, short entries and long days.
             $halves = match ($this->weighted(['day' => 10, 'part' => 5, 'short' => 3, 'long' => 2])) {
@@ -326,7 +326,7 @@ class HrProjectsSeeder extends Seeder
         $line = 0;
 
         for ($id = 1; $id <= self::EXPENSES; $id++) {
-            $employee = $this->faker->randomElement($claimants);
+            $employee = $this->pick($claimants);
             $from = max($this->employees[$employee]['hired']->setTime(9, 0), $this->today->subDays(365)->setTime(9, 0));
             $created = $from->addSeconds($this->faker->numberBetween(0, max(0, $this->today->getTimestamp() - $from->getTimestamp())));
             $age = $created->diffInDays($this->today);
@@ -371,7 +371,7 @@ class HrProjectsSeeder extends Seeder
                 'project_id' => $projects !== [] && $this->faker->boolean(60) ? $this->faker->randomElement($projects) : null,
                 'expense_number' => sprintf('EXP-%06d', $this->faker->unique()->numberBetween(100000, 999999)),
                 'status' => $status->value,
-                'category' => $this->faker->randomElement(ExpenseCategory::cases())->value,
+                'category' => $this->pick(ExpenseCategory::cases())->value,
                 'description' => $this->faker->sentence(),
                 'total_amount' => $this->money($total),
                 'currency' => 'USD',
@@ -384,6 +384,24 @@ class HrProjectsSeeder extends Seeder
                 'updated_at' => $this->at($approved ?? $submitted ?? $created),
             ];
         }
+    }
+
+    /**
+     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
+     * indexes), so the seeded rows are unchanged, but typed.
+     *
+     * @template T
+     *
+     * @param  array<T>  $items
+     * @return T
+     */
+    private function pick(array $items): mixed
+    {
+        if ($items === []) {
+            throw new LogicException('Nothing to pick from.');
+        }
+
+        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
     }
 
     /**

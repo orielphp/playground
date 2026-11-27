@@ -18,7 +18,7 @@ class TimesheetFactory extends Factory
 
     public function definition(): array
     {
-        $hours = $this->faker->randomElement([4, 6, 7.5, 8]);
+        $hours = [4, 6, 7.5, 8][$this->faker->numberBetween(0, 3)];
         $rate = $this->faker->randomFloat(2, 50, 200);
 
         return [

@@ -379,7 +379,7 @@ class ShopSeeder extends Seeder
         foreach ($this->spread(1000 - count($curated), fn (int $window): float => 1 + 0.1 * $window) as [$from, $to]) {
             $created = CarbonImmutable::instance($this->faker->dateTimeBetween($from, $to));
             $count = $this->faker->numberBetween(1, 20);
-            $countries = array_map(fn (): CountryCode => $this->faker->randomElement(CountryCode::cases()), range(1, $count <= 15 ? 1 : ($count <= 19 ? 2 : 3)));
+            $countries = array_map(fn (): CountryCode => $this->pick(CountryCode::cases()), range(1, $count <= 15 ? 1 : ($count <= 19 ? 2 : 3)));
             $this->customer(++$id, $this->faker->name(), $created, $countries);
             $eligible[] = [$id, $created->getTimestamp()];
         }
@@ -400,7 +400,7 @@ class ShopSeeder extends Seeder
             'email' => Str::slug($name, '.').($id > 3 ? ".{$id}" : '').'@example.com',
             'photo' => null,
             // 555-0100 to 555-0199 are reserved for fiction in every North American area code.
-            'phone' => sprintf('+1%d55501%02d', $this->faker->randomElement([201, 212, 305, 312, 415, 503, 617, 702]), $this->faker->numberBetween(0, 99)),
+            'phone' => sprintf('+1%d55501%02d', $this->pick([201, 212, 305, 312, 415, 503, 617, 702]), $this->faker->numberBetween(0, 99)),
             'birthday' => $this->faker->dateTimeBetween($this->now->subDays(365 * 70), $this->now->subDays(365 * 18))->format('Y-m-d'),
             'created_at' => $this->at($created),
             'updated_at' => $this->at($created),
@@ -559,7 +559,7 @@ class ShopSeeder extends Seeder
             }
 
             foreach (range(1, $productId === 1 ? 10 : $this->faker->numberBetween(6, 12)) as $ignored) {
-                [$customer, $orderedAt] = $this->faker->randomElement($buyers);
+                [$customer, $orderedAt] = $this->pick($buyers);
                 $at = $this->at(min(CarbonImmutable::createFromTimestamp($orderedAt)->addDays($this->faker->numberBetween(3, 30)), $this->now));
 
                 $this->rows['comments'][] = [
@@ -622,6 +622,24 @@ class ShopSeeder extends Seeder
     }
 
     /**
+     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
+     * indexes), so the seeded rows are unchanged, but typed.
+     *
+     * @template T
+     *
+     * @param  array<T>  $items
+     * @return T
+     */
+    private function pick(array $items): mixed
+    {
+        if ($items === []) {
+            throw new LogicException('Nothing to pick from.');
+        }
+
+        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
+    }
+
+    /**
      * @template TKey of array-key
      *
      * @param  array<TKey, int>  $weights
@@ -647,13 +665,13 @@ class ShopSeeder extends Seeder
      */
     private function randomAddress(?CountryCode $country = null): array
     {
-        $country ??= $this->faker->randomElement(CountryCode::cases());
+        $country ??= $this->pick(CountryCode::cases());
 
         return [
             $country->value,
             $this->faker->streetAddress(),
             $this->faker->city(),
-            $country === CountryCode::Us ? $this->faker->randomElement(['California', 'Colorado', 'Illinois', 'Massachusetts', 'New York', 'Oregon', 'Texas', 'Washington']) : null,
+            $country === CountryCode::Us ? $this->pick(['California', 'Colorado', 'Illinois', 'Massachusetts', 'New York', 'Oregon', 'Texas', 'Washington']) : null,
             $this->faker->postcode(),
         ];
     }
