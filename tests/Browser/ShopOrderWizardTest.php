@@ -58,11 +58,10 @@ it('gates the first step, sends the picked product for pricing, and creates the 
         ->type('[data-oriel-select="customer_id"] input', 'Grace')
         ->click('[role="option"] >> text="Grace Hopper"')
         ->click('[data-slot="toggle-buttons"] >> text=Processing')
-        ->click('[data-slot="wizard-next"]')
-        ->assertSee('Order Items');
+        ->click('[data-slot="wizard-next"]');
 
-    // The empty step was refused by the store route's live validation, and the filled one passed it.
-    expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([422, 204]);
+    // The empty step was refused by the store route's live validation, and the filled one passed it. The step's label is drawn before it opens, so the wait is on the answer.
+    eventually(fn () => expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([422, 204]));
 
     $page->script(SHOP_WIZARD_RECORDER);
     $page->click('[data-oriel-select="items.0.product_id"] input')
@@ -166,11 +165,10 @@ it('passes a filled first step\'s live validation, then fills the unit price of 
         ->type('[data-oriel-select="customer_id"] input', 'Grace')
         ->click('[role="option"] >> text="Grace Hopper"')
         ->click('[data-slot="toggle-buttons"] >> text=Processing')
-        ->click('[data-slot="wizard-next"]')
-        ->assertSee('Order Items');
+        ->click('[data-slot="wizard-next"]');
 
-    expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([204])
-        ->and(shopOrderRows($page))->toBe([['', false]]);
+    eventually(fn () => expect($page->script(SHOP_WIZARD_STEP_CHECKS))->toBe([204]));
+    expect(shopOrderRows($page))->toBe([['', false]]);
 
     $page->click('[data-oriel-select="items.0.product_id"] input')
         ->type('[data-oriel-select="items.0.product_id"] input', 'Ember')
