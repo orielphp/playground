@@ -231,7 +231,9 @@ it('keeps the save waiting for an upload in flight, so the token it carries is t
 
     // The upload answers after 1.5 seconds; the save is pressed at once.
     $page->script('window.__gallery.fakeUploads(1500); true');
-    $page->script("(async function () { window.__gallery.pick('avatar', [await window.__gallery.image(300, 300, 'late.png')]); document.querySelector('button[type=submit]').click(); return window.__gallery.until(() => window.__gallery.posted.some((request) => request.url.endsWith('/oriel-gallery'))); })()");
+    // Not awaited inside script(): since Playwright 1.62 an evaluate past the plugin's 1s attempt times out and is run again, picking and saving again.
+    $page->script("(async function () { window.__gallery.pick('avatar', [await window.__gallery.image(300, 300, 'late.png')]); document.querySelector('button[type=submit]').click(); })(); true");
+    eventually(fn () => expect($page->script("window.__gallery.posted.some((request) => request.url.endsWith('/oriel-gallery'))"))->toBeTrue());
 
     $posted = $page->script('window.__gallery.posted');
     $save = array_values(array_filter($posted, static fn (array $request): bool => str_ends_with($request['url'], '/oriel-gallery')));
