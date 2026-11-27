@@ -230,7 +230,7 @@ it('finds an employee by name, email or job title, with the department as the de
     $employee = Employee::factory()->create(['name' => 'Grant Lee', 'email' => 'glee@example.com', 'job_title' => 'Designer', 'department_id' => Department::factory()->create(['name' => 'QA'])->id]);
 
     foreach (['Grant', 'glee@', 'Designer'] as $term) {
-        $results = collect($this->getJson('/oriel/search?search='.urlencode($term))->assertOk()->json('groups'))->keyBy('label')['employees']['results'];
+        $results = collect($this->getJson('/oriel/search?search='.urlencode($term))->assertOk()->json('groups'))->keyBy('label')['Employees']['results'];
 
         expect($results[0])->toMatchArray(['title' => 'Grant Lee', 'details' => ['Department' => 'QA'], 'url' => "/hr/employees/{$employee->id}/edit"]);
     }

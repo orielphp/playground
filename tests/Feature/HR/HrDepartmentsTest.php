@@ -168,6 +168,6 @@ it('links a department search result to the list searched for it', function () {
 
     $groups = collect($this->getJson('/oriel/search?search=design')->assertOk()->json('groups'))->keyBy('label');
 
-    expect($groups['departments']['results'][0])->toMatchArray(['title' => 'Design Studio', 'url' => '/hr/departments?search=Design+Studio'])
+    expect($groups['Departments']['results'][0])->toMatchArray(['title' => 'Design Studio', 'url' => '/hr/departments?search=Design+Studio'])
         ->and(array_column(hrDepartmentsTable('?search=Design+Studio')['rows'], 'name'))->toBe(['Design Studio']);
 });

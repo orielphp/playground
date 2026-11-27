@@ -109,6 +109,6 @@ it('exports the demo\'s columns under their labels and tells the reader when the
 it('finds an author in global search, linking to the list searched for them', function () {
     Author::factory()->create(['name' => 'Grace Hopper']);
 
-    expect(collect($this->getJson('/oriel/search?search=Hopper')->assertOk()->json('groups'))->firstWhere('label', 'authors')['results'])
+    expect(collect($this->getJson('/oriel/search?search=Hopper')->assertOk()->json('groups'))->firstWhere('label', 'Authors')['results'])
         ->toBe([['title' => 'Grace Hopper', 'url' => '/blog/authors?search=Grace+Hopper']]);
 });

@@ -26,14 +26,14 @@ it('finds a record of each Shop resource, with each one\'s detail lines and edit
     $customer = Customer::factory()->create(['name' => 'Cedric Cedar', 'email' => 'cedric@example.com']);
     $order = Order::factory()->create(['customer_id' => $customer->id]);
 
-    expect(array_intersect_key(shopSearch('cedar'), array_flip(['brands', 'product categories', 'products', 'customers', 'orders'])))->toEqual([
-        'brands' => [['Cedar Works', null, "/shop/brands/{$brand->id}/edit"]],
-        'product categories' => [['Cedar goods', null, "/shop/categories/{$category->id}/edit"]],
-        'products' => [['Cedar Phone Mount', ['Brand' => 'Cedar Works'], "/shop/products/{$product->id}/edit"]],
-        'customers' => [['Cedric Cedar', null, "/shop/customers/{$customer->id}/edit"]],
-        'orders' => [[$order->number, ['Customer' => 'Cedric Cedar'], "/shop/orders/{$order->id}/edit"]],
+    expect(array_intersect_key(shopSearch('cedar'), array_flip(['Brands', 'Product Categories', 'Products', 'Customers', 'Orders'])))->toEqual([
+        'Brands' => [['Cedar Works', null, "/shop/brands/{$brand->id}/edit"]],
+        'Product Categories' => [['Cedar goods', null, "/shop/categories/{$category->id}/edit"]],
+        'Products' => [['Cedar Phone Mount', ['Brand' => 'Cedar Works'], "/shop/products/{$product->id}/edit"]],
+        'Customers' => [['Cedric Cedar', null, "/shop/customers/{$customer->id}/edit"]],
+        'Orders' => [[$order->number, ['Customer' => 'Cedric Cedar'], "/shop/orders/{$order->id}/edit"]],
     ])
-        ->and(shopSearch('cedric@example')['customers'] ?? null)->toBe([['Cedric Cedar', null, "/shop/customers/{$customer->id}/edit"]]);
+        ->and(shopSearch('cedric@example')['Customers'] ?? null)->toBe([['Cedric Cedar', null, "/shop/customers/{$customer->id}/edit"]]);
 });
 
 it('leaves a soft deleted customer and order out of the results', function () {

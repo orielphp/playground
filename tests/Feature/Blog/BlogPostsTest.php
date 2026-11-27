@@ -262,10 +262,10 @@ it('writes a comment on the post the url names whatever the body names, and refu
 it('finds a post by title, author or category in global search with its detail lines, linking to its view page', function () {
     $post = Post::factory()->create(['title' => 'Writing CSS That Lasts', 'author_id' => Author::factory()->create(['name' => 'Ada Lovelace'])->id, 'post_category_id' => PostCategory::factory()->create(['name' => 'Frontend'])->id]);
 
-    $results = collect($this->getJson('/oriel/search?search=CSS')->assertOk()->json('groups'))->firstWhere('label', 'posts')['results'];
+    $results = collect($this->getJson('/oriel/search?search=CSS')->assertOk()->json('groups'))->firstWhere('label', 'Posts')['results'];
 
     expect($results)->toHaveCount(1)
         ->and($results[0])->toMatchArray(['title' => 'Writing CSS That Lasts', 'url' => "/blog/posts/{$post->id}", 'details' => ['Author' => 'Ada Lovelace', 'Category' => 'Frontend']])
-        ->and(collect($this->getJson('/oriel/search?search=Lovelace')->json('groups'))->firstWhere('label', 'posts')['results'][0]['title'])->toBe('Writing CSS That Lasts')
+        ->and(collect($this->getJson('/oriel/search?search=Lovelace')->json('groups'))->firstWhere('label', 'Posts')['results'][0]['title'])->toBe('Writing CSS That Lasts')
         ->and(PostResource::getGloballySearchableAttributes())->toBe(['title', 'slug', 'author.name', 'postCategory.name']);
 });

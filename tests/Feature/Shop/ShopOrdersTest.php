@@ -323,7 +323,7 @@ it('finds an order by number or customer in global search, with the customer det
     $order = Order::factory()->create(['number' => 'OR-777001', 'customer_id' => Customer::factory()->create(['name' => 'Zelda Quill'])->id]);
     Order::factory()->create(['number' => 'OR-777002', 'customer_id' => null]);
 
-    $orders = fn (string $term): array => collect($this->getJson('/oriel/search?search='.$term)->assertOk()->json('groups'))->firstWhere('label', 'orders')['results'] ?? [];
+    $orders = fn (string $term): array => collect($this->getJson('/oriel/search?search='.$term)->assertOk()->json('groups'))->firstWhere('label', 'Orders')['results'] ?? [];
 
     expect(array_map(fn (array $result): array => [$result['title'], $result['details'] ?? null, $result['url']], $orders('OR-7770')))->toBe([
         ['OR-777001', ['Customer' => 'Zelda Quill'], "/shop/orders/{$order->id}/edit"],

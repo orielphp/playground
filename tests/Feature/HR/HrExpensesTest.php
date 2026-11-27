@@ -317,7 +317,7 @@ it('deletes a selection of expenses with their lines', function () {
 it('finds an expense by its number in global search, linking to its view page', function () {
     $expense = Expense::factory()->create(['expense_number' => 'EXP-890517']);
 
-    $results = collect($this->getJson('/oriel/search?search=890517')->assertOk()->json('groups'))->keyBy('label')['expenses']['results'];
+    $results = collect($this->getJson('/oriel/search?search=890517')->assertOk()->json('groups'))->keyBy('label')['Expenses']['results'];
 
     expect($results)->toHaveCount(1)
         ->and($results[0])->toMatchArray(['title' => 'EXP-890517', 'url' => "/hr/expenses/{$expense->id}"])

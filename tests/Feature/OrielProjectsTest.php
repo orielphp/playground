@@ -257,7 +257,7 @@ it('refuses to sort or search metadata.region without jsonPath, naming it as the
 it('serves the create envelope with the pre-configured form and the ADR-0028 dressing', function () {
     $props = projectPageProps('/oriel-projects/create');
 
-    expect($props['title'])->toBe('Create project');
+    expect($props['title'])->toBe('Create Project');
 
     $schema = $props['envelope']['schema'];
     $form = projectFindNode($schema, 'form');

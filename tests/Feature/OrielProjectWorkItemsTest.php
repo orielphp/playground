@@ -3,7 +3,6 @@
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
-use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -253,7 +252,7 @@ it('is not in global search, while the parent project is', function (): void {
 
     $groups = collect($this->getJson('/oriel/search?search=Zebra')->assertOk()->json('groups'));
 
-    expect($groups->pluck('label')->all())->toContain(ProjectResource::getPluralModelLabel())->not->toContain('Work items')->not->toContain('Tasks');
+    expect($groups->pluck('label')->all())->toContain('Projects')->not->toContain('Work Items')->not->toContain('Tasks');
     expect(json_encode($groups))->not->toContain('work-items');
 });
 

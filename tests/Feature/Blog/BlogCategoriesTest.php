@@ -135,7 +135,7 @@ it('imports categories, updating by slug, with the demo\'s completion body', fun
 it('finds a category in global search, linking to the list searched for it', function () {
     PostCategory::factory()->create(['name' => 'Frontend craft']);
 
-    $results = collect($this->getJson('/oriel/search?search=craft')->assertOk()->json('groups'))->firstWhere('label', 'post categories')['results'];
+    $results = collect($this->getJson('/oriel/search?search=craft')->assertOk()->json('groups'))->firstWhere('label', 'Post Categories')['results'];
 
     expect($results)->toBe([['title' => 'Frontend craft', 'url' => '/blog/categories?search=Frontend+craft']]);
 });
