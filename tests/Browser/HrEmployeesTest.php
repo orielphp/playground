@@ -134,11 +134,11 @@ it('draws the select\'s "Clear selection" cross inside its control while it hold
     $page = withoutMotion(visit("/hr/employees/{$employee->id}/edit"))->click('[role="tab"] >> text=Employment');
     $place = $page->script(<<<'JS'
         (() => {
-            const field = [...document.querySelectorAll('[data-slot="field"]')].find((element) => element.querySelector('label')?.textContent.trim() === 'Department');
+            const field = document.querySelector('[data-oriel-select="department_id"]').closest('[data-slot="field"]');
             const cross = field.querySelectorAll('button[aria-label="Clear selection"]');
             const control = field.querySelector('input[role="combobox"]').parentElement.getBoundingClientRect();
-            const box = cross[0].getBoundingClientRect();
-            return { crosses: cross.length, inside: box.left >= control.left && box.right <= control.right && box.top >= control.top && box.bottom <= control.bottom, held: field.querySelector('input[role="combobox"]').value };
+            const box = cross[0]?.getBoundingClientRect();
+            return { crosses: cross.length, inside: box !== undefined && box.left >= control.left && box.right <= control.right && box.top >= control.top && box.bottom <= control.bottom, held: field.querySelector('input[role="combobox"]').value };
         })()
     JS);
 
