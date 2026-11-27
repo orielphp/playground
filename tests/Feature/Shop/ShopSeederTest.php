@@ -160,8 +160,8 @@ it('gives every status tab a working queue and charges shipping on most orders',
     $this->seed(ShopSeeder::class);
 
     expect(Order::query()->toBase()->selectRaw('status, count(*) as orders')->groupBy('status')->orderBy('status')->pluck('orders', 'status')->all())
-        ->toBe(['cancelled' => 67, 'delivered' => 934, 'new' => 16, 'processing' => 26, 'shipped' => 56])
-        ->and(Order::query()->where('shipping_price', '>', 0)->count())->toBe(742)
+        ->toBe(['cancelled' => 62, 'delivered' => 916, 'new' => 27, 'processing' => 31, 'shipped' => 63])
+        ->and(Order::query()->where('shipping_price', '>', 0)->count())->toBe(747)
         ->and(Order::query()->where('shipping_price', 0)->where('total_price', '<', ShopSeeder::FREE_SHIPPING_FROM / 100)->count())->toBe(0);
 });
 
@@ -187,15 +187,15 @@ it('never seeds negative stock, and exactly seven products sit below safety stoc
         ->and(Product::whereColumn('qty', '<', 'security_stock')->count())->toBe(7);
 });
 
-it('spreads orders over 24 months on a seasonal, growing curve', function () {
+it('spreads orders over 24 windows of 30 days on a seasonal, growing curve', function () {
     $this->seed(ShopSeeder::class);
 
     $windows = collect(range(0, 23))->map(fn (int $i): int => Order::withTrashed()
-        ->whereBetween('created_at', [now()->subMonthsNoOverflow(24 - $i), now()->subMonthsNoOverflow(23 - $i)])->count());
+        ->whereBetween('created_at', [now()->subDays(30 * (24 - $i)), now()->subDays(30 * (23 - $i))])->count());
 
-    expect(Order::withTrashed()->where('created_at', '<', now()->subMonthsNoOverflow(24))->count())->toBe(0)
+    expect(Order::withTrashed()->where('created_at', '<', now()->subDays(30 * 24))->count())->toBe(0)
         ->and($windows->min())->toBeGreaterThan(0)
-        // The month to mid December 2025 against the month to mid March 2026: the peak and the trough.
+        // The window standing for December 2025 (to 20 December) against the one for March 2026: the peak and the trough.
         ->and($windows[12])->toBeGreaterThan(1.5 * $windows[15])
         ->and($windows->slice(12)->sum())->toBeGreaterThan($windows->take(12)->sum());
 });

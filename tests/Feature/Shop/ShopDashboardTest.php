@@ -61,23 +61,23 @@ it('draws every widget over the seeded shop, in the demo\'s order', function () 
         'Orders Year-over-Year', 'Customer Growth', 'Flagged Orders',
         'Top Products by Revenue', 'Customer Segments', 'Order Value Distribution', 'Product Margin Analysis',
     ])
-        ->and($widgets['Repeat Customer Rate'])->toBe(['26.4%', '264 of 999 customers', 'success', [14.5, 7, 6, 4.5, 6.7, 5, 0]])
-        ->and($widgets['Avg Items / Order'])->toBe(['2.6', '2814 items, 1099 orders', 'info', [2.4, 2.7, 2.8, 2.4, 2.8, 2.7, 2.4]])
-        ->and($widgets['Cancellation Rate'])->toBe(['6.1%', '67 cancelled orders', 'warning', [3.8, 5.5, 4.8, 5, 6.8, 5.5, 6.2]])
-        ->and($widgets['Revenue / Customer'])->toBe(['$817.58', '$816,765 total revenue', 'success', [520.52, 717.19, 974.32, 985.09, 1201.52, 2048.83, 3139.36]])
+        ->and($widgets['Repeat Customer Rate'])->toBe(['26.6%', '266 of 999 customers', 'success', [13.6, 3.8, 9.4, 2, 5.6, 4.4, 0]])
+        ->and($widgets['Avg Items / Order'])->toBe(['2.6', '2829 items, 1099 orders', 'info', [2.5, 2.6, 2.8, 2.5, 2.7, 2.6, 2.6]])
+        ->and($widgets['Cancellation Rate'])->toBe(['5.6%', '62 cancelled orders', 'warning', [7.8, 3.7, 3.1, 6.4, 6.6, 2.9, 5.7]])
+        ->and($widgets['Revenue / Customer'])->toBe(['$803.64', '$802,836 total revenue', 'success', [493.45, 763.46, 814.38, 1353.96, 961.76, 1413.93, 4617.24]])
         ->and($widgets['Orders Year-over-Year'])->toBe([$months, [
-            ['Last 12 Months', [51, 24, 35, 39, 56, 53, 55, 62, 80, 73, 146, 145]],
-            ['Prior 12 Months', [13, 13, 5, 17, 14, 20, 13, 21, 26, 28, 46, 51]],
+            ['Last 12 Months', [51, 37, 27, 41, 59, 51, 54, 65, 78, 76, 137, 157]],
+            ['Prior 12 Months', [18, 8, 11, 15, 13, 16, 16, 21, 28, 28, 36, 49]],
         ]])
-        ->and($widgets['Customer Growth'])->toBe([$months, [['New Customers', [45, 45, 40, 53, 42, 62, 57, 50, 66, 60, 60, 33]]]])
+        ->and($widgets['Customer Growth'])->toBe([$months, [['New Customers', [43, 46, 39, 54, 42, 66, 52, 64, 49, 71, 68, 25]]]])
         // Oldest first: the order stuck in processing nine days, then the one awaiting processing five.
         ->and($widgets['Flagged Orders'])->toBe([$stuck[ShopSeeder::STUCK_PROCESSING_ORDER], $stuck[ShopSeeder::STUCK_NEW_ORDER]])
         ->and($widgets['Top Products by Revenue'])->toBe([
-            ['Vector 16 Laptop', 'Vector 14 Laptop', 'Clarity 32" 4K Monitor', 'Espresso Machine', 'Linden Lounge Chair', 'Atrium Soundbar', 'Noise-Cancelling Headphon...', 'Birch Bookshelf', 'Clarity 27" Monitor', 'Ember Bookshelf Speakers'],
-            [['Revenue', [129528, 80538, 62910, 44132, 37737, 28728, 27920, 26320, 25144, 21638]]],
+            ['Vector 16 Laptop', 'Vector 14 Laptop', 'Clarity 32" 4K Monitor', 'Linden Lounge Chair', 'Espresso Machine', 'Noise-Cancelling Headphon...', 'Atrium Soundbar', 'Clarity 27" Monitor', 'Birch Bookshelf', 'Ember Bookshelf Speakers'],
+            [['Revenue', [124131, 83136, 62910, 36539, 36344, 30014, 27132, 25144, 23030, 21289]]],
         ])
-        ->and($widgets['Customer Segments'])->toBe([['One-time (1)', 'Occasional (2-3)', 'Regular (4-9)', 'VIP (10+)'], [['Customers', [298, 218, 45, 1]]]])
-        ->and($widgets['Order Value Distribution'])->toBe([['$0-50', '$50-100', '$100-250', '$250-500', '$500-1k', '$1k+'], [['Orders', [62, 85, 218, 231, 241, 262]]]])
+        ->and($widgets['Customer Segments'])->toBe([['One-time (1)', 'Occasional (2-3)', 'Regular (4-9)', 'VIP (10+)'], [['Customers', [289, 220, 45, 1]]]])
+        ->and($widgets['Order Value Distribution'])->toBe([['$0-50', '$50-100', '$100-250', '$250-500', '$500-1k', '$1k+'], [['Orders', [63, 86, 210, 242, 238, 260]]]])
         ->and($widgets['Product Margin Analysis'][1][0][1])->toHaveCount(60)
         // The planted outliers, margin percent against stock.
         ->and(array_slice($widgets['Product Margin Analysis'][1][0][1], 8, 6))->toBe([
@@ -105,13 +105,13 @@ it('moves only the widgets the demo\'s status filter moves', function () {
     $all = shopDashboard();
     $cancelled = shopDashboard('?filters[orderStatuses][]=cancelled');
 
-    expect($cancelled['Avg Items / Order'])->toBe(['2.4', '162 items, 67 orders', 'info', [3, 2.3, 3.7, 3.3, 1.6, 2.4, 2.2]])
-        ->and(array_slice($cancelled['Cancellation Rate'], 0, 3))->toBe(['100%', '67 cancelled orders', 'danger'])
-        ->and(array_slice($cancelled['Revenue / Customer'], 0, 2))->toBe(['$58.22', '$58,162 total revenue'])
-        ->and($cancelled['Orders Year-over-Year'][1][0][1])->toBe([4, 0, 3, 2, 3, 2, 3, 3, 4, 5, 8, 9])
-        ->and($cancelled['Top Products by Revenue'][1][0][1])->toBe([17990, 6291, 5391, 2094, 1947, 1701, 1645, 1596, 1396, 1352])
-        ->and($cancelled['Customer Segments'][1][0][1])->toBe([64, 0, 0, 0])
-        ->and($cancelled['Order Value Distribution'][1][0][1])->toBe([4, 5, 14, 13, 12, 19]);
+    expect($cancelled['Avg Items / Order'])->toBe(['2.4', '151 items, 62 orders', 'info', [2.3, 2.5, 4.5, 3, 1.6, 2.5, 2.2]])
+        ->and(array_slice($cancelled['Cancellation Rate'], 0, 3))->toBe(['100%', '62 cancelled orders', 'danger'])
+        ->and(array_slice($cancelled['Revenue / Customer'], 0, 2))->toBe(['$54.93', '$54,880 total revenue'])
+        ->and($cancelled['Orders Year-over-Year'][1][0][1])->toBe([3, 3, 3, 0, 3, 4, 2, 2, 5, 5, 4, 9])
+        ->and($cancelled['Top Products by Revenue'][1][0][1])->toBe([17990, 5592, 4792, 2094, 1947, 1512, 1494, 1323, 1316, 1299])
+        ->and($cancelled['Customer Segments'][1][0][1])->toBe([53, 2, 0, 0])
+        ->and($cancelled['Order Value Distribution'][1][0][1])->toBe([5, 5, 11, 11, 12, 18]);
 
     foreach (['Repeat Customer Rate', 'Customer Growth', 'Flagged Orders', 'Product Margin Analysis'] as $unmoved) {
         expect($cancelled[$unmoved])->toBe($all[$unmoved]);
@@ -124,14 +124,14 @@ it('moves only the widgets that read the dates', function () {
     $all = shopDashboard();
     $summer = shopDashboard('?filters[startDate]=2026-06-01&filters[endDate]=2026-08-31');
 
-    expect(array_slice($summer['Repeat Customer Rate'], 0, 2))->toBe(['5.8%', '10 of 173 customers'])
-        ->and(array_slice($summer['Avg Items / Order'], 0, 2))->toBe(['2.6', '514 items, 197 orders'])
-        ->and(array_slice($summer['Cancellation Rate'], 0, 2))->toBe(['5.1%', '10 cancelled orders'])
-        ->and(array_slice($summer['Revenue / Customer'], 0, 2))->toBe(['$893.71', '$154,612 total revenue'])
-        ->and($summer['Customer Growth'])->toBe([['Jun 2026', 'Jul 2026', 'Aug 2026'], [['New Customers', [57, 50, 66]]]])
-        ->and($summer['Top Products by Revenue'][1][0][1])->toBe([25186, 14289, 12582, 8985, 7788, 5985, 5933, 5022, 4939, 4537])
-        ->and($summer['Customer Segments'][1][0][1])->toBe([137, 19, 0, 0])
-        ->and($summer['Order Value Distribution'][1][0][1])->toBe([15, 10, 39, 39, 42, 52]);
+    expect(array_slice($summer['Repeat Customer Rate'], 0, 2))->toBe(['5.5%', '9 of 165 customers'])
+        ->and(array_slice($summer['Avg Items / Order'], 0, 2))->toBe(['2.6', '515 items, 197 orders'])
+        ->and(array_slice($summer['Cancellation Rate'], 0, 2))->toBe(['4.6%', '9 cancelled orders'])
+        ->and(array_slice($summer['Revenue / Customer'], 0, 2))->toBe(['$958.57', '$158,164 total revenue'])
+        ->and($summer['Customer Growth'])->toBe([['Jun 2026', 'Jul 2026', 'Aug 2026'], [['New Customers', [52, 64, 49]]]])
+        ->and($summer['Top Products by Revenue'][1][0][1])->toBe([30583, 16887, 11184, 8386, 6384, 5584, 5192, 5022, 4886, 4490])
+        ->and($summer['Customer Segments'][1][0][1])->toBe([132, 22, 0, 0])
+        ->and($summer['Order Value Distribution'][1][0][1])->toBe([17, 10, 40, 38, 40, 52]);
 
     foreach (['Orders Year-over-Year', 'Flagged Orders', 'Product Margin Analysis'] as $unmoved) {
         expect($summer[$unmoved])->toBe($all[$unmoved]);
@@ -146,7 +146,7 @@ it('moves only the top products and the margins with the category', function () 
 
     expect($headphones['Top Products by Revenue'])->toBe([
         ['Noise-Cancelling Headphon...', 'Arc Over-Ear Headphones', 'Studio Monitor Headphones', 'Pulse Wireless Earbuds', 'Yoga Mat'],
-        [['Revenue', [27920, 16683, 13425, 9417, 3717]]],
+        [['Revenue', [30014, 15936, 14499, 9288, 3894]]],
     ])
         ->and($headphones['Product Margin Analysis'][1][0][1])->toHaveCount(5);
 

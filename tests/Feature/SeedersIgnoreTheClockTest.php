@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Blog\Post;
+use App\Models\Shop\Product;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BlogSeeder;
 use Database\Seeders\HrProjectsSeeder;
@@ -57,11 +58,12 @@ function seededRowsWithoutDates(): array
 }
 
 /**
- * Seeds the showcase under a frozen clock into a fresh database of its own.
+ * Seeds the showcase under a frozen clock into a fresh database of its own, and reads it back.
  *
+ * @param  (callable(): array<string, list<array<string, mixed>>>)|null  $read
  * @return array<string, list<array<string, mixed>>>
  */
-function seedShowcaseAt(string $now): array
+function seedShowcaseAt(string $now, ?callable $read = null): array
 {
     $path = tempnam(sys_get_temp_dir(), 'clock-twin-');
     config(['database.connections.clock_twin' => [...config('database.connections.sqlite'), 'database' => $path]]);
@@ -73,7 +75,7 @@ function seedShowcaseAt(string $now): array
         test()->travelTo(CarbonImmutable::parse($now));
         test()->seed([ShopSeeder::class, HrSeeder::class, HrProjectsSeeder::class, BlogSeeder::class]);
 
-        return seededRowsWithoutDates();
+        return ($read ?? seededRowsWithoutDates(...))();
     } finally {
         DB::setDefaultConnection('sqlite');
         DB::purge('clock_twin');
@@ -95,6 +97,22 @@ it('seeds the same records on a weekday morning and on a weekend night', functio
         ->and(CarbonImmutable::parse('2026-11-22')->isWeekend())->toBeTrue()
         ->and(array_sum(array_map('count', $weekendNight)))->toBeGreaterThan(10000)
         ->and(tablesThatDiffer($weekdayMorning, $weekendNight))->toBe([]);
+});
+
+it('seeds the same Shop records, dates included, on the 4th and on the 31st of a month', function () {
+    // Every Shop date is an offset from now, so each one is read as its distance from now in seconds.
+    $shopRowsAt = fn (string $now): array => seedShowcaseAt($now, fn (): array => collect(['shop_brands', 'shop_product_categories', 'shop_products', 'shop_customers', 'shop_addresses', 'shop_orders', 'shop_order_items', 'shop_payments', 'comments'])
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->when($table === 'comments', fn ($query) => $query->where('commentable_type', Product::class))->orderBy('id')->get()->map(fn (object $row): array => array_map(
+            fn (mixed $value): mixed => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value) === 1 ? CarbonImmutable::parse($value)->diffInSeconds(CarbonImmutable::parse($now), false) : $value,
+            (array) $row,
+        ))->all()])
+        ->all());
+
+    $early = $shopRowsAt('2026-10-04 14:00:00');
+    $late = $shopRowsAt('2026-10-31 14:00:00');
+
+    expect(array_sum(array_map('count', $late)))->toBeGreaterThan(5000)
+        ->and(tablesThatDiffer($early, $late))->toBe([]);
 });
 
 it('seeds the same HR, Projects and Blog records in another month', function (string $now) {

@@ -220,7 +220,7 @@ class ShopSeeder extends Seeder
     private function category(int $id, string $name, string $color, ?int $parent, int $position): void
     {
         $this->categories[$name] = ['id' => $id, 'color' => $color, 'parent' => $parent];
-        $at = $this->at($this->now->subMonthsNoOverflow(27)->addDays($id));
+        $at = $this->at($this->now->subDays(30 * 27)->addDays($id));
 
         $this->rows['shop_product_categories'][] = [
             'id' => $id,
@@ -242,7 +242,7 @@ class ShopSeeder extends Seeder
     {
         foreach (self::BRANDS as $index => $name) {
             $id = $index + 1;
-            $at = $this->at($this->now->subMonthsNoOverflow(27)->addDays($id));
+            $at = $this->at($this->now->subDays(30 * 27)->addDays($id));
 
             $this->rows['shop_brands'][] = [
                 'id' => $id,
@@ -286,7 +286,7 @@ class ShopSeeder extends Seeder
                 : (int) round(130 - 1.6 * $margin) + $this->faker->numberBetween(-12, 12);
 
             $visible = ! in_array($id, self::HIDDEN_PRODUCTS, true);
-            $created = $this->now->subMonthsNoOverflow(26)->addDays($id);
+            $created = $this->now->subDays(30 * 26)->addDays($id);
             $images = array_map(
                 fn (int $n): string => "shop/products/{$id}-{$n}.jpg",
                 range(1, $flagship ? 5 : $this->faker->numberBetween(1, 4)),
@@ -357,7 +357,7 @@ class ShopSeeder extends Seeder
     }
 
     /**
-     * Customers 1 to 3 are placed by hand; the rest grow over 24 monthly windows.
+     * Customers 1 to 3 are placed by hand; the rest grow over 24 windows of 30 days.
      *
      * @return list<array{0: int, 1: int}> [id, signed up at timestamp] of customers random orders may pick, by signup
      */
@@ -365,9 +365,9 @@ class ShopSeeder extends Seeder
     {
         $eligible = [];
         $curated = [
-            self::VIP => ['Margot Fairweather', $this->now->subMonthsNoOverflow(24)->addDays(3), [CountryCode::Us, CountryCode::De, CountryCode::Gb]],
-            self::DELETED_CUSTOMER => ['Desmond Hale', $this->now->subMonthsNoOverflow(10), [CountryCode::Ca]],
-            self::CUSTOMER_WITHOUT_ORDERS => ['Priya Raman', $this->now->subMonthsNoOverflow(2), [CountryCode::In]],
+            self::VIP => ['Margot Fairweather', $this->now->subDays(30 * 24)->addDays(3), [CountryCode::Us, CountryCode::De, CountryCode::Gb]],
+            self::DELETED_CUSTOMER => ['Desmond Hale', $this->now->subDays(30 * 10), [CountryCode::Ca]],
+            self::CUSTOMER_WITHOUT_ORDERS => ['Priya Raman', $this->now->subDays(30 * 2), [CountryCode::In]],
         ];
 
         foreach ($curated as $id => [$name, $created, $countries]) {
@@ -401,7 +401,7 @@ class ShopSeeder extends Seeder
             'photo' => null,
             // 555-0100 to 555-0199 are reserved for fiction in every North American area code.
             'phone' => sprintf('+1%d55501%02d', $this->faker->randomElement([201, 212, 305, 312, 415, 503, 617, 702]), $this->faker->numberBetween(0, 99)),
-            'birthday' => $this->faker->dateTimeBetween($this->now->subYears(70), $this->now->subYears(18))->format('Y-m-d'),
+            'birthday' => $this->faker->dateTimeBetween($this->now->subDays(365 * 70), $this->now->subDays(365 * 18))->format('Y-m-d'),
             'created_at' => $this->at($created),
             'updated_at' => $this->at($created),
             'deleted_at' => $id === self::DELETED_CUSTOMER ? $this->at($this->now->subDays(20)) : null,
@@ -578,8 +578,9 @@ class ShopSeeder extends Seeder
     }
 
     /**
-     * Splits a count over the 24 monthly windows ending now by weight (largest remainder, so the
-     * counts are exact), and returns one [from, to] window per row to date.
+     * Splits a count over 24 windows of 30 days ending now by weight (largest remainder, so the counts
+     * are exact), and returns one [from, to] window per row to date. Whole days, not calendar months,
+     * so the rows are the same on any day of a month; the season follows the month a window stands for.
      *
      * @param  callable(int, int): float  $weight  window index (0 oldest) and calendar month to weight
      * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>
@@ -587,10 +588,10 @@ class ShopSeeder extends Seeder
     private function spread(int $count, callable $weight): array
     {
         $windows = array_map(fn (int $i): array => [
-            $this->now->subMonthsNoOverflow(24 - $i),
-            $i === 23 ? $this->now : $this->now->subMonthsNoOverflow(23 - $i),
+            $this->now->subDays(30 * (24 - $i)),
+            $this->now->subDays(30 * (23 - $i)),
         ], range(0, 23));
-        $weights = array_map(fn (int $i): float => $weight($i, $windows[$i][1]->month), range(0, 23));
+        $weights = array_map(fn (int $i): float => $weight($i, ($this->now->month + $i) % 12 + 1), range(0, 23));
         $shares = array_map(fn (float $w): float => $count * $w / array_sum($weights), $weights);
         $counts = array_map(fn (float $share): int => (int) floor($share), $shares);
         $remainders = array_map(fn (float $share, int $floor): float => $share - $floor, $shares, $counts);
@@ -661,7 +662,7 @@ class ShopSeeder extends Seeder
     private function address(string $type, int $owner, array $address): void
     {
         $id = count($this->rows['shop_addresses'] ?? []) + 1;
-        $at = $this->at($this->now->subMonthsNoOverflow(24));
+        $at = $this->at($this->now->subDays(30 * 24));
 
         $this->rows['shop_addresses'][] = [
             'id' => $id,
