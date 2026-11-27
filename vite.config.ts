@@ -40,6 +40,8 @@ export default defineConfig({
         }),
     ],
     build: {
+        // A reader downloads only the one line comment; the maps load when devtools open.
+        sourcemap: true,
         rolldownOptions: {
             output: {
                 // Rolldown merges every statically imported module into the entry, one script on the
