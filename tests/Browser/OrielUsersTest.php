@@ -5,6 +5,12 @@ declare(strict_types=1);
 use App\Models\Team;
 use App\Models\User;
 
+// A submenu is opened from the keyboard before an item in it is acted on: Playwright moves the
+// pointer in one jump, which reka reads as leaving a submenu that opened to the left, and closes it.
+const SUB_TRIGGER = '[data-slot="dropdown-menu-sub-trigger"]';
+
+const SUB_CONTENT = '[data-slot="dropdown-menu-sub-content"]';
+
 // Factory-seeds a deterministic dataset per scenario; the whole Browser suite runs under
 // RefreshDatabase. The first body cell selector pins row order.
 
@@ -377,8 +383,9 @@ it('cancels the grouped deactivate confirmation without making a request', funct
 
     $page = withoutMotion(visit('/oriel-users')->inLightMode())
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
-        ->click('Deactivate')
+        ->keys(SUB_TRIGGER, 'ArrowRight')
+        ->assertAttribute(SUB_CONTENT, 'data-state', 'open')
+        ->keys(SUB_CONTENT.' [role="menuitem"]:has-text("Deactivate")', 'Enter')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-cancel"]')
         ->assertMissing('[role="alertdialog"]')
@@ -476,8 +483,9 @@ it('preserves the filtered, searched, paginated state after a confirmed row acti
         ->assertSee('Team Member')
         ->assertDontSee('Zoe Admin')
         ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->hover('[data-slot="dropdown-menu-sub-trigger"]')
-        ->click('Deactivate')
+        ->keys(SUB_TRIGGER, 'ArrowRight')
+        ->assertAttribute(SUB_CONTENT, 'data-state', 'open')
+        ->keys(SUB_CONTENT.' [role="menuitem"]:has-text("Deactivate")', 'Enter')
         ->assertSee('Deactivate this user?')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast]')
@@ -627,7 +635,6 @@ it('keeps a ticked row readable in dark mode', function () {
 
 // The grouped bulk actions are a submenu, not a labelled section, so "Deactivate permanently" is
 // not in the DOM until the submenu opens.
-const SUB_TRIGGER = '[data-slot="dropdown-menu-sub-trigger"]';
 
 it('reveals the grouped bulk actions only once the submenu opens, then fires one (ADR-0050 D3)', function () {
     User::factory()->count(2)->create();
@@ -641,7 +648,8 @@ it('reveals the grouped bulk actions only once the submenu opens, then fires one
         ->assertDontSee('Deactivate now')
         ->assertDontSee('Danger zone')
         ->assertDontSee('Deactivate permanently')
-        ->hover(SUB_TRIGGER)
+        ->keys(SUB_TRIGGER, 'ArrowRight')
+        ->assertAttribute(SUB_CONTENT, 'data-state', 'open')
         ->assertSee('Deactivate now')
         // Flattened by dropdown(false), so it sits at the submenu's own level with
         // no entry of its own: the positive control for the "behind an entry"
@@ -650,8 +658,9 @@ it('reveals the grouped bulk actions only once the submenu opens, then fires one
         ->assertSee('Danger zone')
         // A second submenu level, so this one is still behind another entry.
         ->assertDontSee('Deactivate permanently')
-        ->hover('Danger zone')
-        ->click('Deactivate permanently')
+        ->keys(SUB_TRIGGER.':has-text("Danger zone")', 'ArrowRight')
+        ->assertAttribute(SUB_CONTENT.':has-text("Deactivate permanently")', 'data-state', 'open')
+        ->keys('[role="menuitem"]:has-text("Deactivate permanently")', 'Enter')
         ->assertVisible('[role="alertdialog"]')
         ->assertSee('deactivate the 2 selected')
         ->click('[data-slot="alert-dialog-action"]')
