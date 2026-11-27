@@ -600,14 +600,16 @@ describe('accessibility', function () {
             ->and($page->script('window.__orielAxePlace([\'a[data-slot="shell-item"][href="/oriel-dashboard"]\'])'))
             ->toBe([...$outside, 'outsideSidebarScrollBox' => false]);
 
-        $page->script('(() => { const box = document.querySelector(\'[data-sidebar="content"]\'); box.scrollTop = box.scrollHeight; })()');
-
-        $measured = $page->script(<<<'JS'
-            (async () => {
-                const result = await window.axe.run({ runOnly: ['color-contrast'] });
-                return result.passes.flatMap((rule) => rule.nodes).map((node) => node.target[0]);
-            })()
-        JS);
+        // Each in turn, since the excused items can run longer than the box shows at once.
+        $measured = $page->script('(async (targets) => {
+            const measured = [];
+            for (const target of targets) {
+                document.querySelector(target).scrollIntoView({ block: "nearest" });
+                const result = await window.axe.run({ include: [[target]] }, { runOnly: ["color-contrast"] });
+                measured.push(...result.passes.flatMap((rule) => rule.nodes).map((node) => node.target[0]));
+            }
+            return measured;
+        })('.json_encode($outOfView).')');
 
         expect(array_values(array_diff($outOfView, $measured)))->toBe([]);
     })->with(['inLightMode', 'inDarkMode']);
