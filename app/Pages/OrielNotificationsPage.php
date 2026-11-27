@@ -28,7 +28,7 @@ class OrielNotificationsPage extends Page
 
     public static function getNavigationBadge(): ?string
     {
-        $unread = NotificationsTable::query()->whereNull('read_at')->count();
+        $unread = NotificationsTable::unreadCount();
 
         return $unread > 0 ? (string) $unread : null;
     }
@@ -66,6 +66,6 @@ class OrielNotificationsPage extends Page
      */
     protected function extraProps(): array
     {
-        return ['unreadCount' => NotificationsTable::query()->whereNull('read_at')->count()];
+        return ['unreadCount' => NotificationsTable::unreadCount()];
     }
 }

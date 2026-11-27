@@ -23,12 +23,12 @@ final class DemoNotifiable
      * The stand-in for `auth()->user()`, or null with no users at all. Nullable because the unread
      * count is shared on every response, so a fresh database and every feature test that creates
      * no user must still render. Falls back to the oldest user for a database seeded some other
-     * way.
+     * way. Looked up once a request: the sidebar badge and the bell both read it.
      */
     public static function current(): ?User
     {
-        return User::query()->firstWhere('email', self::EMAIL)
-            ?? User::query()->oldest('id')->first();
+        return RequestMemo::remember(self::class, fn (): ?User => User::query()->firstWhere('email', self::EMAIL)
+            ?? User::query()->oldest('id')->first());
     }
 
     /**

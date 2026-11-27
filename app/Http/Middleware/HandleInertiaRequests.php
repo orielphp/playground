@@ -40,9 +40,9 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // The bell in OrielShell's bell slot: Oriel draws no bell and polls nothing, so the
             // count is the application's own shared prop. A closure rather than Inertia::optional(),
-            // because the bell sits in the persistent layout and must be right on every visit; the
-            // cost is one indexed COUNT per request.
-            'unreadNotifications' => fn (): int => NotificationsTable::query()->whereNull('read_at')->count(),
+            // because the bell sits in the persistent layout and must be right on every visit. The
+            // sidebar badge reads the same count, so a request pays one indexed COUNT for both.
+            'unreadNotifications' => NotificationsTable::unreadCount(...),
             // OrielShell's sidebar: one lazy prop, skipped by a partial reload that does not name it.
             ...OrielNavigation::share(),
         ];

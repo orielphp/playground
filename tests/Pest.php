@@ -5,8 +5,10 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Pest\Browser\Cleanables\Inertia;
 use Pest\Browser\Enums\ColorScheme;
@@ -809,4 +811,39 @@ function shopFieldNames(array $node): array
     }
 
     return $names;
+}
+
+/**
+ * Every query $run issues, in order.
+ *
+ * @return list<QueryExecuted>
+ */
+function queriesDuring(Closure $run): array
+{
+    $queries = [];
+    $recording = true;
+    DB::listen(function (QueryExecuted $query) use (&$queries, &$recording): void {
+        if ($recording) {
+            $queries[] = $query;
+        }
+    });
+
+    $run();
+    $recording = false;
+
+    return $queries;
+}
+
+/**
+ * The queries among $queries that read $table, by their SQL.
+ *
+ * @param  list<QueryExecuted>  $queries
+ * @return list<string>
+ */
+function queriesOn(array $queries, string $table): array
+{
+    return array_values(array_map(
+        fn (QueryExecuted $query): string => $query->sql,
+        array_filter($queries, fn (QueryExecuted $query): bool => preg_match('/\bfrom "'.preg_quote($table, '/').'"/', $query->sql) === 1),
+    ));
 }

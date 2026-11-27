@@ -4,6 +4,7 @@ namespace App\Tables;
 
 use App\Models\User;
 use App\Support\DemoNotifiable;
+use App\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Oriel\Oriel\Notifications\Notification;
@@ -50,6 +51,12 @@ final class NotificationsTable
             ->notifications()
             ->getQuery()
             ->where('data->format', Notification::FORMAT);
+    }
+
+    /** The demo account's unread count, counted once a request for the sidebar badge, the bell and the reader. */
+    public static function unreadCount(): int
+    {
+        return RequestMemo::remember(self::class.'::unread', fn (): int => self::query()->whereNull('read_at')->count());
     }
 
     public static function make(): Table
