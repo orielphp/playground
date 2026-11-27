@@ -267,6 +267,7 @@ function resizeAndSettle($page, int $width, int $height = 900)
  * has its abort reported to Inertia by hand, since aborting an unsent XHR fires no event, and still
  * reaches the server at release as a copy Inertia never sees, as an aborted request already on the
  * wire does. Patched on the prototype so it survives client side navigation, and idempotent.
+ * `window.__bgRelease()` sends the held reads at once, for a write in another tab to call.
  */
 function holdBackgroundReads(string $releaseOn): string
 {
@@ -314,19 +315,22 @@ function holdBackgroundReads(string $releaseOn): string
                 entry.sentAt = ++window.__bgSeq;
                 const result = send.call(this, body);
                 if (window.__bgReleaseOn !== null && entry.method !== 'GET' && window.__bgReleaseOn.test(entry.url)) {
-                    window.__bgReleaseOn = null;
-                    window.__bgHeld.splice(0).forEach(function (held) {
-                        const late = held.xhr.__bg;
-                        late.sentAt = ++window.__bgSeq;
-                        if (!late.aborted) return send.call(held.xhr, held.body);
-                        const copy = new XMLHttpRequest();
-                        open.call(copy, late.method, late.url);
-                        late.headers.forEach(function (header) { setHeader.call(copy, header[0], header[1]); });
-                        copy.addEventListener('loadend', function () { late.status = copy.status; });
-                        send.call(copy, held.body);
-                    });
+                    window.__bgRelease();
                 }
                 return result;
+            };
+            window.__bgRelease = function () {
+                window.__bgReleaseOn = null;
+                window.__bgHeld.splice(0).forEach(function (held) {
+                    const late = held.xhr.__bg;
+                    late.sentAt = ++window.__bgSeq;
+                    if (!late.aborted) return send.call(held.xhr, held.body);
+                    const copy = new XMLHttpRequest();
+                    open.call(copy, late.method, late.url);
+                    late.headers.forEach(function (header) { setHeader.call(copy, header[0], header[1]); });
+                    copy.addEventListener('loadend', function () { late.status = copy.status; });
+                    send.call(copy, held.body);
+                });
             };
         }
         // Not a function: Playwright calls an evaluated function, which would invoke the patched send.
