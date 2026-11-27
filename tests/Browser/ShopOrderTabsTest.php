@@ -182,14 +182,14 @@ it('draws a placeholder on every tab while the badges are in flight, scans clean
         ->assertNoJavaScriptErrors();
 });
 
-it('holds each lazy header widget\'s place while its own request is in flight, then draws the stats, and a tab visit asks for none again', function () {
+it('holds each lazy header widget\'s place as a stat card while the band\'s one request is in flight, then draws the stats, and a tab visit asks for none again', function () {
     seedShopOrderTabs();
 
     $page = openShopOrdersRecorded(holdWidgets: true);
 
-    eventually(fn () => expect($page->script('window.__otHeld.length'))->toBe(3));
+    eventually(fn () => expect($page->script('window.__otHeld.length'))->toBe(1));
 
-    expect($page->script('document.querySelectorAll(\'[data-slot="region-skeleton"]\').length'))->toBe(3)
+    expect($page->script('[...document.querySelectorAll(\'[data-slot="region-skeleton"]\')].map((skeleton) => skeleton.dataset.shape)'))->toBe(['stat', 'stat', 'stat'])
         ->and($page->script('document.querySelectorAll(\'[data-slot="stat"]\').length'))->toBe(0);
 
     $page->script('window.__otRelease()');
@@ -198,10 +198,11 @@ it('holds each lazy header widget\'s place while its own request is in flight, t
 
     $widgets = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')));
 
-    // One GET per widget, each asking for its own region alone (ADR-0163 member 3).
-    expect(array_column($widgets, 'method'))->toBe(['GET', 'GET', 'GET'])
-        ->and(array_map(fn (array $request): string => parse_url($request['url'], PHP_URL_PATH), $widgets))->each->toBe('/shop/orders')
-        ->and(array_column($widgets, 'partial'))->toEqualCanonicalizing(['regions.widgets-header-0', 'regions.widgets-header-1', 'regions.widgets-header-2']);
+    // The band's widgets share one GET, each its own region in it (ADR-0163 member 3 and its amendment).
+    expect($widgets)->toHaveCount(1)
+        ->and($widgets[0]['method'])->toBe('GET')
+        ->and(parse_url($widgets[0]['url'], PHP_URL_PATH))->toBe('/shop/orders')
+        ->and(explode(',', (string) $widgets[0]['partial']))->toEqualCanonicalizing(['regions.widgets-header-0', 'regions.widgets-header-1', 'regions.widgets-header-2']);
 
     $page->click('[data-slot="table-tab"][data-tab-key="cancelled"]')
         ->assertAttribute('[data-slot="table-tab"][data-tab-key="cancelled"]', 'aria-current', 'true');
@@ -211,7 +212,7 @@ it('holds each lazy header widget\'s place while its own request is in flight, t
     $visit = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains($request['url'], 'tab=cancelled')));
     expect($visit)->toHaveCount(1)
         ->and($visit[0]['partial'])->not->toContain('widgets-header')
-        ->and(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')))->toHaveCount(3);
+        ->and(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')))->toHaveCount(1);
     eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="stat"]\').innerText'))->toContain('7'));
 
     $page->assertNoJavaScriptErrors();
