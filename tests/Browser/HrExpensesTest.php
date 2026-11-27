@@ -99,6 +99,46 @@ it('gates the details step, recomputes the line amount and the total live, and c
     $page->assertPathIs("/hr/expenses/{$expense->id}")->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
+it('sends the live blur from a line added on the client, and the line amount and the total follow it', function () {
+    Employee::factory()->create(['name' => 'Grace Hopper']);
+
+    $page = withoutMotion(visit('/hr/expenses/create'))
+        ->click('[data-oriel-select="employee_id"] input')
+        ->type('[data-oriel-select="employee_id"] input', 'Grace')
+        ->click('[role="option"] >> text="Grace Hopper"')
+        ->click('[data-slot="toggle-buttons"] >> text=Travel')
+        ->fill(hrExpenseField('Description', 'textarea'), 'Client visit')
+        ->click('[data-slot="wizard-next"]')
+        ->assertVisible('[data-slot="oriel-repeater-item"]');
+
+    $row = '[data-slot="oriel-repeater-item"]';
+    $page->fill("{$row} >> nth=0 >> input >> nth=0", 'Train')
+        ->fill("{$row} >> nth=0 >> input >> nth=2", '100')
+        ->click("{$row} >> nth=0 >> input >> nth=0");
+    eventually(fn () => expect(hrExpenseAmounts($page)[0])->toBe('100.00'));
+
+    // The second line never met the server: no round trip has named it yet.
+    $page->click('[data-slot="oriel-repeater-add"]')->assertCount($row, 2);
+    $page->script(HR_EXPENSE_RECORDER);
+    $page->fill("{$row} >> nth=1 >> input >> nth=0", 'Hotel')
+        ->fill("{$row} >> nth=1 >> input >> nth=1", '2')
+        ->fill("{$row} >> nth=1 >> input >> nth=2", '80.50')
+        ->click("{$row} >> nth=1 >> input >> nth=0");
+
+    eventually(fn () => expect($page->script("document.querySelectorAll('[data-slot=\"oriel-repeater-item\"]')[1].querySelector('input:disabled').value"))->toBe('161.00'));
+
+    $sent = array_values(array_filter((array) $page->script('window.__expense'), fn (mixed $request): bool => str_ends_with(((array) $request)['url'], '/hr/expenses/create/_oriel/reactive')));
+    $reactive = json_decode((string) ((array) end($sent))['body'], true)['_oriel_reactive'];
+
+    expect($reactive['updated'])->toMatch('/^expenseLines\.[^.]+\.unit_price$/')
+        ->and(array_values($reactive['state']['expenseLines'])[1])->toMatchArray(['description' => 'Hotel', 'quantity' => '2', 'unit_price' => '80.50']);
+
+    $page->click('[data-slot="wizard-next"]')->assertVisible(hrExpenseField('Total amount'));
+
+    expect(hrExpenseAmounts($page)[1])->toBe('261.00');
+    $page->assertNoJavaScriptErrors();
+});
+
 it('fits the list at 1280 with the row menu in view, drawing Project from 2xl', function () {
     $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
     $geometry = <<<'JS'

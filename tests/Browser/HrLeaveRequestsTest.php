@@ -42,3 +42,43 @@ it('writes a status picked in its cell, sending the row key, the column and the 
     expect(json_decode((string) $page->script('window.__leaveBodies[0]'), true))->toBe(['key' => (string) $request->id, 'column' => 'status', 'value' => 'taken'])
         ->and($request->fresh()->status)->toBe(LeaveStatus::Taken);
 });
+
+it('paints the " days" suffix right after the value on the view page, not at the far edge of the box', function () {
+    $request = LeaveRequest::factory()->create(['employee_id' => Employee::factory()->create(['name' => 'Grace Hopper'])->id, 'days_requested' => 3]);
+
+    $page = resizeAndSettle(awaitMounted(visit("/hr/leave-requests/{$request->id}")), 1280)->assertSee('Days requested');
+
+    $geometry = $page->script(<<<'JS'
+        (() => {
+            const suffix = [...document.querySelectorAll('[data-slot="affix-suffix"]')].find((element) => element.textContent.trim() === 'days');
+            const affixes = suffix.closest('[data-slot="affixes"]');
+            const range = document.createRange();
+            range.selectNodeContents(suffix.previousElementSibling);
+            const value = range.getBoundingClientRect();
+            const box = affixes.parentElement.getBoundingClientRect();
+            const drawn = suffix.getBoundingClientRect();
+            return { value: suffix.previousElementSibling.textContent.trim(), gap: Math.round(drawn.left - value.right), room: Math.round(box.right - drawn.right) };
+        })()
+    JS);
+
+    // gap-2 between the value and its suffix, and the rest of the box left empty after them.
+    expect($geometry['value'])->toBe('3.0')
+        ->and($geometry['gap'])->toBeLessThanOrEqual(8)
+        ->and($geometry['room'])->toBeGreaterThan(100);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws a row Delete confirmation with its trash icon and scans it clean, open and settled', function () {
+    LeaveRequest::factory()->create(['employee_id' => Employee::factory()->create(['name' => 'Grace Hopper'])->id]);
+
+    $page = withoutMotion(visit('/hr/leave-requests'))
+        ->click('[data-slot="table-body"] tr:has-text("Grace Hopper") [data-slot="dropdown-menu-trigger"]')
+        ->click('[role="menuitem"] >> text=Delete');
+
+    awaitDialogOpen($page)
+        ->assertVisible('[role="alertdialog"] [data-slot="modal-icon"]')
+        ->assertSee('Are you sure you would like to do this?')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});

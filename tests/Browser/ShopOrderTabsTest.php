@@ -23,7 +23,8 @@ function seedShopOrderTabs(): void
 /**
  * Records every XHR from before a client side visit to the Orders list: its method, its url and
  * its Inertia partial header. With `window.__otHold` set, the tab badges GET is held in the browser
- * until `window.__otRelease()`, so the placeholder can be scanned (rule 12).
+ * until `window.__otRelease()`, so the placeholder can be scanned (rule 12); `window.__otHoldWidgets`
+ * holds the lazy header widgets' requests the same way.
  */
 const SHOP_ORDER_TABS_RECORDER = <<<'JS'
     window.__ot = [];
@@ -35,6 +36,7 @@ const SHOP_ORDER_TABS_RECORDER = <<<'JS'
         const send = XMLHttpRequest.prototype.send;
         window.__otRelease = function () {
             window.__otHold = false;
+            window.__otHoldWidgets = false;
             window.__otHeld.forEach(function (held) { send.call(held.xhr, held.body); });
             window.__otHeld = [];
         };
@@ -50,7 +52,7 @@ const SHOP_ORDER_TABS_RECORDER = <<<'JS'
         };
         XMLHttpRequest.prototype.send = function (body) {
             if (this.__ot) window.__ot.push(this.__ot);
-            if (window.__otHold && this.__ot && this.__ot.url.includes('/_oriel/tab-badges/')) {
+            if (this.__ot && ((window.__otHold && this.__ot.url.includes('/_oriel/tab-badges/')) || (window.__otHoldWidgets && (this.__ot.partial ?? '').includes('widgets-header')))) {
                 window.__otHeld.push({ xhr: this, body: body });
                 return;
             }
@@ -66,11 +68,11 @@ function shopOrderTabsRequests(mixed $page): array
 }
 
 /** Opens the Orders list through the sidebar, the recorder installed on the page before it. */
-function openShopOrdersRecorded(bool $holdBadges = false): mixed
+function openShopOrdersRecorded(bool $holdBadges = false, bool $holdWidgets = false): mixed
 {
     $page = withoutMotion(visit('/shop/customers'))->assertSee('Customers');
     $page->script(SHOP_ORDER_TABS_RECORDER);
-    $page->script('window.__otHold = '.($holdBadges ? 'true' : 'false'));
+    $page->script('window.__otHold = '.($holdBadges ? 'true' : 'false').'; window.__otHoldWidgets = '.($holdWidgets ? 'true' : 'false'));
 
     return $page->click('[aria-label="Main"] >> text=Orders')->assertPresent('[data-slot="table-tabs"]');
 }
@@ -178,6 +180,41 @@ it('draws a placeholder on every tab while the badges are in flight, scans clean
     $page->assertSeeIn('[data-slot="table-tab"][data-tab-key="new"]', '2')
         ->assertMissing('[data-slot="table-tab-badge-placeholder"]')
         ->assertNoJavaScriptErrors();
+});
+
+it('holds each lazy header widget\'s place while its own request is in flight, then draws the stats, and a tab visit asks for none again', function () {
+    seedShopOrderTabs();
+
+    $page = openShopOrdersRecorded(holdWidgets: true);
+
+    eventually(fn () => expect($page->script('window.__otHeld.length'))->toBe(3));
+
+    expect($page->script('document.querySelectorAll(\'[data-slot="region-skeleton"]\').length'))->toBe(3)
+        ->and($page->script('document.querySelectorAll(\'[data-slot="stat"]\').length'))->toBe(0);
+
+    $page->script('window.__otRelease()');
+    eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[data-slot="stat"]\')].map((stat) => stat.innerText.split("\\n")[0])'))->toBe(['Orders', 'Open orders', 'Average order value']));
+    $page->assertMissing('[data-slot="region-skeleton"]');
+
+    $widgets = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')));
+
+    // One GET per widget, each asking for its own region alone (ADR-0163 member 3).
+    expect(array_column($widgets, 'method'))->toBe(['GET', 'GET', 'GET'])
+        ->and(array_map(fn (array $request): string => parse_url($request['url'], PHP_URL_PATH), $widgets))->each->toBe('/shop/orders')
+        ->and(array_column($widgets, 'partial'))->toEqualCanonicalizing(['regions.widgets-header-0', 'regions.widgets-header-1', 'regions.widgets-header-2']);
+
+    $page->click('[data-slot="table-tab"][data-tab-key="cancelled"]')
+        ->assertAttribute('[data-slot="table-tab"][data-tab-key="cancelled"]', 'aria-current', 'true');
+    eventually(fn () => expect($page->script('window.__ot.every((request) => request.done)'))->toBeTrue());
+
+    // The tab visit redraws the stats with the envelope (the amendment), so it asks for no widget region.
+    $visit = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains($request['url'], 'tab=cancelled')));
+    expect($visit)->toHaveCount(1)
+        ->and($visit[0]['partial'])->not->toContain('widgets-header')
+        ->and(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')))->toHaveCount(3);
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="stat"]\').innerText'))->toContain('7'));
+
+    $page->assertNoJavaScriptErrors();
 });
 
 it('scans the strip with its counts clean in light and dark, with All and with Cancelled current', function (string $mode) {

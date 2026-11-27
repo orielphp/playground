@@ -123,3 +123,22 @@ it('keeps each skill\'s label inside its own column at 390', function () {
     expect($layout)->toBe(['columns' => 2, 'clipped' => []]);
     $page->assertNoAccessibilityIssues();
 });
+
+it('starts the overflowing tab strip at its first tab at 390', function () {
+    $employee = Employee::factory()->create();
+
+    $page = awaitMounted(visit("/hr/employees/{$employee->id}/edit"));
+    resizeAndSettle($page, 390, 844);
+
+    $strip = $page->script(<<<'JS'
+        (() => {
+            const list = [...document.querySelectorAll('[role="tablist"]')].find((element) => element.scrollWidth > element.clientWidth);
+            if (!list) return null;
+            const first = list.querySelector('[role="tab"]').getBoundingClientRect();
+            return { first: list.querySelector('[role="tab"]').textContent.trim(), scrollLeft: list.scrollLeft, inside: first.left >= list.getBoundingClientRect().left - 0.5 };
+        })()
+    JS);
+
+    expect($strip)->toBe(['first' => 'Personal', 'scrollLeft' => 0, 'inside' => true]);
+    $page->assertNoAccessibilityIssues();
+});
