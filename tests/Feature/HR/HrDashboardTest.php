@@ -12,6 +12,7 @@ use App\Models\HR\Project;
 use App\Models\HR\Timesheet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 
 // The demo's HR dashboard at the envelope layer: the five widgets lazy in one header band, each
@@ -142,3 +143,17 @@ it('answers 403 for a reader refused viewAny on any model its widgets read, and 
     expect(collect(json_decode(json_encode($this->get('/oriel-check')->viewData('page')['props']), true)['orielNavigation']['groups'][0]['items'])->pluck('label')->all())
         ->not->toContain('HR Dashboard');
 })->with([Employee::class, Department::class, LeaveRequest::class, Project::class, Timesheet::class, Expense::class]);
+
+it('sums the leave, timesheets and expenses in the database, hydrating none of their rows', function () {
+    seedHrDashboard();
+    $hydrated = [];
+    Event::listen('eloquent.retrieved: *', function (string $event) use (&$hydrated): void {
+        $hydrated[] = substr($event, strlen('eloquent.retrieved: '));
+    });
+
+    $widgets = hrDashboard();
+
+    // The positive control: the figures are drawn.
+    expect($widgets['Department Leave Load'][2][0][1])->toBe([5])
+        ->and(array_intersect($hydrated, [LeaveRequest::class, Timesheet::class, Expense::class]))->toBe([]);
+});

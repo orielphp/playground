@@ -111,12 +111,15 @@ class HrDashboardPage extends Page
         $days = LeaveRequest::query()
             ->whereIn('status', [LeaveStatus::Approved, LeaveStatus::Taken])
             ->whereYear('start_date', now()->year)
-            ->with('employee.department')
-            ->get()
-            ->filter(fn (LeaveRequest $request): bool => $request->employee?->department !== null)
-            ->groupBy(fn (LeaveRequest $request): string => (string) $request->employee?->department?->name)
-            ->map(fn ($requests): float => round((float) $requests->sum('days_requested'), 1))
-            ->sortDesc();
+            ->join('hr_employees', 'hr_employees.id', '=', 'hr_leave_requests.employee_id')
+            ->whereNull('hr_employees.deleted_at')
+            ->join('hr_departments', 'hr_departments.id', '=', 'hr_employees.department_id')
+            ->groupBy('hr_departments.id', 'hr_departments.name')
+            ->orderByRaw('sum(hr_leave_requests.days_requested) desc, min(hr_leave_requests.id)')
+            ->toBase()
+            ->selectRaw('hr_departments.name as department, sum(hr_leave_requests.days_requested) as days')
+            ->pluck('days', 'department')
+            ->map(fn (mixed $sum): float => round((float) $sum, 1));
 
         return Chart::make('Department Leave Load')
             ->chartType('bar')
@@ -144,12 +147,16 @@ class HrDashboardPage extends Page
     {
         $capacity = max(1, Employee::query()->where('is_active', true)->where('employment_type', EmploymentType::FullTime)->count() * 40);
         $weeks = collect(range(11, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subWeeks($ago)->startOfWeek());
+        // Summed a day in the database, then the at most 84 days folded into their weeks.
         $hours = Timesheet::query()
             ->where('is_billable', true)
             ->whereBetween('date', [$weeks->first(), CarbonImmutable::now()->endOfWeek()])
-            ->get(['date', 'hours'])
-            ->groupBy(fn (Timesheet $timesheet): string => $timesheet->date->startOfWeek()->toDateString())
-            ->map(fn ($timesheets): float => (float) $timesheets->sum('hours'));
+            ->toBase()
+            ->selectRaw('date(date) as day, sum(hours) as hours')
+            ->groupBy('day')
+            ->pluck('hours', 'day')
+            ->groupBy(fn (mixed $sum, string $day): string => CarbonImmutable::parse($day)->startOfWeek()->toDateString(), preserveKeys: true)
+            ->map(fn ($days): float => (float) $days->sum());
 
         return Chart::make('Utilization Rate')
             ->chartType('line')
@@ -165,9 +172,11 @@ class HrDashboardPage extends Page
         $spent = Expense::query()
             ->whereIn('status', [ExpenseStatus::Approved, ExpenseStatus::Reimbursed])
             ->where('created_at', '>=', $months->first())
-            ->get(['created_at', 'total_amount'])
-            ->groupBy(fn (Expense $expense): string => (string) $expense->created_at?->format('Y-m'))
-            ->map(fn ($expenses): float => (float) $expenses->sum('total_amount'));
+            ->toBase()
+            ->selectRaw("strftime('%Y-%m', created_at) as month, sum(total_amount) as total")
+            ->groupBy('month')
+            ->pluck('total', 'month')
+            ->map(fn (mixed $sum): float => (float) $sum);
         $budget = round((float) Project::query()->where('status', ProjectStatus::Active)->sum('budget'), 2);
         $cumulative = 0.0;
 
