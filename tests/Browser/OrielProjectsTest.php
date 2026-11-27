@@ -1400,3 +1400,33 @@ it('draws the owner entry\'s user icon, which the playground registers', functio
 
     expect(implode(' ', (array) $icons))->toContain('lucide-user');
 });
+
+it('draws a refused cell edit\'s toast exactly once when the lazy stats\' read lands behind the edit', function () {
+    [$apollo] = seedApolloWithOwner();
+
+    // The probe is in place before the list's first request: the list is opened from another page.
+    $page = withoutMotion(visit('/oriel-check'))->assertSee('Oriel link check');
+    $page->script(holdBackgroundReads('/oriel-projects/'.$apollo->id.'/cell$'));
+    $page->click('[aria-label="Main"] a[href$="/oriel-projects"]')->assertPresent('[data-testid="code-control"]');
+    // Both widget bands' reads are held in the browser.
+    eventually(fn () => expect(collect(backgroundReadRequests($page))->filter(fn (array $request): bool => $request['held'] && ! $request['aborted'])->pluck('partial')->sort()->values()->all())
+        ->toBe(['regions.widgets-footer-0', 'regions.widgets-header-0,regions.widgets-header-1,regions.widgets-header-2']));
+
+    $page->fill('[data-testid="code-control"]', 'TOO-LONG-CODE')->keys('[data-testid="code-control"]', 'Enter');
+
+    // Every request has ended, the held read included, which reached the server behind the edit.
+    eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done'] && (! $request['held'] || $request['status'] !== null)))->toBeTrue());
+    $requests = collect(backgroundReadRequests($page));
+    $edit = $requests->sole(fn (array $request): bool => $request['method'] === 'PATCH');
+    $late = $requests->filter(fn (array $request): bool => $request['held']);
+
+    expect($edit['status'])->toBe(422)
+        ->and($late)->not->toBeEmpty()
+        ->and($late->every(fn (array $request): bool => $request['status'] === 200 && $request['sentAt'] > $edit['sentAt']))->toBeTrue();
+
+    // The stats the late read carried are drawn, so its answer has been applied by now.
+    $page->assertSee('Projects in view');
+    expect($page->script('document.querySelectorAll(\'[data-sonner-toast]\').length'))->toBe(1)
+        ->and($page->script('document.querySelector(\'[data-sonner-toast]\').textContent'))->toContain('Could not save');
+    $page->assertNoJavaScriptErrors();
+});

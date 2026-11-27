@@ -255,6 +255,94 @@ function resizeAndSettle($page, int $width, int $height = 900)
 }
 
 /**
+ * Holds every background read in the browser (a GET carrying `X-Oriel-Background` or an Inertia
+ * partial, which is how a lazy manager, a lazy widget and a deferred region ask) until a write
+ * whose URL matches `$releaseOn` (a regular expression) has been sent, then sends them right
+ * behind it. Pest's browser server answers one request at a time in arrival order, so a held read
+ * meets the session after that write saved it and before the redirect visit that follows the
+ * write: a read the network delayed. Every request is recorded in `window.__bg` with its send
+ * order (`sentAt`). A held read the router aborts (a page visit cancels the follow-ups in flight)
+ * has its abort reported to Inertia by hand, since aborting an unsent XHR fires no event, and still
+ * reaches the server at release as a copy Inertia never sees, as an aborted request already on the
+ * wire does. Patched on the prototype so it survives client side navigation, and idempotent.
+ */
+function holdBackgroundReads(string $releaseOn): string
+{
+    return 'window.__bgReleaseOn = new RegExp('.json_encode($releaseOn).');'.<<<'JS'
+        window.__bg = [];
+        window.__bgSeq = 0;
+        window.__bgHeld = [];
+        if (!window.__bgProbe) {
+            window.__bgProbe = true;
+            const open = XMLHttpRequest.prototype.open;
+            const setHeader = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            const abort = XMLHttpRequest.prototype.abort;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                const entry = { method: String(method).toUpperCase(), url: String(url), headers: [], background: false, partial: null, held: false, sentAt: null, done: false, aborted: false, status: null };
+                this.__bg = entry;
+                this.addEventListener('loadend', () => { entry.done = true; entry.status = this.status; });
+                return open.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                const lower = String(name).toLowerCase();
+                if (this.__bg && lower === 'x-oriel-background') this.__bg.background = true;
+                if (this.__bg && lower === 'x-inertia-partial-data') this.__bg.partial = String(value);
+                if (this.__bg) this.__bg.headers.push([name, value]);
+                return setHeader.call(this, name, value);
+            };
+            XMLHttpRequest.prototype.abort = function () {
+                if (this.__bg && this.__bg.held && this.__bg.sentAt === null) {
+                    this.__bg.aborted = true;
+                    this.__bg.done = true;
+                    if (typeof this.onabort === 'function') this.onabort();
+                    return;
+                }
+                return abort.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function (body) {
+                const entry = this.__bg;
+                if (!entry) return send.call(this, body);
+                window.__bg.push(entry);
+                if (window.__bgReleaseOn !== null && entry.method === 'GET' && (entry.background || entry.partial !== null)) {
+                    entry.held = true;
+                    window.__bgHeld.push({ xhr: this, body: body });
+                    return;
+                }
+                entry.sentAt = ++window.__bgSeq;
+                const result = send.call(this, body);
+                if (window.__bgReleaseOn !== null && entry.method !== 'GET' && window.__bgReleaseOn.test(entry.url)) {
+                    window.__bgReleaseOn = null;
+                    window.__bgHeld.splice(0).forEach(function (held) {
+                        const late = held.xhr.__bg;
+                        late.sentAt = ++window.__bgSeq;
+                        if (!late.aborted) return send.call(held.xhr, held.body);
+                        const copy = new XMLHttpRequest();
+                        open.call(copy, late.method, late.url);
+                        late.headers.forEach(function (header) { setHeader.call(copy, header[0], header[1]); });
+                        copy.addEventListener('loadend', function () { late.status = copy.status; });
+                        send.call(copy, held.body);
+                    });
+                }
+                return result;
+            };
+        }
+        // Not a function: Playwright calls an evaluated function, which would invoke the patched send.
+        true;
+    JS;
+}
+
+/**
+ * The requests holdBackgroundReads() recorded.
+ *
+ * @return list<array{method: string, url: string, headers: list<array{string, string}>, background: bool, partial: ?string, held: bool, sentAt: ?int, done: bool, aborted: bool, status: ?int}>
+ */
+function backgroundReadRequests($page): array
+{
+    return array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__bg'));
+}
+
+/**
  * How a list sits in the window: whether the page itself scrolls sideways, whether the table's own box
  * does, the drawn column headings, and whether the first row's last cell (the row actions) lies inside
  * the box once the box is scrolled to its end. The demo lets a wide table scroll inside its box.

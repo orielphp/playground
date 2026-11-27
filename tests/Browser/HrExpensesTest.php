@@ -148,3 +148,53 @@ it('keeps the list\'s overflow inside its own box at 1280, every column drawn an
     expect(listReach($page))->toBe(['pageOverflow' => 0, 'boxOverflows' => true, 'actionsReachable' => true, 'headers' => ['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Project', 'Submitted at', 'Actions']]);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('draws a failed flag\'s errors in its modal when the lazy stats\' read lands between the flag and its redirect', function () {
+    $expense = Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
+
+    // Opened from the view page, so the probe is in place before the list's first request.
+    $page = withoutMotion(visit("/hr/expenses/{$expense->id}"))->assertSee($expense->expense_number);
+    $page->script(holdBackgroundReads('/hr/expenses/'.$expense->id.'/flag$'));
+    $page->click('[data-slot="breadcrumb-link"] >> text=Expenses')->assertPresent("[data-slot=\"table-body\"] tr:has-text(\"{$expense->expense_number}\")");
+
+    // The header stats ask after the list draws; the probe holds that read in the browser.
+    eventually(fn () => expect(array_column(array_filter(backgroundReadRequests($page), fn (array $request): bool => $request['held'] && ! $request['aborted']), 'partial'))->toHaveCount(1));
+    $page->assertDontSee('Pending Approval');
+
+    $page->click("[data-slot=\"table-body\"] tr:has-text(\"{$expense->expense_number}\") [data-slot=\"dropdown-menu-trigger\"]")
+        ->click('[role="menuitem"] >> text=Flag');
+    awaitDialogOpen($page)->click('[role="dialog"] button >> text="Flag"');
+
+    // Every request has ended, the held read included, which reached the server behind the flag.
+    eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done'] && (! $request['held'] || $request['status'] !== null)))->toBeTrue());
+    $requests = collect(backgroundReadRequests($page));
+    $flag = $requests->sole(fn (array $request): bool => $request['method'] === 'POST' && str_ends_with($request['url'], '/flag'));
+    $late = $requests->filter(fn (array $request): bool => $request['held']);
+
+    expect($flag['status'])->toBe(200)
+        ->and($late)->not->toBeEmpty()
+        ->and($late->every(fn (array $request): bool => $request['status'] === 200 && $request['sentAt'] > $flag['sentAt']))->toBeTrue();
+
+    $page->assertSeeIn('[role="dialog"]', 'The flag reason field is required.')->assertSee('Pending Approval')->assertNoJavaScriptErrors();
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
+});
+
+it('tints the row menu\'s success and warning items in their text colours, and scans the open menu', function (string $mode) {
+    $expense = Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
+
+    $page = withoutMotion($mode === 'dark' ? visit('/hr/expenses')->inDarkMode() : visit('/hr/expenses')->inLightMode())
+        ->click("[data-slot=\"table-body\"] tr:has-text(\"{$expense->expense_number}\") [data-slot=\"dropdown-menu-trigger\"]")
+        ->assertVisible('[role="menuitem"] >> text=Flag');
+
+    // Each colour is resolved from its token through a probe, so the comparison is colour against colour.
+    $colours = $page->script(<<<'JS'
+        (() => {
+            const token = (name) => { const probe = document.createElement('span'); probe.style.color = `var(${name})`; document.body.appendChild(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; };
+            const item = (label) => getComputedStyle([...document.querySelectorAll('[role="menuitem"]')].find((element) => element.textContent.trim() === label)).color;
+            return { approve: item('Approve') === token('--success'), flag: item('Flag') === token('--warning-text'), edit: item('Edit') === token('--popover-foreground') };
+        })()
+    JS);
+
+    expect($colours)->toBe(['approve' => true, 'flag' => true, 'edit' => true]);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);

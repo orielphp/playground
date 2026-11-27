@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
+use App\Models\Comment;
 
 // The Blog pages where only a browser proves them: the post form's slug from the title over the
 // reactive round trip and its create landing on the view page, Quick publish from its key binding
@@ -106,4 +107,34 @@ it('draws each author as two stacks side by side from md and stacked below it, t
     expect($page->script($stacks))->toBe(['beside' => false, 'below' => true]);
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws a failed save\'s errors on the edit page when the lazy comments manager\'s read lands between the save and its redirect', function () {
+    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts', 'content' => str_repeat('<p>A paragraph long enough to push the comments below the fold.</p>', 30)]);
+    Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read']);
+
+    // Opened from the view page, so the probe is in place before the edit page's first request.
+    $page = resizeAndSettle(withoutMotion(visit("/blog/posts/{$post->id}")), 1280, 720)->assertSee('Writing CSS That Lasts');
+    $page->script(holdBackgroundReads('/blog/posts/'.$post->id.'$'));
+    $page->click(':is(a, button):text-is("Edit")')->assertValue(blogField('Title'), 'Writing CSS That Lasts');
+
+    // The manager asks for its rows once on screen; the probe holds that read in the browser.
+    $page->script('document.querySelector(\'[data-slot="table-loading-live"]\').scrollIntoView({ block: "center" })');
+    eventually(fn () => expect(array_column(array_filter(backgroundReadRequests($page), fn (array $request): bool => $request['held'] && ! $request['aborted']), 'background'))->toBe([true]));
+    $page->assertDontSee('Nice read');
+
+    $page->fill(blogField('Title'), '')->click('button >> text=Save changes');
+
+    // Every request has ended, the held ones included, which the save's visit cancelled in the
+    // page and which still reached the server behind the save, as a read the network delayed does.
+    eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done'] && (! $request['held'] || $request['status'] !== null)))->toBeTrue());
+    $requests = collect(backgroundReadRequests($page));
+    $save = $requests->sole(fn (array $request): bool => $request['method'] === 'PUT');
+    $late = $requests->filter(fn (array $request): bool => $request['held']);
+
+    expect($save['status'])->toBe(200)
+        ->and($late)->not->toBeEmpty()
+        ->and($late->every(fn (array $request): bool => $request['background'] && $request['status'] === 200 && $request['sentAt'] > $save['sentAt']))->toBeTrue();
+
+    $page->assertSee('The title field is required.')->assertSee('Nice read')->assertNoJavaScriptErrors();
 });
