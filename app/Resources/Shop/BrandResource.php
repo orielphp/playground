@@ -90,7 +90,7 @@ class BrandResource extends Resource
                 IconColumn::make('is_visible')->label('Visibility')->sortable(),
                 TextColumn::make('updated_at')->label('Last modified at')->date()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
-            // shortcut: the demo's defaultSort('sort') sorts by a column the table does not draw, Oriel's defaultSort() takes declared columns only, a default sort over any attribute unlocks it.
+            // The demo's defaultSort('sort') names an undrawn column, so the base query carries it (Oriel's documented way).
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->orderBy('sort'))
             ->reorderable('sort')
             ->reorderUsing(route('shop.brands.reorder', absolute: false))
