@@ -255,6 +255,31 @@ function resizeAndSettle($page, int $width, int $height = 900)
 }
 
 /**
+ * How a list sits in the window: whether the page itself scrolls sideways, whether the table's own box
+ * does, the drawn column headings, and whether the first row's last cell (the row actions) lies inside
+ * the box once the box is scrolled to its end. The demo lets a wide table scroll inside its box.
+ *
+ * @return array{pageOverflow: int, boxOverflows: bool, actionsReachable: bool, headers: list<string>}
+ */
+function listReach($page): array
+{
+    return $page->script(<<<'JS'
+        (() => {
+            const table = document.querySelector('[data-slot="table-body"]').closest('table');
+            const box = table.parentElement;
+            const page = document.scrollingElement;
+            const boxOverflows = box.scrollWidth > box.clientWidth && ['auto', 'scroll'].includes(getComputedStyle(box).overflowX);
+            box.scrollLeft = box.scrollWidth;
+            const cell = [...table.querySelector('[data-slot="table-body"] tr').querySelectorAll('td')].at(-1).getBoundingClientRect();
+            const edge = box.getBoundingClientRect();
+            const reach = { pageOverflow: page.scrollWidth - page.clientWidth, boxOverflows, actionsReachable: cell.left >= edge.left && cell.right <= edge.right + 0.5, headers: [...table.querySelectorAll('thead th')].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean) };
+            box.scrollLeft = 0;
+            return reach;
+        })()
+    JS);
+}
+
+/**
  * Waits until a dialog is open and reka has hidden the chrome behind it, the settled state an
  * open-modal scan describes. The predicate is the axe recorder's own (`app.blade.php`).
  *

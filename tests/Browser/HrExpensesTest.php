@@ -139,28 +139,12 @@ it('sends the live blur from a line added on the client, and the line amount and
     $page->assertNoJavaScriptErrors();
 });
 
-it('fits the list at 1280 with the row menu in view, drawing Project from 2xl', function () {
+it('keeps the list\'s overflow inside its own box at 1280, every column drawn and the row menu reachable', function () {
     $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
-    $geometry = <<<'JS'
-        (() => {
-            const table = document.querySelector('[data-slot="table-body"]').closest('table');
-            const scroller = table.parentElement;
-            const menu = document.querySelector('[data-slot="table-body"] [data-slot="dropdown-menu-trigger"]').getBoundingClientRect();
-            return {
-                overflow: scroller.scrollWidth - scroller.clientWidth,
-                menuInView: menu.right <= scroller.getBoundingClientRect().right,
-                headers: [...table.querySelectorAll('thead th')].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean),
-            };
-        })()
-    JS;
 
     $page = awaitMounted(visit('/hr/expenses'));
     resizeAndSettle($page, 1280);
 
-    expect($page->script($geometry))->toBe(['overflow' => 0, 'menuInView' => true, 'headers' => ['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Submitted at', 'Actions']]);
-
-    resizeAndSettle($page, 1600);
-
-    expect($page->script($geometry)['headers'])->toBe(['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Project', 'Submitted at', 'Actions']);
+    expect(listReach($page))->toBe(['pageOverflow' => 0, 'boxOverflows' => true, 'actionsReachable' => true, 'headers' => ['Expense number', 'Employee', 'Category', 'Status', 'Total amount', 'Project', 'Submitted at', 'Actions']]);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });

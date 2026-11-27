@@ -237,8 +237,7 @@ class ExpenseResource extends Resource
                 TextColumn::make('category')->badge(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('total_amount')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
-                // The demo's seven columns overflow Oriel's content width at 1280, so Project (toggleable) shows from 2xl.
-                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->visibleFrom('2xl')->placeholder('No project'),
+                TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->placeholder('No project'),
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
             ->paginationPageOptions([5, 10, 25, 50])

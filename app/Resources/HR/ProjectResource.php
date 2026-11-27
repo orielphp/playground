@@ -183,8 +183,7 @@ class ProjectResource extends Resource
                 TextColumn::make('spent')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
                 TextColumn::make('progress')->alignEnd()->state(fn (Project $record): string => self::progress($record)),
                 TextColumn::make('start_date')->date()->sortable()->toggleable(),
-                // The demo's nine columns overflow Oriel's content width at 1280, so End date (toggleable) shows from 2xl.
-                TextColumn::make('end_date')->date()->sortable()->toggleable()->visibleFrom('2xl'),
+                TextColumn::make('end_date')->date()->sortable()->toggleable(),
             ])
             ->defaultSort('start_date', 'desc')
             ->paginationPageOptions([5, 10, 25, 50])

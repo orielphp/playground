@@ -78,29 +78,13 @@ it('sets a selection inactive from the Toggle active bulk action', function () {
     expect(Employee::query()->orderBy('name')->pluck('is_active', 'name')->all())->toBe(['Alpha' => false, 'Beta' => true]);
 });
 
-it('fits the list at 1280 with the row menu in view, drawing Job title and Hire date from 2xl', function () {
+it('keeps the list\'s overflow inside its own box at 1280, every column drawn and the row menu reachable', function () {
     $this->seed(HrSeeder::class);
-    $geometry = <<<'JS'
-        (() => {
-            const table = document.querySelector('[data-slot="table-body"]').closest('table');
-            const scroller = table.parentElement;
-            const menu = document.querySelector('[data-slot="table-body"] [data-slot="dropdown-menu-trigger"]').getBoundingClientRect();
-            return {
-                overflow: scroller.scrollWidth - scroller.clientWidth,
-                menuInView: menu.right <= scroller.getBoundingClientRect().right,
-                headers: [...table.querySelectorAll('thead th')].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean),
-            };
-        })()
-    JS;
 
     $page = awaitMounted(visit('/hr/employees'));
     resizeAndSettle($page, 1280);
 
-    expect($page->script($geometry))->toBe(['overflow' => 0, 'menuInView' => true, 'headers' => ['Name', 'Email', 'Department', 'Employment type', 'Salary', 'Active', 'Actions']]);
-
-    resizeAndSettle($page, 1600);
-
-    expect($page->script($geometry)['headers'])->toBe(['Name', 'Email', 'Department', 'Job title', 'Employment type', 'Salary', 'Hire date', 'Active', 'Actions']);
+    expect(listReach($page))->toBe(['pageOverflow' => 0, 'boxOverflows' => true, 'actionsReachable' => true, 'headers' => ['Name', 'Email', 'Department', 'Job title', 'Employment type', 'Salary', 'Hire date', 'Active', 'Actions']]);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 

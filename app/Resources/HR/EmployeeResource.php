@@ -144,12 +144,11 @@ class EmployeeResource extends Resource
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
                 TextColumn::make('email')->searchable()->sortable()->copyable(),
                 TextColumn::make('department.name')->label('Department')->searchable()->sortable()->toggleable()->placeholder('No department'),
-                // The demo's eight columns overflow Oriel's content width at 1280, so the two widest toggleable ones show from 2xl.
-                TextColumn::make('job_title')->searchable()->sortable()->toggleable()->visibleFrom('2xl'),
+                TextColumn::make('job_title')->searchable()->sortable()->toggleable(),
                 TextColumn::make('employment_type')->badge(),
                 TextColumn::make('salary')->money('USD')->alignEnd()->sortable()->toggleable(),
                 ColorColumn::make('team_color')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('hire_date')->date()->sortable()->toggleable()->visibleFrom('2xl'),
+                TextColumn::make('hire_date')->date()->sortable()->toggleable(),
                 IconColumn::make('is_active')->label('Active')->sortable(),
             ])
             ->defaultSort('name')

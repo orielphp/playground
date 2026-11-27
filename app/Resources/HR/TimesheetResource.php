@@ -130,13 +130,11 @@ class TimesheetResource extends Resource
                     ->limit(30)
                     ->tooltip(fn (?string $state): ?string => filled($state) && mb_strlen($state) > 30 ? $state : null)
                     ->toggleable()
-                    // The demo's eight columns overflow Oriel's content width at 1280, so Task and Hourly rate (toggleable) show from 2xl.
-                    ->visibleFrom('2xl')
                     ->placeholder('No task'),
                 TextColumn::make('date')->date()->sortable()->summarize(Range::make()->minimalDateTimeDifference()),
                 TextColumn::make('hours')->numeric(1)->alignEnd()->sortable()->summarize([Sum::make()->label('Total'), Average::make()->label('Avg')]),
                 IconColumn::make('is_billable')->label('Billable')->toggleable(),
-                TextColumn::make('hourly_rate')->money('USD')->alignEnd()->sortable()->toggleable()->visibleFrom('2xl')->copyable(),
+                TextColumn::make('hourly_rate')->money('USD')->alignEnd()->sortable()->toggleable()->copyable(),
                 TextColumn::make('total_cost')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
             ])
             ->defaultSort('date', 'desc')

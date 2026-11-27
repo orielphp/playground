@@ -113,9 +113,8 @@ class TaskResource extends Resource
                 TextColumn::make('assignee.name')->label('Assignee')->searchable()->sortable()->toggleable()->placeholder('Unassigned'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('priority')->badge(),
-                // The demo's seven columns overflow Oriel's content width at 1280 with the longest seeded titles and names, so Estimated hours and Due date (both toggleable) show from 2xl.
-                TextColumn::make('estimated_hours')->numeric(1)->alignEnd()->sortable()->toggleable()->visibleFrom('2xl'),
-                TextColumn::make('due_date')->date()->sortable()->toggleable()->visibleFrom('2xl'),
+                TextColumn::make('estimated_hours')->numeric(1)->alignEnd()->sortable()->toggleable(),
+                TextColumn::make('due_date')->date()->sortable()->toggleable(),
             ])
             ->groups([
                 ...($projectScoped ? [] : [Group::make('project')->column('project.name')->label('Project')]),

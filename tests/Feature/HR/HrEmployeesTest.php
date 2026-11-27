@@ -31,7 +31,7 @@ it('lists the demo\'s columns by name, each row linking to its edit page, with t
         ->and(array_column($table['columns'], 'label'))->toBe(['Name', 'Email', 'Department', 'Job title', 'Employment type', 'Salary', 'Team color', 'Hire date', 'Active'])
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => (bool) ($column['toggleable'] ?? false)), 'key'))->toBe(['department.name', 'job_title', 'salary', 'team_color', 'hire_date'])
         ->and(array_column(array_filter($table['columns'], fn (array $column): bool => (bool) ($column['toggledHiddenByDefault'] ?? false)), 'key'))->toBe(['team_color'])
-        ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe(['job_title' => '2xl', 'hire_date' => '2xl'])
+        ->and(array_column(array_filter($table['columns'], fn (array $column): bool => isset($column['visibleFrom'])), 'visibleFrom', 'key'))->toBe([])
         ->and(array_column($table['rows'], 'name'))->toBe(['Ada', 'Zoe'])
         ->and($table['rows'][0])->toMatchArray(['department.name' => null, 'salary' => '$75,114.22', '_url' => "/hr/employees/{$ada->id}/edit"])
         ->and(collect($table['columns'])->firstWhere('key', 'department.name')['placeholder'])->toBe('No department')

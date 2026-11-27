@@ -10,7 +10,7 @@ use App\Models\HR\Timesheet;
 use Database\Seeders\HrProjectsSeeder;
 use Database\Seeders\HrSeeder;
 
-// The Projects group where only a browser proves it: the timesheet form's task options and total cost over the reactive round trip and its save, Completed at appearing with the status, a confirmed Put on hold from the row menu, a bulk action, the red overdue row's paint and each list fitting at 1280. What the server answers is tests/Feature/Projects.
+// The Projects group where only a browser proves it: the timesheet form's task options and total cost over the reactive round trip and its save, Completed at appearing with the status, a confirmed Put on hold from the row menu, a bulk action, the red overdue row's paint and each list's overflow kept inside its own box at 1280. What the server answers is tests/Feature/Projects.
 
 /** A labelled field's control. */
 function projectsField(string $label, string $control = 'input'): string
@@ -127,20 +127,16 @@ it('paints an overdue task\'s row red and leaves the others plain', function () 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
-it('fits each list at 1280 with the row actions in view', function (string $url) {
+it('keeps each list\'s overflow inside its own box at 1280, every column drawn and the row actions reachable', function (string $url, array $headers) {
     $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
-    $geometry = <<<'JS'
-        (() => {
-            const table = document.querySelector('[data-slot="table-body"]').closest('table');
-            const scroller = table.parentElement;
-            const last = [...document.querySelector('[data-slot="table-body"] tr').querySelectorAll('td')].at(-1).getBoundingClientRect();
-            return { overflow: scroller.scrollWidth - scroller.clientWidth, actionsInView: last.right <= scroller.getBoundingClientRect().right };
-        })()
-    JS;
 
     $page = awaitMounted(visit($url));
     resizeAndSettle($page, 1280);
 
-    expect($page->script($geometry))->toBe(['overflow' => 0, 'actionsInView' => true]);
+    expect(listReach($page))->toBe(['pageOverflow' => 0, 'boxOverflows' => true, 'actionsReachable' => true, 'headers' => $headers]);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
-})->with(['/projects', '/tasks', '/timesheets']);
+})->with([
+    'projects' => ['/projects', ['Name', 'Status', 'Priority', 'Department', 'Budget', 'Spent', 'Progress', 'Start date', 'End date', 'Actions']],
+    'tasks' => ['/tasks', ['Title', 'Project', 'Assignee', 'Status', 'Priority', 'Estimated hours', 'Due date', 'Actions']],
+    'timesheets' => ['/timesheets', ['Employee', 'Project', 'Task', 'Date', 'Hours', 'Billable', 'Hourly rate', 'Total cost', 'Actions']],
+]);
