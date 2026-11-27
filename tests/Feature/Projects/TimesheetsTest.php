@@ -42,7 +42,7 @@ it('lists the demo\'s columns newest first, with the date range, hours total and
 
     $props = shopProps('/timesheets');
     $table = findFirstNodeOfType($props['envelope']['schema'], 'table')['props'];
-    $stats = array_map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])], $props['envelope']['schema']['children'][1]['children']);
+    $stats = array_map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])], shopHeaderWidgets('/timesheets'));
 
     expect(array_column($table['columns'], 'key'))->toBe(['employee.name', 'project.name', 'task.title', 'date', 'hours', 'is_billable', 'hourly_rate', 'total_cost'])
         ->and(array_column($table['rows'], 'task.title'))->toBe(['No task', ['value' => str_repeat('Long task title ', 3), 'tooltip' => str_repeat('Long task title ', 3)]])

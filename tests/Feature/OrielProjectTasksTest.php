@@ -56,9 +56,23 @@ function taskPageTables(string $url): array
 
     $tables = taskFindNodes($captured['envelope']['schema'], 'table');
 
-    foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $nodes) {
+    // A lazy manager's table arrives withheld and draws its rows once in view, from the follow-up
+    // naming it loaded.
+    foreach ($tables as $index => $table) {
+        if (($table['props']['withheld'] ?? null) === 'visible') {
+            $tables[$index] = taskFindNodes(shopPartialProps($url, ['envelope'], [$table['props']['id']])['envelope']['schema'], 'table')[$index];
+        }
+    }
+
+    foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $name => $nodes) {
         foreach ($nodes as $node) {
-            $tables = [...$tables, ...taskFindNodes($node, 'table')];
+            foreach (taskFindNodes($node, 'table') as $table) {
+                if (($table['props']['withheld'] ?? null) === 'visible') {
+                    $table = taskFindNodes(shopPartialProps($url, ["regions.{$name}"], [$table['props']['id']])['regions'][$name][0], 'table')[0];
+                }
+
+                $tables[] = $table;
+            }
         }
     }
 
@@ -379,6 +393,8 @@ it('returns the region and NOT the rest of the page on a scoped partial', functi
         'X-Inertia-Version' => taskInertiaVersion(),
         'X-Inertia-Partial-Data' => 'regions.tasks',
         'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+        // The lazy manager's table is loaded, as it is once the reader has scrolled to it.
+        'X-Oriel-Loaded' => 'tasks',
     ])->getJson("/oriel-projects/{$project->id}/edit?tasks[page]=2");
 
     $props = $response->assertOk()->json('props');
@@ -414,6 +430,8 @@ it('reads the region against its own namespaced state on a scoped partial', func
         'X-Inertia-Version' => taskInertiaVersion(),
         'X-Inertia-Partial-Data' => 'regions.tasks',
         'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+        // The lazy manager's table is loaded, as it is once the reader has scrolled to it.
+        'X-Oriel-Loaded' => 'tasks',
     ])->getJson("/oriel-projects/{$project->id}/edit?tasks[page]=2")
         ->assertOk()
         ->json('props');

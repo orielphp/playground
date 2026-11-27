@@ -76,7 +76,7 @@ it('draws the demo\'s four stats over the table\'s set, with no descriptions or 
     Employee::factory()->create(['is_active' => false, 'salary' => 60001, 'hire_date' => '2025-11-26']);
     Employee::factory()->create(['is_active' => true, 'salary' => null, 'employment_type' => EmploymentType::Intern, 'hire_date' => '2026-11-26']);
 
-    $stats = fn (string $query): array => collect(shopProps('/hr/employees'.$query)['envelope']['schema']['children'][1]['children'])
+    $stats = fn (string $query): array => collect($query === '' ? shopHeaderWidgets('/hr/employees') : shopHeaderWidgetsAfterTableVisit('/hr/employees'.$query))
         ->map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])])->all();
 
     expect($stats(''))->toBe([
@@ -175,9 +175,8 @@ it('draws the edit page with Delete and the two read only managers as tabs, Rest
     Timesheet::factory()->create(['employee_id' => $employee->id, 'project_id' => Project::factory()->create(['name' => 'Apollo'])->id, 'date' => '2026-11-02', 'hours' => 7.5, 'total_cost' => 600]);
     LeaveRequest::factory()->create(['employee_id' => $employee->id, 'status' => LeaveStatus::Pending, 'days_requested' => 2]);
 
-    $props = shopProps("/hr/employees/{$employee->id}/edit");
-    $timesheets = $props['regions']['timesheets'][0]['props'];
-    $leave = $props['regions']['leave-requests'][0]['props'];
+    $timesheets = shopManager("/hr/employees/{$employee->id}/edit", 'timesheets')[0]['props'];
+    $leave = shopManager("/hr/employees/{$employee->id}/edit", 'leave-requests')[0]['props'];
 
     expect(hrLabels(shopHeaderActions("/hr/employees/{$employee->id}/edit")))->toBe(['Delete'])
         ->and(array_column($timesheets['columns'], 'key'))->toBe(['project.name', 'date', 'hours', 'is_billable', 'total_cost'])

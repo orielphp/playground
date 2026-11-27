@@ -128,8 +128,7 @@ it('manages the brand\'s products with the product form, less the brand', functi
     Product::factory()->create(['brand_id' => $brand->id, 'name' => 'Ours']);
     Product::factory()->create(['name' => 'Theirs']);
 
-    $props = shopProps("/shop/brands/{$brand->id}/edit");
-    $table = $props['regions']['products'][0]['props'];
+    $table = shopManager("/shop/brands/{$brand->id}/edit", 'products')[0]['props'];
     $create = $table['headerActions'][0];
 
     expect(array_column($table['rows'], 'name'))->toBe(['Ours'])
@@ -155,7 +154,7 @@ it('attaches, creates, edits, detaches and deletes the brand\'s addresses, the c
     $this->post("/shop/brands/{$brand->id}/addresses", ['street' => '3 Bad Road', 'country' => 'XX'])->assertSessionHasErrors('country');
 
     $created = $brand->addresses()->where('street', '2 New Road')->sole();
-    $table = shopProps("/shop/brands/{$brand->id}/edit")['regions']['addresses'][0]['props'];
+    $table = shopManager("/shop/brands/{$brand->id}/edit", 'addresses')[0]['props'];
     $country = findFirstNodeNamed($table['headerActions'][1], 'select', 'country');
 
     expect($created->country)->toBe(CountryCode::Gb)

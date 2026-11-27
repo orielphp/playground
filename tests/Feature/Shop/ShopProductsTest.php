@@ -76,8 +76,8 @@ it('draws the row menu with one visibility toggle per record and the bulk action
     $menu = $table['recordActions'][0];
 
     expect(array_map(fn (array $action): ?string => $action['props']['label'] ?? null, $menu['children']))->toBe(['Edit', null, 'Adjust price', 'Adjust stock', 'Delete'])
-        ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Hide', 'icon' => 'eye-off']])
-        ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Show', 'icon' => 'eye']])
+        ->and($table['rows'][0]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Hide', 'icon' => 'eye-off'], 'delete' => ['modal' => ['heading' => 'Delete Alpha']]])
+        ->and($table['rows'][1]['_actionProps'])->toBe(['toggle_visibility' => ['label' => 'Show', 'icon' => 'eye'], 'delete' => ['modal' => ['heading' => 'Delete Beta']]])
         ->and($menu['children'][2]['props']['modal'])->toMatchArray(['icon' => 'dollar-sign', 'iconColor' => 'warning'])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Toggle visibility', 'Delete selected']);
 });
@@ -86,13 +86,11 @@ it('counts the header stats over the filtered rows', function () {
     Product::factory()->create(['name' => 'Alpha boot', 'qty' => 4, 'price' => 10]);
     Product::factory()->create(['name' => 'Beta sock', 'qty' => 6, 'price' => 30]);
 
-    $stats = fn (string $query): array => array_map(
-        fn (array $stat): string => (string) $stat['props']['value'],
-        findFirstNodeOfType(shopProps('/shop/products'.$query)['envelope']['schema'], 'grid')['children'],
-    );
+    $values = fn (array $stats): array => array_map(fn (array $stat): string => (string) $stat['props']['value'], $stats);
 
-    expect($stats(''))->toBe(['2', '10', '$20.00'])
-        ->and($stats('?search=boot'))->toBe(['1', '4', '$10.00']);
+    expect($values(shopHeaderWidgets('/shop/products')))->toBe(['2', '10', '$20.00'])
+        ->and($values(shopHeaderWidgets('/shop/products?search=boot')))->toBe(['1', '4', '$10.00'])
+        ->and($values(shopHeaderWidgetsAfterTableVisit('/shop/products?search=boot')))->toBe(['1', '4', '$10.00']);
 });
 
 it('warns above the records about stock below safety, and draws nothing when none is', function () {
@@ -211,7 +209,7 @@ it('lists a product\'s comments on its edit page, a row opening View, and create
     $customer = Customer::factory()->create(['name' => 'Grace Hopper']);
     Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'Fits well', 'customer_id' => $customer->id]);
 
-    $table = shopProps("/shop/products/{$product->id}/edit")['regions']['comments'][0]['props'];
+    $table = shopManager("/shop/products/{$product->id}/edit", 'comments')[0]['props'];
 
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
         ->and($table['rows'][0]['title'])->toBe('Fits well')

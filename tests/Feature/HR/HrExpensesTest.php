@@ -100,7 +100,7 @@ it('tabs the list by status with the demo\'s badge colours, and draws the four s
     $expenses = hrExpensesByStatus();
     $expenses['approved']->update(['approved_at' => now()->subDay()]);
 
-    $stats = fn (string $query): array => collect(shopProps('/hr/expenses'.$query)['envelope']['schema']['children'][1]['children'])
+    $stats = fn (string $query): array => collect($query === '' ? shopHeaderWidgets('/hr/expenses') : shopHeaderWidgetsAfterTableVisit('/hr/expenses'.$query))
         ->map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])])->all();
 
     expect(array_map(fn (array $tab): array => [$tab['key'], $tab['label']], hrExpensesTable()['tabs']))->toBe([['', 'All'], ['draft', 'Draft'], ['submitted', 'Submitted'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['reimbursed', 'Reimbursed']])

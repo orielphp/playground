@@ -50,7 +50,9 @@ class OrielManagerPinsPage extends Page
 
     public static function table(Project $project): Table
     {
+        // The region defers the whole table already, so the manager's own lazy load stays off.
         return TasksRelationManager::getTable($project)
+            ->deferLoading(false)
             ->stackedOnMobile()
             ->savedViews([
                 SavedView::make('open', 'Open tasks')->parameters(['filter' => ['done' => ['value' => '0']]]),

@@ -10,7 +10,6 @@ use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
@@ -34,18 +33,10 @@ function collabPivotRows(): array
     return DB::table('project_user')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all();
 }
 
-/** The rows a named region carries on a page, read the same way the tasks suite does. */
+/** The rows a named region's lazy manager draws once in view. */
 function collabRegionRows(string $url, string $region): array
 {
-    $captured = null;
-
-    test()->get($url)
-        ->assertOk()
-        ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
-            $captured = $page->toArray()['props'];
-        });
-
-    return $captured['regions'][$region][0]['props']['rows'];
+    return shopManager($url, $region)[0]['props']['rows'];
 }
 
 it('attaches a collaborator with the pivot role and redirects like every other mutation', function () {
@@ -472,16 +463,10 @@ it('prefills the project label edit modal with only the note it draws', function
 
 it('serves the labels table with no pagination block and the collaborators table with its cap of two', function () {
     $project = collabSeedProject();
-    $captured = null;
-
-    $this->get("/oriel-projects/{$project->id}/edit")
-        ->assertOk()
-        ->assertInertia(function (AssertableInertia $page) use (&$captured): void {
-            $captured = $page->toArray()['props']['regions'];
-        });
+    $url = "/oriel-projects/{$project->id}/edit";
 
     // The positive control: the tasks table beside it on the same page still carries a block.
-    expect($captured['labels'][0]['props'])->not->toHaveKey('pagination')
-        ->and($captured['tasks'][0]['props'])->toHaveKey('pagination')
-        ->and($captured['collaborators'][0]['props']['maxSelectableRecords'])->toBe(2);
+    expect(shopManager($url, 'labels')[0]['props'])->not->toHaveKey('pagination')
+        ->and(shopManager($url, 'tasks')[0]['props'])->toHaveKey('pagination')
+        ->and(shopManager($url, 'collaborators')[0]['props']['maxSelectableRecords'])->toBe(2);
 });

@@ -77,8 +77,8 @@ it('draws the edit page with its header actions, timestamps and the addresses an
     $props = shopProps("/shop/customers/{$customer->id}/edit");
     $schema = json_encode($props['envelope']['schema']);
     $tabs = findFirstNodeOfType($props['envelope']['schema'], 'tabs');
-    $addresses = $props['regions']['addresses'][0]['props'];
-    $payments = $props['regions']['payments'][0]['props'];
+    $addresses = shopManager("/shop/customers/{$customer->id}/edit", 'addresses')[0]['props'];
+    $payments = shopManager("/shop/customers/{$customer->id}/edit", 'payments')[0]['props'];
 
     expect($schema)->toContain('Send email')->toContain('4 weeks ago')->toContain('2 weeks ago')->not->toContain('Restore')
         ->and(array_map(fn (array $tab): string => $tab['props']['label'], $tabs['children']))->toBe(['Addresses', 'Payments'])

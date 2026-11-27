@@ -113,11 +113,14 @@ it('offers the status actions each status draws, and hides the rest per row', fu
         ->and($hidden[$orders['shipped']->number])->toBe(['process', 'ship'])
         ->and($hidden[$orders['delivered']->number])->toBe(['process', 'ship', 'deliver', 'cancel'])
         ->and($hidden[$orders['cancelled']->number])->toBe(['process', 'ship', 'deliver', 'cancel'])
-        ->and(collect($table['rows'])->mapWithKeys(fn (array $row): array => [$row['number'] => $row['_actionProps'] ?? []])->filter()->all())->toBe([$orders['shipped']->number => ['cancel' => ['disabled' => true]]])
+        ->and(collect($table['rows'])->mapWithKeys(fn (array $row): array => [$row['number'] => $row['_actionProps'] ?? []])->all())->toEqual(collect($orders)->mapWithKeys(fn (Order $order): array => [$order->number => [
+            ...($order->is($orders['shipped']) ? ['cancel' => ['disabled' => true]] : []),
+            'delete' => ['modal' => ['heading' => "Delete {$order->number}"]],
+        ]])->all())
         ->and($group['children'][0]['props'])->not->toHaveKey('confirm')->not->toHaveKey('modal')
         ->and($group['children'][1]['props'])->toMatchArray(['modal' => ['submitLabel' => 'Ship', 'slideOver' => true]])
-        ->and($group['children'][2]['props'])->toMatchArray(['confirm' => true, 'modal' => ['heading' => 'Deliver', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel']])
-        ->and($group['children'][4]['props'])->toMatchArray(['confirm' => true, 'modal' => ['heading' => 'Cancel', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel']]);
+        ->and($group['children'][2]['props'])->toMatchArray(['confirm' => true, 'modal' => ['heading' => 'Deliver', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel', 'icon' => 'triangle-alert']])
+        ->and($group['children'][4]['props'])->toMatchArray(['confirm' => true, 'modal' => ['heading' => 'Cancel', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel', 'icon' => 'triangle-alert']]);
 });
 
 it('processes only a new order, with the demo\'s toast', function () {
@@ -260,7 +263,7 @@ it('draws the edit page\'s header actions, the aside timestamps and the payments
     Payment::factory()->create(['order_id' => $order->id, 'amount' => '1717.92', 'currency' => 'BRL', 'provider' => 'paypal']);
 
     $props = shopProps("/shop/orders/{$order->id}/edit");
-    $payments = $props['regions']['payments'][0]['props'];
+    $payments = shopManager("/shop/orders/{$order->id}/edit", 'payments')[0]['props'];
 
     expect(json_encode($props['envelope']['schema']))->toContain('Replicate OR-424242')->toContain('Delete OR-424242')
         ->and(json_encode($props['envelope']['schema']))->toContain('1 year ago')->toContain('4 months ago')

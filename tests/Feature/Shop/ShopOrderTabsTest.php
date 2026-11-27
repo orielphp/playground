@@ -29,10 +29,17 @@ function shopOrdersPage(string $query = ''): array
     return shopProps('/shop/orders'.$query)['envelope']['schema'];
 }
 
-/** @return list<string> The three header stats' values. */
-function shopOrderStats(string $query = ''): array
+/**
+ * The three header stats' values, as they load after the page, or with `$tableVisit` as a tab or
+ * filter change on the painted page redraws them.
+ *
+ * @return list<string>
+ */
+function shopOrderStats(string $query = '', bool $tableVisit = false): array
 {
-    return array_map(fn (array $stat): string => (string) $stat['props']['value'], findFirstNodeOfType(shopOrdersPage($query), 'grid')['children']);
+    $url = '/shop/orders'.$query;
+
+    return array_map(fn (array $stat): string => (string) $stat['props']['value'], $tableVisit ? shopHeaderWidgetsAfterTableVisit($url) : shopHeaderWidgets($url));
 }
 
 it('draws the six tabs with lazy badges, the default one active, and scopes the rows to the tab in the url', function () {
@@ -76,16 +83,20 @@ it('counts each tab with the status colour, and keeps the counts when the list i
 it('follows the tab and the filters in the header stats', function () {
     shopTabbedOrders();
 
+    $filtered = '?tab=cancelled&filter[created_at][created_from]='.now()->subDays(10)->toDateString();
+
     expect(shopOrderStats())->toBe(['6', '3', '$68.33'])
         ->and(shopOrderStats('?tab=cancelled'))->toBe(['3', '0', '$20.00'])
-        ->and(shopOrderStats('?tab=cancelled&filter[created_at][created_from]='.now()->subDays(10)->toDateString()))->toBe(['2', '0', '$15.00']);
+        ->and(shopOrderStats($filtered))->toBe(['2', '0', '$15.00'])
+        ->and(shopOrderStats('?tab=cancelled', tableVisit: true))->toBe(['3', '0', '$20.00'])
+        ->and(shopOrderStats($filtered, tableVisit: true))->toBe(['2', '0', '$15.00']);
 });
 
 it('draws a monthly sparkline over the last year under each stat', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00:00'));
     shopTabbedOrders();
 
-    $charts = array_map(fn (array $stat): array => $stat['props']['chart'], findFirstNodeOfType(shopOrdersPage(), 'grid')['children']);
+    $charts = array_map(fn (array $stat): array => $stat['props']['chart'], shopHeaderWidgets('/shop/orders'));
 
     expect($charts[0])->toHaveCount(13)
         ->and(array_slice($charts[0], -2))->toBe([1, 5])

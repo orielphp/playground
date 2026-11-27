@@ -56,7 +56,7 @@ it('draws the four stats over the filtered set, with no descriptions or charts',
     Project::factory()->create(['status' => ProjectStatus::Active, 'budget' => 1000, 'spent' => 250, 'estimated_hours' => 10, 'actual_hours' => 5]);
     Project::factory()->create(['status' => ProjectStatus::Planning, 'budget' => 3000, 'spent' => 0, 'estimated_hours' => 10, 'actual_hours' => 0]);
 
-    $stats = fn (string $query): array => collect(shopProps('/projects'.$query)['envelope']['schema']['children'][1]['children'])
+    $stats = fn (string $query): array => collect($query === '' ? shopHeaderWidgets('/projects') : shopHeaderWidgetsAfterTableVisit('/projects'.$query))
         ->map(fn (array $stat): array => [$stat['props']['label'], $stat['props']['value'], isset($stat['props']['description']) || isset($stat['props']['chart'])])->all();
 
     expect($stats(''))->toBe([['Active Projects', 1, false], ['Total Budget', '$4,000', false], ['Total Spent', '$250', false], ['Avg Completion', '25%', false]])
@@ -140,7 +140,7 @@ it('draws the view page with the status actions its status draws, the Overview a
         ->and(projectManagerLabels($props, 'tasks', 'recordActions'))->toBe(['Start', 'Send to review', 'Complete', 'Assign', 'Set priority'])
         ->and(projectManagerLabels($props, 'tasks', 'toolbarActions'))->toBe(['Set status', 'Assign'])
         ->and(projectManagerLabels($props, 'timesheets', 'recordActions'))->toBe([])
-        ->and($props['regions']['timesheets'][0]['props']['summaries'])->toBe([['heading' => 'Total', 'values' => ['hours' => [['label' => 'Total hours', 'value' => '4']], 'total_cost' => [['label' => 'Total cost', 'value' => '$200.00']]]]]);
+        ->and(shopManager("/projects/{$project->id}", 'timesheets')[0]['props']['summaries'])->toBe([['heading' => 'Total', 'values' => ['hours' => [['label' => 'Total hours', 'value' => '4']], 'total_cost' => [['label' => 'Total cost', 'value' => '$200.00']]]]]);
 });
 
 it('draws the edit page with View and Delete, the writable tasks manager grouped and filtered, and the read only timesheets', function () {

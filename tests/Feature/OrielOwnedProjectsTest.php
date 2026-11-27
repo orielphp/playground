@@ -6,7 +6,6 @@ use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
-use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
@@ -270,13 +269,12 @@ it('refuses every soft-delete write when the owner\'s own update is refused, wha
 it('draws the manager page with the live project, the trashed ones behind the filter, and the actions', function (): void {
     $seed = ownedSeed();
     $rows = static function (string $url): array {
-        $captured = [];
+        $withheld = collect(shopProps($url)['envelope']['schema']['children'] ?? [])->firstWhere('type', 'table');
 
-        test()->get($url)->assertOk()->assertInertia(function (AssertableInertia $page) use (&$captured): void {
-            $captured = $page->toArray()['props'];
-        });
+        // The lazy manager's table draws its rows once in view, from the follow-up naming it loaded.
+        expect($withheld['props'])->toHaveKey('withheld', 'visible')->not->toHaveKey('rows');
 
-        $table = collect($captured['envelope']['schema']['children'] ?? [])->firstWhere('type', 'table');
+        $table = collect(shopPartialProps($url, ['envelope'], [$withheld['props']['id']])['envelope']['schema']['children'] ?? [])->firstWhere('type', 'table');
 
         return array_column($table['props']['rows'] ?? [], 'name');
     };

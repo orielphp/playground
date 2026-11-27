@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\AxeGateRecorder;
@@ -533,6 +534,78 @@ function usersTableProps(string $query = ''): array
 function shopProps(string $url): array
 {
     return json_decode(json_encode(test()->get($url)->assertOk()->viewData('page')['props']), associative: true);
+}
+
+/**
+ * The Inertia props of a partial reload of a Shop page, as the renderer sends it: `$only` names
+ * the props, and `$loaded` the withheld nodes it asks for (a lazy manager's table once in view).
+ *
+ * @param  list<string>  $only
+ * @param  list<string>  $loaded
+ * @return array<string, mixed>
+ */
+function shopPartialProps(string $url, array $only, array $loaded = []): array
+{
+    // Headers on the request alone: withHeaders() would carry them into the test's later requests.
+    return test()->getJson($url, [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => implode(',', $only),
+        'X-Inertia-Partial-Component' => (string) config('oriel.inertia.page_component'),
+        ...($loaded === [] ? [] : ['X-Oriel-Loaded' => implode(',', array_map(rawurlencode(...), $loaded))]),
+    ])->assertOk()->json('props');
+}
+
+/**
+ * A lazy relation manager's region with its rows, as it draws once scrolled into view: the
+ * first paint withholds the table, and the renderer's follow-up names it as loaded.
+ *
+ * @return list<array<string, mixed>>
+ */
+function shopManager(string $url, string $region): array
+{
+    $first = shopProps($url)['regions'][$region][0]['props'];
+
+    expect($first)->toHaveKey('withheld', 'visible')->not->toHaveKey('rows');
+
+    return shopPartialProps($url, ["regions.{$region}"], [$first['id']])['regions'][$region];
+}
+
+/**
+ * A lazy widget as it draws after the page: the first paint holds its place with a region, and
+ * the deferred request answers it.
+ *
+ * @return array<string, mixed>
+ */
+function shopWidget(string $url, string $region = 'widgets-header-0'): array
+{
+    return shopPartialProps($url, ["regions.{$region}"])['regions'][$region][0];
+}
+
+/**
+ * The header widget band's members as they draw once loaded: the first paint holds each lazy
+ * widget's place with a region, and its deferred request answers it.
+ *
+ * @return list<array<string, mixed>>
+ */
+function shopHeaderWidgets(string $url): array
+{
+    $band = findFirstNodeOfType(shopProps($url)['envelope']['schema'], 'grid')['children'];
+
+    expect(array_column($band, 'type'))->each->toBe('region');
+
+    return array_map(fn (array $node): array => shopWidget($url, $node['props']['name']), $band);
+}
+
+/**
+ * The header widget band's members after a table state visit, which reloads the envelope with the
+ * widgets drawn in it, so they follow the table's search, filters and tab.
+ *
+ * @return list<array<string, mixed>>
+ */
+function shopHeaderWidgetsAfterTableVisit(string $url): array
+{
+    return findFirstNodeOfType(shopPartialProps($url, ['envelope'])['envelope']['schema'], 'grid')['children'];
 }
 
 /**

@@ -94,7 +94,7 @@ it('manages the category\'s products with the whole product form', function () {
     $ours->productCategories()->attach($category);
     Product::factory()->create(['name' => 'Theirs']);
 
-    $table = shopProps("/shop/categories/{$category->id}/edit")['regions']['products'][0]['props'];
+    $table = shopManager("/shop/categories/{$category->id}/edit", 'products')[0]['props'];
 
     expect(array_column($table['rows'], 'name'))->toBe(['Ours'])
         ->and(shopFieldNames($table['headerActions'][0]))->toContain('brand_id', 'productCategories')
