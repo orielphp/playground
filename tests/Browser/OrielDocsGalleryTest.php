@@ -41,3 +41,13 @@ it('passes axe in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// Menu items and options keep the vendored cursor-default: a pointer there needs a vendored edit or an
+// unlayered override, the maintainer's call.
+it('draws the pointer over an enabled button and the default cursor over a disabled one', function () {
+    $page = withoutMotion(visit('/oriel-docs-gallery')->inLightMode());
+    $buttonCursor = fn (string $text): ?string => $page->script('(() => { const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === '.json_encode($text).'); return button ? [button.disabled || button.getAttribute("aria-disabled") === "true", getComputedStyle(button).cursor].join(" ") : null; })()');
+
+    expect($buttonCursor('Send invoice'))->toBe('false pointer')
+        ->and($buttonCursor('Publish'))->toBe('true default');
+});

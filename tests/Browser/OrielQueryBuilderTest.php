@@ -830,3 +830,24 @@ it('paints the derived-width constraint menu and two usable tracks with the labe
 it('paints the derived-width constraint menu and two usable tracks with the label above them, in dark mode', function () {
     assertConstraintPickerPaintsUsableTracks('dark');
 });
+
+it('keeps the table where the rule builder\'s placeholder put it when the builder lands', function () {
+    seedQueryBuilderProjects();
+    $tableTop = fn ($page): ?float => $page->script('(() => { const body = document.querySelector("[data-slot=table-body]"); return body ? body.getBoundingClientRect().top + window.scrollY : null; })()');
+    $page = gateChunks(visit('/'), 'RuleBuilder2.vue');
+    $page->navigate('/oriel-query-builder', ['waitUntil' => 'domcontentloaded']);
+
+    // Positive control: the builder's chunk is held, its placeholder is drawn and so are the rows.
+    $before = eventually(function () use ($page, $tableTop): float {
+        expect(chunkGate($page)['held'])->not->toBeEmpty();
+        $page->assertPresent('[data-oriel-lazy="rule-builder"]')->assertPresent('[data-slot="table-body"] tr');
+
+        return $tableTop($page);
+    });
+
+    chunkGate($page, release: 'RuleBuilder2.vue');
+    $page->assertMissing('[data-oriel-lazy="rule-builder"]')->assertPresent(QB_ADD_RULE);
+
+    expect($tableTop($page))->toBe($before);
+    $page->assertNoAccessibilityIssues();
+});

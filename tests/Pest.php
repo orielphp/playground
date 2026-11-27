@@ -847,3 +847,82 @@ function queriesOn(array $queries, string $table): array
         array_filter($queries, fn (QueryExecuted $query): bool => preg_match('/\bfrom "'.preg_quote($table, '/').'"/', $query->sql) === 1),
     ));
 }
+
+/** Talks to the chunk gate service worker (routes/web.php) from the page; resolves to what it holds and has seen. */
+const CHUNK_GATE_ASK = <<<'JS'
+    const ask = (data) => new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => resolve(event.data);
+        navigator.serviceWorker.controller.postMessage(data, [channel.port2]);
+    });
+    JS;
+
+/**
+ * Registers the chunk gate on the current page and has it hold (or, with `block`, fail) every
+ * request whose URL contains `$pattern` from now on, in this page and the pages it navigates to.
+ * Navigate to the page under test with `['waitUntil' => 'domcontentloaded']`: a held preload
+ * holds the load event too.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function gateChunks($page, string $pattern, string $mode = 'hold')
+{
+    $page->script('(async () => {'.CHUNK_GATE_ASK.<<<'JS'
+        await navigator.serviceWorker.register('/__oriel-chunk-gate.js');
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+            await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+        }
+        JS.'await ask({ type: "rule", pattern: '.json_encode($pattern).', mode: '.json_encode($mode).' }); return true; })()');
+
+    return $page;
+}
+
+/**
+ * The chunk gate's record: the URLs it holds now and every URL it has matched.
+ *
+ * @return array{held: list<string>, seen: list<string>}
+ */
+function chunkGate($page, ?string $release = null): array
+{
+    return (array) $page->script('(async () => {'.CHUNK_GATE_ASK.'return ask({ type: '.($release === null ? '"status"' : '"release", pattern: '.json_encode($release)).' }); })()');
+}
+
+/**
+ * Each labelled field's frame box, and whether it is still the on demand placeholder.
+ *
+ * @param  list<string>  $labels
+ * @return array<string, array{lazy: bool, top: float, height: float, width: float}|null>
+ */
+function fieldBoxes($page, array $labels): array
+{
+    return (array) $page->script('((labels) => Object.fromEntries(labels.map((label) => {'.<<<'JS'
+            const heading = [...document.querySelectorAll('[data-slot="field-label"]')].find((element) => element.textContent.trim().startsWith(label));
+            const frame = heading?.closest('[data-slot="field"]');
+            if (!frame) return [label, null];
+            const box = frame.getBoundingClientRect();
+            return [label, { lazy: frame.hasAttribute('data-oriel-lazy'), top: box.top + window.scrollY, height: box.height, width: box.width }];
+        })))
+        JS.'('.json_encode($labels).')');
+}
+
+/**
+ * One axe rule over the page (or a selector within it), experimental rules included: the targets it
+ * failed and how many nodes it passed, so a pass is never a rule that matched nothing.
+ *
+ * @return array{violations: list<string>, passes: int}
+ */
+function axeRule($page, string $rule, ?string $within = null): array
+{
+    return (array) withAxe($page)->script('(async () => { const result = await window.axe.run('.($within === null ? 'document' : json_encode($within)).', { runOnly: { type: "rule", values: ['.json_encode($rule).'] } });'
+        .' return { violations: result.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" "))), passes: result.passes.reduce((total, pass) => total + pass.nodes.length, 0) }; })()');
+}
+
+/** The computed cursor of the first element matching each selector, null where none matches. */
+function cursorsOf($page, array $selectors): array
+{
+    return (array) $page->script('((selectors) => Object.fromEntries(selectors.map((selector) => { const element = document.querySelector(selector); return [selector, element ? getComputedStyle(element).cursor : null]; })))('.json_encode($selectors).')');
+}

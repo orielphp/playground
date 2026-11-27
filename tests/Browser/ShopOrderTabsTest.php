@@ -273,3 +273,35 @@ it('selects every cancelled order across pages and deletes them, sending the tab
 
     $page->assertNoJavaScriptErrors();
 });
+
+it('names every row link, a row without a customer included', function () {
+    seedShopOrderTabs();
+    Order::query()->first()->update(['customer_id' => null]);
+    $page = withoutMotion(visit('/shop/orders'))->assertSee('Cancelled');
+    $page->assertPresent('a[data-slot="table-row-link"]');
+
+    $axe = axeRule($page, 'link-name', '[data-slot="table-body"]');
+
+    expect($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBe(10);
+});
+
+it('names the record actions by the text they draw', function () {
+    seedShopOrderTabs();
+    $page = withoutMotion(visit('/shop/orders'))->assertSee('Cancelled');
+
+    $axe = axeRule($page, 'label-content-name-mismatch');
+
+    expect($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBeGreaterThan(0);
+});
+
+it('draws the pointer over a tab and a row link', function () {
+    seedShopOrderTabs();
+    $page = withoutMotion(visit('/shop/orders'))->assertSee('Cancelled');
+
+    expect(cursorsOf($page, ['[data-slot="table-tab"]', 'a[data-slot="table-row-link"]']))->toBe([
+        '[data-slot="table-tab"]' => 'pointer',
+        'a[data-slot="table-row-link"]' => 'pointer',
+    ]);
+});

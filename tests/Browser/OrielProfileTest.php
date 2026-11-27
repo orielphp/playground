@@ -503,3 +503,19 @@ it('keeps a disabled-with-tooltip option reachable, and scans the open tooltip',
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('splits a real clipboard paste into tags and clears the input', function () {
+    $labels = '[placeholder="Add a label"]';
+    $page = visit('/oriel-profile?tab=expertise');
+    $page->assertPresent($labels);
+
+    // The clipboard is filled the way a reader fills it: text selected and copied with the keyboard.
+    $page->script('(() => { const source = document.createElement("textarea"); source.id = "clipboard-source"; source.value = "alpha, beta"; document.body.append(source); return true; })()');
+    $page->keys('#clipboard-source', ['ControlOrMeta+a', 'ControlOrMeta+c'])
+        ->click($labels)
+        ->keys($labels, ['ControlOrMeta+v']);
+
+    $page->assertVisible('[aria-label="Remove alpha"]')
+        ->assertVisible('[aria-label="Remove beta"]')
+        ->assertScript("document.querySelector('{$labels}').value", '');
+});

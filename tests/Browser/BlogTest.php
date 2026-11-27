@@ -6,6 +6,8 @@ use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
 use App\Models\Comment;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 // The Blog pages where only a browser proves them: the post form's slug from the title over the
 // reactive round trip and its create landing on the view page, Quick publish from its key binding
@@ -137,4 +139,49 @@ it('draws a failed save\'s errors on the edit page when the lazy comments manage
         ->and($late->every(fn (array $request): bool => $request['background'] && $request['status'] === 200 && $request['sentAt'] > $save['sentAt']))->toBeTrue();
 
     $page->assertSee('The title field is required.')->assertSee('Nice read')->assertNoJavaScriptErrors();
+});
+
+it('holds the rich editor\'s toolbar and surface boxes while its chunk is held, so the form does not move when Tiptap mounts', function (int $width) {
+    $post = Post::factory()->create(['content' => '<p>Short.</p>']);
+    $boxes = fn ($page): array => $page->script(<<<'JS'
+        (() => {
+            const field = [...document.querySelectorAll('[data-slot="field"]')].find((frame) => frame.querySelector('.oriel-rich-field'));
+            const rect = (element) => { const box = element.getBoundingClientRect(); return [box.left, box.top + window.scrollY, box.width, box.height]; };
+            const surface = field.querySelector('.oriel-rich-editor');
+            return { lazy: field.hasAttribute('data-oriel-lazy'), mounted: !!field.querySelector('.ProseMirror'), toolbar: rect(surface.previousElementSibling), surface: rect(surface), field: rect(field) };
+        })()
+        JS);
+    $page = gateChunks(resizeAndSettle(visit('/'), $width), 'RichEditor2.vue');
+    $page->navigate("/blog/posts/{$post->id}/edit", ['waitUntil' => 'domcontentloaded']);
+
+    // Positive control: the chunk is held and the placeholder is what is drawn.
+    $before = eventually(function () use ($page, $boxes): array {
+        expect(chunkGate($page)['held'])->not->toBeEmpty();
+
+        return tap($boxes($page), fn (array $drawn) => expect($drawn['lazy'])->toBeTrue());
+    });
+    $page->script('window.__shifts = []; new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().map((entry) => entry.value))).observe({ type: "layout-shift" }); true');
+
+    chunkGate($page, release: 'RichEditor2.vue');
+    $after = eventually(fn (): array => tap($boxes($page), fn (array $drawn) => expect($drawn['mounted'])->toBeTrue()));
+
+    expect($after['toolbar'])->toBe($before['toolbar'])
+        ->and($after['surface'])->toBe($before['surface'])
+        ->and($after['field'])->toBe($before['field'])
+        ->and($page->script('window.__shifts'))->toBe([]);
+
+    $page->assertNoAccessibilityIssues();
+})->with([412, 1350]);
+
+it('names the view page\'s copyable slug by the text it draws, and fetches its cover first', function () {
+    Storage::fake('public')->put('blog/posts/cover.jpg', UploadedFile::fake()->image('cover.jpg')->getContent());
+    $post = Post::factory()->create(['image' => 'blog/posts/cover.jpg']);
+    $page = withoutMotion(visit("/blog/posts/{$post->id}"))->assertSee($post->title);
+    $page->assertPresent('dd img[src$="/storage/blog/posts/cover.jpg"]');
+
+    $axe = axeRule($page, 'label-content-name-mismatch');
+
+    expect($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBeGreaterThan(0)
+        ->and($page->script('(() => { const image = document.querySelector(\'dd img[src$="/storage/blog/posts/cover.jpg"]\'); return [image.loading, image.getAttribute("fetchpriority")]; })()'))->toBe(['auto', 'high']);
 });

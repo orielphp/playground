@@ -164,3 +164,22 @@ it('starts the overflowing tab strip at its first tab at 390', function () {
     expect($strip)->toBe(['first' => 'Personal', 'scrollLeft' => 0, 'inside' => true]);
     $page->assertNoAccessibilityIssues();
 });
+
+it('gives the select page checkbox a target axe passes, at least 4px clear of the first sort button, wide and narrow', function (int $width) {
+    Employee::factory()->count(3)->create();
+    $page = resizeAndSettle(withoutMotion(visit('/hr/employees')), $width);
+    $page->assertPresent('th > [data-slot="table-select-page"]');
+
+    $gap = $page->script(<<<'JS'
+        (() => {
+            const box = document.querySelector('th > [data-slot="table-select-page"]').getBoundingClientRect();
+            const sort = [...document.querySelectorAll('thead th button')].find((button) => button.getBoundingClientRect().left >= box.right);
+            return sort.getBoundingClientRect().left - box.right;
+        })()
+        JS);
+    $axe = axeRule($page, 'target-size', 'thead');
+
+    expect($gap)->toBeGreaterThanOrEqual(4)
+        ->and($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBeGreaterThan(0);
+})->with([1350, 412]);

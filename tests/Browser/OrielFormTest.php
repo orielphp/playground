@@ -105,3 +105,58 @@ it('renders an action-bearing toast in dark mode', function () {
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('draws each picker\'s frame at its final size while the picker\'s chunk is held, so nothing moves when it lands', function () {
+    $labels = ['Best time to call', 'Follow-up slot', 'Daily reminder', 'Your brand colour'];
+    $page = gateChunks(visit('/'), 'Picker2.vue');
+    $page->navigate('/oriel-form', ['waitUntil' => 'domcontentloaded']);
+
+    // Positive control: the chunks are held and every picker is still its placeholder.
+    $before = eventually(function () use ($page, $labels): array {
+        $boxes = fieldBoxes($page, $labels);
+        expect(chunkGate($page)['held'])->not->toBeEmpty()
+            ->and(array_column($boxes, 'lazy'))->toBe([true, true, true, true]);
+
+        return $boxes;
+    });
+
+    chunkGate($page, release: 'Picker2.vue');
+    $after = eventually(function () use ($page, $labels): array {
+        $boxes = fieldBoxes($page, $labels);
+        expect(array_column($boxes, 'lazy'))->toBe([false, false, false, false]);
+
+        return $boxes;
+    });
+
+    foreach ($labels as $label) {
+        expect($after[$label]['height'])->toBe($before[$label]['height'], $label)
+            ->and($after[$label]['top'])->toBe($before[$label]['top'], $label);
+    }
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('says a picker could not be drawn when its chunk fails, and the rest of the form still works', function () {
+    $page = gateChunks(visit('/'), 'OrielTimePicker2.vue', 'block');
+    $page->navigate('/oriel-form', ['waitUntil' => 'domcontentloaded']);
+
+    $page->assertVisible('[role="alert"][data-slot="oriel-unloadable-node"]')
+        ->assertSeeIn('[role="alert"][data-slot="oriel-unloadable-node"]', 'Part of this page could not be displayed.');
+
+    // Positive control: the gate failed the chunk the notice stands for, and the other pickers landed.
+    expect(chunkGate($page)['seen'])->not->toBeEmpty()
+        ->and(array_column(fieldBoxes($page, ['Best time to call', 'Your brand colour']), 'lazy'))->toBe([false, false]);
+
+    $page->fill('[placeholder="Ada Lovelace"]', 'Grace Hopper')
+        ->assertValue('[placeholder="Ada Lovelace"]', 'Grace Hopper')
+        ->assertNoAccessibilityIssues();
+});
+
+it('draws the pointer over a switch and a checkbox', function () {
+    $page = withoutMotion(visit('/oriel-form'));
+
+    expect(cursorsOf($page, ['[data-slot="switch"]', '[data-slot="checkbox"]']))->toBe([
+        '[data-slot="switch"]' => 'pointer',
+        '[data-slot="checkbox"]' => 'pointer',
+    ]);
+});

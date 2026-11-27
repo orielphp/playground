@@ -60,3 +60,11 @@ it('uploads a picked image, moves it below the first stored one and saves that o
     expect(Storage::disk('public')->get($images[1]))->toBe($picked->getContent());
     $page->assertNoJavaScriptErrors();
 });
+
+it('loads the products list\'s thumbnails lazily', function () {
+    Storage::disk('public')->put('shop/products/thumb.jpg', UploadedFile::fake()->image('thumb.jpg')->getContent());
+    Product::factory()->count(3)->create(['images' => ['shop/products/thumb.jpg']]);
+    $page = withoutMotion(visit('/shop/products'));
+
+    eventually(fn () => expect($page->script('[...document.querySelectorAll("tbody img")].map((image) => image.loading)'))->toBe(['lazy', 'lazy', 'lazy']));
+});

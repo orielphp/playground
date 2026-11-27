@@ -639,6 +639,34 @@ if (app()->environment('testing')) {
 
         return response()->noContent();
     })->withoutMiddleware([ValidateCsrfToken::class]);
+
+    // A service worker the browser suite registers to hold or fail the requests for an on demand
+    // chunk inside the browser (rule 12): Pest's server answers static files itself and in order, so
+    // nothing on the server can delay one. Rules arrive by message; a held request waits for a
+    // release message, never a timer.
+    Route::get('__oriel-chunk-gate.js', fn () => response(<<<'JS'
+        let rules = [];
+        const waiting = [];
+        const seen = [];
+        self.addEventListener('install', () => self.skipWaiting());
+        self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+        self.addEventListener('message', (event) => {
+            const { type, pattern, mode } = event.data;
+            if (type === 'rule') rules.push({ pattern, mode });
+            if (type === 'release') {
+                rules = rules.filter((rule) => rule.pattern !== pattern);
+                waiting.splice(0).forEach((held) => (held.pattern === pattern ? held.release() : waiting.push(held)));
+            }
+            event.ports[0].postMessage({ held: waiting.map((held) => held.url), seen });
+        });
+        self.addEventListener('fetch', (event) => {
+            const rule = rules.find((candidate) => event.request.url.includes(candidate.pattern));
+            if (!rule) return;
+            seen.push(event.request.url);
+            if (rule.mode === 'block') return event.respondWith(Response.error());
+            event.respondWith(new Promise((release) => waiting.push({ pattern: rule.pattern, url: event.request.url, release })).then(() => fetch(event.request)));
+        });
+        JS, 200, ['Content-Type' => 'text/javascript', 'Cache-Control' => 'no-store']));
 }
 
 // The demo's Shop dashboard, at the demo's `/shop`. Its page asks viewAny of the orders, customers and products it reads.
