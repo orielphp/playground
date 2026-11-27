@@ -40,6 +40,7 @@ it('draws the row menu with Show or Hide category following the record, View, Ed
     $menu = $table['recordActions'][0]['children'];
 
     expect(array_column($menu, 'key'))->toBe(['toggle_visibility', 'view', 'edit', 'delete'])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($menu, 1)))->toBe(['eye', 'pencil', 'trash-2'])
         ->and(array_map(fn (array $row): array => $row['_actionProps']['toggle_visibility'], $table['rows']))->toBe([
             ['label' => 'Show category', 'icon' => 'eye'],
             ['label' => 'Hide category', 'icon' => 'eye-off'],

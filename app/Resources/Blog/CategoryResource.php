@@ -137,7 +137,7 @@ class CategoryResource extends Resource
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalSubmitActionLabel('Save changes')
                         ->schema(static::fields()),
-                    DeleteAction::make()->action('/blog/categories/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                    DeleteAction::make()->icon('trash-2')->action('/blog/categories/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

@@ -81,6 +81,7 @@ it('draws the row menu with Publish or Unpublish following the record, then View
             ['label' => 'Publish', 'color' => 'success', 'icon' => 'rocket'],
             ['label' => 'Unpublish', 'color' => 'warning', 'icon' => 'circle-x'],
         ])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($table['recordActions'][0]['children'], 1)))->toBe(['eye', 'pencil', 'trash-2'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected']);
 });
 
@@ -232,6 +233,7 @@ it('lists a post\'s comments on its view and edit pages, a row opening View, wit
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
         ->and(array_column($table['rows'], 'title'))->toBe(['Nice read'])
         ->and(hrLabels($table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['icon'] ?? null, $table['recordActions']))->toBe(['eye', 'pencil', 'trash-2'])
         ->and($table['recordActions'][0]['props']['modal'])->toMatchArray(['width' => '4xl'])
         ->and($table['rows'][0]['_actionProps']['view']['modal']['heading'])->toBe('View Nice read')
         ->and($table['rows'][0]['_recordAction'])->toBe('view')

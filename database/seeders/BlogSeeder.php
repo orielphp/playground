@@ -120,7 +120,7 @@ class BlogSeeder extends Seeder
 
         foreach (range(1, 10) as $author) {
             $name = $this->faker->unique()->name();
-            $handle = Str::lower(Str::replace(' ', '', $name));
+            $handle = Str::slug($name, '');
             $created = $this->now->subMonthsNoOverflow(28)->addDays($author * 3);
 
             $this->rows['blog_authors'][] = [
