@@ -3,6 +3,7 @@
 use App\Enums\HR\ProjectStatus;
 use App\Enums\HR\TaskStatus;
 use App\Models\HR\Department;
+use App\Models\HR\Employee;
 use App\Models\HR\Project;
 use App\Models\HR\Task;
 use App\Models\HR\Timesheet;
@@ -202,3 +203,18 @@ it('finds projects by name and tasks by title in global search, each linking to 
 
     expect($results->all())->toMatchArray(['Zephyr Rollout' => "/projects/{$project->id}", 'Zephyr checklist' => "/tasks/{$task->id}/edit"]);
 });
+
+it('sets the status and assignee of all matching rows in a project\'s tasks manager on that project\'s tasks only', function (string $page) {
+    $project = Project::factory()->create();
+    $mine = Task::factory()->create(['project_id' => $project->id, 'status' => TaskStatus::Backlog]);
+    $foreign = Task::factory()->create(['status' => TaskStatus::Backlog]);
+    $ada = Employee::factory()->create();
+    $bulk = collect(shopProps("/projects/{$project->id}{$page}")['regions']['tasks'][0]['props']['toolbarActions'])->keyBy(fn (array $action): string => $action['props']['label']);
+
+    $this->post($bulk['Set status']['props']['action'], ['mode' => 'all', 'status' => 'cancelled'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($bulk['Assign']['props']['action'], ['mode' => 'all', 'assigned_to' => $ada->id])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($bulk['Set status']['props']['action'], ['mode' => 'explicit', 'records' => [(string) $foreign->id], 'status' => 'completed'])->assertRedirect();
+
+    expect($mine->fresh()->only(['status', 'assigned_to']))->toBe(['status' => TaskStatus::Cancelled, 'assigned_to' => $ada->id])
+        ->and($foreign->fresh()->only(['status', 'assigned_to']))->toBe(['status' => TaskStatus::Backlog, 'assigned_to' => null]);
+})->with(['edit page' => '/edit', 'view page' => '']);

@@ -744,6 +744,10 @@ Route::prefix('projects')->name('hr.projects.')->middleware(AuthorizeResourceAcc
     Route::post('{project}/resume', 'resume')->name('resume')->defaults('resource', HrProjectResource::class);
     Route::post('{project}/complete', 'complete')->name('complete')->defaults('resource', HrProjectResource::class);
 });
+Route::prefix('projects/{project}/tasks')->name('hr.projects.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
+    Route::post('bulk-status', 'bulkStatus')->name('bulk-status')->defaults('resource', HrTaskResource::class);
+    Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
+});
 HrProjectResource::routes('projects');
 ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 

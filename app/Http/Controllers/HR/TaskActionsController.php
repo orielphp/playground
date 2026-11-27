@@ -6,7 +6,9 @@ use App\Enums\HR\TaskPriority;
 use App\Enums\HR\TaskStatus;
 use App\Http\Controllers\Controller;
 use App\Models\HR\Employee;
+use App\Models\HR\Project;
 use App\Models\HR\Task;
+use App\Resources\HR\RelationManagers\ProjectTasksRelationManager;
 use App\Resources\HR\TaskResource;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -92,11 +94,11 @@ class TaskActionsController extends Controller
         return back();
     }
 
-    public function bulkStatus(Request $request): RedirectResponse
+    public function bulkStatus(Request $request, ?Project $project = null): RedirectResponse
     {
         $data = $request->validate([...self::SELECTION, 'status' => ['required', Rule::enum(TaskStatus::class)]]);
 
-        $tasks = $this->selected($request);
+        $tasks = $this->selected($request, $project);
         $tasks->each->update(['status' => $data['status']]);
 
         Notification::make()->title("Updated {$tasks->count()} tasks to ".TaskStatus::from($data['status'])->getLabel())->success()->send();
@@ -104,11 +106,11 @@ class TaskActionsController extends Controller
         return back();
     }
 
-    public function bulkAssign(Request $request): RedirectResponse
+    public function bulkAssign(Request $request, ?Project $project = null): RedirectResponse
     {
         $data = $request->validate([...self::SELECTION, ...self::assignee()]);
 
-        $this->selected($request)->each->update(['assigned_to' => $data['assigned_to']]);
+        $this->selected($request, $project)->each->update(['assigned_to' => $data['assigned_to']]);
 
         return back();
     }
@@ -133,10 +135,15 @@ class TaskActionsController extends Controller
         abort_unless(in_array($task->status, $statuses, true), 409, "The task is {$task->status->getLabel()}.");
     }
 
-    /** @return Collection<int, Task> */
-    private function selected(Request $request): Collection
+    /**
+     * From a project's tasks manager the selection resolves over that project's tasks only.
+     *
+     * @return Collection<int, Task>
+     */
+    private function selected(Request $request, ?Project $project): Collection
     {
-        $tasks = Task::query()->whereKey(TaskResource::getTable()->selectedKeys($request))->get();
+        $table = $project === null ? TaskResource::getTable() : ProjectTasksRelationManager::getTable($project);
+        $tasks = Task::query()->whereKey($table->selectedKeys($request))->get();
         $tasks->each(fn (Task $task) => TaskResource::authorizeMutation('update', $task));
 
         return $tasks;

@@ -29,6 +29,8 @@ function projectsTableRoutes(): array
         'task priority' => ['post', '/tasks/{backlog}/priority', fn (): array => ['priority' => 'critical']],
         'task bulk status' => ['post', '/tasks/bulk-status', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
         'task bulk assign' => ['post', '/tasks/bulk-assign', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
+        'project tasks bulk status' => ['post', '/projects/{active}/tasks/bulk-status', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
+        'project tasks bulk assign' => ['post', '/projects/{active}/tasks/bulk-assign', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
         'timesheet billable' => ['post', '/timesheets/{timesheet}/billable', fn (): array => []],
         'timesheet bulk billable' => ['post', '/timesheets/bulk-billable', fn (): array => ['mode' => 'all']],
         'timesheet bulk non billable' => ['post', '/timesheets/bulk-non-billable', fn (): array => ['mode' => 'all']],

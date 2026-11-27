@@ -183,16 +183,20 @@ class TaskResource extends Resource
         return ReplicateAction::make()->icon('copy')->action('/tasks/{key}/replicate')->requiresConfirmation();
     }
 
-    /** @return list<BulkAction> */
-    public static function workflowBulkActions(): array
+    /**
+     * The bulk pair posts under `$base`, so a project's tasks manager resolves its selection over that project's tasks.
+     *
+     * @return list<BulkAction>
+     */
+    public static function workflowBulkActions(string $base = '/tasks'): array
     {
         return [
             BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
-                ->action('/tasks/bulk-status')
+                ->action("{$base}/bulk-status")
                 ->schema([self::statusField()])
                 ->deselectRecordsAfterCompletion(),
             BulkAction::make('Assign')->key('assign')->icon('user-plus')->color('info')
-                ->action('/tasks/bulk-assign')
+                ->action("{$base}/bulk-assign")
                 ->schema([self::assigneeField()])
                 ->deselectRecordsAfterCompletion(),
         ];
