@@ -10,6 +10,7 @@ use App\Models\Shop\Product;
 use App\Resources\Shop\Pages\EditOrder;
 use App\Resources\Shop\Pages\ListOrders;
 use App\Support\DemoNotifiable;
+use App\Support\RequestMemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -230,7 +231,7 @@ class OrderResource extends Resource
             ->schema([
                 Select::make('product_id')
                     ->label('Product')
-                    ->options(fn (): array => Product::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->options(fn (): array => static::productOptions())
                     ->required()
                     ->live()
                     ->afterStateUpdated(fn (mixed $state, Set $set) => $set('unit_price', number_format((float) Product::query()->whereKey($state)->value('price'), 2, '.', '')))
@@ -259,9 +260,9 @@ class OrderResource extends Resource
                     ->iconButton()
                     ->tooltip('Open product')
                     ->url(function (array $arguments, Repeater $component): ?string {
-                        $product = Product::query()->find($component->getItemStateSnapshot($arguments['item'])['product_id']);
+                        $product = $component->getItemStateSnapshot($arguments['item'])['product_id'];
 
-                        return $product === null ? null : ProductResource::getUrl('edit', ['record' => $product]);
+                        return (is_int($product) || is_string($product)) && array_key_exists($product, static::productOptions()) ? ProductResource::getUrl('edit', ['record' => $product]) : null;
                     })
                     ->openUrlInNewTab(),
             ])
@@ -269,6 +270,16 @@ class OrderResource extends Resource
             ->reorderable()
             ->defaultItems(1)
             ->required();
+    }
+
+    /**
+     * Every product by name, read once a request: each order item's select and its open product link share it.
+     *
+     * @return array<int|string, string>
+     */
+    public static function productOptions(): array
+    {
+        return RequestMemo::remember(self::class.'::productOptions', fn (): array => Product::query()->orderBy('name')->pluck('name', 'id')->all());
     }
 
     public static function shipAction(): Action

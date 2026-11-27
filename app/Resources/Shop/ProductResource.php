@@ -7,6 +7,7 @@ use App\Http\Requests\Shop\UpdateProductRequest;
 use App\Models\Shop\Product;
 use App\Resources\Shop\Pages\EditProduct;
 use App\Resources\Shop\Pages\ListProducts;
+use App\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -76,13 +77,13 @@ class ProductResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) static::lowStock()->count();
+        return (string) static::lowStockCount();
     }
 
-    /** @return Builder<Product> */
-    public static function lowStock(): Builder
+    /** The products below their safety stock, counted once a request for the badge and the list's callout. */
+    public static function lowStockCount(): int
     {
-        return Product::query()->whereColumn('qty', '<', 'security_stock');
+        return RequestMemo::remember(self::class.'::lowStock', fn (): int => Product::query()->whereColumn('qty', '<', 'security_stock')->count());
     }
 
     /** @return list<string> */
@@ -324,10 +325,10 @@ class ProductResource extends Resource
             ->stackedOnMobile()
             ->aboveContent([
                 Callout::make()
-                    ->heading(fn (): string => trans_choice('One product is below its safety stock.|:count products are below their safety stock.', $count = static::lowStock()->count(), ['count' => $count]))
+                    ->heading(fn (): string => trans_choice('One product is below its safety stock.|:count products are below their safety stock.', $count = static::lowStockCount(), ['count' => $count]))
                     ->description('Restock them with Adjust stock in each row\'s menu.')
                     ->warning()
-                    ->visible(fn (): bool => static::lowStock()->exists()),
+                    ->visible(fn (): bool => static::lowStockCount() > 0),
             ])
             ->recordActions([
                 ActionGroup::make([

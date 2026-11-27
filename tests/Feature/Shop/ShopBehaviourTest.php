@@ -8,7 +8,6 @@ use App\Models\Shop\Order;
 use App\Models\Shop\OrderItem;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
-use App\Resources\Shop\ProductResource;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 
@@ -40,11 +39,14 @@ it('counts a product as low stock only below its safety stock, never at it', fun
     Product::factory()->create(['qty' => 5, 'security_stock' => 5]);
     Product::factory()->create(['qty' => 9, 'security_stock' => 5]);
 
-    expect(ProductResource::getNavigationBadge())->toBe('1');
+    // Read from each response: the count is taken once a request, so the next request sees the write.
+    $badge = fn (): string => collect(shopProps('/shop/products')['orielNavigation']['groups'][1]['items'])->firstWhere('label', 'Products')['badge']['value'];
+
+    expect($badge())->toBe('1');
 
     Product::query()->update(['qty' => 50]);
 
-    expect(ProductResource::getNavigationBadge())->toBe('0');
+    expect($badge())->toBe('0');
 });
 
 it('keeps a brand manager\'s writes to the brand\'s own products and addresses', function () {

@@ -305,3 +305,12 @@ it('stacks the products list and the comments table into label and value blocks 
 it('opens the create form with Deliverable chosen, the type the seeder gives every product', function () {
     expect(findFirstNodeNamed(shopProps('/shop/products/create')['envelope']['schema'], 'radio', 'type')['props']['default'])->toBe('deliverable');
 });
+
+it('counts the products below their safety stock once a request for the badge and the callout', function () {
+    Product::factory()->create(['qty' => 1, 'security_stock' => 5]);
+
+    $queries = queriesDuring(fn () => $this->get('/shop/products')->assertOk());
+
+    expect(array_values(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_contains($sql, '"qty" < "security_stock"'))))
+        ->toBe(['select count(*) as "aggregate" from "shop_products" where "qty" < "security_stock"']);
+});

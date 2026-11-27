@@ -389,3 +389,13 @@ it('stacks the orders list and the payments table into label and value blocks on
     expect(shopOrdersTable()['stackedOnMobile'] ?? null)->toBeTrue()
         ->and(shopProps("/shop/orders/{$order->id}/edit")['regions']['payments'][0]['props']['stackedOnMobile'] ?? null)->toBeTrue();
 });
+
+it('reads the product list once for every item of the edit page and links each item without a lookup', function () {
+    $this->post('/shop/orders', shopOrderPayload());
+    $order = Order::query()->sole();
+
+    $queries = queriesDuring(fn () => $this->get("/shop/orders/{$order->id}/edit")->assertOk());
+
+    expect(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_starts_with($sql, 'select "name", "id"')))->toHaveCount(1)
+        ->and(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_contains($sql, '"id" = ?')))->toBe([]);
+});
