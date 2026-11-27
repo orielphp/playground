@@ -10,8 +10,8 @@ use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
@@ -151,41 +151,42 @@ class ShopDashboardPage extends Page
         $repeatRate = self::percent($repeat, $totalCustomers);
         $cancellationRate = self::percent($cancelled, $totalOrders);
 
-        // Seven months to this one, as the demo's sparklines; the customers' order counts come in one query.
+        // Seven months to this one, as the demo's sparklines, each month's figures summed in the database.
         $months = collect(range(6, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subMonthsNoOverflow($ago)->startOfMonth());
-        $monthOrders = Order::query()
+        $monthOrders = self::monthly(Order::query()
             ->where('created_at', '>=', $months->first())
             ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']))
-            ->withCount('orderItems')
-            ->get()
-            ->groupBy(fn (Order $order): string => (string) $order->created_at?->format('Y-m'));
-        $monthCustomers = Customer::query()->where('created_at', '>=', $months->first())->withCount('orders')->get()
-            ->groupBy(fn (Customer $customer): string => (string) $customer->created_at?->format('Y-m'));
+            ->withCount('orderItems'))
+            ->selectRaw('count(*) as orders, sum(status = ?) as cancelled, sum(total_price) as revenue, sum(order_items_count) as items', [OrderStatus::Cancelled->value])
+            ->get()->keyBy('month');
+        $monthCustomers = self::monthly(Customer::query()->where('created_at', '>=', $months->first())->withCount('orders'))
+            ->selectRaw('count(*) as customers, sum(orders_count >= 2) as repeaters')
+            ->get()->keyBy('month');
         $series = fn (callable $value): array => array_values($months->map(fn (CarbonImmutable $month): float => $value(
-            $monthOrders->get($month->format('Y-m'), collect()),
-            $monthCustomers->get($month->format('Y-m'), collect()),
+            (array) ($monthOrders->get($month->format('Y-m')) ?? []) + ['orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'items' => 0],
+            (array) ($monthCustomers->get($month->format('Y-m')) ?? []) + ['customers' => 0, 'repeaters' => 0],
         ))->all());
 
         return [
             Stat::make('Repeat Customer Rate', $repeatRate.'%')
                 ->description("{$repeat} of {$totalCustomers} customers")
                 ->descriptionIcon('refresh-cw')
-                ->chart($series(fn (Collection $orders, Collection $customers): float => self::percent($customers->where('orders_count', '>=', 2)->count(), $customers->count())))
+                ->chart($series(fn (array $orders, array $customers): float => self::percent((int) $customers['repeaters'], (int) $customers['customers'])))
                 ->color('success'),
             Stat::make('Avg Items / Order', (string) ($totalOrders > 0 ? round($items / $totalOrders, 1) : 0))
                 ->description("{$items} items, {$totalOrders} orders")
                 ->descriptionIcon('shopping-cart')
-                ->chart($series(fn (Collection $orders): float => $orders->isEmpty() ? 0 : round($orders->sum('order_items_count') / $orders->count(), 1)))
+                ->chart($series(fn (array $orders): float => $orders['orders'] == 0 ? 0 : round($orders['items'] / $orders['orders'], 1)))
                 ->color('info'),
             Stat::make('Cancellation Rate', $cancellationRate.'%')
                 ->description("{$cancelled} cancelled orders")
                 ->descriptionIcon('circle-x')
-                ->chart($series(fn (Collection $orders): float => self::percent($orders->where('status', OrderStatus::Cancelled)->count(), $orders->count())))
+                ->chart($series(fn (array $orders): float => self::percent((int) $orders['cancelled'], (int) $orders['orders'])))
                 ->color($cancellationRate > 10 ? 'danger' : 'warning'),
             Stat::make('Revenue / Customer', (string) Number::currency($totalCustomers > 0 ? round($totalRevenue / $totalCustomers, 2) : 0, in: 'USD'))
                 ->description(Number::currency($totalRevenue, in: 'USD', precision: 0).' total revenue')
                 ->descriptionIcon('dollar-sign')
-                ->chart($series(fn (Collection $orders, Collection $customers): float => $customers->isEmpty() ? 0 : round((float) $orders->sum('total_price') / $customers->count(), 2)))
+                ->chart($series(fn (array $orders, array $customers): float => $customers['customers'] == 0 ? 0 : round((float) $orders['revenue'] / $customers['customers'], 2)))
                 ->color('success'),
         ];
     }
@@ -201,9 +202,8 @@ class ShopDashboardPage extends Page
         $months = collect(range(23, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subMonthsNoOverflow($ago)->startOfMonth());
         $counts = Order::query()
             ->where('created_at', '>=', $months->first())
-            ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']))
-            ->pluck('created_at')
-            ->countBy(fn (mixed $at): string => CarbonImmutable::parse($at)->format('Y-m'));
+            ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']));
+        $counts = self::monthly($counts)->selectRaw('count(*) as total')->pluck('total', 'month');
         $count = fn (CarbonImmutable $month): int => $counts->get($month->format('Y-m'), 0);
 
         return Chart::make('Orders Year-over-Year')
@@ -229,8 +229,7 @@ class ShopDashboardPage extends Page
             $months->push($month);
         }
 
-        $counts = Customer::query()->whereBetween('created_at', [$start, $end])->pluck('created_at')
-            ->countBy(fn (mixed $at): string => CarbonImmutable::parse($at)->format('Y-m'));
+        $counts = self::monthly(Customer::query()->whereBetween('created_at', [$start, $end]))->selectRaw('count(*) as total')->pluck('total', 'month');
 
         return Chart::make('Customer Growth')
             ->chartType('line')
@@ -318,12 +317,17 @@ class ShopDashboardPage extends Page
      */
     private function customerSegments(array $filters): Chart
     {
-        $counts = Customer::query()->withCount(['orders' => fn (Builder $query): Builder => $this->orders($filters, $query)])->pluck('orders_count');
+        // Customers a number of orders, counted in the database: a row per distinct number.
+        $customers = DB::query()
+            ->fromSub(Customer::query()->withCount(['orders' => fn (Builder $query): Builder => $this->orders($filters, $query)])->toBase(), 'customers')
+            ->groupBy('orders_count')
+            ->pluck(DB::raw('count(*)'), 'orders_count');
+        $within = fn (int $low, int $high): int => (int) $customers->filter(fn (mixed $count, int $orders): bool => $orders >= $low && $orders <= $high)->sum();
         $segments = [
-            'One-time (1)' => $counts->filter(fn (int $count): bool => $count === 1)->count(),
-            'Occasional (2-3)' => $counts->filter(fn (int $count): bool => $count >= 2 && $count <= 3)->count(),
-            'Regular (4-9)' => $counts->filter(fn (int $count): bool => $count >= 4 && $count <= 9)->count(),
-            'VIP (10+)' => $counts->filter(fn (int $count): bool => $count >= 10)->count(),
+            'One-time (1)' => $within(1, 1),
+            'Occasional (2-3)' => $within(2, 3),
+            'Regular (4-9)' => $within(4, 9),
+            'VIP (10+)' => $within(10, PHP_INT_MAX),
         ];
 
         return Chart::make('Customer Segments')
@@ -399,6 +403,16 @@ class ShopDashboardPage extends Page
             ->when($filters['startDate'], fn (Builder $query, CarbonImmutable $start): Builder => $query->where('created_at', '>=', $start))
             ->when($filters['endDate'], fn (Builder $query, CarbonImmutable $end): Builder => $query->where('created_at', '<=', $end->endOfDay()))
             ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']));
+    }
+
+    /**
+     * A query's rows grouped by the month they were created in, the month selected as `month`.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private static function monthly(Builder $query): QueryBuilder
+    {
+        return DB::query()->fromSub($query->toBase(), 'rows')->selectRaw("strftime('%Y-%m', created_at) as month")->groupBy('month');
     }
 
     private static function percent(int $part, int $whole): float

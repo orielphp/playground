@@ -8,6 +8,8 @@ use App\Models\Shop\Product;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ShopSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -222,4 +224,37 @@ it('counts an order item once whatever its quantity, as the demo does', function
     OrderItem::factory()->create(['order_id' => $order->id, 'qty' => 3, 'product_id' => Product::factory()->create()->id]);
 
     expect(array_slice(shopDashboard()['Avg Items / Order'], 0, 2))->toBe(['1', '1 items, 1 orders']);
+});
+
+it('sums and groups the orders and customers in the database, hydrating only the flagged rows', function () {
+    $this->seed(ShopSeeder::class);
+    $hydrated = [];
+    Event::listen('eloquent.retrieved: *', function (string $event) use (&$hydrated): void {
+        $model = substr($event, strlen('eloquent.retrieved: '));
+        $hydrated[$model] = ($hydrated[$model] ?? 0) + 1;
+    });
+
+    $this->get('/shop')->assertOk();
+
+    // The positive control: the flagged orders table draws its two rows and their customers.
+    expect($hydrated[Order::class] ?? 0)->toBe(2)
+        ->and($hydrated[Customer::class] ?? 0)->toBe(2);
+});
+
+it('finds each customer\'s orders and each order\'s items through an index, not a scan per row', function () {
+    $this->seed(ShopSeeder::class);
+
+    $scans = [];
+    foreach (queriesDuring(fn () => $this->get('/shop')->assertOk()) as $query) {
+        $plan = DB::select('explain query plan '.$query->sql, $query->bindings);
+        $correlated = array_column(array_filter($plan, fn (object $step): bool => str_starts_with($step->detail, 'CORRELATED')), 'id');
+
+        foreach ($plan as $step) {
+            if (in_array($step->parent, $correlated, true) && str_starts_with($step->detail, 'SCAN ')) {
+                $scans[] = $step->detail;
+            }
+        }
+    }
+
+    expect($scans)->toBe([]);
 });
