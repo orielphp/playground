@@ -36,7 +36,7 @@ function seedProjectWithTasks(int $count = 8): Project
 it('keeps the parent form dirty state through a nested table pagination', function () {
     $project = seedProjectWithTasks();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
         ->assertSee('Task 01')
         // Type into the parent form WITHOUT saving.
         ->fill('[placeholder="Project name"]', 'Edited but not saved')
@@ -65,7 +65,7 @@ it('keeps the parent form dirty state through a nested table pagination', functi
 it('creates a task from the relation toolbar modal and shows the new row', function () {
     $project = seedProjectWithTasks(2);
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
         ->click('New task')
         ->assertVisible('[data-slot="dialog-content"]')
         ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Draft the brief')
@@ -92,7 +92,7 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
         ],
     ]);
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()));
 
     // Scoped to the table repeatable specifically. The page's two other repeatables over the same
     // items demo grid()/contained(), and their child labels are not suppressed (they have no
@@ -119,7 +119,7 @@ it('suppresses the repeated child labels geometrically, keeping the group label 
 it('renders the edit page with its relation table cleanly in dark mode', function () {
     $project = seedProjectWithTasks(3);
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode()))
         ->assertSee('Tasks')
         ->assertSee('Task 01')
         ->assertNoAccessibilityIssues()
@@ -129,7 +129,7 @@ it('renders the edit page with its relation table cleanly in dark mode', functio
 it('renders the view page with its read-only relation table cleanly in dark mode', function () {
     $project = seedProjectWithTasks(3);
 
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode()))
         ->assertSee('Task 01')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -149,7 +149,7 @@ it('recomputes the region summary after an inline toggle, without navigating', f
         ]);
     }
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
         // Nothing is done yet. The label and value share a cell with no
         // separating whitespace, so the expected text has none either.
         ->assertSeeIn('[data-oriel-summary-key="done"] >> nth=0', 'Completed0')
@@ -178,7 +178,7 @@ it('recomputes the region summary after an inline toggle, without navigating', f
 it('renders the region and its summary cleanly in dark mode', function () {
     $project = seedProjectWithTasks(4);
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode()))
         ->assertSee('Tasks')
         ->assertSee('Completed')
         ->assertNoAccessibilityIssues()
@@ -192,7 +192,7 @@ it('renders the region and its summary cleanly in dark mode', function () {
 it('sends the region partial header and nothing wider when the region reloads', function () {
     $project = seedProjectWithTasks();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
         ->assertSee('Task 01');
 
     // Record what Inertia asks for, before anything asks for it.
@@ -236,7 +236,7 @@ function projectWithPayload(): Project
 it('renders highlighted code on the view page, as elements rather than escaped text', function () {
     $project = projectWithPayload();
 
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()))
         ->assertSee('Checklist payload')
         ->assertSee('Notes as Markdown')
         // The reader sees the CODE, and never the highlighter's tags: a renderer
@@ -276,8 +276,8 @@ it('paints the code from the LIGHT theme in light mode and the DARK theme in dar
 
     // script() returns the raw JS value rather than a list of them, so it is used
     // directly: indexing it is the documented way to get null here.
-    $light = json_decode((string) withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->script($probe), true);
-    $dark = json_decode((string) withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())->script($probe), true);
+    $light = json_decode((string) showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()))->script($probe), true);
+    $dark = json_decode((string) showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode()))->script($probe), true);
 
     expect($light['hasDarkVar'])->toBeTrue()
         ->and($dark['hasDarkVar'])->toBeTrue()
@@ -289,7 +289,7 @@ it('paints the code from the LIGHT theme in light mode and the DARK theme in dar
 it('passes accessibility over the highlighted code in dark mode too', function () {
     $project = projectWithPayload();
 
-    withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inDarkMode()))
         ->assertSee('Checklist payload')
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
@@ -301,7 +301,7 @@ it('copies the raw code, and names the trigger after the entry', function () {
     // the clipboard is stubbed and the value it receives is the assertion.
     $project = projectWithPayload();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode()));
     $page->script(<<<'JS'
         window.__copied = null;
         Object.defineProperty(navigator, 'clipboard', {
@@ -325,7 +325,7 @@ it('scrolls a long line inside the code block rather than widening the page', fu
         'checklist' => ['meta' => ['Note' => str_repeat('a very long unbroken value ', 20)]],
     ]);
 
-    withoutMotion(visit("/oriel-projects/{$project->id}")->resize(390, 844))
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")->resize(390, 844)))
         ->assertScript(<<<'JS'
             (function () {
                 var block = document.querySelector('.oriel-code');

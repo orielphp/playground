@@ -92,7 +92,8 @@ it('restores a trashed project through its row action, and not another owner\'s'
 
     withoutMotion(visit("/oriel-owned-projects/{$seed['owner']->id}".OWNED_TRASH)->inLightMode())
         ->click(OWNED_ROW.':has-text("Olga shelved one") >> text=Restore')
-        ->assertSee('Are you sure?')
+        ->assertSee('Restore project')
+        ->assertSee('Are you sure you would like to do this?')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Restored')

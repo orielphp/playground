@@ -77,7 +77,7 @@ it('keeps the product edit page\'s comments usable on a phone', function () {
     $product = Product::factory()->create();
     Comment::factory()->create(['commentable_id' => $product->id, 'title' => 'A long comment title that would not fit in a narrow column']);
 
-    $page = withoutMotion(visit("/shop/products/{$product->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/shop/products/{$product->id}/edit")));
     resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="table-row-actions"] button');
 
     expect(shopReach($page, ['[data-slot="table-row-actions"] button']))

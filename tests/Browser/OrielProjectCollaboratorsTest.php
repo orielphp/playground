@@ -101,7 +101,7 @@ function collaboratorProject(): Project
 it('posts the picked record id AND the pivot role in the attach body', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
     $page->script(RECORD_ATTACH_BODIES_JS);
 
     $page->click(COLLABORATORS.' >> text="Attach"')
@@ -155,7 +155,7 @@ it('opens the preloaded labels picker with options and no request, where the un-
         JS;
     };
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     // Neither picker has been opened, so neither has asked for anything.
     $page->assertScript($count('labels'), '0')
@@ -174,7 +174,7 @@ it('opens the preloaded labels picker with options and no request, where the un-
     // The contrast, on the same page: the un-preloaded collaborators picker opens with no options
     // at all and asks for nothing either, because it waits for a term. Its list only exists once
     // one is typed, which is the reason preloadRecordSelect() is worth having.
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     $page->click(COLLABORATORS.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
@@ -193,7 +193,7 @@ it('opens the preloaded labels picker with options and no request, where the un-
 it('has no accessibility violations with the attach modal open', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     // The open, settled modal is its own axe target: a default-only page scan never sees the
     // picker, and withoutMotion keeps the scan off a transition.
@@ -203,7 +203,7 @@ it('has no accessibility violations with the attach modal open', function () {
 
     // ...and again in dark mode, where the badge column and the combobox are
     // both on non-default tokens.
-    $dark = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode());
+    $dark = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode()));
 
     $dark->click(COLLABORATORS.' >> text="Attach"')
         ->assertVisible('[data-slot="dialog-content"]')
@@ -213,7 +213,7 @@ it('has no accessibility violations with the attach modal open', function () {
 it('bulk detaches the selected collaborators', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     // Two rows ticked individually rather than the whole page, because this table declares
     // maxSelectableRecords(2) and three collaborators are attached: select-all-on-page is refused
@@ -235,7 +235,7 @@ it('bulk detaches the selected collaborators', function () {
 it('attaches a label over a morph pivot and shows its note', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
     $page->script(RECORD_ATTACH_BODIES_JS);
 
     $page->click(LABELS_CARD.' >> text="Attach"')
@@ -261,7 +261,7 @@ it('attaches a label over a morph pivot and shows its note', function () {
 it('renders the collaborators table in dark mode', function () {
     $project = collaboratorProject();
 
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode())
+    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inDarkMode()))
         ->assertSee('Ada Lovelace')
         ->assertNoAccessibilityIssues();
 });
@@ -273,7 +273,7 @@ it('renders the collaborators table in dark mode', function () {
 it('applies a house style to every ungrouped row action, and reaches the grouped ones through neither', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     $variants = json_decode((string) $page->script(<<<'JS'
         (() => {
@@ -348,7 +348,7 @@ JS;
 it('paints the labels row actions AHEAD of the data cells and behind the checkbox', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()));
 
     $cells = $page->script(LABELS_ROW_CELLS_JS);
 
@@ -373,7 +373,7 @@ it('refuses the checkbox past the collaborators cap, and says why on the control
     // without touching the fixture.
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()));
 
     $rows = COLLABORATORS.' >> [data-slot="table-select-row"]';
 
@@ -441,7 +441,7 @@ it('posts a selection no larger than the cap, which is the property the client i
     // selection post three keys, and the DOM would look the same.
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
     $page->script(RECORD_ATTACH_BODIES_JS);
 
     $rows = COLLABORATORS.' >> [data-slot="table-select-row"]';
@@ -491,7 +491,7 @@ it('submits a row action from its NEW leading cell, carrying the same row key it
     $project = collaboratorProject();
     $label = $project->labels()->firstOrFail();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
     $page->script(RECORD_ATTACH_BODIES_JS);
 
     // Reached through the LEADING cell, where this table puts it.
@@ -562,7 +562,7 @@ JS;
 it('centres the row actions inside their cell, measured rather than asserted by class', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     // Settle first: the region renders after the page shell, and a probe that
     // runs before it answers null, which reads as a geometry failure.
@@ -655,7 +655,7 @@ JS;
 it('shrinks a trailing actions cell that declared no alignment, and keeps the track for one that did', function () {
     $project = collaboratorProject();
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
 
     // Settle both regions before probing: a region that has not rendered
     // answers null, which reads as a geometry failure rather than as a race.

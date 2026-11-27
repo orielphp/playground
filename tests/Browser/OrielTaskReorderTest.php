@@ -112,7 +112,7 @@ function reorderModeUrl(Project $project, string $extra = ''): string
 it('posts the full ordered key list when a POINTER moves a row, and persists it', function () {
     $project = reorderSeedTasks();
 
-    $page = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
+    $page = showManagers(withoutMotion(visit(reorderModeUrl($project))->inLightMode()));
     $page->script(REORDER_PROBE_JS);
 
     // The single-pointer, no-drag path is a real pointer interaction and the one
@@ -150,7 +150,7 @@ it('posts the same claim from a KEYBOARD-ONLY reorder, with no pointer involved 
     // reorder is driven.
     $project = reorderSeedTasks();
 
-    $page = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
+    $page = showManagers(withoutMotion(visit(reorderModeUrl($project))->inLightMode()));
     $page->script(REORDER_PROBE_JS);
 
     $handle = '[data-oriel-row-key="'.$project->tasks()->orderBy('id')->first()->id.'"] [data-oriel-row-reorder-handle]';
@@ -186,7 +186,7 @@ it('posts the same claim from a KEYBOARD-ONLY reorder, with no pointer involved 
 it('announces each phase into a live region that existed before the text did', function () {
     $project = reorderSeedTasks();
 
-    $page = withoutMotion(visit(reorderModeUrl($project))->inLightMode());
+    $page = showManagers(withoutMotion(visit(reorderModeUrl($project))->inLightMode()));
 
     // The region is in the DOM from first paint and EMPTY. Injecting the element
     // and its text in one tick is missed by many screen readers, so its presence
@@ -216,7 +216,7 @@ it('passes axe in every drag state, in both modes', function () {
 
     foreach ([true, false] as $light) {
         $visit = visit(reorderModeUrl($project));
-        $page = withoutMotion($light ? $visit->inLightMode() : $visit->inDarkMode());
+        $page = showManagers(withoutMotion($light ? $visit->inLightMode() : $visit->inDarkMode()));
 
         $handle = '[data-oriel-row-key="'.$firstId.'"] [data-oriel-row-reorder-handle]';
 

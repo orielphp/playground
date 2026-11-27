@@ -185,6 +185,38 @@ function withoutMotion($page)
 }
 
 /**
+ * Scrolls each lazy relation manager on the page into view, as a reader does, until none is
+ * withheld any more, then back to the top. A manager's table asks for its rows when it enters the
+ * viewport, so one below the fold stays on its loading body until then. One in a closed tab panel
+ * is not drawn, so it is left to the tab.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function showManagers($page)
+{
+    awaitMounted($page);
+
+    eventually(fn () => expect($page->script(<<<'JS'
+        (() => {
+            // A withheld table says "Loading" in its live region until its rows arrive.
+            const waiting = [...document.querySelectorAll('[data-slot="table-loading-live"]')]
+                .filter((live) => live.textContent.trim() !== '')
+                .map((live) => live.parentElement)
+                .filter((table) => table.offsetParent !== null);
+            waiting[0]?.scrollIntoView({ block: 'center' });
+            return waiting.length;
+        })()
+        JS))->toBe(0));
+
+    $page->script('window.scrollTo(0, 0)');
+
+    return $page;
+}
+
+/**
  * Retries an expectation over the page until it holds, through the plugin's own assertion retry,
  * so a read of the page waits on the property it asserts rather than on a sleep before it.
  * `$timeout` stretches past the plugin's 5s default only where the property is a timer's.

@@ -463,7 +463,7 @@ it('prefills a relation manager modal with the rows already stored, and reorders
         ],
     ]);
 
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()));
 
     // Every round trip's body, so the headings can be traced to the request that drew them.
     $page->script(<<<'JS'
@@ -520,9 +520,9 @@ it('scans a relation manager modal holding a populated repeater, in both modes',
     ]);
 
     foreach (['light', 'dark'] as $mode) {
-        $page = withoutMotion($mode === 'dark'
+        $page = showManagers(withoutMotion($mode === 'dark'
             ? visit("/oriel-projects/{$project->id}/edit")->inDarkMode()
-            : visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+            : visit("/oriel-projects/{$project->id}/edit")->inLightMode()));
 
         $page->click('[data-slot="table-body"] tr:first-child >> text="Edit"')
             ->assertVisible('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=0')

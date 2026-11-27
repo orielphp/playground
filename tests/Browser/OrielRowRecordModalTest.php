@@ -60,7 +60,7 @@ function rowRecordRoundTrips(mixed $page): array
 
 function openTaskEdit(Project $project, Task $task, string $mode = 'light'): mixed
 {
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()));
     $page->script(ROW_RECORD_PROBE_JS);
 
     return $page->click('[data-slot="table-body"] tr:has-text("'.$task->title.'") >> text="Edit"')

@@ -26,7 +26,7 @@ it('opens a comment\'s View modal from a click on a plain cell of its row, as th
         'content' => '<p>Runs <strong>small</strong>.</p>',
     ]);
 
-    $page = withoutMotion(visit("/shop/products/{$product->id}/edit"))
+    $page = showManagers(withoutMotion(visit("/shop/products/{$product->id}/edit")))
         ->click('[data-slot="table-body"] tr:has-text("Fits well") td:has-text("Grace Hopper")');
 
     awaitDialogOpen($page)
@@ -43,7 +43,7 @@ it('reaches a payment row\'s record action with Tab and opens its Edit modal wit
     $order = Order::factory()->create();
     Payment::factory()->create(['order_id' => $order->id, 'reference' => 'PAY-77']);
 
-    $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"));
+    $page = showManagers(withoutMotion(visit("/shop/orders/{$order->id}/edit")));
     // The reference cell's copy button comes first, so the amount cell carries the record action.
     $page->keys('[data-slot="table-body"] [data-slot="table-select-row"]', 'Tab')
         ->keys('[data-slot="table-body"] [data-slot="table-cell-copy"]', 'Tab');

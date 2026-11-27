@@ -915,9 +915,10 @@ it('navigates from a display cell but from no part of an editable one', function
     })()
     JS;
 
-    // Every visit the router starts is counted, cancelled or not, so the budget cell's one visit
-    // below is the settled signal that the four clicks before it started none.
-    $page->script('window.__visits = 0; document.addEventListener("inertia:start", () => { window.__visits++; })');
+    // Every navigation the router starts is counted, cancelled or not, so the budget cell's one
+    // below is the settled signal that the four clicks before it started none. The partial reloads
+    // the destination's lazy managers ask for once painted are not navigations.
+    $page->script('window.__visits = 0; document.addEventListener("inertia:start", (event) => { if (event.detail.visit.only.length === 0) window.__visits++; })');
 
     foreach (['is_featured', 'status', 'reviewer_id', 'code'] as $key) {
         expect($page->script($clickCellItself($key)))->toBeGreaterThanOrEqual(0);
