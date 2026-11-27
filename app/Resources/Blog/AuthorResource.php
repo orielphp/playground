@@ -104,8 +104,8 @@ class AuthorResource extends Resource
                         TextColumn::make('email')->label('Email address')->searchable()->sortable()->color('gray')->alignStart(),
                     ])->space(1),
                     Stack::make([
-                        TextColumn::make('github_handle')->label('GitHub handle')->icon(fn (?string $state): ?string => blank($state) ? null : 'git-branch')->alignStart(),
-                        TextColumn::make('twitter_handle')->label('Twitter handle')->icon(fn (?string $state): ?string => blank($state) ? null : 'at-sign')->alignStart(),
+                        TextColumn::make('github_handle')->label('GitHub handle')->icon('git-branch')->alignStart(),
+                        TextColumn::make('twitter_handle')->label('Twitter handle')->icon('at-sign')->alignStart(),
                     ])->space(2),
                 ])->from('md'),
             ])

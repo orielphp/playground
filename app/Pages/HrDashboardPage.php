@@ -96,11 +96,10 @@ class HrDashboardPage extends Page
         $contractors = $active->where('employment_type', EmploymentType::Contractor)->count();
         $contractorRatio = $totalActive > 0 ? round($contractors / $totalActive * 100, 1) : 0;
 
-        // shortcut: the demo's color() tints the description and leaves the value plain (v5's getDescriptionColor() falls back to the colour), Oriel's color() tints the value and not the description, which fails contrast at warning, so the colour goes on descriptionColor(); v5's colour semantics on Stat unlock it.
+        // shortcut: the demo's color() tints the description and leaves the value plain (v5's getDescriptionColor() falls back to the colour), Oriel's color() tints the value and not the description, so the colour goes on descriptionColor(); v5's colour semantics on Stat unlock it.
         return [
             Stat::make('Avg Tenure', "{$tenure} yrs")->description("{$totalActive} active employees")->descriptionIcon('clock')->descriptionColor('primary'),
-            // shortcut: the demo tints a turnover of 20% or less amber, Oriel's warning text is 1.9:1 on a card in light mode (its warning token is a surface colour), so that description stays gray; a text grade warning colour unlocks it.
-            Stat::make('Turnover Rate', "{$turnover}%")->description("{$departed} departed of {$everyone}")->descriptionIcon('log-out')->descriptionColor($turnover > 20 ? 'danger' : 'gray'),
+            Stat::make('Turnover Rate', "{$turnover}%")->description("{$departed} departed of {$everyone}")->descriptionIcon('log-out')->descriptionColor($turnover > 20 ? 'danger' : 'warning'),
             Stat::make('Open Capacity', (string) $capacity)->description("Limit: {$limit}, filled: {$totalActive}")->descriptionIcon('user-plus')->descriptionColor($capacity > 0 ? 'success' : 'gray'),
             Stat::make('Contractor Ratio', "{$contractorRatio}%")->description("{$contractors} contractors")->descriptionIcon('briefcase')->descriptionColor('info'),
         ];

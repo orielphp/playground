@@ -24,8 +24,9 @@ it('draws each author as a split of two stacks from md, a name over its email be
 
     expect(json_encode($split))->toContain('"from":"md"')
         ->and(array_column($table['rows'], 'name'))->toBe(['Ada Writer', 'Zed Writer'])
-        // A blank handle draws no icon, as v5 draws nothing for a blank state; the filled one keeps it.
-        ->and($table['rows'][0])->toMatchArray(['email' => 'ada@example.com', 'github_handle' => ['value' => 'ada', 'icon' => 'git-branch'], 'twitter_handle' => null])
+        // Each handle column carries its static icon, which the renderer leaves off a blank cell, as v5 draws nothing for a blank state.
+        ->and($table['rows'][0])->toMatchArray(['email' => 'ada@example.com', 'github_handle' => 'ada', 'twitter_handle' => null])
+        ->and($split['children'][1]['children'])->toBe([['key' => 'github_handle', 'label' => 'GitHub handle', 'icon' => 'git-branch'], ['key' => 'twitter_handle', 'label' => 'Twitter handle', 'icon' => 'at-sign']])
         ->and($table['sort'])->toBe(['column' => 'name', 'direction' => 'asc'])
         ->and(hrLabels(shopHeaderActions('/blog/authors')))->toBe(['Export authors', 'New author'])
         ->and(shopProps('/blog/authors')['orielBreadcrumbs'])->toBe([]);

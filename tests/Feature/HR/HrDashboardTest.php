@@ -92,7 +92,7 @@ it('leaves a turnover of 20% or less gray, the stand in for the demo\'s amber', 
     Employee::factory()->count(4)->create(['department_id' => $department->id]);
     Employee::factory()->create(['department_id' => $department->id, 'is_active' => false]);
 
-    expect(hrDashboard()['Turnover Rate'])->toBe(['20%', '1 departed of 5', 'log-out', 'gray', null])
+    expect(hrDashboard()['Turnover Rate'])->toBe(['20%', '1 departed of 5', 'log-out', 'warning', null])
         ->and(hrDashboard()['Open Capacity'])->toBe(['0', 'Limit: 1, filled: 4', 'user-plus', 'gray', null]);
 });
 
