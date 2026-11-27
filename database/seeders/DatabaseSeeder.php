@@ -17,11 +17,12 @@ class DatabaseSeeder extends Seeder
         $this->call(WorkspaceSettingSeeder::class);
         $this->call(SavedViewSeeder::class);
 
-        // The shop and HR are thousands of rows; tests that need them seed them themselves.
+        // The shop, HR and blog are thousands of rows; tests that need them seed them themselves.
         if (! app()->runningUnitTests()) {
             $this->call(ShopSeeder::class);
             $this->call(HrSeeder::class);
             $this->call(HrProjectsSeeder::class);
+            $this->call(BlogSeeder::class);
         }
     }
 }

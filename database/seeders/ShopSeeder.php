@@ -673,9 +673,9 @@ class ShopSeeder extends Seeder
 
     /**
      * A JPEG, the one type the images field accepts: a gradient in the category's colour with the
-     * product's initials. GD's own encoder at a fixed quality, so a run writes the same bytes.
+     * product's initials. GD's own encoder at a fixed quality, so a run writes the same bytes. BlogSeeder draws its post covers with it.
      */
-    private function drawImage(string $name, string $color, int $n): string
+    public function drawImage(string $name, string $color, int $n): string
     {
         $initials = Str::upper(implode('', array_map(fn (string $word): string => mb_substr($word, 0, 1), array_slice(explode(' ', $name), 0, 2))));
         $channels = array_map(fn (string $pair): int => (int) hexdec($pair), str_split(substr($color, 1), 2));
