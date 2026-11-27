@@ -33,7 +33,7 @@ class CustomerPaymentsRelationManager extends OrderPaymentsRelationManager
                 ->searchable()
                 ->hiddenOn('edit')
                 ->required(),
-            ...static::fields(),
+            ...static::fields(besideOrder: true),
         ]);
     }
 
@@ -47,7 +47,7 @@ class CustomerPaymentsRelationManager extends OrderPaymentsRelationManager
                 ->searchable()
                 ->sortable()
                 ->weight('medium'),
-            ...static::columns(),
+            ...static::columns(referenceWeighted: false),
         ])
             ->emptyStateHeading('No payments')
             ->emptyStateDescription('Create a payment to get started.');

@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\CountryCode;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Shop\Address;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Payment;
 use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Page;
 
 // The Shop customers resource at the envelope layer, with its addresses and payments managers.
 
@@ -181,4 +183,38 @@ it('edits and deletes the customer\'s payments without moving one to another ord
     $this->delete("/shop/customers/{$customer->id}/payments/{$payment->id}")->assertRedirect();
 
     expect(Payment::query()->pluck('id')->all())->toBe([$foreign->id]);
+});
+
+it('refuses a payment on the customer\'s deleted order, which the order select does not offer', function () {
+    $customer = Customer::factory()->create();
+    $trashed = Order::factory()->create(['customer_id' => $customer->id, 'number' => 'OR-9', 'deleted_at' => now()]);
+    $live = Order::factory()->create(['customer_id' => $customer->id, 'number' => 'OR-8']);
+    $payment = ['reference' => 'PAY-1', 'amount' => '12.50', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal'];
+
+    $this->getJson("/shop/customers/{$customer->id}/payments/options/order_id?search=OR")->assertJsonFragment(['label' => 'OR-8'])->assertJsonMissing(['label' => 'OR-9']);
+    $this->postJson("/shop/customers/{$customer->id}/payments", ['order_id' => $trashed->id, ...$payment])->assertStatus(422);
+    expect(Payment::query()->count())->toBe(0);
+
+    $this->post("/shop/customers/{$customer->id}/payments", ['order_id' => $live->id, ...$payment])->assertSessionHasNoErrors();
+    expect(Payment::query()->sole()->order_id)->toBe($live->id);
+});
+
+it('sets the payment reference beside the order on create and across the row on edit, and draws the order number as the weighted cell', function () {
+    $customer = Customer::factory()->create();
+    $payment = Payment::factory()->create(['order_id' => Order::factory()->create(['customer_id' => $customer->id])->id]);
+    $table = shopProps("/shop/customers/{$customer->id}/edit?relation=payments")['regions']['payments'][0]['props'];
+    $edit = $this->post("/shop/customers/{$customer->id}/edit/".Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'edit', Page::REACTIVE_REGION_KEY => 'payments', Page::REACTIVE_RECORD_KEY => (string) $payment->id],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect(findFirstNodeNamed($table['headerActions'][0], 'text-input', 'reference')['props'])->not->toHaveKey('columnSpan')
+        ->and(findFirstNodeNamed($edit, 'text-input', 'reference')['props']['columnSpan'])->toBe(['default' => 'full'])
+        ->and(json_encode($edit))->not->toContain('"order_id"')
+        ->and($table['columns'][0]['weight'])->toBe('medium')
+        ->and($table['columns'][1])->not->toHaveKey('weight');
 });

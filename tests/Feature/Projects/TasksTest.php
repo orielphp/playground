@@ -154,3 +154,15 @@ it('has no view page and draws only Delete in the edit page\'s header', function
     expect(hrLabels(shopHeaderActions("/tasks/{$task->id}/edit")))->toBe(['Delete'])
         ->and(json_encode(shopProps("/tasks/{$task->id}/edit")['envelope']))->toContain('Task Details');
 });
+
+it('refuses a task for an assignee the form would not offer', function () {
+    $project = Project::factory()->create();
+    $valid = ['title' => 'Ship it', 'project_id' => $project->id, 'status' => 'backlog', 'priority' => 'high'];
+
+    $this->post('/tasks', [...$valid, 'assigned_to' => Employee::factory()->create(['deleted_at' => now()])->id])->assertSessionHasErrors('assigned_to');
+    $this->post("/projects/{$project->id}/tasks", [...$valid, 'assigned_to' => Employee::factory()->create(['deleted_at' => now()])->id])->assertSessionHasErrors('assigned_to');
+    expect(Task::query()->count())->toBe(0);
+
+    $this->post('/tasks', [...$valid, 'assigned_to' => Employee::factory()->create()->id])->assertSessionHasNoErrors();
+    expect(Task::query()->count())->toBe(1);
+});

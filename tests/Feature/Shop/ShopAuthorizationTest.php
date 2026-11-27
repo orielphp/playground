@@ -288,3 +288,29 @@ it('runs the status actions and send email on a trashed record, as the trashed f
 
     expect(Order::withTrashed()->find($order->id)->status)->toBe(OrderStatus::Processing);
 });
+
+it('answers 403 on every customer payments manager route for a reader viewAny refuses, and lets an allowed reader write', function (string $method, string $url, Closure $body, int $allowed) {
+    $records = shopAuthorizationRecords();
+    $payment = Payment::factory()->create(['order_id' => $records['order']->id]);
+    $snapshot = fn (): array => Payment::query()->get()->toArray();
+    $before = $snapshot();
+    $this->actingAs(User::factory()->create());
+    $refuse = true;
+    Gate::before(function (User $user, string $ability) use (&$refuse): ?bool {
+        return $ability === 'viewAny' && $refuse ? false : null;
+    });
+    $url = strtr(shopRouteUrl($url, $records), ['{payment}' => $payment->id]);
+    $body = array_map(fn (mixed $value): mixed => $value === '{order}' ? $records['order']->id : $value, $body());
+
+    $this->json($method, $url, $body)->assertForbidden();
+    expect($snapshot())->toBe($before);
+
+    $refuse = false;
+    expect($this->json($method, $url, $body)->status())->toBe($allowed);
+})->with([
+    'create' => ['post', '/shop/customers/{customer}/payments', fn (): array => ['order_id' => '{order}', 'reference' => 'X', 'amount' => '1', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal'], 302],
+    'update' => ['put', '/shop/customers/{customer}/payments/{payment}', fn (): array => ['reference' => 'X', 'amount' => '1', 'currency' => 'EUR', 'provider' => 'stripe', 'method' => 'paypal'], 302],
+    'delete' => ['delete', '/shop/customers/{customer}/payments/{payment}', fn (): array => [], 302],
+    'bulk delete' => ['post', '/shop/customers/{customer}/payments/bulk-destroy', fn (): array => ['mode' => 'all'], 302],
+    'order options' => ['get', '/shop/customers/{customer}/payments/options/order_id', fn (): array => [], 200],
+]);

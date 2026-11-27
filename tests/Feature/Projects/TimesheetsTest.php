@@ -145,3 +145,15 @@ it('has no view page and draws Delete in the edit page\'s header', function () {
     $this->get("/timesheets/{$timesheet->id}")->assertMethodNotAllowed();
     expect(json_encode(shopProps("/timesheets/{$timesheet->id}/edit")['envelope']))->toContain('Timesheet Entry')->toContain('"Delete"');
 });
+
+it('refuses a timesheet for an employee or a task the form would not offer', function () {
+    $this->post('/timesheets', timesheetPayload(['employee_id' => Employee::factory()->create(['deleted_at' => now()])->id]))->assertSessionHasErrors('employee_id');
+    $this->post('/timesheets', timesheetPayload(['task_id' => 999999]))->assertSessionHasErrors('task_id');
+    $timesheet = Timesheet::factory()->create();
+    $this->put("/timesheets/{$timesheet->id}", timesheetPayload(['task_id' => Task::factory()->create()->id]))->assertSessionHasErrors('task_id');
+
+    expect(Timesheet::query()->count())->toBe(1);
+
+    $this->post('/timesheets', timesheetPayload())->assertSessionHasNoErrors();
+    expect(Timesheet::query()->count())->toBe(2);
+});

@@ -39,14 +39,17 @@ class OrderPaymentsRelationManager extends RelationManager
     }
 
     /**
-     * The demo's payment fields, shared with the customer's payments manager.
+     * The demo's payment fields, shared with the customer's payments manager, whose reference sits beside the order on create and spans the row on edit.
      *
      * @return list<Field>
      */
-    public static function fields(): array
+    public static function fields(bool $besideOrder = false): array
     {
         return [
-            TextInput::make('reference')->label('Reference')->columnSpanFull()->required(),
+            TextInput::make('reference')
+                ->label('Reference')
+                ->columnSpan($besideOrder ? fn (?string $operation): array|int => $operation === 'edit' ? ['default' => 'full'] : 1 : ['default' => 'full'])
+                ->required(),
             TextInput::make('amount')->label('Amount')->numeric()->rules(['min:0', 'regex:/^\d{1,6}(\.\d{0,2})?$/'])->required(),
             Select::make('currency')->label('Currency')->options(CurrencyCode::class)->searchable()->required(),
             ToggleButtons::make('provider')
@@ -69,15 +72,15 @@ class OrderPaymentsRelationManager extends RelationManager
     }
 
     /**
-     * The Details and Context groups, shared with the customer's payments table.
+     * The Details and Context groups, shared with the customer's payments table, where the order number is the medium weight cell instead of the reference.
      *
      * @return list<ColumnGroup>
      */
-    public static function columns(): array
+    public static function columns(bool $referenceWeighted = true): array
     {
         return [
             ColumnGroup::make('Details', [
-                TextColumn::make('reference')->searchable()->copyable()->weight('medium'),
+                TextColumn::make('reference')->searchable()->copyable()->weight($referenceWeighted ? 'medium' : null),
                 TextColumn::make('amount')
                     ->sortable()
                     ->money(fn (Payment $record): string => $record->currency->value)
