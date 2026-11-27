@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Blog\Post;
 use App\Models\HR\Employee;
 use App\Models\HR\Expense;
 use App\Models\Shop\Order;
@@ -82,6 +83,46 @@ it('links every feature to a page here that answers, a record link to a seeded r
         url('/shop/orders/1/edit'), url('/projects/1/edit'), url('/blog/posts/1/edit'), url('/shop/products/1/edit'), url('/hr/employees/1/edit'),
         url('/hr/expenses/1/edit'), url('/blog/posts/1'), url('/hr/expenses/1'), url('/blog/posts/'.BlogSeeder::DRAFT_POST), url('/hr/expenses/'.Expense::query()->where('status', 'submitted')->orderBy('id')->value('id')),
     ]);
+});
+
+it('links each feature to the page or record that shows it', function () {
+    $links = collect(welcomeCategories())->flatten(1)->mapWithKeys(fn (array $feature): array => [$feature['label'] => parse_url($feature['url'], PHP_URL_PATH)])->all();
+    $draft = BlogSeeder::DRAFT_POST;
+    $submitted = Expense::query()->where('status', 'submitted')->orderBy('id')->value('id');
+
+    expect($links)->toBe([
+        'Searchable & sortable' => '/shop/products', 'Responsive mobile tables' => '/shop/customers', 'Image columns' => '/shop/products', 'USD money formatting' => '/shop/orders',
+        'Column summarizers' => '/shop/orders', 'Inline editing' => '/hr/leave-requests', 'Table grouping' => '/shop/orders', 'Toggleable columns' => '/hr/employees',
+        'Color columns' => '/hr/employees', 'Column layouts' => '/blog/authors', 'Drag-and-drop reordering' => '/shop/brands', 'Truncated text tooltips' => '/tasks', 'Copyable columns' => '/shop/orders',
+        'Wizard' => '/shop/orders/create', 'Repeater' => '/shop/orders/1/edit', 'Builder blocks' => '/projects/1/edit', 'Rich editor' => '/blog/posts/1/edit', 'Media uploads' => '/shop/products/1/edit',
+        'Color picker' => '/hr/departments', 'Inline create' => '/shop/orders/create', 'Conditional fields' => '/hr/employees/1/edit', 'Tags input' => '/blog/posts/1/edit',
+        'Reactive fields' => '/hr/expenses/1/edit', 'Form tabs' => '/hr/employees/1/edit',
+        'Query builder' => '/shop/products', 'Select filters' => '/hr/employees', 'Ternary filter' => '/hr/employees', 'Trashed filter' => '/shop/orders', 'Filters above content' => '/shop/products',
+        'Action groups' => '/shop/products', 'Slide-over modals' => '/shop/orders', 'Modal forms' => '/shop/customers', 'Modal icon & color' => '/shop/products', 'Custom confirmation' => '/projects',
+        'URL actions' => '/shop/brands', 'Tooltips' => '/shop/brands', 'Dynamic state' => '/hr/employees', 'Lifecycle hooks' => '/hr/expenses', 'Infolist modals' => '/hr/employees',
+        'Bulk actions' => '/shop/products', 'Conditional logic' => '/shop/orders', 'Extra modal footer actions' => '/shop/orders',
+        'Rich text entries' => '/blog/posts/1', 'Media entries' => '/blog/posts/1', 'Repeatable entries' => '/hr/expenses/1',
+        'Replicate action' => '/shop/orders/1/edit', 'Keyboard shortcuts' => "/blog/posts/{$draft}", 'Export action' => '/blog/authors', 'Import action' => '/blog/categories',
+        'Badge on action' => '/hr/employees', 'Status workflow' => "/hr/expenses/{$submitted}",
+        'Navigation badges' => '/shop/orders', 'Sub-navigation' => '/blog/posts/1', 'Page tabs' => '/hr/employees', 'Deferred tab badges' => '/shop/orders', 'Dashboard widgets' => '/shop',
+        'Manage records' => '/blog/authors', 'Relation managers' => '/shop/products/1/edit', 'Soft deletes' => '/shop/orders', 'Global search' => '/shop/products', 'Manage related records' => '/blog/posts/1',
+    ])
+        ->and(Post::query()->findOrFail($draft)->published_at)->toBeNull()
+        ->and($submitted)->not->toBeNull();
+});
+
+it('greets the guest with Log in, and a signed in reader by name with Sign out', function () {
+    $actions = fn (): array => collect(welcomeNodes(welcomeNode('account')))->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url'] ?? $action['props']['action']])->values()->all();
+
+    expect($actions())->toBe([['Log in', '/login']]);
+
+    $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
+
+    expect(collect(welcomeNodes(welcomeNode('account')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Ada Lovelace'])
+        ->and($actions())->toBe([['Sign out', '/logout']]);
+
+    $this->post('/logout')->assertRedirect();
+    $this->assertGuest();
 });
 
 it('draws the welcome heading with no breadcrumb, a card for the guest and one for Oriel with its version and links', function () {

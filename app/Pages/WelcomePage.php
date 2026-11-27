@@ -74,18 +74,21 @@ class WelcomePage extends Page
         ]);
     }
 
-    /**
-     * shortcut: the demo's account widget draws the signed in user's avatar, name and a Sign out button, this playground has no sign in (the maintainer's decision: "Keep it public for now"), so the card greets the guest the shell serves; sign in unlocks it.
-     */
+    /** The demo's account widget: the reader's name and Sign out, or, as the playground stays public, the guest the shell serves and Log in. */
     private static function account(): Section
     {
+        $user = auth()->user();
+
         return Section::make()->key('account')->schema([
             Flex::make([
                 Icon::make('circle-user')->size('2xl')->color('gray')->grow(false),
                 Stack::make()->gap(1)->schema([
                     Heading::make('Welcome')->level(2),
-                    Text::make('Guest')->color('gray')->size('sm'),
+                    Text::make($user === null ? 'Guest' : $user->name)->color('gray')->size('sm'),
                 ]),
+                $user === null
+                    ? Action::make('Log in')->key('log-in')->url(route('login', absolute: false))->icon('log-in')->color('gray')
+                    : Action::make('Sign out')->key('sign-out')->action(route('logout', absolute: false))->icon('log-out')->color('gray'),
             ])->verticalAlignment('center'),
         ]);
     }
@@ -190,7 +193,7 @@ class WelcomePage extends Page
                 self::feature('Modal forms', 'Click "Send email" on any row to open a form in a modal', Customer::class, route('customers.index'), 'Customers'),
                 self::feature('Modal icon & color', 'Open "..." then "Adjust price" on any row to see the modal\'s own icon and color', Product::class, route('products.index'), 'Products'),
                 self::feature('Custom confirmation', 'Click "Put on hold" on an active project\'s row', Project::class, route('hr-projects.index'), 'Projects'),
-                self::feature('URL actions', 'Click the globe on a row to visit the brand\'s website', Brand::class, route('brands.index'), 'Brands'),
+                self::feature('URL actions', 'Click "Visit website" on a row to open the brand\'s site in a new tab', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Tooltips', 'Hover over a row\'s action icons to read their tooltips', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Dynamic state', 'Open "..." on any row: the toggle shows its own icon, label and color for each employee', Employee::class, route('employees.index'), 'Employees'),
                 // shortcut: the demo checks the total in the action's before() hook, an Oriel action posts to its own route, so the route refuses a total of zero before it submits; an action lifecycle hook unlocks it.
