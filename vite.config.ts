@@ -39,6 +39,31 @@ export default defineConfig({
             formVariants: true,
         }),
     ],
+    build: {
+        rolldownOptions: {
+            output: {
+                // Rolldown merges every statically imported module into the entry, one script on the
+                // critical path. Two initial groups download in parallel instead, and the on demand
+                // chunks (the rich editor, charts, the markdown editor) stay out of them.
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'vendor',
+                            test: /node_modules/,
+                            tags: ['$initial'],
+                            priority: 2,
+                        },
+                        {
+                            name: 'oriel',
+                            test: /oriel-vue3/,
+                            tags: ['$initial'],
+                            priority: 1,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     resolve: {
         // The @orielphp/vue3 symlink must not pull in second copies of vue,
         // reka-ui, or @inertiajs/vue3: both this app's shadcn components and
@@ -53,7 +78,10 @@ export default defineConfig({
     },
     server: {
         fs: {
-            allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(import.meta.dirname, '../oriel-vue3')],
+            allow: [
+                searchForWorkspaceRoot(process.cwd()),
+                path.resolve(import.meta.dirname, '../oriel-vue3'),
+            ],
         },
         watch: {
             // node_modules is ignored by default; re-enable the linked package so
