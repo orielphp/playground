@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property ProjectStatus $status
+ * @property TaskPriority $priority
+ */
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */

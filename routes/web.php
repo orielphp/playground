@@ -8,6 +8,9 @@ use App\Http\Controllers\HR\DepartmentActionsController;
 use App\Http\Controllers\HR\EmployeeActionsController;
 use App\Http\Controllers\HR\ExpenseActionsController;
 use App\Http\Controllers\HR\LeaveRequestActionsController;
+use App\Http\Controllers\HR\ProjectActionsController;
+use App\Http\Controllers\HR\TaskActionsController;
+use App\Http\Controllers\HR\TimesheetActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
@@ -100,6 +103,10 @@ use App\Resources\HR\DepartmentResource;
 use App\Resources\HR\EmployeeResource;
 use App\Resources\HR\ExpenseResource;
 use App\Resources\HR\LeaveRequestResource;
+use App\Resources\HR\ProjectResource as HrProjectResource;
+use App\Resources\HR\RelationManagers\ProjectTasksRelationManager;
+use App\Resources\HR\TaskResource as HrTaskResource;
+use App\Resources\HR\TimesheetResource;
 use App\Resources\LockedTaskResource;
 use App\Resources\ProjectResource;
 use App\Resources\ProjectWorkItemResource;
@@ -727,3 +734,37 @@ Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResource
     Route::post('{expense}/flag', 'flag')->name('flag')->defaults('resource', ExpenseResource::class);
 });
 ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
+
+// Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
+Route::prefix('projects')->name('hr.projects.')->middleware(AuthorizeResourceAccess::class)->controller(ProjectActionsController::class)->group(function (): void {
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrProjectResource::class);
+    Route::get('{project}/status', 'status')->name('status.prefill')->defaults('resource', HrProjectResource::class);
+    Route::patch('{project}/status', 'changeStatus')->name('status')->defaults('resource', HrProjectResource::class);
+    Route::post('{project}/hold', 'hold')->name('hold')->defaults('resource', HrProjectResource::class);
+    Route::post('{project}/resume', 'resume')->name('resume')->defaults('resource', HrProjectResource::class);
+    Route::post('{project}/complete', 'complete')->name('complete')->defaults('resource', HrProjectResource::class);
+});
+HrProjectResource::routes('projects');
+ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
+
+Route::prefix('tasks')->name('hr.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
+    Route::post('bulk-status', 'bulkStatus')->name('bulk-status')->defaults('resource', HrTaskResource::class);
+    Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/start', 'start')->name('start')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/review', 'review')->name('review')->defaults('resource', HrTaskResource::class);
+    Route::get('{task}/complete', 'completion')->name('complete.prefill')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/complete', 'complete')->name('complete')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/assign', 'assign')->name('assign')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/priority', 'priority')->name('priority')->defaults('resource', HrTaskResource::class);
+    Route::post('{task}/replicate', 'replicate')->name('replicate')->defaults('resource', HrTaskResource::class);
+});
+HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
+
+Route::prefix('timesheets')->name('hr.timesheets.')->middleware(AuthorizeResourceAccess::class)->controller(TimesheetActionsController::class)->group(function (): void {
+    Route::post('bulk-billable', 'bulkBillable')->name('bulk-billable')->defaults('resource', TimesheetResource::class);
+    Route::post('bulk-non-billable', 'bulkNonBillable')->name('bulk-non-billable')->defaults('resource', TimesheetResource::class);
+    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', TimesheetResource::class);
+    Route::post('{timesheet}/billable', 'toggleBillable')->name('billable')->defaults('resource', TimesheetResource::class);
+});
+TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);

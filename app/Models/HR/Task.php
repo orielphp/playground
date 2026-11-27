@@ -9,7 +9,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property TaskStatus $status
+ * @property TaskPriority $priority
+ * @property Carbon|null $due_date
+ */
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */

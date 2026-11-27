@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Resources\HR;
+
+use App\Enums\HR\TaskPriority;
+use App\Enums\HR\TaskStatus;
+use App\Http\Requests\HR\TaskRequest;
+use App\Models\HR\Task;
+use App\Resources\HR\Pages\EditTask;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+/** The demo's tasks (`app/Filament/Resources/HR/Tasks`), at the demo's `/tasks`: no view page, a row opens the edit page. The slug keeps its route names apart from the older Work group's tasks resource. */
+class TaskResource extends Resource
+{
+    protected static ?string $model = Task::class;
+
+    protected static ?string $slug = 'hr-tasks';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $navigationIcon = 'clipboard-check';
+
+    protected static ?string $navigationGroup = 'Projects';
+
+    protected static ?int $navigationSort = 9;
+
+    protected static ?string $storeRequest = TaskRequest::class;
+
+    protected static ?string $updateRequest = TaskRequest::class;
+
+    public static function getPages(): array
+    {
+        return [...Arr::except(parent::getPages(), 'view'), 'edit' => EditTask::class];
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) Task::query()->where('status', TaskStatus::InProgress)->count();
+    }
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Section::make('Task Details')->columns(2)->columnSpanFull()->schema([
+                TextInput::make('title')->label('Title')->required()->maxLength(255),
+                Select::make('project_id')->label('Project')->relationship('project', 'name')->searchable()->preload()->required(),
+                Select::make('assigned_to')->label('Assignee')->relationship('assignee', 'name')->searchable()->preload(),
+                ToggleButtons::make('status')->label('Status')->options(TaskStatus::class)->inline()->required()->live()->default(TaskStatus::Backlog->value)->columnSpanFull(),
+                Radio::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
+                // shortcut: the demo's minValue(0) and maxValue(99999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
+                TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->rules(['min:0', 'max:99999.9'])->suffix('hours'),
+                DatePicker::make('due_date')->label('Due date'),
+                RichEditor::make('description')->label('Description')->columnSpanFull(),
+                CheckboxList::make('labels')->label('Labels')->options(self::LABELS)->columns(4)->columnSpanFull(),
+                DateTimePicker::make('completed_at')
+                    ->label('Completed at')
+                    ->visible(fn (Get $get): bool => in_array($get('status'), [TaskStatus::Completed, TaskStatus::Completed->value], true)),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return static::tasksTable($table)
+            ->recordActions([
+                ActionGroup::make([
+                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    ...static::workflowActions(),
+                    static::replicateAction(),
+                    static::deleteAction(),
+                ])->key('row-actions'),
+            ])
+            ->toolbarActions([...static::workflowBulkActions(), DeleteBulkAction::make()->action('/tasks/bulk-delete')]);
+    }
+
+    /** The demo's TasksTable::configure(), shared with a project's tasks manager, which leaves the project out. */
+    public static function tasksTable(Table $table, bool $projectScoped = false): Table
+    {
+        return $table
+            // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['project', 'assignee'])->latest())
+            ->columns([
+                TextColumn::make('title')
+                    ->searchable()
+                    ->sortable()
+                    ->weight('medium')
+                    ->limit(40)
+                    ->tooltip(fn (?string $state): ?string => filled($state) && mb_strlen($state) > 40 ? $state : null),
+                ...($projectScoped ? [] : [TextColumn::make('project.name')->label('Project')->searchable()->sortable()]),
+                // shortcut: the demo's placeholder('Unassigned') draws in the muted placeholder colour, Oriel's TextColumn has no placeholder(), so default() draws it as the cell's text; a column placeholder unlocks it.
+                TextColumn::make('assignee.name')->label('Assignee')->searchable()->sortable()->toggleable()->default('Unassigned'),
+                TextColumn::make('status')->badge(),
+                TextColumn::make('priority')->badge(),
+                // The demo's seven columns overflow Oriel's content width at 1280, so Estimated hours (toggleable) shows from 2xl.
+                TextColumn::make('estimated_hours')->numeric(1)->alignEnd()->sortable()->toggleable()->visibleFrom('2xl'),
+                TextColumn::make('due_date')->date()->sortable()->toggleable(),
+            ])
+            ->groups([
+                ...($projectScoped ? [] : [Group::make('project')->column('project.name')->label('Project')]),
+                Group::make('status')->label('Status'),
+                Group::make('priority')->label('Priority'),
+                Group::make('assignee')->column('assignee.name')->label('Assignee'),
+            ])
+            ->filters([
+                SelectFilter::make('status')->label('Status')->options(TaskStatus::class),
+                SelectFilter::make('priority')->label('Priority')->options(TaskPriority::class),
+                ...($projectScoped ? [] : [SelectFilter::make('project')->label('Project')->relationship('project', 'name')]),
+                SelectFilter::make('assignee')->label('Assignee')->relationship('assignee', 'name'),
+            ])
+            ->paginationPageOptions([5, 10, 25, 50])
+            ->emptyStateHeading('No tasks')
+            ->recordClasses(fn (Task $record): array => ['bg-destructive/10' => self::isOverdue($record)]);
+    }
+
+    /** The demo's red rows: past due and not completed. */
+    public static function isOverdue(Task $task): bool
+    {
+        return $task->status !== TaskStatus::Completed && $task->due_date !== null && $task->due_date->isPast();
+    }
+
+    /**
+     * Start, Send to review, Complete, Assign and Set priority, each drawn only on the statuses the demo draws it on, posting to the tasks' own routes, so a project's tasks manager draws them too.
+     *
+     * @return list<Action>
+     */
+    public static function workflowActions(): array
+    {
+        $in = fn (TaskStatus ...$statuses): Closure => fn (?Task $record): bool => $record !== null && in_array($record->status, $statuses, true);
+
+        return [
+            Action::make('Start')->key('start')->icon('play')->color('success')
+                ->action('/tasks/{key}/start')
+                ->visible($in(TaskStatus::Backlog, TaskStatus::Todo)),
+            Action::make('Send to review')->key('send_to_review')->icon('eye')->color('info')
+                ->action('/tasks/{key}/review')
+                ->visible($in(TaskStatus::InProgress)),
+            Action::make('Complete')->key('complete')->icon('circle-check')->color('success')
+                ->action('/tasks/{key}/complete')
+                ->prefill()
+                ->visible($in(TaskStatus::InProgress, TaskStatus::InReview))
+                ->modalWidth(Width::Medium)
+                ->modalSubmitActionLabel('Complete')
+                ->schema([self::actualHoursField()]),
+            Action::make('Assign')->key('assign')->icon('user-plus')
+                ->action('/tasks/{key}/assign')
+                ->modalWidth(Width::Medium)
+                ->modalSubmitActionLabel('Assign')
+                ->schema([self::assigneeField()]),
+            Action::make('Set priority')->key('set_priority')->icon('flag')
+                ->action('/tasks/{key}/priority')
+                ->modalWidth(Width::Medium)
+                ->modalSubmitActionLabel('Save')
+                ->schema([self::priorityField()]),
+        ];
+    }
+
+    public static function replicateAction(): ReplicateAction
+    {
+        return ReplicateAction::make()->icon('copy')->action('/tasks/{key}/replicate')->requiresConfirmation();
+    }
+
+    /** @return list<BulkAction> */
+    public static function workflowBulkActions(): array
+    {
+        return [
+            BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
+                ->action('/tasks/bulk-status')
+                ->schema([self::statusField()])
+                ->deselectRecordsAfterCompletion(),
+            BulkAction::make('Assign')->key('assign')->icon('user-plus')->color('info')
+                ->action('/tasks/bulk-assign')
+                ->schema([self::assigneeField()])
+                ->deselectRecordsAfterCompletion(),
+        ];
+    }
+
+    /** The modal fields below are shared with the routes, so each validates what its modal draws. */
+    public static function statusField(): ToggleButtons
+    {
+        return ToggleButtons::make('status')->label('Status')->options(TaskStatus::class)->inline()->required();
+    }
+
+    public static function assigneeField(): Select
+    {
+        return Select::make('assigned_to')->label('Assignee')->relationship('assignee', 'name')->searchable()->preload()->required();
+    }
+
+    public static function priorityField(): ToggleButtons
+    {
+        return ToggleButtons::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required();
+    }
+
+    public static function actualHoursField(): TextInput
+    {
+        // shortcut: the demo's minValue(0) and maxValue(99999.9) also set the input's bounds, Oriel's TextInput has no minValue() or maxValue(), a numeric bounds member unlocks it.
+        return TextInput::make('actual_hours')->label('Actual hours')->numeric()->step(0.5)->rules(['min:0', 'max:99999.9'])->suffix('hours');
+    }
+
+    /** The demo's eight labels. */
+    public const array LABELS = [
+        'bug' => 'Bug',
+        'feature' => 'Feature',
+        'enhancement' => 'Enhancement',
+        'documentation' => 'Documentation',
+        'design' => 'Design',
+        'testing' => 'Testing',
+        'refactor' => 'Refactor',
+        'urgent' => 'Urgent',
+    ];
+}

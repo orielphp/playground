@@ -1,0 +1,155 @@
+<?php
+
+use App\Enums\HR\ProjectStatus;
+use App\Enums\HR\TaskStatus;
+use App\Models\HR\Employee;
+use App\Models\HR\Project;
+use App\Models\HR\Task;
+use App\Models\HR\Timesheet;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+// The Projects group's routes answer the refusals ADR-0155 gives the routes `routes()` registers: `viewAny` first, then each write's own ability. Each case checks nothing was written.
+
+/** @return array<string, array{0: string, 1: string, 2: Closure(): array<string, mixed>}> */
+function projectsTableRoutes(): array
+{
+    return [
+        'project status prefill' => ['get', '/projects/{active}/status', fn (): array => []],
+        'project status' => ['patch', '/projects/{active}/status', fn (): array => ['status' => 'cancelled']],
+        'project hold' => ['post', '/projects/{active}/hold', fn (): array => []],
+        'project resume' => ['post', '/projects/{held}/resume', fn (): array => []],
+        'project complete' => ['post', '/projects/{active}/complete', fn (): array => []],
+        'project bulk delete' => ['delete', '/projects/bulk-delete', fn (): array => ['mode' => 'all']],
+        'task start' => ['post', '/tasks/{backlog}/start', fn (): array => []],
+        'task review' => ['post', '/tasks/{started}/review', fn (): array => []],
+        'task complete prefill' => ['get', '/tasks/{started}/complete', fn (): array => []],
+        'task complete' => ['post', '/tasks/{started}/complete', fn (): array => ['actual_hours' => '1']],
+        'task assign' => ['post', '/tasks/{backlog}/assign', fn (): array => ['assigned_to' => '{employee}']],
+        'task priority' => ['post', '/tasks/{backlog}/priority', fn (): array => ['priority' => 'critical']],
+        'task bulk status' => ['post', '/tasks/bulk-status', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
+        'task bulk assign' => ['post', '/tasks/bulk-assign', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
+        'timesheet billable' => ['post', '/timesheets/{timesheet}/billable', fn (): array => []],
+        'timesheet bulk billable' => ['post', '/timesheets/bulk-billable', fn (): array => ['mode' => 'all']],
+        'timesheet bulk non billable' => ['post', '/timesheets/bulk-non-billable', fn (): array => ['mode' => 'all']],
+        'task replicate' => ['post', '/tasks/{backlog}/replicate', fn (): array => []],
+        'task bulk delete' => ['delete', '/tasks/bulk-delete', fn (): array => ['mode' => 'all']],
+        'timesheet bulk delete' => ['delete', '/timesheets/bulk-delete', fn (): array => ['mode' => 'all']],
+    ];
+}
+
+/** @return array<string, mixed> */
+function projectsAuthorizationRecords(): array
+{
+    $active = Project::factory()->create(['status' => ProjectStatus::Active]);
+
+    return [
+        'active' => $active,
+        'held' => Project::factory()->create(['status' => ProjectStatus::OnHold]),
+        'backlog' => Task::factory()->create(['project_id' => $active->id, 'status' => TaskStatus::Backlog]),
+        'started' => Task::factory()->create(['project_id' => $active->id, 'status' => TaskStatus::InProgress]),
+        'employee' => Employee::factory()->create(),
+        'timesheet' => Timesheet::factory()->create(['project_id' => $active->id, 'date' => now()->toDateString()]),
+        'snapshot' => fn (): array => [
+            Project::withTrashed()->get(['id', 'name', 'status', 'deleted_at'])->toArray(),
+            Task::query()->get(['id', 'title', 'status', 'priority', 'assigned_to', 'project_id'])->toArray(),
+            Timesheet::query()->get(['id', 'is_billable', 'hours'])->toArray(),
+        ],
+    ];
+}
+
+/** @param  array<string, mixed>  $records */
+function projectsRouteUrl(string $url, array $records): string
+{
+    return preg_replace_callback('/\{(\w+)\}/', fn (array $match): string => (string) $records[$match[1]]->id, $url);
+}
+
+/**
+ * @param  array<string, mixed>  $body
+ * @param  array<string, mixed>  $records
+ * @return array<string, mixed>
+ */
+function projectsBody(array $body, array $records): array
+{
+    return array_map(fn (mixed $value): mixed => is_string($value) ? projectsRouteUrl($value, $records) : $value, $body);
+}
+
+it('answers 403 on every Projects route for a reader viewAny refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = projectsAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'viewAny' ? false : null);
+
+    $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(projectsTableRoutes());
+
+it('answers every Projects route for a reader the policies allow, the positive control beside each refusal', function (string $method, string $url, Closure $body) {
+    $records = projectsAuthorizationRecords();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (): bool => true);
+
+    expect($this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->status())->toBeIn([200, 302]);
+})->with(projectsTableRoutes());
+
+it('answers 403 on each row write for a reader update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = projectsAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_diff_key(projectsTableRoutes(), array_flip(['project bulk delete', 'task replicate', 'task bulk delete', 'timesheet bulk delete'])));
+
+it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
+    $records = projectsAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked): ?bool => $asked === $ability ? false : null);
+    [$method, $url, $body] = projectsTableRoutes()[$route];
+
+    $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with([
+    'task replicate' => ['create', 'task replicate'],
+    'project bulk delete' => ['deleteAny', 'project bulk delete'],
+    'task bulk delete' => ['deleteAny', 'task bulk delete'],
+    'timesheet bulk delete' => ['deleteAny', 'timesheet bulk delete'],
+]);
+
+it('answers 403 on the resource and manager routes for the ability each asks, and writes nothing', function (string $ability, string $method, string $url) {
+    $records = projectsAuthorizationRecords();
+    $records['held']->delete();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked): ?bool => $asked === $ability ? false : null);
+
+    $this->json($method, projectsRouteUrl($url, $records), ['name' => 'Refused', 'title' => 'Refused', 'status' => 'backlog', 'priority' => 'low'])->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with([
+    'projects list' => ['viewAny', 'get', '/projects'],
+    'project view' => ['view', 'get', '/projects/{active}'],
+    'project create' => ['create', 'post', '/projects'],
+    'project update' => ['update', 'put', '/projects/{active}'],
+    'project delete' => ['delete', 'delete', '/projects/{active}'],
+    'project restore' => ['restore', 'put', '/projects/{held}/restore'],
+    'project force delete' => ['forceDelete', 'delete', '/projects/{held}/force'],
+    'project task create' => ['update', 'post', '/projects/{active}/tasks'],
+    'project task update' => ['update', 'put', '/projects/{active}/tasks/{backlog}'],
+    'project task delete' => ['update', 'delete', '/projects/{active}/tasks/{backlog}'],
+    'project task bulk delete' => ['update', 'post', '/projects/{active}/tasks/bulk-destroy'],
+    'project task options' => ['viewAny', 'get', '/projects/{active}/tasks/options/assigned_to'],
+    'tasks list' => ['viewAny', 'get', '/tasks'],
+    'task create' => ['create', 'post', '/tasks'],
+    'task update' => ['update', 'put', '/tasks/{backlog}'],
+    'task delete' => ['delete', 'delete', '/tasks/{backlog}'],
+    'timesheets list' => ['viewAny', 'get', '/timesheets'],
+    'timesheet create' => ['create', 'post', '/timesheets'],
+    'timesheet update' => ['update', 'put', '/timesheets/{timesheet}'],
+    'timesheet delete' => ['delete', 'delete', '/timesheets/{timesheet}'],
+]);
