@@ -121,7 +121,6 @@ class ProductResource extends Resource
             Stack::make()
                 ->columnSpan(['lg' => 2])
                 ->schema([
-                    // shortcut: v5 derives a field's label from its name, Oriel draws no label without label(), so each field names its own; a key-derived field label unlocks the demo's bare make().
                     Section::make()
                         ->columns(2)
                         ->schema([

@@ -40,7 +40,7 @@ class EditEmployee extends EditRecord
     {
         return [
             ...parent::content(),
-            // shortcut: the demo's managers lazy load as they scroll into view ("Loading..."), Oriel draws both regions with the page, lazy relation manager regions unlock it.
+            // shortcut: the demo's managers lazy load as they scroll into view ("Loading..."), these draw with the page; Oriel's isLazyLoaded fetches the rows after the page paints instead, and adopting it waits on managers turning lazy by default (ADR-0162).
             Tabs::make('Relations')
                 ->persistTabInQueryString('relation')
                 ->tabs([
