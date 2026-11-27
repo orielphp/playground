@@ -8,6 +8,7 @@ use App\Resources\Blog\Pages\EditPost;
 use App\Resources\Blog\Pages\ViewPost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -91,7 +92,7 @@ class PostResource extends Resource
                     ->required()
                     ->live(onBlur: true)
                     ->maxLength(255)
-                    ->afterStateUpdated(fn (?string $operation, mixed $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug((string) $state)) : null),
+                    ->afterStateUpdated(fn (?string $operation, ?string $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug($state ?? '')) : null),
                 TextInput::make('slug')->label('Slug')
                     ->disabled()
                     ->dehydrated()
@@ -212,8 +213,8 @@ class PostResource extends Resource
                         DatePicker::make('published_until')->label('Published until')->placeholder(fn (): string => now()->format('M d, Y')),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['published_from'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('published_at', '>=', $date))
-                        ->when($data['published_until'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('published_at', '<=', $date)))
+                        ->when(filled($data['published_from'] ?? null), fn (Builder $query): Builder => $query->whereDate('published_at', '>=', Arr::string($data, 'published_from')))
+                        ->when(filled($data['published_until'] ?? null), fn (Builder $query): Builder => $query->whereDate('published_at', '<=', Arr::string($data, 'published_until'))))
                     ->indicateUsing(fn (array $data): array => array_filter([
                         'published_from' => ($data['published_from'] ?? null) ? 'Published from '.Carbon::parse($data['published_from'])->toFormattedDateString() : null,
                         'published_until' => ($data['published_until'] ?? null) ? 'Published until '.Carbon::parse($data['published_until'])->toFormattedDateString() : null,
@@ -248,7 +249,7 @@ class PostResource extends Resource
             ->color('success')
             ->keyBindings(['mod+shift+p'])
             ->visible(! $post->isPublished())
-            ->action("/blog/posts/{$post->getKey()}/publish");
+            ->action("/blog/posts/{$post->id}/publish");
     }
 
     public static function unpublishAction(Post $post): Action
@@ -258,6 +259,6 @@ class PostResource extends Resource
             ->icon('circle-x')
             ->color('warning')
             ->visible($post->isPublished())
-            ->action("/blog/posts/{$post->getKey()}/unpublish");
+            ->action("/blog/posts/{$post->id}/unpublish");
     }
 }

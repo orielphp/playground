@@ -62,7 +62,7 @@ class ProjectTasksRelationManager extends RelationManager
                     $owned->deleteAction(),
                 ])->key('row-actions'),
             ])
-            ->toolbarActions([...TaskResource::workflowBulkActions("/projects/{$parent->getKey()}/tasks"), $owned->deleteBulkAction()]);
+            ->toolbarActions([...TaskResource::workflowBulkActions("/projects/{$parent->id}/tasks"), $owned->deleteBulkAction()]);
     }
 
     /** The view page's manager: read only, keeping the workflow actions and their bulk pair, as the demo's view page draws them. */
@@ -70,6 +70,6 @@ class ProjectTasksRelationManager extends RelationManager
     {
         return static::getTable($parent, readOnly: true)
             ->recordActions([ActionGroup::make(TaskResource::workflowActions())->key('row-actions')])
-            ->toolbarActions(TaskResource::workflowBulkActions("/projects/{$parent->getKey()}/tasks"));
+            ->toolbarActions(TaskResource::workflowBulkActions("/projects/{$parent->id}/tasks"));
     }
 }

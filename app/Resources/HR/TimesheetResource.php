@@ -151,8 +151,8 @@ class TimesheetResource extends Resource
                     ->label('Date range')
                     ->schema([DatePicker::make('from')->label('From'), DatePicker::make('until')->label('Until')])
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['from'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('date', '>=', $date))
-                        ->when($data['until'] ?? null, fn (Builder $query, mixed $date): Builder => $query->whereDate('date', '<=', $date)))
+                        ->when(filled($data['from'] ?? null), fn (Builder $query): Builder => $query->whereDate('date', '>=', Arr::string($data, 'from')))
+                        ->when(filled($data['until'] ?? null), fn (Builder $query): Builder => $query->whereDate('date', '<=', Arr::string($data, 'until'))))
                     ->indicateUsing(fn (array $data): array => array_filter([
                         'from' => filled($data['from'] ?? null) ? 'From '.CarbonImmutable::parse($data['from'])->toFormattedDateString() : null,
                         'until' => filled($data['until'] ?? null) ? 'Until '.CarbonImmutable::parse($data['until'])->toFormattedDateString() : null,

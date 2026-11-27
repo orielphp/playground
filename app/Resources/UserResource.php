@@ -425,8 +425,8 @@ class UserResource extends Resource
         $team = $record->getAttribute('team');
 
         return array_filter([
-            'Team' => $team instanceof Team ? (string) $team->getAttribute('name') : '',
-            'Role' => (string) $record->getAttribute('role'),
+            'Team' => $team instanceof Team ? $team->name : '',
+            'Role' => $record instanceof User ? $record->role : '',
         ], static fn (string $value): bool => $value !== '');
     }
 

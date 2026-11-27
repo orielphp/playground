@@ -115,7 +115,7 @@ class OrielDeferLoadingPage extends Page
                     ->schema([
                         Grid::make(2)->schema([
                             Stat::make('Total budget', fn (): string => number_format((float) Project::query()->sum('budget'))),
-                            Stat::make('Largest budget', fn (): string => number_format((float) Project::query()->max('budget'))),
+                            Stat::make('Largest budget', fn (): string => number_format(is_numeric($largest = Project::query()->max('budget')) ? (float) $largest : 0.0)),
                         ]),
                     ]),
             ]),

@@ -6,7 +6,6 @@ use App\Enums\HR\LeaveStatus;
 use App\Models\HR\Employee;
 use App\Models\HR\LeaveRequest;
 use App\Resources\HR\EmployeeResource;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
@@ -70,8 +69,8 @@ class ListEmployees extends ListRecords
             Stat::make('Total Employees', fn (): int => (clone $inView)->count()),
             Stat::make('Active Employees', fn (): int => (clone $inView)->where('is_active', true)->count()),
             Stat::make('Avg Salary', fn (): string => '$'.number_format((float) (clone $inView)->whereNotNull('salary')->avg('salary'))),
-            Stat::make('Avg Tenure', fn (): string => number_format((float) (clone $inView)->whereNotNull('hire_date')->pluck('hire_date')
-                ->avg(fn (mixed $date): float => CarbonImmutable::parse($date)->diffInDays(now()) / 365.25), 1).' years'),
+            Stat::make('Avg Tenure', fn (): string => number_format((float) (clone $inView)->whereNotNull('hire_date')->get(['hire_date'])
+                ->avg(fn (Employee $employee): float => $employee->hire_date->diffInDays(now()) / 365.25), 1).' years'),
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Resources\ProjectResource;
 use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -46,7 +47,7 @@ class CollaboratorsRelationManager extends RelationManager
         return $table->columns(self::columns());
     }
 
-    /** @return list<mixed> */
+    /** @return list<Column> */
     private static function columns(): array
     {
         return [

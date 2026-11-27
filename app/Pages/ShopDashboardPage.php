@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
@@ -204,7 +205,7 @@ class ShopDashboardPage extends Page
             ->where('created_at', '>=', $months->first())
             ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']));
         $counts = self::monthly($counts)->selectRaw('count(*) as total')->pluck('total', 'month');
-        $count = fn (CarbonImmutable $month): int => $counts->get($month->format('Y-m'), 0);
+        $count = fn (CarbonImmutable $month): int => Arr::integer($counts->all(), $month->format('Y-m'), 0);
 
         return Chart::make('Orders Year-over-Year')
             ->chartType('line')
@@ -234,7 +235,7 @@ class ShopDashboardPage extends Page
         return Chart::make('Customer Growth')
             ->chartType('line')
             ->labels($months->map(fn (CarbonImmutable $month): string => $month->format('M Y'))->all())
-            ->dataset('New Customers', $months->map(fn (CarbonImmutable $month): int => $counts->get($month->format('Y-m'), 0))->all(), 'success', ['fill' => 'start', 'backgroundColor' => 'rgba(34, 197, 94, 0.1)']);
+            ->dataset('New Customers', $months->map(fn (CarbonImmutable $month): int => Arr::integer($counts->all(), $month->format('Y-m'), 0))->all(), 'success', ['fill' => 'start', 'backgroundColor' => 'rgba(34, 197, 94, 0.1)']);
     }
 
     /** The demo's FlaggedOrders: New three days or more, Processing seven days or more; no filter reads it. */
@@ -321,8 +322,9 @@ class ShopDashboardPage extends Page
         $customers = DB::query()
             ->fromSub(Customer::query()->withCount(['orders' => fn (Builder $query): Builder => $this->orders($filters, $query)])->toBase(), 'customers')
             ->groupBy('orders_count')
-            ->pluck(DB::raw('count(*)'), 'orders_count');
-        $within = fn (int $low, int $high): int => (int) $customers->filter(fn (mixed $count, int $orders): bool => $orders >= $low && $orders <= $high)->sum();
+            ->pluck(DB::raw('count(*)'), 'orders_count')
+            ->map(fn (mixed $count): int => is_numeric($count) ? (int) $count : 0);
+        $within = fn (int $low, int $high): int => array_sum(array_filter($customers->all(), fn (int $orders): bool => $orders >= $low && $orders <= $high, ARRAY_FILTER_USE_KEY));
         $segments = [
             'One-time (1)' => $within(1, 1),
             'Occasional (2-3)' => $within(2, 3),

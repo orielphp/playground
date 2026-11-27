@@ -114,6 +114,12 @@ class ExpenseResource extends Resource
         ];
     }
 
+    /** A line's quantity (one when unset) times its unit price, read as the browser sends them. */
+    private static function lineAmount(mixed $quantity, mixed $unitPrice): float
+    {
+        return ($quantity === null ? 1 : (is_numeric($quantity) ? (int) $quantity : 0)) * (is_numeric($unitPrice) ? (float) $unitPrice : 0.0);
+    }
+
     /**
      * Each row's amount and the expense's total follow a quantity or unit price as it changes. The server derives both again on save (ExpenseLine), whatever the browser sent.
      *
@@ -122,9 +128,9 @@ class ExpenseResource extends Resource
     public static function linesRepeater(): Repeater
     {
         $recompute = function (Get $get, Set $set): void {
-            $set('amount', number_format((int) ($get('quantity') ?? 1) * (float) ($get('unit_price') ?? 0), 2, '.', ''));
+            $set('amount', number_format(self::lineAmount($get('quantity'), $get('unit_price')), 2, '.', ''));
             $set('../../total_amount', number_format(collect((array) $get('../../expenseLines'))
-                ->sum(fn (mixed $line): float => is_array($line) ? (int) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0) : 0.0), 2, '.', ''));
+                ->sum(fn (mixed $line): float => is_array($line) ? self::lineAmount($line['quantity'] ?? null, $line['unit_price'] ?? null) : 0.0), 2, '.', ''));
         };
 
         return Repeater::make('expenseLines')

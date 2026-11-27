@@ -755,7 +755,7 @@ class ProjectResource extends Resource
                 // The ring keeps white/near-black swatches visible against the table background.
                 ColorColumn::make('colour')
                     ->label('Colour')
-                    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+                    ->alt(fn (?string $state, Project $record): string => $record->name.' colour, '.$state)
                     ->copyable()
                     ->copyMessage('Copied the colour'),
                 // Hidden by default (fits the table at common widths); still one click away via the column manager.

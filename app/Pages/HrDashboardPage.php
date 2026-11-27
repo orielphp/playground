@@ -13,6 +13,7 @@ use App\Models\HR\LeaveRequest;
 use App\Models\HR\Project;
 use App\Models\HR\Timesheet;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
@@ -119,7 +120,7 @@ class HrDashboardPage extends Page
             ->toBase()
             ->selectRaw('hr_departments.name as department, sum(hr_leave_requests.days_requested) as days')
             ->pluck('days', 'department')
-            ->map(fn (mixed $sum): float => round((float) $sum, 1));
+            ->map(fn (mixed $sum): float => is_numeric($sum) ? round((float) $sum, 1) : 0.0);
 
         return Chart::make('Department Leave Load')
             ->chartType('bar')
@@ -155,8 +156,9 @@ class HrDashboardPage extends Page
             ->selectRaw('date(date) as day, sum(hours) as hours')
             ->groupBy('day')
             ->pluck('hours', 'day')
+            ->map(fn (mixed $sum): float => is_numeric($sum) ? (float) $sum : 0.0)
             ->groupBy(fn (mixed $sum, string $day): string => CarbonImmutable::parse($day)->startOfWeek()->toDateString(), preserveKeys: true)
-            ->map(fn ($days): float => (float) $days->sum());
+            ->map(fn (Collection $days): float => array_sum($days->all()));
 
         return Chart::make('Utilization Rate')
             ->chartType('line')
@@ -176,7 +178,7 @@ class HrDashboardPage extends Page
             ->selectRaw("strftime('%Y-%m', created_at) as month, sum(total_amount) as total")
             ->groupBy('month')
             ->pluck('total', 'month')
-            ->map(fn (mixed $sum): float => (float) $sum);
+            ->map(fn (mixed $sum): float => is_numeric($sum) ? (float) $sum : 0.0);
         $budget = round((float) Project::query()->where('status', ProjectStatus::Active)->sum('budget'), 2);
         $cumulative = 0.0;
 

@@ -18,8 +18,11 @@ class ViewProject extends ViewRecord
      */
     protected function getHeaderActions(): array
     {
+        /** @var Project $project */
+        $project = $this->getRecord();
+
         return [
-            ...array_values(ProjectResource::statusActions("/projects/{$this->getRecord()->getKey()}")),
+            ...array_values(ProjectResource::statusActions("/projects/{$project->id}")),
             ...parent::getHeaderActions(),
         ];
     }

@@ -3,6 +3,7 @@
 namespace App\Pages;
 
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -88,7 +89,7 @@ class OrielCustomDataPage extends Page
             ])
             ->defaultSort('title')
             ->filters([
-                SelectFilter::make('genre')->options(collect(self::catalogue())->pluck('genre', 'genre')->sort()->all()),
+                SelectFilter::make('genre')->options(collect(array_column(self::catalogue(), 'genre', 'genre'))->sort()->all()),
             ])
             ->paginationPageOptions([5, 10])
             ->defaultPaginationPageOption(5)
@@ -112,7 +113,7 @@ class OrielCustomDataPage extends Page
      */
     private static function matching(?string $search, ?array $filters, ?string $sortColumn, ?string $sortDirection): Collection
     {
-        $genre = $filters['genre']['value'] ?? null;
+        $genre = Arr::get($filters ?? [], 'genre.value');
 
         return collect(self::catalogue())
             ->when($search !== null, fn (Collection $books): Collection => $books->filter(

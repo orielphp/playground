@@ -78,7 +78,7 @@ class OrielTableRegionsPage extends Page
             ->extraToolbarAttributes(['data-testid' => 'crew-toolbar'])
             ->extraPaginationAttributes(['data-testid' => 'crew-pagination'])
             ->persistColumnsUsing(
-                fn (Request $request): ?array => $request->session()->get(self::COLUMNS_SESSION_KEY),
+                fn (Request $request): ?array => is_array($columns = $request->session()->get(self::COLUMNS_SESSION_KEY)) ? $columns : null,
                 fn (array $columns, Request $request) => $request->session()->put(self::COLUMNS_SESSION_KEY, $columns),
             )
             ->paginationPageOptions([5, 10])

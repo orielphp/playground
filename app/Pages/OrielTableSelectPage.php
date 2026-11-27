@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Tables\ProjectsPickerTable;
 use App\Tables\UsersPickerTable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
@@ -97,7 +98,7 @@ class OrielTableSelectPage extends Page
                 CheckboxList::make('labels')
                     ->label('Labels')
                     ->relationship(titleAttribute: 'name')
-                    ->getOptionDescriptionFromRecordUsing(fn (Label $record): string => trans_choice('{0} Not used yet|{1} Used once|[2,*] Used :count times', $count = (int) ($uses[$record->id] ?? 0), ['count' => $count]))
+                    ->getOptionDescriptionFromRecordUsing(fn (Label $record): string => trans_choice('{0} Not used yet|{1} Used once|[2,*] Used :count times', $count = Arr::integer($uses->all(), $record->id, 0), ['count' => $count]))
                     ->columns(2)
                     ->bulkToggleable(),
             ])

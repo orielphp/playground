@@ -89,9 +89,9 @@ class ProjectResource extends Resource
                         ->required()
                         ->maxLength(255)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(function (?string $operation, mixed $state, Set $set): void {
+                        ->afterStateUpdated(function (?string $operation, ?string $state, Set $set): void {
                             if ($operation === 'create') {
-                                $set('slug', Str::slug((string) $state));
+                                $set('slug', Str::slug($state ?? ''));
                             }
                         }),
                     TextInput::make('slug')

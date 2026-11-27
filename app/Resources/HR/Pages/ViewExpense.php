@@ -2,6 +2,7 @@
 
 namespace App\Resources\HR\Pages;
 
+use App\Models\HR\Expense;
 use App\Resources\HR\ExpenseResource;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Components\Action;
@@ -14,7 +15,9 @@ class ViewExpense extends ViewRecord
      */
     protected function getHeaderActions(): array
     {
-        $actions = ExpenseResource::statusActions("/hr/expenses/{$this->getRecord()->getKey()}");
+        /** @var Expense $expense */
+        $expense = $this->getRecord();
+        $actions = ExpenseResource::statusActions("/hr/expenses/{$expense->id}");
 
         return [
             ...array_map(fn (string $key): Action => $actions[$key], ['submit', 'approve', 'reject', 'reimburse', 'flag']),

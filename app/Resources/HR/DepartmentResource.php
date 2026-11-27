@@ -78,7 +78,7 @@ class DepartmentResource extends Resource
                 ->maxLength(255)
                 ->live(onBlur: true)
                 // A department is only created in a modal with no record, so the slug follows the name there alone.
-                ->afterStateUpdated(fn (?Department $record, mixed $state, Set $set) => $record === null ? $set('slug', Str::slug((string) $state)) : null),
+                ->afterStateUpdated(fn (?Department $record, ?string $state, Set $set) => $record === null ? $set('slug', Str::slug($state ?? '')) : null),
             TextInput::make('slug')->label('Slug')->disabled()->dehydrated()->required()->maxLength(255)
                 ->rules(fn (?Department $record): array => [Rule::unique('hr_departments', 'slug')->ignore($record)]),
             Select::make('parent_id')

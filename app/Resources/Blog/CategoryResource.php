@@ -78,7 +78,7 @@ class CategoryResource extends Resource
                 ->maxLength(255)
                 ->live(onBlur: true)
                 // Created only in a modal with no record, so the slug follows the name there alone.
-                ->afterStateUpdated(fn (?PostCategory $record, mixed $state, Set $set) => $record === null ? $set('slug', Str::slug((string) $state)) : null),
+                ->afterStateUpdated(fn (?PostCategory $record, ?string $state, Set $set) => $record === null ? $set('slug', Str::slug($state ?? '')) : null),
             TextInput::make('slug')->label('Slug')->disabled()->dehydrated()->required()->maxLength(255),
             PostResource::richEditor('description')->label('Description')->columnSpanFull(),
             Toggle::make('is_visible')->label('Visibility')->default(true),

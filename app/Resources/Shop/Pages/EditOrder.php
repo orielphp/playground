@@ -26,7 +26,7 @@ class EditOrder extends EditRecord
         return [
             ReplicateAction::make()
                 ->color('gray')
-                ->action("/shop/orders/{$this->order()->getKey()}/replicate")
+                ->action("/shop/orders/{$this->order()->id}/replicate")
                 ->requiresConfirmation()
                 ->modalHeading("Replicate {$this->order()->number}")
                 ->modalSubmitActionLabel('Replicate'),

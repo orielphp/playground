@@ -242,7 +242,7 @@ class EmployeeResource extends Resource
     {
         $type = $get('employment_type');
 
-        return $type instanceof EmploymentType ? $type : EmploymentType::tryFrom((string) $type);
+        return $type instanceof EmploymentType ? $type : (is_string($type) ? EmploymentType::tryFrom($type) : null);
     }
 
     /** The demo's ten skills, each its own label. */

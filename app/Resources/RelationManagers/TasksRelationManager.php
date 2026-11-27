@@ -8,13 +8,16 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -80,7 +83,7 @@ class TasksRelationManager extends RelationManager
      * read-only page would render inert, and an inert control that looks interactive is worse than
      * a badge.
      *
-     * @return list<mixed>
+     * @return list<Column>
      */
     private static function columns(?Project $parent): array
     {
@@ -106,7 +109,7 @@ class TasksRelationManager extends RelationManager
                     ->name('done')
                     ->alignCenter()
                     ->updateStateUsing(
-                        sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->getKey()),
+                        sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->id),
                         'patch',
                     )
                     ->summarize($completed),
@@ -123,9 +126,9 @@ class TasksRelationManager extends RelationManager
                 ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
                     ->{$direction === 'desc' ? 'descending' : 'ascending'}()
                     ->nullsLast())
-                ->formatStateUsing(fn (mixed $state): string => $state === null
+                ->formatStateUsing(fn (CarbonInterface|string|null $state): string => $state === null
                     ? '—'
-                    : Carbon::parse((string) $state)->format('M j, Y')),
+                    : Carbon::parse($state)->format('M j, Y')),
         ];
     }
 
@@ -139,7 +142,7 @@ class TasksRelationManager extends RelationManager
         return $form->schema(static::fields());
     }
 
-    /** @return list<mixed> The modal fields, shared by the create and edit actions. */
+    /** @return list<Component> The modal fields, shared by the create and edit actions. */
     public static function fields(): array
     {
         return [
@@ -196,7 +199,7 @@ class TasksRelationManager extends RelationManager
             // endpoint reaches the client.
             ->reorderable('position')
             ->reorderUsing(
-                sprintf('/oriel-projects/%s/tasks/reorder', $parent->getKey()),
+                sprintf('/oriel-projects/%s/tasks/reorder', $parent->id),
                 'patch',
             )
             // The mode toggle's chrome per state, in this table's vocabulary. The closure runs
@@ -286,7 +289,7 @@ class TasksRelationManager extends RelationManager
                                 ->key('remind-task')
                                 ->color('gray')
                                 ->grow(false)
-                                ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->getKey()))
+                                ->action(sprintf('/oriel-projects/%s/tasks/{key}/remind', $parent->id))
                                 ->requiresConfirmation()
                                 ->modalHeading('Schedule a reminder?')
                                 ->modalDescription('The task is flagged on its due date.')

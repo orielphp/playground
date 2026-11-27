@@ -61,7 +61,7 @@ class CategoryResource extends Resource
                             ->required()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(fn (?string $operation, mixed $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug((string) $state)) : null),
+                            ->afterStateUpdated(fn (?string $operation, ?string $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug($state ?? '')) : null),
                         TextInput::make('slug')->label('Slug')
                             ->disabled()
                             ->dehydrated()
