@@ -26,13 +26,12 @@ final class RequestMemo
     {
         $memo = self::$values ??= new WeakMap;
         $request = request();
-        $values = $memo[$request] ?? [];
-
-        if (! isset($values[$key])) {
-            $values[$key] = $compute();
-            $memo[$request] = $values;
+        if (! isset($memo[$request][$key])) {
+            $value = $compute();
+            // Read the request's values after computing: a computation may remember values of its own.
+            $memo[$request] = [...$memo[$request] ?? [], $key => $value];
         }
 
-        return $values[$key];
+        return $memo[$request][$key];
     }
 }

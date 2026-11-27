@@ -72,3 +72,14 @@ function notificationBadgeProps(): array
 {
     return test()->get('/oriel-notifications')->assertOk()->viewData('page')['props'];
 }
+
+it('looks the demo account up once on the reader, where the unread count and the table both scope to it', function () {
+    $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+    Notification::make()->title('One')->sendToDatabase($demo);
+
+    $queries = queriesDuring(fn () => test()->get('/oriel-notifications')->assertOk());
+
+    // The positive control: the reader drew the unread count it scoped to the account.
+    expect(notificationBadgeProps()['unreadCount'])->toBe(1)
+        ->and(array_filter(queriesOn($queries, 'users'), fn (string $sql): bool => str_contains($sql, '"email" = ?')))->toHaveCount(1);
+});
