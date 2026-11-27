@@ -237,7 +237,7 @@ class OrielActionsController extends Controller
                 ->modalHeading('Who is joining?')
                 ->modalDescription('This step exists because step one said "a team".')
                 ->schema([
-                    TagsInput::make('members')->label('Members')->placeholder('Add an address'),
+                    TagsInput::make('members')->label('Members')->placeholder('Add an address')->suggestions(['ada@example.com', 'grace@example.com']),
                 ])
             : $action
                 ->modalHeading('Name your workspace')

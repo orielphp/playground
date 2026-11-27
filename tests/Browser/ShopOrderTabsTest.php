@@ -8,7 +8,7 @@ use App\Models\Shop\OrderItem;
 
 // The Orders list's status tabs (ADR-0157) where only a browser can tell: where the strip paints,
 // how it wraps, the keyboard and focus along it, the requests a click and the lazy badges send,
-// the placeholder while the badges are in flight, and a bulk delete scoped to a tab end to end.
+// the placeholder while the badges are in flight, the table holding still as the lazy stats land, and a bulk delete scoped to a tab end to end.
 // What the server answers is tests/Feature/Shop/ShopOrderTabsTest.php.
 
 /** Seven cancelled orders, two new and one processing, each with one item. */
@@ -215,6 +215,23 @@ it('holds each lazy header widget\'s place as a stat card while the band\'s one 
         ->and(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-header')))->toHaveCount(1);
     eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="stat"]\').innerText'))->toContain('7'));
 
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps the table below in place as the trending stats land in their placeholders', function () {
+    seedShopOrderTabs();
+
+    $page = openShopOrdersRecorded(holdWidgets: true);
+    $tableTop = 'document.querySelector(\'[data-slot="table-tabs"]\').getBoundingClientRect().top + window.scrollY';
+
+    eventually(fn () => expect($page->script('window.__otHeld.length'))->toBe(1));
+    expect($page->script('document.querySelectorAll(\'[data-slot="region-skeleton"] [data-slot="skeleton-chart"]\').length'))->toBe(3);
+    $before = $page->script($tableTop);
+
+    $page->script('window.__otRelease()');
+    eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="stat"] [data-slot="stat-chart"] canvas\').length'))->toBe(3));
+
+    expect($page->script($tableTop))->toEqualWithDelta($before, 0.5);
     $page->assertNoJavaScriptErrors();
 });
 

@@ -109,6 +109,41 @@ it('lays the skills in one column at 390 and in the demo\'s five from lg, each l
     resizeAndSettle($page, 1280, 900);
 
     expect($page->script($layout))->toBe(['columns' => 5, 'clipped' => []]);
+    $page->assertNoAccessibilityIssues();
+});
+
+it('shapes the phone typed key by key to its mask, and saves what the field showed', function () {
+    $employee = Employee::factory()->create(['phone' => null]);
+
+    $page = withoutMotion(visit("/hr/employees/{$employee->id}/edit"))
+        ->click(hrEmployeeField('Phone'))
+        // One key press at a time, as a reader types; type() fills the value at once. The x is dropped by the pattern.
+        ->keys(hrEmployeeField('Phone'), str_split('2025550123x9'));
+
+    expect($page->value(hrEmployeeField('Phone')))->toBe('(202) 555-0123');
+
+    $page->click('button[type="submit"] >> text="Save changes"')->assertSee('Saved');
+
+    expect($employee->fresh()->phone)->toBe('(202) 555-0123');
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws the select\'s "Clear selection" cross inside its control while it holds a value, and scans clean', function () {
+    $employee = Employee::factory()->create();
+
+    $page = withoutMotion(visit("/hr/employees/{$employee->id}/edit"))->click('[role="tab"] >> text=Employment');
+    $place = $page->script(<<<'JS'
+        (() => {
+            const field = [...document.querySelectorAll('[data-slot="field"]')].find((element) => element.querySelector('label')?.textContent.trim() === 'Department');
+            const cross = field.querySelectorAll('button[aria-label="Clear selection"]');
+            const control = field.querySelector('input[role="combobox"]').parentElement.getBoundingClientRect();
+            const box = cross[0].getBoundingClientRect();
+            return { crosses: cross.length, inside: box.left >= control.left && box.right <= control.right && box.top >= control.top && box.bottom <= control.bottom, held: field.querySelector('input[role="combobox"]').value };
+        })()
+    JS);
+
+    expect($place)->toBe(['crosses' => 1, 'inside' => true, 'held' => $employee->department->name]);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
 
 it('starts the overflowing tab strip at its first tab at 390', function () {

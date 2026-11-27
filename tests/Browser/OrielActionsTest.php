@@ -108,6 +108,21 @@ it('advances the effects chain through a flashed, SERVER-COMPUTED second step', 
         ->assertNoJavaScriptErrors();
 });
 
+it('focuses the team step\'s first field, a tags input with suggestions, with its list closed until the reader opens it', function () {
+    $page = withoutMotion(visit('/oriel-actions'))
+        ->click('Start a chain that picks its own second step')
+        ->click('A team')
+        ->click('Continue')
+        ->assertSee('Who is joining?');
+    $members = '[data-slot="dialog-content"] [data-slot="field"]:has(label:text-is("Members")) input';
+
+    eventually(fn () => expect($page->script('document.activeElement?.closest(\'[data-slot="dialog-content"] [data-slot="field"]\')?.querySelector("label")?.textContent.trim() ?? null'))->toBe('Members'));
+
+    expect($page->script('document.querySelectorAll(\'[role="listbox"]\').length'))->toBe(0);
+
+    $page->keys($members, 'ArrowDown')->assertVisible('[role="listbox"] >> text=ada@example.com')->assertNoJavaScriptErrors();
+});
+
 it('renders the actions page in dark mode', function () {
     $page = visit('/oriel-actions')->inDarkMode();
 
