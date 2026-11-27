@@ -36,9 +36,10 @@ Measured over 1208 axe scans (604 light, 604 dark), 1157 of which carried at lea
 | serious | `color-contrast` | `elmPartiallyObscured` | 27496 | 83 | light+dark | yes | axe-cannot-resolve-navigation-scrolled-out-of-the-sidebar |
 | serious | `aria-hidden-focus` | `-` | 2236 | 21 | light+dark | yes | axe-cannot-evaluate-a-focus-trap |
 | serious | `color-contrast` | `shortTextContent` | 914 | 78 | light+dark | yes | axe-cannot-judge-a-short-badge-scrolled-out-of-the-sidebar |
-| serious | `color-contrast` | `bgOverlap` | 230 | 7 | light+dark | yes | axe-cannot-resolve-an-overlapped-background |
-| serious | `color-contrast` | `elmPartiallyObscured` | 226 | 14 | light+dark | yes | axe-cannot-resolve-an-obscured-background |
-| serious | `aria-prohibited-attr` | `noRoleSingular` | 191 | 2 | light+dark | yes | reka-names-a-tag-chip-with-its-own-text |
-| serious | `color-contrast` | `elmPartiallyObscuring` | 37 | 5 | light+dark | yes | axe-cannot-resolve-an-obscuring-background |
+| serious | `aria-prohibited-attr` | `noRoleSingular` | 240 | 2 | light+dark | yes | reka-names-a-tag-chip-with-its-own-text |
+| serious | `color-contrast` | `elmPartiallyObscured` | 234 | 14 | dark+light | yes | axe-cannot-resolve-an-obscured-background |
+| serious | `color-contrast` | `bgOverlap` | 231 | 7 | light+dark | yes | axe-cannot-resolve-an-overlapped-background |
+| serious | `color-contrast` | `elmPartiallyObscuring` | 28 | 5 | light+dark | yes | axe-cannot-resolve-an-obscuring-background |
 | serious | `color-contrast` | `equalRatio` | 8 | 2 | dark | yes | calendar-paints-its-select-text-in-a-sibling |
 | moderate | `form-field-multiple-labels` | `-` | 338 | 7 | light+dark | no | recorded only |
+| moderate | `heading-order` | `-` | 1 | 1 | light | no | recorded only |
