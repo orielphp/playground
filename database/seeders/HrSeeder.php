@@ -11,6 +11,7 @@ use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * The HR domain's demo data: 10 departments, 106 employees and 500 leave requests, as the Filament
@@ -275,7 +276,7 @@ class HrSeeder extends Seeder
             }
         }
 
-        return array_key_last($weights);
+        throw new LogicException('No positive weight to draw from.');
     }
 
     private function money(int $cents): string

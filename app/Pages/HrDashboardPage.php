@@ -146,7 +146,7 @@ class HrDashboardPage extends Page
         $weeks = collect(range(11, 0))->map(fn (int $ago): CarbonImmutable => CarbonImmutable::now()->subWeeks($ago)->startOfWeek());
         $hours = Timesheet::query()
             ->where('is_billable', true)
-            ->whereBetween('date', [$weeks->first(), $weeks->last()->endOfWeek()])
+            ->whereBetween('date', [$weeks->first(), CarbonImmutable::now()->endOfWeek()])
             ->get(['date', 'hours'])
             ->groupBy(fn (Timesheet $timesheet): string => $timesheet->date->startOfWeek()->toDateString())
             ->map(fn ($timesheets): float => (float) $timesheets->sum('hours'));

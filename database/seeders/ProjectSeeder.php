@@ -75,7 +75,8 @@ class ProjectSeeder extends Seeder
         $collaborators = User::query()
             ->whereIn('email', ['ada@example.com', 'grace@example.com', 'alan@example.com'])
             ->get()
-            ->keyBy('email');
+            ->keyBy('email')
+            ->all();
 
         $flagship->collaborators()->attach([
             $collaborators['ada@example.com']->id => ['role' => 'editor'],
@@ -87,7 +88,8 @@ class ProjectSeeder extends Seeder
         // 'Research' is attached to a Task instead (a different parent and morph type), so the
         // picker must still offer it to the project though it is taken in `labelables`.
         $labels = collect(['Backend', 'Frontend', 'Design', 'Urgent', 'Research'])
-            ->mapWithKeys(fn (string $name): array => [$name => Label::create(['name' => $name])]);
+            ->mapWithKeys(fn (string $name): array => [$name => Label::create(['name' => $name])])
+            ->all();
 
         $flagship->labels()->attach([
             $labels['Backend']->id => ['note' => 'Core wire protocol work'],
@@ -96,7 +98,7 @@ class ProjectSeeder extends Seeder
 
         DB::table('labelables')->insert([
             'label_id' => $labels['Research']->id,
-            'labelable_id' => $flagshipTasks->first()->id,
+            'labelable_id' => $flagshipTasks->firstOrFail()->id,
             'labelable_type' => Task::class,
             'note' => 'Needs a spike first',
         ]);

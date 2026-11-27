@@ -25,7 +25,8 @@ class UserSeeder extends Seeder
         // Three fixed teams back the relationship filter; users spread across them
         // deterministically, every fifth left unassigned so the filter narrows.
         $teams = collect(['Platform', 'Design', 'Support'])
-            ->map(fn (string $name): Team => Team::create(['name' => $name]));
+            ->map(fn (string $name): Team => Team::create(['name' => $name]))
+            ->all();
 
         // A few fixed, easily searchable accounts for demos and manual checks.
         $fixed = [

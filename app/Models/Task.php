@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
-/** A project's child record, managed by TasksRelationManager. */
+/**
+ * A project's child record, managed by TasksRelationManager.
+ *
+ * @property-read Project $project
+ */
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */

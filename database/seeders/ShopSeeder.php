@@ -16,6 +16,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * The Shop's demo data: 20 brands, 24 categories, 60 products, 1000 customers and 1100 orders over
@@ -635,7 +636,7 @@ class ShopSeeder extends Seeder
             }
         }
 
-        return array_key_last($weights);
+        throw new LogicException('No positive weight to draw from.');
     }
 
     /**

@@ -88,7 +88,7 @@ class OrielReactivePage extends Page
                     ->options(['standard' => 'Standard', 'express' => 'Express', 'pickup' => 'Pick up in store'])
                     ->default('standard')
                     ->live()
-                    ->afterStateUpdated(fn (?string $state, Set $set) => $set('eta', self::ARRIVALS[$state] ?? '')),
+                    ->afterStateUpdated(fn (?string $state, Set $set) => $set('eta', self::ARRIVALS[(string) $state] ?? '')),
                 TextInput::make('eta')
                     ->label('Arrives in')
                     ->default(self::ARRIVALS['standard']),

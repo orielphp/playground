@@ -14,6 +14,7 @@ use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * The Projects domain's demo data over HrSeeder's employees: 25 projects, 200 tasks, 5000
@@ -401,7 +402,7 @@ class HrProjectsSeeder extends Seeder
             }
         }
 
-        return array_key_last($weights);
+        throw new LogicException('No positive weight to draw from.');
     }
 
     private function money(int $cents): string

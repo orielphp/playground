@@ -119,7 +119,7 @@ class OrielCustomDataPage extends Page
                 fn (array $book): bool => str_contains(mb_strtolower($book['title']), mb_strtolower((string) $search)),
             ))
             ->when(is_string($genre), fn (Collection $books): Collection => $books->where('genre', $genre))
-            ->when($sortColumn !== null, fn (Collection $books): Collection => $books->sortBy($sortColumn, SORT_NATURAL | SORT_FLAG_CASE, $sortDirection === 'desc'))
+            ->when($sortColumn, fn (Collection $books, string $column): Collection => $books->sortBy($column, SORT_NATURAL | SORT_FLAG_CASE, $sortDirection === 'desc'))
             ->values();
     }
 

@@ -269,7 +269,7 @@ class ProductResource extends Resource
         return Currency::make($name)->decimalPlaces(2)->rules(['regex:/^\d{1,6}(\.\d{0,2})?$/']);
     }
 
-    /** @param  array<string, string>  $units */
+    /** @param  non-empty-array<string, string>  $units */
     private static function dimension(string $name, string $label, array $units): FusedGroup
     {
         return FusedGroup::make([
