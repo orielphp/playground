@@ -248,10 +248,10 @@ it('paints a status callout icon in the status colour rather than the foreground
 
     // The vendored alert colours a direct svg child `text-current` at (0,1,1), which beat the
     // icon's own colour class: the observed defect was a black icon on an amber callout. The
-    // expected colour is resolved from the token itself through a probe, so the comparison is
+    // expected colour is resolved from --warning-text (not the amber surface token) through a probe, so the comparison is
     // colour against colour in whatever syntax the browser serialises.
     $colours = $page->script(
-        '(() => { const probe = document.createElement("span"); probe.style.color = "var(--warning)";'
+        '(() => { const probe = document.createElement("span"); probe.style.color = "var(--warning-text)";'
         .' document.body.appendChild(probe); const warning = getComputedStyle(probe).color; probe.remove();'
         .' const alert = '.calloutByHeading('Check the delivery window').';'
         .' return { icon: getComputedStyle(alert.querySelector(":scope > svg")).color, warning,'
