@@ -13,12 +13,11 @@ use Oriel\Oriel\Uploads\Upload;
 
 /**
  * The projects list's import: the upload, v5's mapper over the file's headers, and the queued
- * rows, run synchronously by the testing queue. Playwright's setInputFiles is refused by this
- * harness (see OrielUploadTest), so the file is handed to the input through a DataTransfer, a
- * real change event on the real input. The in-process server drops multipart files, so the
- * upload's answer is the token the endpoint mints for the same file, minted here and handed
- * back at the transport; the endpoint itself is Feature-tested with a real file. Everything
- * after the upload is real. The CSRF-bearing upload and submit POSTs cannot be proven by either
+ * rows, run synchronously by the testing queue. The file is handed to the input through a
+ * DataTransfer, a real change event on the real input, and the upload's answer is the token the
+ * endpoint mints for the same file, minted here and handed back at the transport; the endpoint
+ * itself is Feature-tested with a real file, and the real multipart round trip is
+ * ShopProductImagesTest. Everything after the upload is real. The CSRF-bearing upload and submit POSTs cannot be proven by either
  * Pest layer, so they are clicked live.
  */
 const IMPORT_PROBE_JS = <<<'JS'

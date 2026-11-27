@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
 
-// The whole file upload in a real browser. Two things this harness cannot do shape the
-// layering. It cannot attach a local file (the Playwright client is not local), so each file is
-// made IN the page: a canvas for an image, a Blob for a PDF, put on the input through a
-// DataTransfer, which is what a reader's pick delivers. And its in-process server does not
-// parse a multipart body (an upload reaches the route with no `field`), so the transport is
-// replaced in the page by a recorder that answers the way the route does. What these tests
-// assert is therefore the REQUEST the client makes: which route, which field, and the bytes'
-// type, size and decoded dimensions, which is exactly what the edited file must be for the
-// route's own rules to pass. The route's refusals are pinned by the Feature suite. The real
-// multipart, CSRF and disk round trip cannot be proven by either Pest layer, so it is clicked live.
+// The whole file upload in a real browser. Each file is made IN the page (a canvas for an image, a
+// Blob for a PDF) and put on the input through a DataTransfer, which is what a reader's pick
+// delivers, and the transport is replaced in the page by a recorder that answers the way the route
+// does. What these tests assert is the REQUEST the client makes: which route, which field, and the
+// bytes' type, size and decoded dimensions, which is exactly what the edited file must be for the
+// route's own rules to pass. The route's refusals are pinned by the Feature suite, and the real
+// multipart and disk round trip by ShopProductImagesTest. The CSRF check cannot be proven by either
+// Pest layer, so it is clicked live.
 
 beforeEach(function (): void {
     Storage::fake('local', ['serve' => true]);

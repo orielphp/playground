@@ -11,8 +11,8 @@ use App\Models\Comment;
 // reactive round trip and its create landing on the view page, Quick publish from its key binding
 // redrawing the publishing date in place, a category's View modal mounted from a row click with its
 // labels beside the values, and the authors' split from md with the handle links that open a new tab.
-// What each route accepts and refuses is tests/Feature/Blog. The cover upload is proven there only:
-// this harness's Playwright client is not local, so it cannot set a file input (OrielUploadTest).
+// What each route accepts and refuses is tests/Feature/Blog, the cover upload included; the upload's
+// browser round trip is ShopProductImagesTest.
 
 function blogField(string $label, string $control = 'input'): string
 {
