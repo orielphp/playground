@@ -255,7 +255,7 @@ function resizeAndSettle($page, int $width, int $height = 900)
 }
 
 /**
- * Holds every background read in the browser (a GET carrying `X-Oriel-Background` or an Inertia
+ * Holds every background read in the browser (a GET carrying `X-Oriel-Background: 1` or an Inertia
  * partial, which is how a lazy manager, a lazy widget and a deferred region ask) until a write
  * whose URL matches `$releaseOn` (a regular expression) has been sent, then sends them right
  * behind it. Pest's browser server answers one request at a time in arrival order, so a held read
@@ -286,7 +286,7 @@ function holdBackgroundReads(string $releaseOn): string
             };
             XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
                 const lower = String(name).toLowerCase();
-                if (this.__bg && lower === 'x-oriel-background') this.__bg.background = true;
+                if (this.__bg && lower === 'x-oriel-background') this.__bg.background = String(value) === '1';
                 if (this.__bg && lower === 'x-inertia-partial-data') this.__bg.partial = String(value);
                 if (this.__bg) this.__bg.headers.push([name, value]);
                 return setHeader.call(this, name, value);
