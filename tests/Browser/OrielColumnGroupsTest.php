@@ -233,7 +233,7 @@ it('announces the mixed group as axe computes it, and passes axe with the manage
     $page->click('[aria-label="Toggle Code"]')
         ->assertAttribute('[aria-label="Toggle Money"]', 'aria-checked', 'mixed');
 
-    $computed = $page->script(<<<'JS'
+    $computed = withAxe($page)->script(<<<'JS'
         (function () {
             window.axe.setup(document.documentElement);
             try {

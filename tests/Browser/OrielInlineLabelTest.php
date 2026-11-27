@@ -190,7 +190,7 @@ it('names every control by its own label in both layouts', function (string $wid
 
     $page->assertSee('Full name');
 
-    $names = $page->script(IL_NAMES);
+    $names = withAxe($page)->script(IL_NAMES);
 
     expect($names['il-name']['name'])->toContain('Full name')
         ->and($names['il-email']['name'])->toContain('Email address')

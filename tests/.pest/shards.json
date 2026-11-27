@@ -1,5 +1,6 @@
 {
     "timings": {
+        "Tests\\Browser\\AxeGateRecorderTest": 2.2,
         "Tests\\Browser\\BlogTest": 10.0,
         "Tests\\Browser\\BrowserServerBodylessResponseTest": 0.845,
         "Tests\\Browser\\DemoNavTest": 17.1792,
@@ -109,6 +110,6 @@
         "Tests\\Browser\\ShopRecordActionsTest": 10.0,
         "Tests\\Browser\\WelcomeTest": 6.0
     },
-    "checksum": "c4df59fabaf780132059bf9104a59c08",
+    "checksum": "c9062ab65a6ff2b7a12a7edc4aa334f4",
     "updated_at": "2026-11-15T09:15:09+00:00"
 }

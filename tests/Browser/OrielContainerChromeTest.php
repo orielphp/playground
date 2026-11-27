@@ -151,7 +151,7 @@ it('aligns an action in a footer region, in both the section and the callout', f
 it('names a labelled icon prime and hides an unlabelled one', function () {
     $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
 
-    $icons = $page->script(withAccessibleNames(
+    $icons = withAxe($page)->script(withAccessibleNames(
         'const section = '.sectionByHeading('The stateless primes').';'
         .' const svgs = [...section.querySelectorAll("[data-slot=card-content] svg")];'
         .' return svgs.slice(0, 2).map((el) => ({ role: el.getAttribute("role"),'

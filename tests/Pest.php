@@ -368,6 +368,24 @@ function listReach($page): array
 }
 
 /**
+ * Loads axe-core into the page for a test that calls axe itself. The browser plugin loads it only
+ * inside its own accessibility assertion (5.2.0), so this loads the same build, once per page.
+ *
+ * @template T
+ *
+ * @param  T  $page
+ * @return T
+ */
+function withAxe($page)
+{
+    if ($page->script('typeof window.axe === "undefined"') === true) {
+        $page->script((string) file_get_contents(base_path('vendor/pestphp/pest-plugin-browser/resources/js/axe.min.js')));
+    }
+
+    return $page;
+}
+
+/**
  * Waits until a dialog is open and reka has hidden the chrome behind it, the settled state an
  * open-modal scan describes. The predicate is the axe recorder's own (`app.blade.php`).
  *
@@ -468,7 +486,7 @@ function assertOpenOverlayAccessible($page, string $overlay = '[role="listbox"]'
     // This reads `violations` only, and that is not the whole gate. The page-side recorder wraps
     // `window.axe.run`, so this call is recorded like any other and its needs-review findings are
     // judged by the afterEach hook above against Tests\Support\AxeIncompleteGate.
-    $violations = $page->script(<<<'JS'
+    $violations = withAxe($page)->script(<<<'JS'
 async () => {
   const result = await window.axe.run({ exclude: [['[data-aria-hidden="true"]']] });
 

@@ -174,7 +174,7 @@ it('stacks the same group on a phone, with nothing overflowing the page', functi
 });
 
 it('names the group by its label and each member by its own hidden one, in both layouts', function (string $width) {
-    $names = withoutMotion(visit('/oriel-fused-group')->inLightMode()->resize((int) $width, 900))->script(FG_NAMES);
+    $names = withAxe(withoutMotion(visit('/oriel-fused-group')->inLightMode()->resize((int) $width, 900)))->script(FG_NAMES);
 
     expect($names['fg-location']['labelText'])->toBe('Location')
         ->and($names['fg-address']['labelText'])->toBe('Address')

@@ -19,21 +19,14 @@
             })();
         </script>
 
-        {{-- The axe gate's page-side recorder. The Pest browser plugin injects axe-core ahead of
-             every page script and its assertion reads only `result.violations`, so needs-review
-             findings never reach the suite. This wraps `window.axe.run` to post the whole result
-             to the suite's collector, which applies the gate. Inert wherever no axe harness
-             injected axe. --}}
+        {{-- The axe gate's page-side recorder. The Pest browser plugin loads axe-core into the page
+             only when an assertion asks for it, and its assertion reads only `result.violations`,
+             so needs-review findings never reach the suite. This wraps `window.axe.run`, whenever
+             axe arrives, to post the whole result to the suite's collector, which applies the
+             gate. Inert wherever no axe harness loads axe. --}}
         @verbatim
         <script>
             (function () {
-                if (!window.axe || typeof window.axe.run !== 'function' || window.axe.__orielGateWrapped) {
-                    return;
-                }
-
-                window.axe.__orielGateWrapped = true;
-
-                const run = window.axe.run.bind(window.axe);
 
                 // What a scan saw of the dialog lifecycle, shared with the tests that wait on it:
                 // whether a dialog is in the DOM, and whether chrome outside every dialog is still
@@ -78,57 +71,77 @@
                     };
                 };
 
-                window.axe.run = async function (...args) {
-                    const startedWith = window.__orielScanState();
-                    const result = await run(...args);
-
-                    try {
-                        await fetch('/__oriel-axe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            keepalive: true,
-                            body: JSON.stringify({
-                                url: location.pathname + location.search,
-                                theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-                                background: getComputedStyle(document.body).backgroundColor,
-                                scoped: args.length > 0,
-                                // `modalOpen` is the live control for the focus-trap exception: axe
-                                // raises `focusable-modal-open` only while it believes a modal is
-                                // open, and that exception may not cover a scan where none was.
-                                ...window.__orielScanState(),
-                                // A scan that straddled a dialog's teardown recorded nothing true of
-                                // either state, and this is what names it.
-                                startedWith,
-                                violations: result.violations.map((v) => v.impact + ' ' + v.id),
-                                incomplete: result.incomplete.map((finding) => ({
-                                    id: finding.id,
-                                    impact: finding.impact,
-                                    help: finding.help,
-                                    count: finding.nodes.length,
-                                    // Every node: a cap let excused nodes (the shell's scrolled off
-                                    // navigation items) fill the record and hide the rest from the gate.
-                                    nodes: finding.nodes.map((node) => ({
-                                        target: node.target.join(' '),
-                                        html: (node.html || '').slice(0, 240),
-                                        place: place(node.target),
-                                        checks: []
-                                            .concat(node.any || [], node.all || [], node.none || [])
-                                            .map((check) => ({
-                                                id: check.id,
-                                                message: check.message,
-                                                messageKey: (check.data && check.data.messageKey) || null,
-                                                data: check.data || null,
-                                            })),
-                                    })),
-                                })),
-                            }),
-                        });
-                    } catch (error) {
-                        // The recorder must never change a scan's outcome.
+                const wrap = (axe) => {
+                    if (!axe || typeof axe.run !== 'function' || axe.__orielGateWrapped) {
+                        return;
                     }
 
-                    return result;
+                    axe.__orielGateWrapped = true;
+
+                    const run = axe.run.bind(axe);
+
+                    axe.run = async function (...args) {
+                        const startedWith = window.__orielScanState();
+                        const result = await run(...args);
+
+                        try {
+                            await fetch('/__oriel-axe', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                keepalive: true,
+                                body: JSON.stringify({
+                                    url: location.pathname + location.search,
+                                    theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+                                    background: getComputedStyle(document.body).backgroundColor,
+                                    scoped: args.length > 0,
+                                    // `modalOpen` is the live control for the focus-trap exception: axe
+                                    // raises `focusable-modal-open` only while it believes a modal is
+                                    // open, and that exception may not cover a scan where none was.
+                                    ...window.__orielScanState(),
+                                    // A scan that straddled a dialog's teardown recorded nothing true of
+                                    // either state, and this is what names it.
+                                    startedWith,
+                                    violations: result.violations.map((v) => v.impact + ' ' + v.id),
+                                    incomplete: result.incomplete.map((finding) => ({
+                                        id: finding.id,
+                                        impact: finding.impact,
+                                        help: finding.help,
+                                        count: finding.nodes.length,
+                                        // Every node: a cap let excused nodes (the shell's scrolled off
+                                        // navigation items) fill the record and hide the rest from the gate.
+                                        nodes: finding.nodes.map((node) => ({
+                                            target: node.target.join(' '),
+                                            html: (node.html || '').slice(0, 240),
+                                            place: place(node.target),
+                                            checks: []
+                                                .concat(node.any || [], node.all || [], node.none || [])
+                                                .map((check) => ({
+                                                    id: check.id,
+                                                    message: check.message,
+                                                    messageKey: (check.data && check.data.messageKey) || null,
+                                                    data: check.data || null,
+                                                })),
+                                        })),
+                                    })),
+                                }),
+                            });
+                        } catch (error) {
+                            // The recorder must never change a scan's outcome.
+                        }
+
+                        return result;
+                    };
                 };
+
+                // axe-core assigns `window.axe` before it defines `run`, so the wrap happens on the
+                // first read that finds `run`, which every scan's own `window.axe.run` call is.
+                let axe = window.axe;
+
+                Object.defineProperty(window, 'axe', {
+                    configurable: true,
+                    get: () => (wrap(axe), axe),
+                    set: (value) => { axe = value; },
+                });
             })();
         </script>
         @endverbatim

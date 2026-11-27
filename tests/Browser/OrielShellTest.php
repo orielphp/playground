@@ -579,7 +579,7 @@ describe('accessibility', function () {
     // The falsifier for the gate's scrolled out navigation exception: the items axe could not
     // resolve below the sidebar's scroll box are measured, and pass, once scrolled into it.
     it('measures the contrast of the navigation it excused once scrolled into view', function (string $mode) {
-        $page = withoutMotion(visit('/oriel-form')->{$mode}());
+        $page = withAxe(withoutMotion(visit('/oriel-form')->{$mode}()));
 
         $outOfView = $page->script(<<<'JS'
             (async () => {
