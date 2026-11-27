@@ -13,20 +13,22 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The employees table's own routes: Deactivate and Activate, Change department with the read that
+ * The employees table's own routes: the active toggle, Change department with the read that
  * prefills it, and the three bulk actions. Each write asks the resource's policy hook, and the bulk
  * routes resolve the selection through the table the page drew.
  */
 class EmployeeActionsController extends Controller
 {
-    public function deactivate(Employee $employee): RedirectResponse
+    /** As the demo's toggle_active, the record's own state decides the way. */
+    public function toggleActive(Employee $employee): RedirectResponse
     {
-        return $this->setActive($employee, false);
-    }
+        EmployeeResource::authorizeMutation('update', $employee);
 
-    public function activate(Employee $employee): RedirectResponse
-    {
-        return $this->setActive($employee, true);
+        $employee->update(['is_active' => ! $employee->is_active]);
+
+        Notification::make()->title($employee->is_active ? 'Employee activated' : 'Employee deactivated')->success()->send();
+
+        return back();
     }
 
     /** What Change department opens with, read under the write's ability. */
@@ -81,20 +83,6 @@ class EmployeeActionsController extends Controller
         $count = Employee::query()->whereKey(EmployeeResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
 
         Notification::make()->title(trans_choice('1 employee deleted|:count employees deleted', $count, ['count' => $count]))->success()->send();
-
-        return back();
-    }
-
-    /** A forged request for an employee already in the state is refused, as the row draws no such action. */
-    private function setActive(Employee $employee, bool $active): RedirectResponse
-    {
-        EmployeeResource::authorizeMutation('update', $employee);
-
-        abort_if($employee->is_active === $active, 409);
-
-        $employee->update(['is_active' => $active]);
-
-        Notification::make()->title($active ? 'Employee activated' : 'Employee deactivated')->success()->send();
 
         return back();
     }

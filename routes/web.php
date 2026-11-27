@@ -747,8 +747,7 @@ Route::prefix('hr/employees')->name('hr.employees.')->middleware(AuthorizeResour
     Route::post('bulk-department', 'bulkDepartment')->name('bulk-department')->defaults('resource', EmployeeResource::class);
     Route::post('bulk-active', 'bulkActive')->name('bulk-active')->defaults('resource', EmployeeResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', EmployeeResource::class);
-    Route::post('{employee}/deactivate', 'deactivate')->name('deactivate')->defaults('resource', EmployeeResource::class);
-    Route::post('{employee}/activate', 'activate')->name('activate')->defaults('resource', EmployeeResource::class);
+    Route::post('{employee}/toggle-active', 'toggleActive')->name('toggle-active')->defaults('resource', EmployeeResource::class);
     Route::get('{employee}/department', 'department')->name('department.prefill')->defaults('resource', EmployeeResource::class);
     Route::patch('{employee}/department', 'changeDepartment')->name('department')->defaults('resource', EmployeeResource::class);
 });

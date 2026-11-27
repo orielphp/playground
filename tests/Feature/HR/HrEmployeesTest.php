@@ -89,19 +89,25 @@ it('draws the demo\'s four stats over the table\'s set, with no descriptions or 
         ->and($stats('?tab=inactive')[0][1])->toBe(1);
 });
 
-it('draws the row menu with Deactivate confirming per record, and the three bulk actions', function () {
+it('draws the row menu with one active toggle confirming per record, and the three bulk actions', function () {
     Employee::factory()->create(['name' => 'Ada', 'is_active' => true]);
     Employee::factory()->create(['name' => 'Bo', 'is_active' => false]);
 
     $table = hrEmployeesTable();
     $menu = $table['recordActions'][0]['children'];
 
-    expect(hrLabels($menu))->toBe(['View profile', 'Edit', 'Deactivate', 'Activate', 'Change department', 'Delete'])
-        ->and(array_map(fn (array $action): bool => $action['props']['confirm'] ?? false, $menu))->toBe([false, false, true, true, false, true])
+    expect(array_column($menu, 'key'))->toBe(['view_profile', 'edit', 'toggle_active', 'change_department', 'delete'])
+        ->and(array_map(fn (array $action): bool => $action['props']['confirm'] ?? false, $menu))->toBe([false, false, true, false, true])
+        ->and($menu[2]['props']['action'])->toBe('/hr/employees/{key}/toggle-active')
         ->and($menu[0]['props'])->toMatchArray(['icon' => 'eye', 'color' => 'gray'])
         ->and($menu[0]['props']['modal'])->toMatchArray(['heading' => 'View profile', 'width' => '4xl', 'slideOver' => true])
-        ->and($menu[4]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save', 'prefill' => true])
-        ->and(array_column($table['rows'], '_hiddenActions'))->toBe([['activate'], ['deactivate']])
+        ->and($menu[3]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save', 'prefill' => true])
+        // As the demo's toggle_active: the label, icon, colour and confirmation follow each record.
+        ->and(array_column(array_column($table['rows'], '_actionProps'), 'toggle_active'))->toBe([
+            ['label' => 'Deactivate', 'color' => 'danger', 'icon' => 'x', 'modal' => ['heading' => 'Deactivate', 'icon' => 'x']],
+            ['label' => 'Activate', 'color' => 'success', 'icon' => 'check', 'modal' => ['heading' => 'Activate', 'icon' => 'check']],
+        ])
+        ->and(array_column($table['rows'], '_hiddenActions'))->toBe([])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Change department', 'Toggle active', 'Delete selected'])
         ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $table['toolbarActions']))->toBe(['gray', 'warning', 'danger']);
 });
@@ -194,16 +200,16 @@ it('draws the edit page with Delete and the two read only managers as tabs, Rest
     expect(hrLabels(shopHeaderActions("/hr/employees/{$employee->id}/edit")))->toBe(['Restore', 'Force delete']);
 });
 
-it('deactivates and activates an employee, refusing a forged request for one already in that state', function () {
+it('toggles an employee inactive and back, telling which way it went', function () {
     $employee = Employee::factory()->create(['is_active' => true]);
 
-    $this->post("/hr/employees/{$employee->id}/activate")->assertStatus(409);
-    $this->post("/hr/employees/{$employee->id}/deactivate")->assertRedirect();
+    $this->post("/hr/employees/{$employee->id}/toggle-active")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee deactivated');
     expect($employee->fresh()->is_active)->toBeFalse();
 
-    $this->post("/hr/employees/{$employee->id}/deactivate")->assertStatus(409);
-    $this->post("/hr/employees/{$employee->id}/activate")->assertRedirect();
+    $this->post("/hr/employees/{$employee->id}/toggle-active")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee activated');
     expect($employee->fresh()->is_active)->toBeTrue();
+
+    $this->post("/hr/employees/{$employee->id}/deactivate")->assertNotFound();
 });
 
 it('changes one employee\'s department from the row and a selection\'s from the bulk menu, and toggles a selection active', function () {

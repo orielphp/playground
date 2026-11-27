@@ -181,23 +181,16 @@ class EmployeeResource extends Resource
                             IconEntry::make('is_active')->label('Is active'),
                         ]),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    // One action per state, so each route refuses a record already in it.
-                    Action::make('Deactivate')
-                        ->key('deactivate')
-                        ->icon('x')
-                        ->color('danger')
-                        ->action('/hr/employees/{key}/deactivate')
+                    // The demo's toggle_active: one action whose label, icon, colour and confirmation follow the record.
+                    Action::make('Toggle active')
+                        ->key('toggle_active')
+                        ->label(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate')
+                        ->icon(fn (Employee $record): string => $record->is_active ? 'x' : 'check')
+                        ->color(fn (Employee $record): string => $record->is_active ? 'danger' : 'success')
+                        ->action('/hr/employees/{key}/toggle-active')
                         ->requiresConfirmation()
-                        ->modalIcon('x')
-                        ->visible(fn (?Employee $record): bool => $record === null || $record->is_active),
-                    Action::make('Activate')
-                        ->key('activate')
-                        ->icon('check')
-                        ->color('success')
-                        ->action('/hr/employees/{key}/activate')
-                        ->requiresConfirmation()
-                        ->modalIcon('check')
-                        ->visible(fn (?Employee $record): bool => $record === null || ! $record->is_active),
+                        ->modalHeading(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate')
+                        ->modalIcon(fn (Employee $record): string => $record->is_active ? 'x' : 'check'),
                     Action::make('Change department')
                         ->key('change_department')
                         ->icon('building-2')
