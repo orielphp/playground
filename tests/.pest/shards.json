@@ -1,5 +1,6 @@
 {
     "timings": {
+        "Tests\\Browser\\BlogTest": 10.0,
         "Tests\\Browser\\BrowserServerBodylessResponseTest": 0.845,
         "Tests\\Browser\\DemoNavTest": 17.1792,
         "Tests\\Browser\\HrDepartmentsTest": 10.0,

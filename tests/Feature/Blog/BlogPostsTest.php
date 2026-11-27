@@ -129,7 +129,7 @@ it('lays the view page out as the demo: the details beside the cover from lg, a 
         ->and($entries['Slug']['copyable'])->toBeTrue()
         ->and($entries['Publishing date'])->toMatchArray(['badge' => true, 'color' => 'success', 'placeholder' => 'Not published', 'value' => null])
         ->and($entries['Category'])->toMatchArray(['placeholder' => 'Uncategorized', 'value' => null])
-        ->and($entries['Tags'])->toMatchArray(['badge' => true, 'color' => 'primary', 'value' => ['CSS', 'Testing']])
+        ->and($entries['Tags'])->toMatchArray(['listWithLineBreaks' => true, 'value' => ['CSS', 'Testing']])
         ->and($entries['Image']['value']['value'])->toEndWith('/storage/blog/posts/cover.jpg')
         ->and($entries['Content']['value']['html'])->toContain('<h2>Why</h2>');
 

@@ -158,7 +158,8 @@ class PostResource extends Resource
                         Stack::make()->schema([
                             TextEntry::make('author.name')->label('Author')->placeholder('No author'),
                             TextEntry::make('postCategory.name')->label('Category')->placeholder('Uncategorized'),
-                            TextEntry::make('tags')->label('Tags')->badge()->color('primary'),
+                            // shortcut: the demo's SpatieTagsEntry draws each tag as a primary badge, Oriel's TextEntry draws no badge per item of a list, so the tags draw one per line; a list of badges on TextEntry unlocks it.
+                            TextEntry::make('tags')->label('Tags')->listWithLineBreaks(),
                         ]),
                     ]),
                     ImageEntry::make('image')->label('Image')->hiddenLabel()->disk('public')->imageSize(160)->grow(false),
