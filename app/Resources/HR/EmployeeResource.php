@@ -181,7 +181,7 @@ class EmployeeResource extends Resource
                             IconEntry::make('is_active')->label('Is active'),
                         ]),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    // The demo's toggle_active: one action whose label, icon, colour and confirmation follow the record.
+                    // The demo's toggle_active: one action whose label, icon, colour and heading follow the record.
                     Action::make('Toggle active')
                         ->key('toggle_active')
                         ->label(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate')
@@ -189,8 +189,7 @@ class EmployeeResource extends Resource
                         ->color(fn (Employee $record): string => $record->is_active ? 'danger' : 'success')
                         ->action('/hr/employees/{key}/toggle-active')
                         ->requiresConfirmation()
-                        ->modalHeading(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate')
-                        ->modalIcon(fn (Employee $record): string => $record->is_active ? 'x' : 'check'),
+                        ->modalHeading(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate'),
                     Action::make('Change department')
                         ->key('change_department')
                         ->icon('building-2')

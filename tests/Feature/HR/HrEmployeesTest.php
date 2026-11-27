@@ -102,10 +102,11 @@ it('draws the row menu with one active toggle confirming per record, and the thr
         ->and($menu[0]['props'])->toMatchArray(['icon' => 'eye', 'color' => 'gray'])
         ->and($menu[0]['props']['modal'])->toMatchArray(['heading' => 'View profile', 'width' => '4xl', 'slideOver' => true])
         ->and($menu[3]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save', 'prefill' => true])
-        // As the demo's toggle_active: the label, icon, colour and confirmation follow each record.
+        // As the demo's toggle_active: the label, icon, colour and heading follow each record, and the confirmation keeps v5's triangle.
+        ->and($menu[2]['props']['modal']['icon'] ?? null)->toBe('triangle-alert')
         ->and(array_column(array_column($table['rows'], '_actionProps'), 'toggle_active'))->toBe([
-            ['label' => 'Deactivate', 'color' => 'danger', 'icon' => 'x', 'modal' => ['heading' => 'Deactivate', 'icon' => 'x']],
-            ['label' => 'Activate', 'color' => 'success', 'icon' => 'check', 'modal' => ['heading' => 'Activate', 'icon' => 'check']],
+            ['label' => 'Deactivate', 'color' => 'danger', 'icon' => 'x', 'modal' => ['heading' => 'Deactivate']],
+            ['label' => 'Activate', 'color' => 'success', 'icon' => 'check', 'modal' => ['heading' => 'Activate']],
         ])
         ->and(array_column($table['rows'], '_hiddenActions'))->toBe([])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Change department', 'Toggle active', 'Delete selected'])
