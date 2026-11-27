@@ -80,7 +80,7 @@ class PostCommentsRelationManager extends RelationManager
 
         return $owned->getTable()
             ->recordActions([
-                $owned->viewAction()->icon('eye')->modalHeading('View comment')->modalWidth(Width::FourExtraLarge),
+                $owned->viewAction()->icon('eye')->modalWidth(Width::FourExtraLarge),
                 $owned->editAction(),
                 $owned->deleteAction(),
             ])

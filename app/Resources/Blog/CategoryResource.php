@@ -92,7 +92,7 @@ class CategoryResource extends Resource
         $action = Action::make('New post category')
             ->key('create')
             ->action('/blog/categories')
-            ->modalHeading('Create post category')
+            ->modalHeading(static::chrome('resources.create_title', ['label' => static::titleCase(static::getModelLabel())]))
             ->modalWidth(Width::FourExtraLarge)
             ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
@@ -121,7 +121,7 @@ class CategoryResource extends Resource
                         ->icon(fn (PostCategory $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->color('gray')
                         ->action('/blog/categories/{key}/visibility'),
-                    ViewAction::make()->icon('eye')->modalHeading('View post category')->schema([
+                    ViewAction::make()->icon('eye')->modalHeading(static::recordConfirmationHeading('resources.view_title'))->schema([
                         TextEntry::make('name')->label('Name')->inlineLabel(),
                         TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),
                         TextEntry::make('description')->label('Description')->html()->placeholder('No description')->inlineLabel(),
@@ -134,11 +134,11 @@ class CategoryResource extends Resource
                         ->action('/blog/categories/{key}')
                         ->method('put')
                         ->prefill()
-                        ->modalHeading('Edit post category')
+                        ->modalHeading(static::recordConfirmationHeading('resources.edit_title'))
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalSubmitActionLabel('Save changes')
                         ->schema(static::fields()),
-                    DeleteAction::make()->action('/blog/categories/{key}')->modalHeading('Delete post category'),
+                    DeleteAction::make()->action('/blog/categories/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

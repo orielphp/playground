@@ -45,6 +45,8 @@ it('draws the row menu with Show or Hide category following the record, View, Ed
             ['label' => 'Hide category', 'icon' => 'eye-off'],
         ])
         ->and($menu[0]['props']['confirm'] ?? false)->toBeFalse()
+        ->and(array_map(fn (array $props): string => $props['modal']['heading'], array_intersect_key($table['rows'][1]['_actionProps'], array_flip(['view', 'edit', 'delete']))))
+        ->toBe(['view' => 'View Frontend', 'edit' => 'Edit Frontend', 'delete' => 'Delete Frontend'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected']);
 });
 
@@ -79,7 +81,7 @@ it('heads the list with New post category, whose modal draws the demo\'s form, a
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 
     expect(shopFieldNames($create))->toBe(['name', 'slug', 'description', 'is_visible'])
-        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create post category', 'width' => '4xl', 'submitLabel' => 'Create'])
+        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create Post Category', 'width' => '4xl', 'submitLabel' => 'Create'])
         ->and(findFirstNodeNamed($create, 'toggle', 'is_visible')['props']['default'])->toBeTrue()
         ->and(findFirstNodeNamed($answer, 'text-input', 'slug')['props']['default'])->toBe('dev-ops');
 });

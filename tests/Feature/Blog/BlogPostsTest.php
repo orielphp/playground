@@ -206,6 +206,7 @@ it('lists a post\'s comments on its view and edit pages, a row opening View, wit
         ->and(array_column($table['rows'], 'title'))->toBe(['Nice read'])
         ->and(hrLabels($table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
         ->and($table['recordActions'][0]['props']['modal'])->toMatchArray(['width' => '4xl'])
+        ->and($table['rows'][0]['_actionProps']['view']['modal']['heading'])->toBe('View Nice read')
         ->and($table['rows'][0]['_recordAction'])->toBe('view')
         ->and(hrLabels($table['headerActions']))->toBe(['New comment'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected'])

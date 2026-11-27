@@ -42,6 +42,7 @@ it('opens each handle on its site in a new tab and hides the action for a blank 
         ->and($table['rows'][0]['_actionUrls'])->toBe(['view_github' => 'https://github.com/ada', 'view_twitter' => 'https://x.com/ada_writes'])
         ->and($table['rows'][0]['_hiddenActions'] ?? [])->toBe([])
         ->and($table['rows'][1]['_hiddenActions'])->toBe(['view_github', 'view_twitter'])
+        ->and(array_map(fn (array $props): string => $props['modal']['heading'], $table['rows'][0]['_actionProps']))->toBe(['edit' => 'Edit Ada', 'delete' => 'Delete Ada'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected'])
         ->and($ada->exists)->toBeTrue();
 });
@@ -52,7 +53,7 @@ it('creates and edits an author in the demo\'s modals, refusing a taken or inval
     $valid = ['name' => 'Grace', 'email' => 'grace@example.com', 'bio' => '<p>Hi</p>', 'github_handle' => 'grace', 'twitter_handle' => null];
 
     expect(shopFieldNames($create))->toBe(['name', 'email', 'bio', 'github_handle', 'twitter_handle'])
-        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create author', 'width' => '4xl']);
+        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create Author', 'width' => '4xl']);
 
     $this->post('/blog/authors', [...$valid, 'email' => 'taken@example.com'])->assertSessionHasErrors('email');
     $this->post('/blog/authors', [...$valid, 'email' => 'nope'])->assertSessionHasErrors('email');
