@@ -140,6 +140,7 @@ function exceptionScans(array $only): array
 {
     $html = [
         'reka-names-a-tag-chip-with-its-own-text' => '<span data-reka-collection-item>',
+        'axe-cannot-judge-one-letter-initials-under-a-toast' => '<span data-slot="shell-user-initials">A</span>',
     ];
 
     $scans = [];
