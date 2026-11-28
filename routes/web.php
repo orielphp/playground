@@ -94,6 +94,7 @@ use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielSelectCellsPage;
 use App\Pages\OrielSliderPage;
+use App\Pages\OrielSubNavigationPage;
 use App\Pages\OrielTableRegionsPage;
 use App\Pages\OrielTableScopePage;
 use App\Pages\OrielTableSelectPage;
@@ -154,6 +155,9 @@ use Oriel\Oriel\Search\OrielSearch;
 Page::route('/', WelcomePage::class, 'home');
 
 Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
+
+// Record sub navigation at the start, the end and the top, by ?position=.
+Route::get('oriel-sub-navigation', OrielSubNavigationPage::class)->name('oriel-sub-navigation');
 
 // The container chrome, and the callout that consumes it.
 Route::get('oriel-container-chrome', OrielContainerChromePage::class)->name('oriel-container-chrome');
