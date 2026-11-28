@@ -209,9 +209,10 @@ class HrDashboardPage extends Page
                 ->whereIn('status', [ExpenseStatus::Approved, ExpenseStatus::Reimbursed])
                 ->where('created_at', '>=', $months->first())
                 ->toBase();
+            $month = Sql::yearMonth($spent, 'created_at');
             $spent = $spent
-                ->selectRaw(Sql::yearMonth($spent, 'created_at').' as month, sum(total_amount) as total')
-                ->groupBy('month')
+                ->selectRaw("{$month} as month, sum(total_amount) as total")
+                ->groupByRaw($month)
                 ->pluck('total', 'month')
                 ->map(fn (mixed $sum): float => is_numeric($sum) ? (float) $sum : 0.0);
             $total = 0.0;

@@ -468,8 +468,9 @@ class ShopDashboardPage extends Page
     private static function monthly(Builder $query): QueryBuilder
     {
         $rows = $query->toBase()->newQuery()->fromSub($query->toBase(), 'rows');
+        $month = Sql::yearMonth($rows, 'created_at');
 
-        return $rows->selectRaw(Sql::yearMonth($rows, 'created_at').' as month')->groupBy('month');
+        return $rows->selectRaw("{$month} as month")->groupByRaw($month);
     }
 
     /**
