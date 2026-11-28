@@ -49,6 +49,20 @@ function shopDashboard(string $query = ''): array
     return $widgets;
 }
 
+it('draws the seeded customer growth\'s latest month from the seed, which reaches today', function (string $now) {
+    $this->travelTo(CarbonImmutable::parse($now));
+    $this->seed(ShopSeeder::class);
+    $series = shopDashboard()['Customer Growth'][1][0][1];
+
+    // The month in progress counts its days so far, as the demo's chart does, so mid month it reads about half.
+    expect(Customer::query()->where('created_at', '>', now())->exists())->toBeFalse()
+        ->and(Customer::query()->where('created_at', '>', now()->subDays(3))->exists())->toBeTrue()
+        ->and(array_filter($series))->toHaveCount(12);
+})->with([
+    'mid month' => '2026-10-15 10:00:00',
+    'a month end' => '2026-10-31 10:00:00',
+]);
+
 it('draws every widget over the seeded shop, in the demo\'s order', function () {
     $this->seed(ShopSeeder::class);
 

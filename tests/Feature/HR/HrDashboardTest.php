@@ -12,6 +12,8 @@ use App\Models\HR\Project;
 use App\Models\HR\Timesheet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\HrProjectsSeeder;
+use Database\Seeders\HrSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -114,6 +116,22 @@ it('draws the four charts over the year\'s leave, the active projects, the last 
         ->and(array_slice($widgets['Budget Burn Rate'][2][0][1], -3))->toBe([0, 200, 500])
         ->and($widgets['Budget Burn Rate'][2][1])->toBe(['Total Budget', array_fill(0, 12, 1000)]);
 });
+
+it('draws the seeded utilisation\'s latest week from the seed, today\'s hours included, whatever the day', function (string $now) {
+    $this->travelTo(CarbonImmutable::parse($now));
+    $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
+    $series = hrDashboard()['Utilization Rate'][2][0][1];
+
+    // As the demo seeds them: dated over the last 90 days up to today, so the week in progress counts today's.
+    expect(Timesheet::query()->whereDate('date', today())->where('is_billable', true)->exists())->toBeTrue()
+        ->and(Timesheet::query()->whereDate('date', '>', today())->exists())->toBeFalse()
+        ->and(end($series))->toBeGreaterThan(0)
+        ->and(array_filter($series))->toHaveCount(12);
+})->with([
+    'a Monday morning' => '2026-11-16 10:00:00',
+    'a Thursday' => '2026-10-15 10:00:00',
+    'a Sunday' => '2026-11-22 10:00:00',
+]);
 
 it('loads the five widgets after the page, in one header band two columns wide, with no filters form', function () {
     $props = shopProps('/hr');

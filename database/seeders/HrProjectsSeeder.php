@@ -18,7 +18,7 @@ use LogicException;
 
 /**
  * The Projects domain's demo data over HrSeeder's employees: 25 projects, 200 tasks, 5000
- * timesheets over the last 90 days, and 300 expenses with their lines, as the Filament demo seeds
+ * timesheets over the last 90 days up to today, and 300 expenses with their lines, as the Filament demo seeds
  * them, with hand placed rows the screens and their tests point at by id.
  *
  * Deterministic in the manner of ShopSeeder. Expenses are seeded here rather than in HrSeeder
@@ -266,7 +266,7 @@ class HrProjectsSeeder extends Seeder
             // falls at a weekend depends on today, so the weekend draw is always taken and every pick below holds
             // a day either side, wherever the weekend moves the entry.
             do {
-                $daysAgo = $this->faker->numberBetween(1, 90);
+                $daysAgo = $this->faker->numberBetween(0, 90);
                 $moved = $this->faker->boolean(90);
                 [$earliest, $latest] = [$this->today->subDays($daysAgo + 1), $this->today->subDays($daysAgo - 1)];
                 $projects = array_keys(array_filter($this->projects, fn (array $project, int $projectId): bool => $project['status'] !== ProjectStatus::Planning
@@ -278,7 +278,8 @@ class HrProjectsSeeder extends Seeder
 
             $date = $this->today->subDays($daysAgo);
 
-            if ($date->isWeekend() && $moved) {
+            // A Sunday today stays put: moved, it would be tomorrow's.
+            if ($date->isWeekend() && $moved && ! ($daysAgo === 0 && $date->isSunday())) {
                 $date = $date->isSaturday() ? $date->subDay() : $date->addDay();
             }
 
