@@ -111,7 +111,13 @@ it('draws each author as two stacks side by side from md and stacked below it, t
 
     expect($page->script($stacks))->toBe(['beside' => true, 'below' => false]);
 
+    // The host's GitHub mark draws, sized and filled, at the handle and in the menu; the blank Twitter handle draws none.
+    $mark = 'svg:has(path[d^="M12 .297"])';
+    expect($page->script("[...document.querySelectorAll('[data-slot=\"table-layout-row\"] {$mark}')].map((svg) => [svg.getBoundingClientRect().width > 0, getComputedStyle(svg).fill !== 'none'])"))->toBe([[true, true]])
+        ->and($page->script('document.querySelector(\'[data-slot="table-layout-row"] svg:has(path[d^="M23.953"])\')'))->toBeNull();
+
     $page->click('[data-slot="table-layout-row"]:has-text("Ada Lovelace") [data-slot="dropdown-menu-trigger"]');
+    $page->assertVisible("[role=\"menuitem\"]:has-text(\"View GitHub\") {$mark}");
     $page->assertVisible('[role="menuitem"] >> text=View GitHub')
         ->assertMissing('[role="menuitem"] >> text=View Twitter');
 

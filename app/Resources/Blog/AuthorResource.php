@@ -23,8 +23,6 @@ use Oriel\Oriel\Schema\Enums\Width;
  * The demo's blog authors (`app/Filament/Resources/Blog/Authors`): a manage records resource whose
  * table is layout columns, a name over an email beside the two handles, with create, edit and the
  * row writes as modals posting to the routes AuthorActionsController answers.
- *
- * shortcut: the demo draws the GitHub and X brand marks from its own SVG icons, lucide ships no brand icons, so the handles and their actions draw `git-branch` and `at-sign`; a host brand icon set unlocks it.
  */
 class AuthorResource extends Resource
 {
@@ -94,8 +92,8 @@ class AuthorResource extends Resource
                         TextColumn::make('email')->label('Email address')->searchable()->sortable()->color('gray')->alignStart(),
                     ])->space(1),
                     Stack::make([
-                        TextColumn::make('github_handle')->label('GitHub handle')->icon('git-branch')->alignStart(),
-                        TextColumn::make('twitter_handle')->label('Twitter handle')->icon('at-sign')->alignStart(),
+                        TextColumn::make('github_handle')->label('GitHub handle')->icon('github')->alignStart(),
+                        TextColumn::make('twitter_handle')->label('Twitter handle')->icon('twitter')->alignStart(),
                     ])->space(2),
                 ])->from('md'),
             ])
@@ -104,14 +102,14 @@ class AuthorResource extends Resource
                 ActionGroup::make([
                     Action::make('View GitHub')
                         ->key('view_github')
-                        ->icon('git-branch')
+                        ->icon('github')
                         ->color('gray')
                         ->url(fn (Author $record): string => 'https://github.com/'.rawurlencode((string) $record->github_handle))
                         ->openUrlInNewTab()
                         ->hidden(fn (?Author $record): bool => blank($record?->github_handle)),
                     Action::make('View Twitter')
                         ->key('view_twitter')
-                        ->icon('at-sign')
+                        ->icon('twitter')
                         ->color('gray')
                         ->url(fn (Author $record): string => 'https://x.com/'.rawurlencode((string) $record->twitter_handle))
                         ->openUrlInNewTab()

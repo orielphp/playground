@@ -108,7 +108,7 @@ class WelcomePage extends Page
                 ]),
                 Stack::make()->gap(1)->schema([
                     Action::make('Documentation')->key('documentation')->url("{$source}/blob/main/docs/README.md")->openUrlInNewTab()->icon('book-open')->color('gray')->link(),
-                    Action::make('GitHub')->key('github')->url($source)->openUrlInNewTab()->icon('git-branch')->color('gray')->link(),
+                    Action::make('GitHub')->key('github')->url($source)->openUrlInNewTab()->icon('github')->color('gray')->link(),
                 ])->grow(false),
             ])->verticalAlignment('center'),
         ]);

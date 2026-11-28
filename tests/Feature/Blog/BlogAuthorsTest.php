@@ -26,7 +26,7 @@ it('draws each author as a split of two stacks from md, a name over its email be
         ->and(array_column($table['rows'], 'name'))->toBe(['Ada Writer', 'Zed Writer'])
         // Each handle column carries its static icon, which the renderer leaves off a blank cell, as v5 draws nothing for a blank state.
         ->and($table['rows'][0])->toMatchArray(['email' => 'ada@example.com', 'github_handle' => 'ada', 'twitter_handle' => null])
-        ->and($split['children'][1]['children'])->toBe([['key' => 'github_handle', 'label' => 'GitHub handle', 'icon' => 'git-branch'], ['key' => 'twitter_handle', 'label' => 'Twitter handle', 'icon' => 'at-sign']])
+        ->and($split['children'][1]['children'])->toBe([['key' => 'github_handle', 'label' => 'GitHub handle', 'icon' => 'github'], ['key' => 'twitter_handle', 'label' => 'Twitter handle', 'icon' => 'twitter']])
         ->and($table['sort'])->toBe(['column' => 'name', 'direction' => 'asc'])
         ->and(hrLabels(shopHeaderActions('/blog/authors')))->toBe(['Export authors', 'New author'])
         ->and(shopProps('/blog/authors')['orielBreadcrumbs'])->toBe([]);
@@ -40,7 +40,7 @@ it('opens each handle on its site in a new tab and hides the action for a blank 
     $menu = $table['recordActions'][0]['children'];
 
     expect(array_column($menu, 'key'))->toBe(['view_github', 'view_twitter', 'edit', 'delete'])
-        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($menu, 2)))->toBe(['pencil', 'trash-2'])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, $menu))->toBe(['github', 'twitter', 'pencil', 'trash-2'])
         ->and($menu[0]['props'])->toMatchArray(['label' => 'View GitHub', 'urlInNewTab' => true, 'color' => 'gray'])
         ->and($table['rows'][0]['_actionUrls'])->toBe(['view_github' => 'https://github.com/ada', 'view_twitter' => 'https://x.com/ada_writes'])
         ->and($table['rows'][0]['_hiddenActions'] ?? [])->toBe([])

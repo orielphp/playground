@@ -1,6 +1,5 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import {
-    AtSign,
     BadgeCheck,
     Ban,
     Banknote,
@@ -31,7 +30,6 @@ import {
     Folder,
     FolderKanban,
     Gift,
-    GitBranch,
     Globe,
     GraduationCap,
     Group,
@@ -99,6 +97,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import OrielDemoLayout from '@/layouts/OrielDemoLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
+import { GitHubMark, TwitterMark } from '@/lib/brandIcons';
 import { initializeFlashToast } from '@/lib/flashToast';
 // vue-sonner's stylesheet comes from @orielphp/vue3/oriel.css, which app.css loads on every page.
 
@@ -193,9 +192,9 @@ registerIcons({
     repeat: Repeat,
     'square-pen': SquarePen,
     'user-plus': UserPlus,
-    // Blog: navigation, the publish actions and the authors' handles.
-    'at-sign': AtSign,
-    'git-branch': GitBranch,
+    // Blog: navigation, the publish actions and the authors' handles (the brand marks, also the welcome page's GitHub link).
+    github: GitHubMark,
+    twitter: TwitterMark,
     layers: Layers,
     rocket: Rocket,
     // The HR dashboard's turnover stat.
