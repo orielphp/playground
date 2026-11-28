@@ -34,8 +34,8 @@
         "vue-tsc": "^3.3.14"
     },
     "dependencies": {
-        "@inertiajs/vite": "~3.9.1",
-        "@inertiajs/vue3": "~3.9.1",
+        "@inertiajs/vite": "~3.11.0",
+        "@inertiajs/vue3": "~3.11.0",
         "@laravel/passkeys": "^0.4.1",
         "@lucide/vue": "^1.82.0",
         "@orielphp/vue3": "file:../oriel-vue3",
