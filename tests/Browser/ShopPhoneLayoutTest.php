@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Comment;
+use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\OrderItem;
 use App\Models\Shop\Payment;
@@ -171,3 +172,27 @@ it('keeps a stacked list\'s column headers for assistive technology, drawing non
     'orders' => ['/shop/orders', fn () => Order::factory()->count(3)->create()],
     'products' => ['/shop/products', fn () => Product::factory()->count(3)->create(['name' => 'A product with a fairly long name'])],
 ]);
+
+it('keeps every cell of the customers\' stacked column search row under its column\'s header, the inputs drawn and the rest hidden', function () {
+    Customer::factory()->count(3)->create();
+    $page = withoutMotion(visit('/shop/customers'));
+    resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="table-column-search-row"] input');
+
+    $axe = axeRule($page, 'th-has-data-cells');
+    $row = $page->script(<<<'JS'
+        (() => {
+            const cells = [...document.querySelectorAll('[data-slot="table-column-search-row"] td')];
+            return {
+                cells: cells.length,
+                headers: document.querySelectorAll('[data-slot="table-stacked-header-row"] th').length,
+                drawn: cells.filter((cell) => cell.getBoundingClientRect().width > 1).map((cell) => cell.querySelector('[data-slot="table-cell-label"]')?.textContent.trim()),
+            };
+        })()
+        JS);
+
+    expect($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBeGreaterThan(0)
+        ->and($row['cells'])->toBe($row['headers'])
+        ->and($row['drawn'])->toBe(['Name', 'Email address']);
+    $page->assertNoAccessibilityIssues();
+});
