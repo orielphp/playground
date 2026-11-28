@@ -145,6 +145,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Exports\OrielExports;
 use Oriel\Oriel\Imports\OrielImports;
+use Oriel\Oriel\Notifications\DatabaseNotifications;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
@@ -168,6 +169,9 @@ OrielExports::routes();
 
 // A finished import's failed rows, signed; only the reader who uploaded the file downloads them.
 OrielImports::routes();
+
+// The shell's notifications slide over: mark all as read, clear, and close one, each on the reader's own rows only (a guest is refused).
+DatabaseNotifications::routes();
 
 // An index-only resource: this registers just users.index at /oriel-users, and every mutation
 // below stays a plain app route (resources with modal editing).

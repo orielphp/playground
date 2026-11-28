@@ -526,19 +526,105 @@ describe('the navigation prop on the wire', function () {
     });
 });
 
-describe('the theme toggle', function () {
-    it('switches the host appearance: the dark class, its cookie and storage, and the toaster', function () {
-        $page = withoutMotion(visit('/oriel-check')->inLightMode());
+describe('the theme choice', function () {
+    it('moves and selects v5\'s three theme radios by arrow keys with a focus ring, and keeps the choice across a reload with no flash for system', function () {
+        $page = withoutMotion(visit('/oriel-check')->inDarkMode());
+        $radio = fn (string $value): string => '[data-slot="shell-theme-switcher"] input[value="'.$value.'"]';
+        $ring = 'getComputedStyle(document.activeElement.closest("label")).boxShadow';
 
-        $page->assertAttribute('[data-slot="shell-theme-toggle"]', 'aria-label', 'Switch to dark theme')
-            ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
-            ->click('[data-slot="shell-theme-toggle"]')
-            ->assertAttribute('[data-slot="shell-theme-toggle"]', 'aria-label', 'Switch to light theme')
-            ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'dark')
+        // No stored choice: system, which the dark scheme draws dark.
+        $page->assertChecked($radio('system'))
             ->assertScript('document.documentElement.classList.contains("dark")', true)
+            ->assertNoAccessibilityIssues();
+
+        $page->keys($radio('system'), ['ArrowLeft']);
+
+        eventually(fn () => expect($page->script('document.activeElement.value'))->toBe('dark'));
+        $page->assertChecked($radio('dark'))
             ->assertScript('localStorage.getItem("appearance")', 'dark')
             ->assertScript('document.cookie.split("; ").includes("appearance=dark")', true);
+        expect($page->script($ring))->not->toBe('none');
+
+        $page->keys($radio('dark'), ['ArrowLeft']);
+
+        eventually(fn () => expect($page->script('document.activeElement.value'))->toBe('light'));
+        $page->assertChecked($radio('light'))
+            ->assertScript('document.documentElement.classList.contains("dark")', false)
+            ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
+            ->assertNoAccessibilityIssues();
+
+        $page->refresh();
+        awaitMounted($page);
+        $page->assertChecked($radio('light'))->assertScript('document.documentElement.classList.contains("dark")', false);
+
+        // System under a dark scheme: the server renders no dark class for it, so the head script
+        // that runs before the body resolves it, and the first paint is already dark.
+        $page->keys($radio('light'), ['ArrowLeft']);
+        eventually(fn () => expect($page->script('document.cookie.split("; ").includes("appearance=system")'))->toBeTrue());
+        $page->refresh();
+        awaitMounted($page);
+
+        $page->assertChecked($radio('system'))
+            ->assertScript('document.documentElement.classList.contains("dark")', true)
+            ->assertScript('(() => { const head = [...document.head.children]; const script = head.findIndex((node) => node.tagName === "SCRIPT" && node.textContent.includes("prefers-color-scheme")); const sheet = head.findIndex((node) => node.matches(\'link[rel="stylesheet"], style\')); return script !== -1 && (sheet === -1 || script < sheet); })()', true);
     });
+});
+
+describe('the signed in reader\'s user menu and notifications', function () {
+    it('opens the user menu from the keyboard with the theme choice, and scans it in both modes', function (string $mode) {
+        User::factory()->create(['email' => 'reader@example.com', 'name' => 'Demo User']);
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
+        $trigger = '[data-slot="shell-user-menu-trigger"]';
+
+        $page->assertAttribute($trigger, 'aria-label', 'User menu: Demo User')
+            ->assertSeeIn('[data-slot="shell-user-initials"]', 'DU')
+            ->assertMissing('[data-slot="shell-theme-switcher"]')
+            ->assertMissing('[data-testid="user-login"]');
+
+        $page->keys($trigger, ['Enter']);
+        eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="shell-user-menu"]\')?.contains(document.activeElement) ?? false'))->toBeTrue());
+        $page->assertSeeIn('[data-slot="shell-user-menu"]', 'Enable dark theme')
+            ->assertCount('[data-slot="shell-user-menu"] [role="menuitemradio"]', 3);
+        assertOpenOverlayAccessible($page, '[data-slot="shell-user-menu"]');
+
+        $page->keys(':focus', ['Escape']);
+        eventually(fn () => expect($page->script('document.activeElement?.dataset.slot'))->toBe('shell-user-menu-trigger'));
+    })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+    it('opens the notifications slide over, traps focus in it, closes one and clears the rest, returning focus to the bell', function (string $mode) {
+        $reader = User::factory()->create(['email' => 'reader@example.com']);
+        Notification::make()->title('Order shipped')->success()->sendToDatabase($reader);
+        Notification::make()->title('Invoice paid')->sendToDatabase($reader);
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
+        $bell = '[data-slot="shell-notifications-trigger"]';
+        $panel = '[data-slot="shell-notifications"]';
+
+        $page->assertAttribute($bell, 'aria-label', 'Notifications, 2')
+            ->assertMissing('[data-testid="notification-bell"]')
+            ->click($bell);
+        awaitDialogOpen($page);
+        $page->assertCount('[data-slot="shell-notification"]', 2);
+        assertOpenOverlayAccessible($page, $panel);
+
+        for ($i = 0; $i < 8; $i++) {
+            $page->keys(':focus', ['Tab']);
+            expect($page->script('document.querySelector(\''.$panel.'\').contains(document.activeElement)'))->toBeTrue("Tab step {$i} left the panel");
+        }
+
+        $page->click('[data-slot="shell-notification-close"][aria-label="Close: Invoice paid"]');
+        eventually(fn () => expect($page->script('document.querySelectorAll(\'[data-slot="shell-notification"]\').length'))->toBe(1));
+        expect($reader->notifications()->pluck('data')->pluck('title')->all())->toBe(['Order shipped']);
+
+        $page->click('[data-slot="shell-notifications-clear"]');
+        $page->assertSeeIn($panel, 'No notifications')->assertSeeIn($panel, 'Please check again later.');
+        expect($reader->notifications()->count())->toBe(0);
+        assertOpenOverlayAccessible($page, $panel);
+
+        $page->keys(':focus', ['Escape']);
+        awaitDialogClosed($page);
+        eventually(fn () => expect($page->script('document.activeElement?.dataset.slot'))->toBe('shell-notifications-trigger'));
+        $page->assertAttribute($bell, 'aria-label', 'Notifications');
+    })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 });
 
 describe('the search results panel (R9)', function () {

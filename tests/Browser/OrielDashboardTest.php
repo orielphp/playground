@@ -197,7 +197,7 @@ it('repaints the chart when the reader flips the theme', function () {
         return $sampled;
     });
 
-    $page->click('[data-slot="shell-theme-toggle"]');
+    $page->click('[data-slot="shell-theme-switcher"] label[data-appearance="dark"]');
 
     $dark = eventually(function () use ($page, $settled, $light): array {
         $sampled = $page->script($settled);

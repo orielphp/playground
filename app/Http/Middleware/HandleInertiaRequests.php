@@ -6,6 +6,7 @@ use App\Tables\NotificationsTable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Oriel\Oriel\Navigation\OrielNavigation;
+use Oriel\Oriel\Notifications\DatabaseNotifications;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -38,13 +39,16 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            // The bell in OrielShell's bell slot: Oriel draws no bell and polls nothing, so the
-            // count is the application's own shared prop. A closure rather than Inertia::optional(),
-            // because the bell sits in the persistent layout and must be right on every visit. The
-            // sidebar badge reads the same count, so a request pays one indexed COUNT for both.
+            // A guest's bell in OrielShell's bell slot, linking the demo account's notifications page
+            // (the shell's own bell draws only for a signed in reader). A closure rather than
+            // Inertia::optional(), because the bell sits in the persistent layout and must be right
+            // on every visit. The sidebar badge reads the same count, so a request pays one indexed
+            // COUNT for both.
             'unreadNotifications' => NotificationsTable::unreadCount(...),
             // OrielShell's sidebar: one lazy prop, skipped by a partial reload that does not name it.
             ...OrielNavigation::share(),
+            // The shell's bell and slide over for a signed in reader (the `?as=` demo reader here); null for a guest.
+            ...DatabaseNotifications::share(),
         ];
     }
 }

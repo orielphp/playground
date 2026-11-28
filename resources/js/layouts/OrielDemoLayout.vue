@@ -1,25 +1,24 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Bell, ChevronsUpDown, LogIn } from '@lucide/vue';
+import { Bell, LogIn } from '@lucide/vue';
 import { OrielShell } from '@orielphp/vue3';
 import { computed } from 'vue';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import UserInfo from '@/components/UserInfo.vue';
-import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useAppearance } from '@/composables/useAppearance';
 import { login } from '@/routes';
 
 // The Oriel pages' persistent layout: Oriel's default shell, fed by the orielNavigation prop the
-// pages and resources declare (HandleInertiaRequests). The shell draws no user row and no bell, so
-// both are the playground's own content in its slots.
+// pages and resources declare (HandleInertiaRequests). A signed in reader (the `?as=` demo reader)
+// gets the shell's user menu and its database notifications bell; a guest gets the shell's theme
+// radios, the playground's bell linking the demo account's notifications and a Log in row.
 const page = usePage();
 
 // Typed non-null by the starter kit, but the demo pages are public, so a guest is the usual reader.
 const user = computed(() => page.props.auth.user ?? null);
+
+// shortcut: no sign out, as the `?as=` demo reader is no session sign in; a playground sign in unlocks it.
+const shellUser = computed(() =>
+    user.value === null ? undefined : { name: user.value.name },
+);
 
 const unreadNotifications = computed(() => {
     const count = page.props.unreadNotifications;
@@ -58,10 +57,11 @@ const rowSize = (collapsed: boolean) =>
         search-url="/oriel/search"
         :default-open="page.props.sidebarOpen"
         :appearance="appearance"
+        :user="shellUser"
         :toaster="toasterPlacement"
         @update:appearance="updateAppearance"
     >
-        <template #bell>
+        <template v-if="user === null" #bell>
             <Link
                 href="/oriel-notifications"
                 :aria-label="
@@ -84,30 +84,8 @@ const rowSize = (collapsed: boolean) =>
             </Link>
         </template>
 
-        <template #user="{ collapsed }">
-            <DropdownMenu v-if="user !== null">
-                <DropdownMenuTrigger
-                    :class="[rowClass, rowSize(collapsed)]"
-                    data-testid="user-menu"
-                >
-                    <UserInfo :user="user" :show-email="!collapsed" />
-                    <ChevronsUpDown
-                        v-if="!collapsed"
-                        class="ml-auto size-4"
-                        aria-hidden="true"
-                    />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="min-w-56 rounded-lg"
-                    side="top"
-                    align="start"
-                    :side-offset="4"
-                >
-                    <UserMenuContent :user="user" />
-                </DropdownMenuContent>
-            </DropdownMenu>
+        <template v-if="user === null" #user="{ collapsed }">
             <Link
-                v-else
                 :href="login()"
                 :aria-label="collapsed ? 'Log in' : undefined"
                 :class="[rowClass, rowSize(collapsed)]"
