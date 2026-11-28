@@ -9,6 +9,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia;
 use Pest\Browser\Api\PendingAwaitablePage;
 use Pest\Browser\Cleanables\Inertia;
@@ -97,6 +98,7 @@ pest()->extend(TestCase::class)
 
         config([
             'session.driver' => 'file',
+            'session.files' => temporarySessionDirectory(),
             'session.secure' => false,
         ]);
 
@@ -117,6 +119,8 @@ pest()->extend(TestCase::class)
     // on an open modal is only reproducible by whatever opened it. The marker closes each test's
     // window.
     ->afterEach(function (): void {
+        File::deleteDirectory((string) config('session.files'));
+
         $path = AxeGateRecorder::path();
 
         if (! is_file($path)) {
@@ -140,6 +144,19 @@ pest()->extend(TestCase::class)
         );
     })
     ->in('Browser');
+
+/**
+ * A fresh directory for the file session store, outside storage/: the store's garbage collector
+ * would otherwise sweep the developer's own sessions and every run would leave its own behind.
+ * The caller deletes it after the test.
+ */
+function temporarySessionDirectory(): string
+{
+    $directory = sys_get_temp_dir().'/oriel-sessions-'.bin2hex(random_bytes(8));
+    File::ensureDirectoryExists($directory);
+
+    return $directory;
+}
 
 expect()->extend('toBeOne', function () {
     return $this->toBe(1);

@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Blog\Post;
 use App\Models\Comment;
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 
 // A background read that reaches the server between a save and the visit its redirect makes (a lazy
@@ -52,10 +53,13 @@ dataset('reads between the save and its redirect', [
 ]);
 
 beforeEach(function () {
+    config()->set('session.files', temporarySessionDirectory());
     $this->post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
     $this->other = Post::factory()->create(['title' => 'Grid Without Tears']);
     Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $this->other->id, 'title' => 'Nice read']);
 });
+
+afterEach(fn () => File::deleteDirectory((string) config('session.files')));
 
 function bsrUrl(string $page): string
 {
