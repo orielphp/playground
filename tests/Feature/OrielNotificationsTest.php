@@ -539,7 +539,7 @@ it('emits the columns-layout envelope: a container tree, not a flat column list'
     // The row shape is still flat and keyed by column, containers or not: the tree describes
     // layout, never the data.
     expect(array_keys($props['rows'][0]))
-        ->toBe(['_key', 'data.title', 'data.body', 'read_at', 'created_at', 'data.status', 'id', '_url']);
+        ->toBe(['_key', 'data.title', 'data.body', 'read_at', 'created_at', 'data.status', 'id', '_url', '_label']);
 });
 
 it('offers the sort control instead of a header, because the header is gone', function () {

@@ -108,12 +108,14 @@ it('clamps the page above the last page and bounds the page size', function () {
         ->toMatchArray(['perPage' => 25, 'lastPage' => 2]);
 });
 
-it('serializes only the declared column keys and the reserved _key/_url pair', function () {
+it('serializes only the declared column keys and the reserved _key/_url pair, with the link\'s _label', function () {
     seedThreeUsers();
 
     $row = usersTableProps()['rows'][0];
 
-    expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', 'name', 'email', 'role', 'subscribed', 'avatar', 'created_at'])
+    // _label names the row link where its cell is blank: a table with no label closure names it by the model label.
+    expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', '_label', 'name', 'email', 'role', 'subscribed', 'avatar', 'created_at'])
+        ->and($row['_label'])->toBe('user')
         ->and($row)->not->toHaveKey('password')
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')
