@@ -8,6 +8,7 @@ use App\Models\Shop\Product;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ShopSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -30,8 +31,15 @@ beforeEach(function (): void {
 function shopDashboard(string $query = ''): array
 {
     $widgets = [];
-    $walk = function (array $node) use (&$walk, &$widgets): void {
+    $band = shopDashboardBand($query);
+    $walk = function (array $node) use (&$walk, &$widgets, $band): void {
         $props = $node['props'] ?? [];
+
+        if (($node['type'] ?? null) === 'region' && isset($band[$props['name']])) {
+            array_map($walk, $band[$props['name']]);
+
+            return;
+        }
 
         match ($node['type'] ?? null) {
             'stat' => $widgets[$props['label']] = [$props['value'], $props['description'], $props['color'], $props['chart']],
@@ -47,6 +55,20 @@ function shopDashboard(string $query = ''): array
     $walk(shopProps('/shop'.$query)['envelope']['schema']);
 
     return $widgets;
+}
+
+/** The widget regions' props as the band's deferred request answers them, by region. */
+function shopDashboardBand(string $query = ''): array
+{
+    $regions = shopPartialProps('/shop'.$query, array_map(fn (int $index): string => "regions.widgets-footer-{$index}", range(0, 7)))['regions'];
+
+    return array_filter($regions, fn (string $name): bool => str_starts_with($name, 'widgets-footer-'), ARRAY_FILTER_USE_KEY);
+}
+
+/** The band's grid on the first paint: a region per lazy widget, the eager ones drawn. */
+function shopDashboardPaintedBand(): array
+{
+    return collect(shopProps('/shop')['envelope']['schema']['children'])->last();
 }
 
 it('draws the seeded customer growth\'s latest month from the seed, which reaches today', function (string $now) {
@@ -99,15 +121,33 @@ it('draws every widget over the seeded shop, in the demo\'s order', function () 
         ]);
 });
 
-it('spans the flagged orders across the charts grid, as the demo\'s columnSpan full does', function () {
-    $grid = collect(shopProps('/shop')['envelope']['schema']['children'] ?? [])->first(fn (array $node): bool => collect($node['children'] ?? [])->contains('type', 'table'));
+it('draws each widget lazily below the filters, in a two column grid the stats and the flagged orders span', function () {
+    $band = shopDashboardPaintedBand();
+    $drawn = array_map(fn (array $nodes): string => $nodes[0]['type'], shopDashboardBand());
 
-    expect(array_column($grid['children'], 'type'))->toBe(['chart', 'chart', 'table', 'chart', 'chart', 'chart', 'chart'])
-        ->and($grid['children'][2]['props']['columnSpan'])->toBe(['default' => 'full']);
+    // v5's widgets are lazy by default (CanBeLazy::$isLazy), and the demo's turn none of it off; the table is the shortcut in ShopDashboardPage.
+    expect(array_column(shopProps('/shop')['envelope']['schema']['children'], 'type'))->toBe(['heading', 'form', 'grid'])
+        ->and(array_map(fn (array $node): string => $node['props']['skeleton']['shape'] ?? $node['type'], $band['children']))->toBe(['grid', 'chart', 'chart', 'table', 'chart', 'chart', 'chart', 'chart'])
+        ->and(array_keys(array_filter($band['children'], fn (array $node): bool => ($node['props']['columnSpan'] ?? null) === ['default' => 'full'])))->toBe([0, 3])
+        ->and($drawn)->toBe(['widgets-footer-0' => 'grid', 'widgets-footer-1' => 'chart', 'widgets-footer-2' => 'chart', 'widgets-footer-4' => 'chart', 'widgets-footer-5' => 'chart', 'widgets-footer-6' => 'chart', 'widgets-footer-7' => 'chart']);
+});
+
+it('runs no widget query on the first paint, and each once on the band\'s deferred request', function () {
+    $this->seed(ShopSeeder::class);
+    $onShop = fn (array $queries): array => array_values(array_filter(array_map(fn (QueryExecuted $query): string => $query->sql, $queries), fn (string $sql): bool => str_contains($sql, '"shop_')));
+
+    $paint = $onShop(queriesDuring(fn () => shopProps('/shop')));
+    $band = $onShop(queriesDuring(fn () => shopDashboardBand()));
+
+    // The paint reads the sidebar's two badge counts, the category filter's options and the flagged
+    // table's page and its customers; the band, each once, the stats' eight reads and one for each of the six charts.
+    expect($paint)->toHaveCount(5)
+        ->and(array_intersect($paint, $band))->toBe([])
+        ->and($band)->toHaveCount(14)->toBe(array_values(array_unique($band)));
 });
 
 it('styles the year over year series as the demo does, the prior year dashed over a faint fill', function () {
-    $chart = collect(findFirstNodeOfType(shopProps('/shop')['envelope']['schema'], 'chart')['props']['datasets'])->pluck('options', 'label');
+    $chart = collect(shopDashboardBand()['widgets-footer-1'][0]['props']['datasets'])->pluck('options', 'label');
 
     expect($chart['Last 12 Months'])->toBe(['fill' => 'start', 'backgroundColor' => 'rgba(59, 130, 246, 0.1)'])
         ->and($chart['Prior 12 Months'])->toBe(['borderDash' => [5, 5], 'backgroundColor' => 'rgba(156, 163, 175, 0.05)']);
@@ -249,6 +289,7 @@ it('sums and groups the orders and customers in the database, hydrating only the
     });
 
     $this->get('/shop')->assertOk();
+    shopDashboardBand();
 
     // The positive control: the flagged orders table draws its two rows and their customers.
     expect($hydrated[Order::class] ?? 0)->toBe(2)
@@ -259,7 +300,7 @@ it('finds each customer\'s orders and each order\'s items through an index, not 
     $this->seed(ShopSeeder::class);
 
     $scans = [];
-    foreach (queriesDuring(fn () => $this->get('/shop')->assertOk()) as $query) {
+    foreach (queriesDuring(fn () => $this->get('/shop')->assertOk() && shopDashboardBand()) as $query) {
         $plan = DB::select('explain query plan '.$query->sql, $query->bindings);
         $correlated = array_column(array_filter($plan, fn (object $step): bool => str_starts_with($step->detail, 'CORRELATED')), 'id');
 
