@@ -79,9 +79,15 @@ it('applies a status filter as it is picked, with a GET that carries it under fi
         (() => {
             window.__visits = [];
             const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
             XMLHttpRequest.prototype.open = function (method, url) {
-                window.__visits.push({ method: String(method).toUpperCase(), url: String(url) });
+                this.__visit = { method: String(method).toUpperCase(), url: String(url), partial: false };
+                window.__visits.push(this.__visit);
                 return open.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                if (this.__visit && name.toLowerCase() === 'x-inertia-partial-data') this.__visit.partial = true;
+                return header.apply(this, arguments);
             };
         })()
     JS);
@@ -94,7 +100,8 @@ it('applies a status filter as it is picked, with a GET that carries it under fi
         // Leaves the combobox, whose closed list otherwise keeps aria-activedescendant on a removed option (a renderer defect any multiple select shows after Escape).
         ->keys('[data-oriel-select$="orderStatuses"] input', 'Tab');
 
-    eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && new URL(visit.url, location.href).pathname === "/shop").map((visit) => [...new URL(visit.url, location.href).searchParams].filter(([key]) => key.startsWith("filters[orderStatuses]")).map(([, value]) => value))'))->toBe([['cancelled']]));
+    // The pick's own visit; the band's lazy widgets then load again under the new filters, a partial read.
+    eventually(fn () => expect($page->script('window.__visits.filter((visit) => visit.method === "GET" && !visit.partial && new URL(visit.url, location.href).pathname === "/shop").map((visit) => [...new URL(visit.url, location.href).searchParams].filter(([key]) => key.startsWith("filters[orderStatuses]")).map(([, value]) => value))'))->toBe([['cancelled']]));
 
     // The answer draws the page after the request is sent, so the drawn rate is what is waited on.
     eventually(fn () => expect($page->script($cancellation))->toBe('100%'));
