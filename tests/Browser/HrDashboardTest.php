@@ -50,3 +50,34 @@ it('paints every chart and lays the widgets out four stats and two charts a row 
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+it('holds the widget band\'s height with its placeholders, so the landed widgets move nothing', function (int $width) {
+    $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
+
+    // The probe holds the band's read before the dashboard's first request: it is opened from another page.
+    $page = withoutMotion(visit('/oriel-check'))->assertSee('Oriel link check');
+    resizeAndSettle($page, 1280, 900);
+    $page->script(holdBackgroundReads('^$'));
+    $page->click('[aria-label="Main"] a[href$="/hr"]');
+    eventually(fn () => expect(collect(backgroundReadRequests($page))->where('held', true)->pluck('partial')->filter()->values()->all())->toHaveCount(1));
+    // The sidebar's link is drawn from desktop width, so a phone's placeholder is measured once the window narrows.
+    resizeAndSettle($page, $width, 900);
+
+    $band = <<<'JS'
+        (() => {
+            const band = document.querySelector('[data-probe-band]') ?? document.querySelector('[data-slot="region-skeleton"]').closest('[data-slot="grid"], .grid')?.parentElement?.closest('.grid');
+            band?.setAttribute('data-probe-band', '');
+            const box = band.getBoundingClientRect();
+            return { height: Math.round(box.height), skeletons: band.querySelectorAll('[data-slot="region-skeleton"]').length };
+        })()
+        JS;
+
+    $held = $page->script($band);
+    $page->script('window.__bgRelease(); true');
+    eventually(fn () => expect($page->script(HR_DASHBOARD_PAINT)['charts'])->toBe(array_fill(0, 4, true)));
+    $landed = $page->script($band);
+
+    expect($held['skeletons'])->toBeGreaterThan(0)
+        ->and($landed['skeletons'])->toBe(0)
+        ->and($landed['height'])->toBe($held['height']);
+})->with([390, 1280]);

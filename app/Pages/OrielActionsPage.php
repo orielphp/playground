@@ -7,6 +7,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Flex;
@@ -202,6 +203,14 @@ class OrielActionsPage extends Page
                         ])
                         ->modalContentFooter([
                             Text::make('The previous key stays visible in the audit log for thirty days.')->color('gray'),
+                        ]),
+                    // A first field drawn on demand: the date picker's chunk loads as the modal opens, and focus waits for it.
+                    Action::make('Schedule a reminder')
+                        ->action(route('oriel-actions.notify', absolute: false))
+                        ->modalHeading('Schedule a reminder')
+                        ->schema([
+                            DatePicker::make('remind_on')->label('Remind on'),
+                            TextInput::make('note')->label('Note'),
                         ]),
                     // Content with no form is a legal read-only modal, which is how "view a record
                     // in a modal" is expressed.

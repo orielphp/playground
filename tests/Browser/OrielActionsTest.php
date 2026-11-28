@@ -515,3 +515,47 @@ it('keeps a sticky action row in view while the page scrolls past it', function 
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
+
+describe('a modal whose first field loads on demand', function () {
+    // Which field holds focus, by its label, and whether a popover or listbox opened with it.
+    $focus = fn ($page): array => (array) $page->script('({ label: document.activeElement?.closest(\'[data-slot="dialog-content"] [data-slot="field"]\')?.querySelector("label")?.textContent.trim() ?? null, popups: document.querySelectorAll(\'[role="dialog"] [role="listbox"], [data-slot="popover-content"]\').length })');
+
+    $open = function () {
+        // The date picker's chunk is held from before the page's first request, so the modal opens with its placeholder.
+        $page = gateChunks(withoutMotion(visit('/oriel-check'))->assertSee('Oriel link check'), 'OrielDatePicker2.vue');
+        $page->navigate('/oriel-actions', ['waitUntil' => 'domcontentloaded']);
+        $page->click('Schedule a reminder');
+        awaitDialogOpen($page)->assertSee('Remind on');
+        eventually(fn () => expect(chunkGate($page)['held'])->not->toBeEmpty());
+
+        return $page;
+    };
+
+    it('waits for the field and focuses it quietly, with nothing opened', function () use ($open, $focus) {
+        $page = $open();
+
+        // Positive control first: the note is drawn while the date is pending, so focus could land on it.
+        $page->assertPresent('[data-slot="dialog-content"] [data-slot="field"]:has(label:text-is("Note")) input');
+        expect($focus($page)['label'])->not->toBe('Note');
+
+        chunkGate($page, release: 'OrielDatePicker2.vue');
+
+        eventually(fn () => expect($focus($page))->toBe(['label' => 'Remind on', 'popups' => 0]));
+        $page->assertNoJavaScriptErrors();
+    });
+
+    it('leaves focus where the reader moved it while the field was loading', function () use ($open, $focus) {
+        $page = $open();
+        $note = '[data-slot="dialog-content"] [data-slot="field"]:has(label:text-is("Note")) input';
+
+        $page->assertPresent('[data-slot="dialog-content"] [data-oriel-lazy]')->click($note);
+        eventually(fn () => expect($focus($page)['label'])->toBe('Note'));
+
+        chunkGate($page, release: 'OrielDatePicker2.vue');
+        // The date field has landed: its placeholder is gone.
+        eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="dialog-content"] [data-oriel-lazy]\') === null'))->toBeTrue());
+
+        expect($focus($page))->toBe(['label' => 'Note', 'popups' => 0]);
+        $page->assertNoJavaScriptErrors();
+    });
+});

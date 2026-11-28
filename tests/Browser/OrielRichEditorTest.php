@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\Project;
+use App\Models\Shop\Customer;
+use App\Models\Shop\Order;
 
 /**
  * The rich editor in a browser, where the editor is a real ProseMirror instance and where an XSS
@@ -440,4 +442,61 @@ it('migrates v5 class names to the oriel ones in the request the editor sends on
         ->and($body)->not->toContain('grid-template-columns');
 
     expect($project->fresh()->body)->toContain('oriel-lead')->and($project->fresh()->body)->not->toContain('grid-layout');
+});
+
+/** The production build's chunks that carry Tiptap, read off the manifest the test server serves. */
+function tiptapChunks(): array
+{
+    $manifest = json_decode((string) file_get_contents(public_path('build/manifest.json')), true);
+
+    return array_values(array_filter(
+        array_unique(array_column($manifest, 'file')),
+        static fn (string $file): bool => str_ends_with($file, '.js') && str_contains((string) file_get_contents(public_path('build/'.$file)), 'tiptap'),
+    ));
+}
+
+/** How many times the page has fetched each of the given build files, from its own resource timing. */
+function fetchedBuildFiles($page, array $files): array
+{
+    return (array) $page->script('((files) => Object.fromEntries(files.map((file) => [file, performance.getEntriesByType("resource").filter((entry) => new URL(entry.name).pathname === "/build/" + file).length])))('.json_encode($files).')');
+}
+
+it('ships Tiptap in one chunk, which an order\'s edit page fetches once for its notes', function () {
+    $order = Order::factory()->create();
+    [$chunk] = tiptapChunks();
+
+    expect(tiptapChunks())->toHaveCount(1);
+
+    $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"))->assertPresent('.ProseMirror');
+
+    expect(fetchedBuildFiles($page, [$chunk]))->toBe([$chunk => 1]);
+});
+
+it('fetches no Tiptap on a page without an editor', function () {
+    Order::factory()->count(2)->create();
+    $chunks = tiptapChunks();
+
+    $page = withoutMotion(visit('/shop/orders'))->assertPresent('[data-slot="table-body"] tr [data-slot="table-row-link"]');
+    // Settled: every request the page made has ended, the lazy reads included.
+    eventually(fn () => expect($page->script('performance.getEntriesByType("resource").every((entry) => entry.responseEnd > 0)'))->toBeTrue());
+
+    // Positive control: the page's own entry chunk is counted by the same read.
+    $entry = json_decode((string) file_get_contents(public_path('build/manifest.json')), true)['resources/js/app.ts']['file'];
+
+    expect(fetchedBuildFiles($page, [...$chunks, $entry]))->toBe([...array_fill_keys($chunks, 0), $entry => 1]);
+});
+
+it('fetches the editor for a modal nobody opened only when it opens', function () {
+    Customer::factory()->create();
+    [$chunk] = tiptapChunks();
+
+    $page = withoutMotion(visit('/shop/customers'))->assertPresent('[data-slot="table-body"] tr');
+    eventually(fn () => expect($page->script('performance.getEntriesByType("resource").every((entry) => entry.responseEnd > 0)'))->toBeTrue());
+
+    expect(fetchedBuildFiles($page, [$chunk]))->toBe([$chunk => 0]);
+
+    $page->click('[data-slot="table-body"] tr:first-child button:has-text("Send email")');
+    awaitDialogOpen($page)->assertPresent('[role="dialog"] .ProseMirror');
+
+    expect(fetchedBuildFiles($page, [$chunk]))->toBe([$chunk => 1]);
 });

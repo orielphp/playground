@@ -64,7 +64,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
 
                 // Every standalone demo action on the page. Grouped actions are asserted through
                 // their groups.
-                expect($actions)->toHaveCount(29);
+                expect($actions)->toHaveCount(30);
 
                 expect($actions[1]['props'])
                     ->toMatchArray([
@@ -97,7 +97,7 @@ it('renders the actions envelope with its standalone action nodes', function () 
 
                 // The chain demo's plain trigger. It opens the first modal through a server
                 // effect, so it carries no modal chrome of its own on the page node.
-                expect($actions[27]['props'])
+                expect($actions[28]['props'])
                     ->toMatchArray([
                         'label' => 'Start a chain that picks its own second step',
                         'action' => '/oriel-actions/chain/start',
@@ -123,7 +123,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                 // Everything but the reset action remains; the visible()
                 // closure resolved false and omitted that action's entire node,
                 // not just a prop on it.
-                expect($actions)->toHaveCount(28)
+                expect($actions)->toHaveCount(29)
                     ->and(array_column(array_column($actions, 'props'), 'label'))
                     ->toBe([
                         // The sticky row leads the page, so its own action is the first standalone
@@ -146,6 +146,7 @@ it('omits the standalone Reset demo data action when its config flag is disabled
                         'Open a modal whose prefill is throttled',
                         'Open a slide-over',
                         'Open a modal with its own body',
+                        'Schedule a reminder',
                         'Open a read-only modal',
                         'Open an undismissable modal',
                         'Save as draft',
@@ -176,9 +177,9 @@ it('keeps the standalone Reset demo data action when its config flag is enabled 
             ->where('envelope.schema', function ($schema) {
                 $actions = actionNodesIn(json_decode(json_encode($schema), associative: true));
 
-                expect($actions)->toHaveCount(29)
+                expect($actions)->toHaveCount(30)
                     ->and($actions[3]['props']['label'])->toBe('Reset demo data')
-                    ->and($actions[26]['props']['label'])->toBe('Start the setup');
+                    ->and($actions[27]['props']['label'])->toBe('Start the setup');
 
                 return true;
             }),

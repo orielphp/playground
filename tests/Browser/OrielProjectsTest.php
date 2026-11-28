@@ -1430,3 +1430,36 @@ it('draws a refused cell edit\'s toast exactly once when the lazy stats\' read l
         ->and($page->script('document.querySelector(\'[data-sonner-toast]\').textContent'))->toContain('Could not save');
     $page->assertNoJavaScriptErrors();
 });
+
+it('loads the header band at once and the footer band, below the fold, only once scrolled near, each in one background request', function () {
+    Project::factory()->count(12)->create();
+
+    // The recorder is in place before the list's first request: the list is opened from another
+    // page. Released at once, so it records every request and holds none.
+    $page = withoutMotion(visit('/oriel-check'))->assertSee('Oriel link check');
+    resizeAndSettle($page, 1280, 600);
+    $page->script(holdBackgroundReads('^$'));
+    $page->script('window.__bgRelease(); true');
+    $page->click('[aria-label="Main"] a[href$="/oriel-projects"]');
+
+    $bands = fn (): array => collect(backgroundReadRequests($page))->filter(fn (array $request): bool => str_contains((string) $request['partial'], 'widgets-'))->values()->all();
+
+    // In view at paint: the header band's three regions in one request, with no scroll.
+    eventually(fn () => expect(array_column($bands(), 'partial'))->toBe(['regions.widgets-header-0,regions.widgets-header-1,regions.widgets-header-2']));
+    $page->assertSee('Projects in view');
+    eventually(fn () => expect(collect($bands())->every(fn (array $request): bool => $request['done']))->toBeTrue());
+
+    // Settled, the footer below the fold has asked for nothing.
+    expect($page->script('document.scrollingElement.scrollTop'))->toBe(0)
+        ->and($page->script('document.scrollingElement.scrollHeight > window.innerHeight + 200'))->toBeTrue()
+        ->and(array_column($bands(), 'partial'))->toHaveCount(1);
+
+    $page->script('window.scrollTo(0, document.scrollingElement.scrollHeight); true');
+    $page->assertSee('In the bin');
+
+    $requests = $bands();
+
+    expect(array_column($requests, 'partial'))->toBe(['regions.widgets-header-0,regions.widgets-header-1,regions.widgets-header-2', 'regions.widgets-footer-0'])
+        ->and(array_column($requests, 'background'))->toBe([true, true])
+        ->and(collect($requests[1]['headers'])->first(fn (array $header): bool => strtolower($header[0]) === 'x-oriel-background'))->toBe(['X-Oriel-Background', '1']);
+});

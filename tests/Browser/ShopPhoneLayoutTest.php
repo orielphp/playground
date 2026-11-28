@@ -99,3 +99,75 @@ it('draws every order item\'s actions inside the items card at desktop width', f
     expect(shopReach($page, ['[data-slot="oriel-item-actions"] button', '[data-slot="oriel-item-actions"] button:last-child']))
         ->toBe(['overflow' => 0, 'reach' => ['[data-slot="oriel-item-actions"] button' => 'visible', '[data-slot="oriel-item-actions"] button:last-child' => 'visible']]);
 });
+
+it('keeps a stacked list\'s column headers for assistive technology, drawing none of them', function (string $path, Closure $seed) {
+    $seed();
+    $page = withoutMotion(visit($path));
+    resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="table-stacked-header-row"]')->assertPresent('[data-slot="table-row-actions"] button');
+
+    // td-has-header is an experimental axe rule, which the suite's scans leave out, so it is run on its own.
+    $axe = axeRule($page, 'td-has-header');
+
+    expect($axe['violations'])->toBe([])
+        ->and($axe['passes'])->toBeGreaterThan(0);
+
+    // The header row paints nothing: it is clipped to at most a pixel, and where each of its cells
+    // would sit the page hits what is drawn beneath instead.
+    expect($page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('[data-slot="table-stacked-header-row"]');
+            const box = row.getBoundingClientRect();
+            const hit = [...row.querySelectorAll('th')].some((cell) => {
+                const area = cell.getBoundingClientRect();
+                const point = document.elementFromPoint(area.left + area.width / 2, area.top + area.height / 2);
+                return point !== null && row.contains(point);
+            });
+            return { size: box.width <= 1 && box.height <= 1, hit, cells: row.querySelectorAll('th').length };
+        })()
+        JS))->toMatchArray(['size' => true, 'hit' => false])->cells->toBeGreaterThan(2);
+
+    // Chromium's own accessibility tree keeps the table: one row of column headers named as the
+    // columns, and every data row a cell under each of them, a labelled cell opening with its
+    // header's name, so a screen reader announces each value with its column.
+    $rows = accessibleTableRows($page);
+    $headers = array_column($rows[0], 'name');
+    $headerRoles = array_unique(array_column($rows[0], 'role'));
+    $labels = $page->script('[...document.querySelectorAll(\'tbody tr:first-child [data-slot="table-cell-label"]\')].map((label) => label.textContent.trim())');
+
+    expect($headerRoles)->toBe(['columnheader'])
+        ->and($headers)->toBe($page->script('[...document.querySelectorAll(\'[data-slot="table-stacked-header-row"] th\')].map((cell) => cell.textContent.trim())'))
+        ->and(count($rows))->toBeGreaterThanOrEqual(4);
+
+    // The three records.
+    foreach (array_slice($rows, 1, 3) as $row) {
+        expect(array_unique(array_column($row, 'role')))->toBe(['cell'])
+            ->and($row)->toHaveCount(count($headers));
+
+        foreach ($row as $index => $cell) {
+            if (in_array($headers[$index], $labels, true)) {
+                expect($cell['name'])->toStartWith($headers[$index]);
+            }
+        }
+    }
+
+    // A footer summary row spans its heading over the columns before its first value, so its cells
+    // are placed by the table model: each value sits in the column of the header it is labelled with.
+    expect($page->script(<<<'JS'
+        (() => {
+            const headers = [...document.querySelectorAll('[data-slot="table-stacked-header-row"] th')].map((cell) => cell.textContent.trim());
+            const placed = [...document.querySelectorAll('tfoot tr')].flatMap((row) => {
+                let column = 0;
+                return [...row.cells].flatMap((cell) => {
+                    const at = column;
+                    column += cell.colSpan;
+                    const label = cell.querySelector('[data-slot="table-cell-label"]');
+                    return label ? [[label.textContent.trim(), headers[at]]] : [];
+                });
+            });
+            return { placed: placed.length, misplaced: placed.filter(([label, header]) => label !== header) };
+        })()
+        JS))->toBe(['placed' => $path === '/shop/orders' ? 2 : 0, 'misplaced' => []]);
+})->with([
+    'orders' => ['/shop/orders', fn () => Order::factory()->count(3)->create()],
+    'products' => ['/shop/products', fn () => Product::factory()->count(3)->create(['name' => 'A product with a fairly long name'])],
+]);

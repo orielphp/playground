@@ -160,3 +160,39 @@ it('draws the pointer over a switch and a checkbox', function () {
         '[data-slot="checkbox"]' => 'pointer',
     ]);
 });
+
+it('draws the pointer over an enabled menu item and option, and the default over a disabled one', function () {
+    $page = withoutMotion(visit('/oriel-form'));
+
+    // Each role as the vendored menus and selects draw it, cursor-default utility included, so the
+    // built stylesheet's cascade is what is measured.
+    $page->script(<<<'JS'
+        (() => {
+            const host = document.createElement('div');
+            host.id = 'cursor-probe';
+            for (const role of ['menuitem', 'menuitemcheckbox', 'menuitemradio', 'option']) {
+                for (const state of ['enabled', 'aria-disabled', 'data-disabled']) {
+                    const item = document.createElement('div');
+                    item.setAttribute('role', role);
+                    item.className = 'cursor-default';
+                    item.dataset.probe = `${role}-${state}`;
+                    if (state === 'aria-disabled') item.setAttribute('aria-disabled', 'true');
+                    if (state === 'data-disabled') item.setAttribute('data-disabled', '');
+                    item.textContent = role;
+                    host.append(item);
+                }
+            }
+            document.body.append(host);
+            return true;
+        })()
+        JS);
+
+    $expected = [];
+    foreach (['menuitem', 'menuitemcheckbox', 'menuitemradio', 'option'] as $role) {
+        $expected["[data-probe=\"{$role}-enabled\"]"] = 'pointer';
+        $expected["[data-probe=\"{$role}-aria-disabled\"]"] = 'default';
+        $expected["[data-probe=\"{$role}-data-disabled\"]"] = 'default';
+    }
+
+    expect(cursorsOf($page, array_keys($expected)))->toBe($expected);
+});
