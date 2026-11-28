@@ -25,6 +25,7 @@ use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -67,10 +68,8 @@ class WelcomePage extends Page
                 ->description('Click any feature to see it in action across the playground')
                 ->icon('sparkles')
                 ->headerActions([Badge::make(Str::plural('feature', $features, prependCount: true))])
-                ->schema([
-                    // shortcut: the demo flows its category cards in CSS columns (a masonry), draws a gradient bar on each and makes a feature's whole row its link, Oriel's grid lays the cards in rows and a row composes a link beside its text; a masonry layout and a link wrapping its children unlock it.
-                    Grid::make(['md' => 2, 'xl' => 3])->schema(array_map(self::category(...), $categories)),
-                ]),
+                // The demo's own view, not a Filament component: its cards flow in CSS columns and a feature's whole row is its link.
+                ->schema([Custom::make('playground:feature-categories')->key('feature-categories')->prop('categories', $categories)]),
         ]);
     }
 
@@ -114,24 +113,6 @@ class WelcomePage extends Page
         ]);
     }
 
-    /** @param  array{name: string, icon: string, color: string, features: list<array{name: string, description: string, url: string, resource: string}>}  $category */
-    private static function category(array $category): Section
-    {
-        return Section::make($category['name'])
-            ->key(Str::slug($category['name']))
-            ->description(Str::plural('feature', count($category['features']), prependCount: true))
-            ->icon($category['icon'])
-            ->iconColor($category['color'])
-            ->divided()
-            ->schema(array_map(fn (array $feature): Stack => Stack::make()->gap(1)->schema([
-                Flex::make([
-                    Action::make($feature['name'])->key(Str::slug($category['name'].' '.$feature['name']))->url($feature['url'])->link(),
-                    Badge::make($feature['resource'])->color('gray'),
-                ])->verticalAlignment('center'),
-                Text::make($feature['description'])->color('gray')->size('sm'),
-            ]), $category['features']));
-    }
-
     /**
      * The demo's seven categories in its order, each feature linking to the page or record here that shows it, as the demo
      * does (`FeaturesOverview::getCategories()`): a feature whose record is not seeded is dropped, and so is one whose list
@@ -151,7 +132,7 @@ class WelcomePage extends Page
         $draftPost = Post::query()->whereNull('published_at')->orderBy('id')->value('id');
 
         $categories = [
-            ['Tables & Columns', 'table', 'info', [
+            ['Tables & Columns', 'table', 'blue', [
                 self::feature('Searchable & sortable', 'Search the list and sort it from the column headers', Product::class, route('products.index'), 'Products'),
                 self::feature('Responsive mobile tables', 'Narrow the window: each row stacks into a readable record card on a phone', Customer::class, route('customers.index'), 'Customers'),
                 // shortcut: the demo's thumbnails come from Spatie Media Library, Oriel has no media library plugin, so the images are paths on the public disk; a media library member unlocks it.
@@ -167,7 +148,7 @@ class WelcomePage extends Page
                 self::feature('Truncated text tooltips', 'Hover over a shortened task title to read the whole of it', Task::class, route('hr-tasks.index'), 'Tasks'),
                 self::feature('Copyable columns', 'Click an order number to copy it', Order::class, route('orders.index'), 'Orders'),
             ]],
-            ['Forms', 'square-pen', 'success', [
+            ['Forms', 'square-pen', 'emerald', [
                 self::feature('Wizard', 'The create form is a wizard, its steps across the top', Order::class, route('orders.create'), 'Orders'),
                 self::feature('Repeater', 'See the order items with the order\'s existing lines', Order::class, $order === null ? null : route('orders.edit', ['record' => $order]), 'Orders'),
                 self::feature('Builder blocks', 'See the "Plan" tab with its milestone, task group and checkpoint blocks', Project::class, $project === null ? null : route('hr-projects.edit', ['record' => $project]), 'Projects'),
@@ -182,14 +163,14 @@ class WelcomePage extends Page
                 self::feature('Reactive fields', 'Edit the line items and watch the total follow as you type', Expense::class, $expense === null ? null : route('expenses.edit', ['record' => $expense]), 'Expenses'),
                 self::feature('Form tabs', 'See the Personal, Employment and Documents & Metadata tabs with the employee\'s data', Employee::class, $employee === null ? null : route('employees.edit', ['record' => $employee]), 'Employees'),
             ]],
-            ['Filters', 'funnel', 'primary', [
+            ['Filters', 'funnel', 'violet', [
                 self::feature('Query builder', 'Open the filters above the table to build a query of rules', Product::class, route('products.index'), 'Products'),
                 self::feature('Select filters', 'Open the filters to pick an employment type, a department and more', Employee::class, route('employees.index'), 'Employees'),
                 self::feature('Ternary filter', 'Open the filters to find the three state "Is active" filter', Employee::class, route('employees.index'), 'Employees'),
                 self::feature('Trashed filter', 'Open the filters to show or hide deleted orders', Order::class, route('orders.index'), 'Orders'),
                 self::feature('Filters above content', 'Click the collapsed filter bar above the table to open it', Product::class, route('products.index'), 'Products'),
             ]],
-            ['Table Actions', 'zap', 'warning', [
+            ['Table Actions', 'zap', 'amber', [
                 self::feature('Action groups', 'Open the "..." menu on any row', Product::class, route('products.index'), 'Products'),
                 self::feature('Slide-over modals', 'Click "Ship" on a processing order to open a full height panel', Order::class, route('orders.index'), 'Orders'),
                 self::feature('Modal forms', 'Click "Send email" on any row to open a form in a modal', Customer::class, route('customers.index'), 'Customers'),
@@ -205,13 +186,13 @@ class WelcomePage extends Page
                 self::feature('Conditional logic', 'Open "..." on orders of different statuses: each status has its own actions', Order::class, route('orders.index'), 'Orders'),
                 self::feature('Extra modal footer actions', 'Click "Ship" and find "Ship & notify" in the modal\'s footer', Order::class, route('orders.index'), 'Orders'),
             ]],
-            ['Infolists', 'eye', 'info', [
+            ['Infolists', 'eye', 'cyan', [
                 self::feature('Rich text entries', 'Formatted text, badges and the content in prose', Post::class, $post === null ? null : route('blog-posts.view', ['record' => $post]), 'Posts'),
                 // shortcut: the demo draws the image from Spatie Media Library, Oriel has no media library plugin, so the entry reads a path on the public disk; a media library member unlocks it.
                 self::feature('Media entries', 'The post\'s cover image beside its details', Post::class, $post === null ? null : route('blog-posts.view', ['record' => $post]), 'Posts'),
                 self::feature('Repeatable entries', 'The expense\'s lines as a table', Expense::class, $expense === null ? null : route('expenses.view', ['record' => $expense]), 'Expenses'),
             ]],
-            ['Page & Header Actions', 'layers', 'danger', [
+            ['Page & Header Actions', 'layers', 'rose', [
                 self::feature('Replicate action', 'Click "Replicate" in the edit page\'s header', Order::class, $order === null ? null : route('orders.edit', ['record' => $order]), 'Orders'),
                 self::feature('Keyboard shortcuts', 'Press Cmd+Shift+P (Ctrl+Shift+P) on this draft\'s view page to publish it', Post::class, $draftPost === null ? null : route('blog-posts.view', ['record' => $draftPost]), 'Posts'),
                 self::feature('Export action', 'Click "Export" in the page header', Author::class, route('blog-authors.index'), 'Authors'),

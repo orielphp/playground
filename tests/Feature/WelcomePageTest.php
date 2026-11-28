@@ -44,14 +44,8 @@ function welcomeNode(string $key): array
 /** @return array<string, list<array{label: string, url: string}>> each category's heading to its feature links */
 function welcomeCategories(): array
 {
-    $overview = welcomeNode('features-overview');
-
-    return collect(welcomeNodes($overview))
-        ->filter(fn (array $node): bool => $node['type'] === 'section' && ($node['key'] ?? null) !== 'features-overview')
-        ->mapWithKeys(fn (array $section): array => [$section['props']['heading'] => collect(welcomeNodes($section))
-            ->filter(fn (array $node): bool => $node['type'] === 'action')
-            ->map(fn (array $action): array => ['label' => $action['props']['label'], 'url' => $action['props']['url']])
-            ->values()->all()])
+    return collect(welcomeNode('feature-categories')['props']['categories'])
+        ->mapWithKeys(fn (array $category): array => [$category['name'] => array_map(fn (array $feature): array => ['label' => $feature['name'], 'url' => $feature['url']], $category['features'])])
         ->all();
 }
 
@@ -109,6 +103,21 @@ it('links each feature to the page or record that shows it', function () {
     ])
         ->and(Post::query()->findOrFail($draft)->published_at)->toBeNull()
         ->and($submitted)->not->toBeNull();
+});
+
+it('hands the demo\'s category cards to the application\'s own component, each with its icon and colour and each feature its row\'s text', function () {
+    $overview = welcomeNode('features-overview');
+    $cards = welcomeNode('feature-categories');
+
+    expect($overview['children'])->toHaveCount(1)
+        ->and($overview['children'][0]['type'])->toBe('playground:feature-categories')
+        ->and(collect($cards['props']['categories'])->map(fn (array $category): array => [$category['name'], $category['icon'], $category['color']])->all())->toBe([
+            ['Tables & Columns', 'table', 'blue'], ['Forms', 'square-pen', 'emerald'], ['Filters', 'funnel', 'violet'], ['Table Actions', 'zap', 'amber'],
+            ['Infolists', 'eye', 'cyan'], ['Page & Header Actions', 'layers', 'rose'], ['Navigation & Pages', 'layout-grid', 'gray'],
+        ])
+        ->and($cards['props']['categories'][0]['features'][0])->toBe([
+            'name' => 'Searchable & sortable', 'description' => 'Search the list and sort it from the column headers', 'url' => url('/shop/products'), 'resource' => 'Products',
+        ]);
 });
 
 it('greets the guest with Log in, and a signed in reader by name with Sign out', function () {
