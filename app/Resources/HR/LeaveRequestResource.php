@@ -124,6 +124,8 @@ class LeaveRequestResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['employee', 'approver']))
+            // The demo names none, so v5 would name every row's link "leave request"; the employee and first day name the record.
+            ->recordTitle(fn (LeaveRequest $record): string => "{$record->employee?->name}, {$record->start_date->toFormattedDateString()}")
             ->columns([
                 TextColumn::make('employee.name')->label('Employee')->searchable()->sortable()->weight('medium'),
                 TextColumn::make('type')->badge(),

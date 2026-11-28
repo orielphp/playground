@@ -63,6 +63,7 @@ class LockedTaskResource extends Resource
     {
         return $table
             ->query(Task::query())
+            ->recordTitleAttribute('title')
             ->columns([TextColumn::make('title')->searchable()])
             ->recordUrl(fn (Task $record): string => static::getUrl('edit', ['record' => $record->getKey()]));
     }

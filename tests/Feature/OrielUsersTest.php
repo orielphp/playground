@@ -113,9 +113,9 @@ it('serializes only the declared column keys and the reserved _key/_url pair, wi
 
     $row = usersTableProps()['rows'][0];
 
-    // _label names the row link where its cell is blank: a table with no label closure names it by the model label.
+    // _label names the row link where its cell is blank: the table's recordTitleAttribute(), the user's name.
     expect(array_keys($row))->toEqualCanonicalizing(['_key', '_url', '_label', 'name', 'email', 'role', 'subscribed', 'avatar', 'created_at'])
-        ->and($row['_label'])->toBe('user')
+        ->and($row['_label'])->toBe($row['name'])
         ->and($row)->not->toHaveKey('password')
         ->and($row)->not->toHaveKey('email_verified_at')
         ->and($row)->not->toHaveKey('id')

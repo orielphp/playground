@@ -8,9 +8,11 @@ use Database\Factories\HR\LeaveRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * @property LeaveStatus $status
+ * @property Carbon $start_date
  */
 class LeaveRequest extends Model
 {

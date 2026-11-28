@@ -63,6 +63,7 @@ class UserResource extends Resource
         // defaults and fires no fetch.
         return $table
             ->query(User::query())
+            ->recordTitleAttribute('name')
             // Saved views: the application loads them from its own table, scoped to this reader
             // (their own plus everything shared), and hands the boundary's canonical payload
             // straight back without inspecting it.

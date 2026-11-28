@@ -120,6 +120,8 @@ class TimesheetResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['employee', 'project', 'task']))
+            // The demo names none, so v5 would name every row's link "timesheet"; the employee and day name the record.
+            ->recordTitle(fn (Timesheet $record): string => "{$record->employee?->name}, {$record->date->toFormattedDateString()}")
             ->columns([
                 // The demo's Count::make() on Employee draws nothing live (checklist, "Inventory items not found live"), so it is left out.
                 TextColumn::make('employee.name')->label('Employee')->searchable()->sortable()->weight('medium'),
