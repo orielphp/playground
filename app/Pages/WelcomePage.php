@@ -198,7 +198,7 @@ class WelcomePage extends Page
                 self::feature('URL actions', 'Click "Visit website" on a row to open the brand\'s site in a new tab', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Tooltips', 'Hover over a row\'s action icons to read their tooltips', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Dynamic state', 'Open "..." on any row: the toggle shows its own icon, label and color for each employee', Employee::class, route('employees.index'), 'Employees'),
-                // shortcut: the demo checks the total in the action's before() hook, an Oriel action posts to its own route, so the route refuses a total of zero before it submits; an action lifecycle hook unlocks it.
+                // shortcut: the demo checks the total in Submit's before() hook, Oriel runs the hooks only for the actions it runs itself and Submit posts to the playground's own route, so the route refuses a total of zero before it submits; Oriel running a record action's closure on the page's own request unlocks it.
                 self::feature('Lifecycle hooks', 'Click "Submit" on a draft expense\'s row: a total of zero is refused before it runs', Expense::class, route('expenses.index'), 'Expenses'),
                 self::feature('Infolist modals', 'Click "View profile" in the row menu for a read only slide-over', Employee::class, route('employees.index'), 'Employees'),
                 self::feature('Bulk actions', 'Select rows with their checkboxes, then open the bulk actions menu', Product::class, route('products.index'), 'Products'),
@@ -221,8 +221,7 @@ class WelcomePage extends Page
             ]],
             ['Navigation & Pages', 'layout-grid', 'gray', [
                 self::feature('Navigation badges', 'The count of new orders on the sidebar item', Order::class, route('orders.index'), 'Orders'),
-                // shortcut: the demo's post has record sub navigation (View, Edit and Comments tabs), Oriel has none, so View and Edit reach each other through header actions and the comments draw below; record sub navigation unlocks it.
-                self::feature('Sub-navigation', 'Move between the post\'s View and Edit pages from the header, its comments below', Post::class, $post === null ? null : route('blog-posts.view', ['record' => $post]), 'Posts'),
+                self::feature('Sub-navigation', 'Move between the post\'s View, Edit and Comments tabs above the page', Post::class, $post === null ? null : route('blog-posts.view', ['record' => $post]), 'Posts'),
                 self::feature('Page tabs', 'Narrow the table with the tabs above it', Employee::class, route('employees.index'), 'Employees'),
                 self::feature('Deferred tab badges', 'The status counts load after the page, so the tabs inform without holding up the table', Order::class, route('orders.index'), 'Orders'),
                 self::feature('Dashboard widgets', 'The stats, charts and flagged orders table on this page', Order::class, route('shop.dashboard'), 'Shop'),
@@ -230,8 +229,7 @@ class WelcomePage extends Page
                 self::feature('Relation managers', 'Scroll below the form to the Comments manager', Product::class, $product === null ? null : route('products.edit', ['record' => $product]), 'Products'),
                 self::feature('Soft deletes', 'Restore and Force delete in a deleted order\'s edit header, and the trashed filter', Order::class, route('orders.index'), 'Orders'),
                 self::feature('Global search', 'Focus the sidebar search with Cmd+K or Ctrl+K', Product::class, route('products.index'), 'Try it!'),
-                // shortcut: the demo gives the post's comments a page of their own (ManageRelatedRecords), Oriel has no related records page, so the card opens the post, whose comments manager draws below its content; a related records page unlocks it.
-                self::feature('Manage related records', 'The post\'s comments, managed below its content', Post::class, $post === null ? null : route('blog-posts.view', ['record' => $post]), 'Posts'),
+                self::feature('Manage related records', 'The post\'s comments, managed on a page of their own', Post::class, $post === null ? null : route('blog-posts.comments', ['record' => $post]), 'Posts'),
             ]],
         ];
 

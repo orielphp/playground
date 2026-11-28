@@ -21,7 +21,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Width;
 use Override;
 
-/** The demo's post Comments page (`Posts/Pages/ManagePostComments.php`), drawn as a manager (see ViewPost). */
+/** The table, form and infolist of the demo's post Comments page, drawn by ManagePostComments. */
 class PostCommentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'comments';

@@ -5,6 +5,7 @@ namespace App\Resources\Blog;
 use App\Http\Requests\Blog\PostRequest;
 use App\Models\Blog\Post;
 use App\Resources\Blog\Pages\EditPost;
+use App\Resources\Blog\Pages\ManagePostComments;
 use App\Resources\Blog\Pages\ViewPost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -60,9 +63,17 @@ class PostResource extends Resource
 
     protected static ?string $updateRequest = PostRequest::class;
 
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
+
     public static function getPages(): array
     {
-        return [...parent::getPages(), 'view' => ViewPost::class, 'edit' => EditPost::class];
+        return [...parent::getPages(), 'comments' => ManagePostComments::class, 'view' => ViewPost::class, 'edit' => EditPost::class];
+    }
+
+    /** The demo's View, Edit and Comments tabs above each of the three pages. */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        return $page->generateNavigationItems([ViewPost::class, EditPost::class, ManagePostComments::class]);
     }
 
     /** @return list<string> */

@@ -141,3 +141,13 @@ it('answers 403 on the post resource and comments manager routes for the ability
     'comment delete' => ['update', 'delete', '/blog/posts/{post}/comments/{comment}'],
     'comment bulk delete' => ['update', 'post', '/blog/posts/{post}/comments/bulk-destroy'],
 ]);
+
+it('refuses the Comments page and leaves its tab out when the reader may not list comments, keeping View and Edit', function () {
+    $post = Post::factory()->create();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked, array $arguments): ?bool => $asked === 'viewAny' && ($arguments[0] ?? null) === Comment::class ? false : null);
+
+    $this->get("/blog/posts/{$post->id}/comments")->assertForbidden();
+
+    expect(array_column(findFirstNodeOfType(shopProps("/blog/posts/{$post->id}")['envelope']['schema'], 'sub-navigation')['props']['items'], 'label'))->toBe(['View', 'Edit']);
+});

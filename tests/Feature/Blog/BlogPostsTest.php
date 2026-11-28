@@ -11,13 +11,19 @@ use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Page;
 
 // The blog posts resource at the envelope layer: the list with its status badge, date range filter and
-// publish toggle, the create and edit form, the view page with Quick publish and Unpublish, and the
-// post's comments manager on the view and edit pages.
+// publish toggle, the create and edit form, the view page with Quick publish and Unpublish, the
+// View, Edit and Comments sub navigation, and the post's Comments page.
 
 /** @return array<string, mixed> The posts table's props. */
 function blogPostsTable(string $query = ''): array
 {
     return findFirstNodeOfType(shopProps('/blog/posts'.$query)['envelope']['schema'], 'table')['props'];
+}
+
+/** @return array<string, mixed> The table of the post's Comments page. */
+function blogPostComments(Post $post): array
+{
+    return findFirstNodeOfType(shopProps("/blog/posts/{$post->id}/comments")['envelope']['schema'], 'table')['props'];
 }
 
 /** @return list<array<string, mixed>> Every text entry of the page's infolist, by label. */
@@ -197,7 +203,7 @@ it('gives every Blog rich editor v5\'s Attach files, storing an image on the pub
         findFirstNodeNamed(shopProps('/blog/posts/create')['envelope']['schema'], 'rich-editor', 'content'),
         findFirstNodeNamed(shopHeaderActions('/blog/categories')[1], 'rich-editor', 'description'),
         findFirstNodeNamed(shopHeaderActions('/blog/authors')[1], 'rich-editor', 'bio'),
-        findFirstNodeNamed(shopManager("/blog/posts/{$post->id}", 'comments')[0]['props']['headerActions'][0], 'rich-editor', 'content'),
+        findFirstNodeNamed(blogPostComments($post)['headerActions'][0], 'rich-editor', 'content'),
     ] as $editor) {
         // The default toolbar, Attach files in it, is implied by the url and does not travel.
         expect($editor['props'])->not->toHaveKey('toolbarButtons')
@@ -225,12 +231,17 @@ it('titles the edit page by the post with View and Delete, and deletes a post an
     expect(Post::query()->pluck('id')->all())->toBe([$three->id]);
 });
 
-it('lists a post\'s comments on its view and edit pages, a row opening View, with New comment and Delete selected', function (string $page) {
+it('lists only the post\'s comments on its Comments page, titled as the demo\'s, a row opening View, with New comment and Delete selected', function () {
     $post = Post::factory()->create();
     Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read', 'customer_id' => Customer::factory()->create(['name' => 'Grace Hopper'])->id]);
     Comment::factory()->create(['title' => 'On a product']);
 
-    $table = shopManager("/blog/posts/{$post->id}{$page}", 'comments')[0]['props'];
+    $props = shopProps("/blog/posts/{$post->id}/comments");
+    $table = blogPostComments($post);
+
+    expect(findFirstNodeOfType($props['envelope']['schema'], 'heading')['props']['content'])->toBe("Manage {$post->title} Comments")
+        ->and(array_column($props['orielBreadcrumbs'], 'label'))->toBe(['Posts', $post->title, 'Comments'])
+        ->and($table['regionUrl'] ?? null)->toBeNull();
 
     expect(array_column($table['columns'], 'key'))->toBe(['title', 'customer.name', 'is_visible'])
         ->and(array_column($table['rows'], 'title'))->toBe(['Nice read'])
@@ -242,7 +253,21 @@ it('lists a post\'s comments on its view and edit pages, a row opening View, wit
         ->and(hrLabels($table['headerActions']))->toBe(['New comment'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected'])
         ->and(findFirstNodeNamed($table['headerActions'][0], 'toggle', 'is_visible')['props']['default'])->toBeTrue();
-})->with(['view page' => '', 'edit page' => '/edit']);
+});
+
+it('links View, Edit and Comments as the demo\'s tabs above each of the three pages, marking the open one, with the comments on their own page only', function (string $page, string $active) {
+    $post = Post::factory()->create();
+    $schema = shopProps("/blog/posts/{$post->id}{$page}")['envelope']['schema'];
+    $nav = findFirstNodeOfType($schema, 'sub-navigation')['props'];
+
+    expect($nav['position'])->toBe('top')
+        ->and(array_map(fn (array $item): array => [$item['label'], $item['url'], $item['icon'], $item['active'] ?? false], $nav['items']))->toBe([
+            ['View', "/blog/posts/{$post->id}", 'eye', $active === 'View'],
+            ['Edit', "/blog/posts/{$post->id}/edit", 'square-pen', $active === 'Edit'],
+            ['Comments', "/blog/posts/{$post->id}/comments", 'message-square-text', $active === 'Comments'],
+        ])
+        ->and(shopProps("/blog/posts/{$post->id}{$page}")['regions'] ?? [])->not->toHaveKey('comments');
+})->with(['view page' => ['', 'View'], 'edit page' => ['/edit', 'Edit'], 'comments page' => ['/comments', 'Comments']]);
 
 it('writes a comment on the post the url names whatever the body names, and refuses one on another post\'s comment or a missing post', function () {
     $post = Post::factory()->create();

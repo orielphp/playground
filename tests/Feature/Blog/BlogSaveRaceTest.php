@@ -3,11 +3,12 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Blog\Post;
 use App\Models\Comment;
+use App\Models\Shop\Product;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 
 // A background read that reaches the server between a save and the visit its redirect makes (a lazy
-// manager of the page, or one another tab of the session loads) neither takes the save's errors nor
+// manager or region another tab of the session loads) neither takes the save's errors nor
 // its flash: the redirect's visit draws them. Proven here on the playground's own middleware stack,
 // in request order, for each session store the test environment runs.
 
@@ -44,19 +45,18 @@ function bsrDrawn(TestResponse $visit): array
 dataset('session stores', ['array', 'file', 'database']);
 
 dataset('reads between the save and its redirect', [
-    'the page\'s lazy manager, marked by the renderer' => ['own', ['X-Inertia-Partial-Data' => 'regions.comments', 'X-Oriel-Background' => '1'], true],
-    'another tab\'s manager, marked by the renderer' => ['other', ['X-Inertia-Partial-Data' => 'regions.comments', 'X-Oriel-Background' => '1'], true],
+    'another tab\'s lazy manager, marked by the renderer' => ['manager', ['X-Inertia-Partial-Data' => 'regions.comments', 'X-Oriel-Background' => '1'], true],
     'another tab\'s lazy list stats, marked by the renderer' => ['stats', ['X-Inertia-Partial-Data' => 'regions.widgets-header-0', 'X-Oriel-Background' => '1'], true],
     'another tab\'s deferred region, from a client that marks nothing' => ['deferred', ['X-Inertia-Partial-Data' => 'regions.roster'], true],
     // The control: a visit the reader made takes the flash, as any Laravel visit does.
-    'a reader visit in another tab' => ['other', ['X-Inertia-Partial-Data' => 'regions.comments', 'X-Oriel-Background' => '0'], false],
+    'a reader visit in another tab' => ['manager', ['X-Inertia-Partial-Data' => 'regions.comments', 'X-Oriel-Background' => '0'], false],
 ]);
 
 beforeEach(function () {
     config()->set('session.files', temporarySessionDirectory());
     $this->post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
-    $this->other = Post::factory()->create(['title' => 'Grid Without Tears']);
-    Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $this->other->id, 'title' => 'Nice read']);
+    $this->product = Product::factory()->create();
+    Comment::factory()->create(['commentable_type' => Product::class, 'commentable_id' => $this->product->id, 'title' => 'Nice read']);
 });
 
 afterEach(function () {
@@ -71,8 +71,7 @@ afterEach(function () {
 function bsrUrl(string $page): string
 {
     return match ($page) {
-        'own' => '/blog/posts/'.test()->post->id.'/edit',
-        'other' => '/blog/posts/'.test()->other->id.'/edit',
+        'manager' => '/shop/products/'.test()->product->id.'/edit',
         'stats' => '/hr/expenses',
         'deferred' => '/oriel-deferred',
     };

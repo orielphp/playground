@@ -105,7 +105,7 @@ it('links each feature to the page or record that shows it', function () {
         'Replicate action' => '/shop/orders/1/edit', 'Keyboard shortcuts' => "/blog/posts/{$draft}", 'Export action' => '/blog/authors', 'Import action' => '/blog/categories',
         'Badge on action' => '/hr/employees', 'Status workflow' => "/hr/expenses/{$submitted}",
         'Navigation badges' => '/shop/orders', 'Sub-navigation' => '/blog/posts/1', 'Page tabs' => '/hr/employees', 'Deferred tab badges' => '/shop/orders', 'Dashboard widgets' => '/shop',
-        'Manage records' => '/blog/authors', 'Relation managers' => '/shop/products/1/edit', 'Soft deletes' => '/shop/orders', 'Global search' => '/shop/products', 'Manage related records' => '/blog/posts/1',
+        'Manage records' => '/blog/authors', 'Relation managers' => '/shop/products/1/edit', 'Soft deletes' => '/shop/orders', 'Global search' => '/shop/products', 'Manage related records' => '/blog/posts/1/comments',
     ])
         ->and(Post::query()->findOrFail($draft)->published_at)->toBeNull()
         ->and($submitted)->not->toBeNull();
