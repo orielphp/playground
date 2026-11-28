@@ -289,9 +289,11 @@ function resizeAndSettle($page, int $width, int $height = 900)
  * Holds every background read in the browser (a GET carrying `X-Oriel-Background: 1` or an Inertia
  * partial, which is how a lazy manager, a lazy widget and a deferred region ask) until a write
  * whose URL matches `$releaseOn` (a regular expression) has been sent, then sends them right
- * behind it. Pest's browser server answers one request at a time in arrival order, so a held read
- * meets the session after that write saved it and before the redirect visit that follows the
- * write: a read the network delayed. Every request is recorded in `window.__bg` with its send
+ * behind it, as a read the network delayed. It orders what the browser sends, not what the server
+ * handles: Pest's browser server reads a request's body through a buffer that can suspend, so a
+ * read without a body sent a millisecond after a write can be handled first. A test whose outcome
+ * needs the server to handle the write before the read belongs at the feature layer
+ * (tests/Feature/Blog/BlogSaveRaceTest.php). Every request is recorded in `window.__bg` with its send
  * order (`sentAt`). A held read the router aborts (a page visit cancels the follow-ups in flight)
  * has its abort reported to Inertia by hand, since aborting an unsent XHR fires no event, and still
  * reaches the server at release as a copy Inertia never sees, as an aborted request already on the

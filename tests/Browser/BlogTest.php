@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
-use App\Models\Comment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -110,77 +109,6 @@ it('draws each author as two stacks side by side from md and stacked below it, t
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
-
-it('draws a failed save\'s errors on the edit page when the lazy comments manager\'s read lands between the save and its redirect', function () {
-    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts', 'content' => str_repeat('<p>A paragraph long enough to push the comments below the fold.</p>', 30)]);
-    Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read']);
-
-    // Opened from the view page, so the probe is in place before the edit page's first request.
-    $page = resizeAndSettle(withoutMotion(visit("/blog/posts/{$post->id}")), 1280, 720)->assertSee('Writing CSS That Lasts');
-    $page->script(holdBackgroundReads('/blog/posts/'.$post->id.'$'));
-    $page->click(':is(a, button):text-is("Edit")')->assertValue(blogField('Title'), 'Writing CSS That Lasts');
-
-    // The manager asks for its rows once on screen; the probe holds that read in the browser.
-    $page->script('document.querySelector(\'[data-slot="table-loading-live"]\').scrollIntoView({ block: "center" })');
-    eventually(fn () => expect(array_column(array_filter(backgroundReadRequests($page), fn (array $request): bool => $request['held'] && ! $request['aborted']), 'background'))->toBe([true]));
-    $page->assertDontSee('Nice read');
-
-    $page->fill(blogField('Title'), '')->click('button >> text=Save changes');
-
-    // Every request has ended, the held ones included, which the save's visit cancelled in the
-    // page and which still reached the server behind the save, as a read the network delayed does.
-    eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done'] && (! $request['held'] || $request['status'] !== null)))->toBeTrue());
-    $requests = collect(backgroundReadRequests($page));
-    $save = $requests->sole(fn (array $request): bool => $request['method'] === 'PUT');
-    $late = $requests->filter(fn (array $request): bool => $request['held']);
-
-    expect($save['status'])->toBe(200)
-        ->and($late)->not->toBeEmpty()
-        ->and($late->every(fn (array $request): bool => $request['background'] && $request['status'] === 200 && $request['sentAt'] > $save['sentAt']))->toBeTrue();
-
-    $page->assertSee('The title field is required.')->assertSee('Nice read')->assertNoJavaScriptErrors();
-});
-
-it('draws a failed save\'s errors when another tab of the session loads a manager between the save and its redirect', function (string $marker, bool $errorsDrawn) {
-    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
-    $other = Post::factory()->create(['title' => 'Grid Without Tears']);
-    Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $other->id, 'title' => 'Nice read']);
-
-    $page = resizeAndSettle(withoutMotion(visit("/blog/posts/{$post->id}/edit")), 1280, 720)->assertValue(blogField('Title'), 'Writing CSS That Lasts');
-
-    // The second tab, in the same browser and so the same session, opens the other post's view page,
-    // takes the probe, and goes on to its edit page, whose comments manager asks for its rows as it mounts.
-    $page->script('window.__tab = window.open('.json_encode("/blog/posts/{$other->id}").')');
-    eventually(fn () => expect($page->script('[...window.__tab.document.querySelectorAll("a, button")].some((element) => element.textContent.trim() === "Edit")'))->toBeTrue());
-    $page->script('window.__tab.eval('.json_encode(holdBackgroundReads('(?!)')).')');
-    // The control row rewrites a background read's marker, so the read is one the reader made in that tab.
-    $page->script('(() => { const proto = window.__tab.XMLHttpRequest.prototype; const set = proto.setRequestHeader; proto.setRequestHeader = function (name, value) { return set.call(this, name, String(name).toLowerCase() === "x-oriel-background" && String(value) === "1" ? '.json_encode($marker).' : value); }; })()');
-    $page->script('[...window.__tab.document.querySelectorAll("a, button")].find((element) => element.textContent.trim() === "Edit").click()');
-    $held = fn (): array => array_map(static fn (mixed $entry): array => (array) $entry, (array) $page->script('window.__tab.__bg.filter((request) => request.held && request.partial === "regions.comments")'));
-    // A read the view page asked for may be held too, and aborted by the visit to the edit page.
-    eventually(fn () => expect(collect($held())->where('aborted', false)->count())->toBe(1));
-
-    // This tab's save sends the other tab's read right behind it, before the redirect it answers with.
-    $page->script(holdBackgroundReads('/blog/posts/'.$post->id.'$'));
-    $page->script('(() => { const own = window.__bgRelease; window.__bgRelease = () => { own(); window.__tab.__bgRelease(); }; })()');
-    $page->fill(blogField('Title'), '')->click('button >> text=Save changes');
-
-    eventually(fn () => expect(collect($held())->every(fn (array $request): bool => $request['done'] && $request['status'] === 200))->toBeTrue());
-    eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done']))->toBeTrue());
-    $save = collect(backgroundReadRequests($page))->sole(fn (array $request): bool => $request['method'] === 'PUT');
-
-    expect($save['status'])->toBe(200)
-        ->and(collect($held())->where('aborted', false)->sole()['headers'])->toContain(['X-Oriel-Background', $marker]);
-
-    $errorsDrawn
-        ? $page->assertSee('The title field is required.')
-        : $page->assertDontSee('The title field is required.');
-    $page->assertNoJavaScriptErrors();
-})->with([
-    'a background read' => ['1', true],
-    // The control: a visit the reader made in the other tab takes the flash, as any Laravel visit does.
-    'a reader visit' => ['0', false],
-]);
 
 it('holds the rich editor\'s toolbar and surface boxes while its chunk is held, so the form does not move when Tiptap mounts', function (int $width) {
     $post = Post::factory()->create(['content' => '<p>Short.</p>']);
