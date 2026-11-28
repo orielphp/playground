@@ -118,7 +118,7 @@ it('stacks below sm: block rows of label over value, the controls above the body
             return {
                 rowDisplay: getComputedStyle(row).display,
                 cellDisplay: getComputedStyle(cells[0]).display,
-                heads: table.querySelectorAll('th').length,
+                heads: table.querySelectorAll('tr:not([data-slot="table-stacked-header-row"]) > th').length,
                 above: pairs.map(function (p) { return p.above; }),
                 oneColumn: new Set(pairs.map(function (p) { return p.left; })).size === 1,
                 wide: pairs.every(function (p) { return p.width >= rowBox.width - 48; }),
