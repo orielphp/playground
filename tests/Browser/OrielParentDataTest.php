@@ -236,7 +236,7 @@ it('opens the review modal only once the page mounted it, its subject right at f
 
     // The click returns as the answer paints, inside one 40ms tick, so the recording is read only
     // once it holds a sample of the open modal.
-    $page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { if (window.__reviewSamples.some((sample) => sample.open) || performance.now() - started > 2000) { resolve(); return; } setTimeout(poll, 20); })(); })');
+    eventually(fn () => expect($page->script('window.__reviewSamples.some((sample) => sample.open)'))->toBeTrue());
 
     $samples = collect(reviewSamples($page));
     $firstOpen = $samples->firstWhere('open', true);
@@ -343,7 +343,7 @@ JS;
 function shareSamples(mixed $page, bool $awaitOpen = false): array
 {
     if ($awaitOpen) {
-        $page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { if (window.__shareSamples.some((sample) => sample.open) || performance.now() - started > 2000) { resolve(); return; } setTimeout(poll, 20); })(); })');
+        eventually(fn () => expect($page->script('window.__shareSamples.some((sample) => sample.open)'))->toBeTrue());
     }
 
     $page->script('clearInterval(window.__shareTimer)');
@@ -408,7 +408,7 @@ it('asks for the confirmation only once the page mounted it, and the confirmed s
     // The trigger is disabled while the confirmed visit is in flight, so focus fell to the page
     // body and stayed there; it returns to the trigger once the visit frees it. Read bounded, since
     // that is after the visit lands.
-    expect($page->script('new Promise((resolve) => { const started = performance.now(); (function poll() { const trigger = [...document.querySelectorAll(\'button\')].find((b) => b.textContent.trim() === "Share the plan"); if (trigger !== undefined && document.activeElement === trigger) { resolve(true); return; } if (performance.now() - started > 3000) { resolve(false); return; } setTimeout(poll, 20); })(); })'))->toBeTrue();
+    eventually(fn () => expect($page->script('document.activeElement === [...document.querySelectorAll(\'button\')].find((b) => b.textContent.trim() === "Share the plan")'))->toBeTrue());
 });
 
 it('passes axe with the confirmation open over its parent, in both modes', function (string $mode) {

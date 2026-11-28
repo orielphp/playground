@@ -99,7 +99,7 @@ it('exports the searched rows with the reader\'s labels, and offers both files',
         ->and($posted[0]['url'])->toContain('search=wire');
 
     // The toast's button opens its url in a new tab; the url it opens is fetched here.
-    $csv = $page->script(<<<'JS'
+    $csv = settledScript($page, <<<'JS'
         (async () => {
             let opened = null;
             window.open = (url) => { opened = url; return null; };

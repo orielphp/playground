@@ -250,7 +250,7 @@ it('serves a private attachment through a freshly signed URL on the view and edi
             $page = visit($url);
             $page->assertPresent('img[alt="probe"]');
 
-            $images = $page->script($read);
+            $images = settledScript($page, $read);
 
             expect($images['probe']['src'])->toContain('signature=')
                 ->and($images['probe']['width'])->toBe(1)

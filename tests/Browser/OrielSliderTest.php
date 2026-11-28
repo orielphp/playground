@@ -34,7 +34,7 @@ function sldHandle(int $index): string
 
 function sldReady(mixed $page): mixed
 {
-    $page->script('new Promise((resolve) => { const tick = () => document.querySelectorAll(".oriel-slider [role=slider]").length === 6 ? resolve(true) : setTimeout(tick, 25); tick(); })');
+    eventually(fn () => expect($page->script('document.querySelectorAll(".oriel-slider [role=slider]").length'))->toBe(6));
 
     return $page;
 }
@@ -126,7 +126,7 @@ it('refuses an untouched rating under the slider, and marks the handle', functio
     $page = sldReady(withoutMotion(visit('/oriel-slider')->{$mode}()));
 
     $page->click('button[type="submit"] >> text=Save preferences');
-    $page->script('new Promise((resolve) => { const tick = () => document.querySelector(".oriel-slider [aria-invalid=true]") ? resolve(true) : setTimeout(tick, 25); tick(); })');
+    eventually(fn () => expect($page->script('document.querySelector(".oriel-slider [aria-invalid=true]") !== null'))->toBeTrue());
 
     $rating = sldHandles($page)[2];
 

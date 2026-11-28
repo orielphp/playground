@@ -462,7 +462,7 @@ it('refuses a crafted related key over HTTP with a 422, leaking no row from the 
         'qb[filter][queryBuilder][rules][0][settings][values][0]=999999',
     ]));
 
-    $result = $page->script(<<<JS
+    $result = settledScript($page, <<<JS
     (function () {
         return fetch({$crafted}, { credentials: 'same-origin' }).then(function (response) {
             return response.text().then(function (body) {

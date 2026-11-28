@@ -8,10 +8,12 @@ declare(strict_types=1);
  */
 const OBG_TOOLBAR = '[role="toolbar"][aria-label="Post actions"]';
 
-/** Polls in the page until the expression holds, or gives up after five seconds. */
+/** Waits until the expression holds in the page, read from outside it. */
 function obgWaitFor($page, string $expression): bool
 {
-    return $page->script('new Promise((done) => { const until = Date.now() + 5000; const poll = () => { if ('.$expression.') { done(true); } else if (Date.now() > until) { done(false); } else { requestAnimationFrame(poll); } }; poll(); })');
+    eventually(fn () => expect($page->script('(() => Boolean('.$expression.'))()'))->toBeTrue());
+
+    return true;
 }
 
 /** @return array<string, mixed> */

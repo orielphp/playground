@@ -53,8 +53,8 @@ JS;
         }
     }
 
-    $reclaimed = $page->script(<<<'JS'
-async () => {
+    $reclaimed = settledScript($page, <<<'JS'
+(async () => {
   const d = document.querySelector('[role="alertdialog"]');
   const nodes = [
     document.querySelector('a[data-slot="shell-item"]'),
@@ -70,7 +70,7 @@ async () => {
     out.push({ aria, tick, later: d.contains(document.activeElement) });
   }
   return out;
-}
+})()
 JS);
 
     foreach ($reclaimed as $probe) {
@@ -80,13 +80,13 @@ JS);
     $page->keys('[role="alertdialog"]', ['Escape']);
     $page->assertMissing('[role="alertdialog"]');
 
-    $control = $page->script(<<<'JS'
-async () => {
+    $control = settledScript($page, <<<'JS'
+(async () => {
   const n = document.querySelector('[data-slot="shell-theme-toggle"]');
   n.focus();
   await new Promise((r) => setTimeout(r, 100));
   return document.activeElement === n;
-}
+})()
 JS);
 
     expect($control)->toBeTrue('positive control: with no dialog, focus() must land on the chrome node');

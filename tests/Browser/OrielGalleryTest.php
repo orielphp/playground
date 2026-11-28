@@ -111,7 +111,8 @@ function galleryPage(int $width = 1400, string $mode = 'light', string $query = 
 /** Picks files in the page and waits for their rows to settle, or for the editor to take them. */
 function galleryPick($page, string $field, string $expression): void
 {
-    expect($page->script("(async function () { const files = await Promise.all([{$expression}]); const before = window.__gallery.rows(); window.__gallery.pick('{$field}', files); return window.__gallery.settled(before, files.length); })()"))->toBeTrue();
+    // The page's own wait gives up after ten seconds, so this one does too.
+    expect(settledScript($page, "(async function () { const files = await Promise.all([{$expression}]); const before = window.__gallery.rows(); window.__gallery.pick('{$field}', files); return window.__gallery.settled(before, files.length); })()", 10_000))->toBeTrue();
 }
 
 /** What the client has sent to the upload route so far, in order. */

@@ -10,10 +10,14 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Pest\Browser\Api\PendingAwaitablePage;
 use Pest\Browser\Cleanables\Inertia;
 use Pest\Browser\Enums\ColorScheme;
 use Pest\Browser\Execution;
 use Pest\Browser\GlobalState;
+use Pest\Browser\Playwright\Client;
+use Pest\Browser\Playwright\Context;
+use Pest\Browser\Playwright\Page;
 use Pest\Browser\Playwright\Playwright;
 use Pest\Plugins\Parallel;
 use Tests\Support\AxeIncompleteGate;
@@ -233,6 +237,31 @@ function eventually(callable $expectation, int $timeout = 5_000): mixed
     } finally {
         Playwright::setTimeout($previous);
     }
+}
+
+/**
+ * Runs asynchronous work in the page once and waits for what it settles to outside the page. Since
+ * Playwright 1.62 the plugin's one second attempt timeout applies to evaluate, so an awaited
+ * `script()` that outlasts a second is run again (an upload picked twice, axe started while it
+ * still runs). `$promise` is an expression that evaluates to a promise or a value; it is started
+ * by a script that returns at once, and `eventually()` reads its settled value. A rejection fails.
+ * `$timeout` bounds the work itself, so a slow scan or upload is given its own bound.
+ */
+function settledScript($page, string $promise, int $timeout = 5_000): mixed
+{
+    $id = json_encode(uniqid('settled', true));
+    $page->script('(() => { window.__settled ??= {}; Promise.resolve().then(() => '.$promise.').then('
+        .'(value) => { window.__settled['.$id.'] = { value: value === undefined ? null : value }; },'
+        .' (error) => { window.__settled['.$id.'] = { error: String(error && error.stack || error) }; }); return true; })()');
+
+    return eventually(function () use ($page, $id): mixed {
+        $settled = $page->script('window.__settled['.$id.'] ?? null');
+
+        expect($settled)->not->toBeNull()
+            ->and($settled['error'] ?? null)->toBeNull();
+
+        return $settled['value'];
+    }, $timeout);
 }
 
 /**
@@ -492,16 +521,16 @@ function assertOpenOverlayAccessible($page, string $overlay = '[role="listbox"]'
     // This reads `violations` only, and that is not the whole gate. The page-side recorder wraps
     // `window.axe.run`, so this call is recorded like any other and its needs-review findings are
     // judged by the afterEach hook above against Tests\Support\AxeIncompleteGate.
-    $violations = withAxe($page)->script(<<<'JS'
-async () => {
+    $violations = settledScript(withAxe($page), <<<'JS'
+(async () => {
   const result = await window.axe.run({ exclude: [['[data-aria-hidden="true"]']] });
 
   return result.violations
     .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
     .map((violation) => violation.impact + ' ' + violation.id + ': ' + violation.help
       + ' [' + violation.nodes.map((node) => node.target.join(' ')).join(', ') + ']');
-}
-JS);
+})()
+JS, AXE_SCAN_TIMEOUT);
 
     expect($violations)->toBeEmpty(
         "Accessibility issues outside the suppressed region:\n".implode("\n", (array) $violations),
@@ -852,6 +881,9 @@ function queriesOn(array $queries, string $table): array
     ));
 }
 
+/** An axe scan of a large page runs for seconds: the bound of the scan itself, not a wait for anything else. */
+const AXE_SCAN_TIMEOUT = 15_000;
+
 /** Talks to the chunk gate service worker (routes/web.php) from the page; resolves to what it holds and has seen. */
 const CHUNK_GATE_ASK = <<<'JS'
     const ask = (data) => new Promise((resolve) => {
@@ -874,7 +906,7 @@ const CHUNK_GATE_ASK = <<<'JS'
  */
 function gateChunks($page, string $pattern, string $mode = 'hold')
 {
-    $page->script('(async () => {'.CHUNK_GATE_ASK.<<<'JS'
+    settledScript($page, '(async () => {'.CHUNK_GATE_ASK.<<<'JS'
         await navigator.serviceWorker.register('/__oriel-chunk-gate.js');
         await navigator.serviceWorker.ready;
         if (!navigator.serviceWorker.controller) {
@@ -892,7 +924,7 @@ function gateChunks($page, string $pattern, string $mode = 'hold')
  */
 function chunkGate($page, ?string $release = null): array
 {
-    return (array) $page->script('(async () => {'.CHUNK_GATE_ASK.'return ask({ type: '.($release === null ? '"status"' : '"release", pattern: '.json_encode($release)).' }); })()');
+    return (array) settledScript($page, '(async () => {'.CHUNK_GATE_ASK.'return ask({ type: '.($release === null ? '"status"' : '"release", pattern: '.json_encode($release)).' }); })()');
 }
 
 /**
@@ -921,12 +953,71 @@ function fieldBoxes($page, array $labels): array
  */
 function axeRule($page, string $rule, ?string $within = null): array
 {
-    return (array) withAxe($page)->script('(async () => { const result = await window.axe.run('.($within === null ? 'document' : json_encode($within)).', { runOnly: { type: "rule", values: ['.json_encode($rule).'] } });'
-        .' return { violations: result.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" "))), passes: result.passes.reduce((total, pass) => total + pass.nodes.length, 0) }; })()');
+    return (array) settledScript(withAxe($page), '(async () => { const result = await window.axe.run('.($within === null ? 'document' : json_encode($within)).', { runOnly: { type: "rule", values: ['.json_encode($rule).'] } });'
+        .' return { violations: result.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" "))), passes: result.passes.reduce((total, pass) => total + pass.nodes.length, 0) }; })()', AXE_SCAN_TIMEOUT);
 }
 
 /** The computed cursor of the first element matching each selector, null where none matches. */
 function cursorsOf($page, array $selectors): array
 {
     return (array) $page->script('((selectors) => Object.fromEntries(selectors.map((selector) => { const element = document.querySelector(selector); return [selector, element ? getComputedStyle(element).cursor : null]; })))('.json_encode($selectors).')');
+}
+
+/**
+ * The first table of the page as Chromium's accessibility tree has it, read through the DevTools
+ * protocol rather than inferred from the DOM, so CSS that changes what a screen reader is told (a
+ * table drawn display:block, a header row drawn visually hidden) is accounted for: each row's
+ * children with their computed role and name, in order.
+ *
+ * @return list<list<array{role: string, name: string}>>
+ */
+function accessibleTableRows($page): array
+{
+    // visit() hands back a pending page that builds its awaitable page on first use, which wraps the Playwright page.
+    if ($page instanceof PendingAwaitablePage) {
+        $page->script('true');
+        $page = (new ReflectionProperty($page, 'waitablePage'))->getValue($page);
+    }
+    $playwright = (new ReflectionProperty($page, 'page'))->getValue($page);
+    $pageGuid = (new ReflectionProperty(Page::class, 'guid'))->getValue($playwright);
+    $contextGuid = (new ReflectionProperty(Context::class, 'guid'))->getValue($playwright->context());
+
+    $session = null;
+    foreach (Client::instance()->execute($contextGuid, 'newCDPSession', ['page' => ['guid' => $pageGuid]]) as $message) {
+        $session ??= $message['result']['session']['guid'] ?? null;
+    }
+
+    $nodes = null;
+    foreach (Client::instance()->execute((string) $session, 'send', ['method' => 'Accessibility.getFullAXTree']) as $message) {
+        $nodes ??= $message['result']['result']['nodes'] ?? null;
+    }
+
+    foreach (Client::instance()->execute((string) $session, 'detach') as $message) {
+        //
+    }
+
+    $byId = array_column((array) $nodes, null, 'nodeId');
+    $role = static fn (array $node): string => (string) ($node['role']['value'] ?? '');
+    // An ignored node (a generic wrapper, a rowgroup Chromium leaves out) passes its children up.
+    $children = static function (array $node) use (&$children, $byId): array {
+        $out = [];
+        foreach ($node['childIds'] ?? [] as $id) {
+            $child = $byId[$id] ?? null;
+            if ($child === null) {
+                continue;
+            }
+            array_push($out, ...(($child['ignored'] ?? false) || in_array($child['role']['value'] ?? '', ['rowgroup', 'generic', 'none'], true) ? $children($child) : [$child]));
+        }
+
+        return $out;
+    };
+
+    $table = collect($byId)->first(fn (array $node): bool => $role($node) === 'table' && ! ($node['ignored'] ?? false));
+
+    expect($table)->not->toBeNull('Chromium exposes no table');
+
+    return array_values(array_map(
+        static fn (array $row): array => array_map(static fn (array $cell): array => ['role' => $role($cell), 'name' => trim((string) ($cell['name']['value'] ?? ''))], $children($row)),
+        array_filter($children($table), static fn (array $node): bool => $role($node) === 'row'),
+    ));
 }

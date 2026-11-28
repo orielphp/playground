@@ -17,47 +17,39 @@ function groupMenuGeometry(mixed $page, string $triggerLabel): array
 {
     $label = json_encode($triggerLabel);
 
-    return $page->script(<<<JS
-        (async () => {
-            const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-            const read = () => {
-                const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
-                const trigger = [...document.querySelectorAll('[data-slot="dropdown-menu-trigger"]')]
-                    .find((el) => el.textContent.trim() === {$label});
+    $read = <<<JS
+        (() => {
+            const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
+            const trigger = [...document.querySelectorAll('[data-slot="dropdown-menu-trigger"]')]
+                .find((el) => el.textContent.trim() === {$label});
 
-                if (!menu || !trigger) {
-                    return null;
-                }
-
-                const m = menu.getBoundingClientRect();
-                const t = trigger.getBoundingClientRect();
-
-                return {
-                    menuTop: m.top,
-                    menuRight: m.right,
-                    triggerBottom: t.bottom,
-                    triggerRight: t.right,
-                    expanded: trigger.getAttribute('aria-expanded'),
-                    tooltip: trigger.hasAttribute('data-grace-area-trigger'),
-                };
-            };
-
-            let last = null;
-
-            for (let i = 0; i < 120; i++) {
-                await frame();
-                const now = read();
-
-                if (now !== null && last !== null && JSON.stringify(now) === JSON.stringify(last)) {
-                    return now;
-                }
-
-                last = now;
+            if (!menu || !trigger) {
+                return null;
             }
 
-            return last;
+            const m = menu.getBoundingClientRect();
+            const t = trigger.getBoundingClientRect();
+
+            return {
+                menuTop: m.top,
+                menuRight: m.right,
+                triggerBottom: t.bottom,
+                triggerRight: t.right,
+                expanded: trigger.getAttribute('aria-expanded'),
+                tooltip: trigger.hasAttribute('data-grace-area-trigger'),
+            };
         })()
-    JS);
+    JS;
+    $last = null;
+
+    // Read from outside the page until two reads agree: the menu has stopped moving.
+    return eventually(function () use ($page, $read, &$last): array {
+        [$previous, $last] = [$last, $page->script($read)];
+
+        expect($last)->not->toBeNull()->toBe($previous);
+
+        return $last;
+    });
 }
 
 it('opens a group menu with a tooltip under its trigger, end aligned at its offset', function () {

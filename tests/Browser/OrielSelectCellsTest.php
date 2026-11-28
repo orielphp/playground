@@ -146,26 +146,22 @@ it('fetches the relationship list from its one url, capped, opens it above the c
 
     // position('top'): the list paints above its anchor, not below it. Measured once the popper has
     // settled, since it re-places itself after the fetched options grow it.
-    $geometry = $page->script(<<<'JS'
-    async () => {
-        var input = document.querySelector('[data-slot="table-edit-select-search"][aria-label="Owner for Unfunded"]');
-        var anchor = input.closest('[data-slot="table-edit-select-combobox"]').firstElementChild;
-        var list = document.querySelector('[data-slot="table-edit-select-listbox"]');
-        var read = function () {
+    eventually(function () use ($page): void {
+        $geometry = $page->script(<<<'JS'
+        (() => {
+            var input = document.querySelector('[data-slot="table-edit-select-search"][aria-label="Owner for Unfunded"]');
+            var anchor = input.closest('[data-slot="table-edit-select-combobox"]').firstElementChild;
+            var list = document.querySelector('[data-slot="table-edit-select-listbox"]');
             var a = anchor.getBoundingClientRect();
             var l = list.getBoundingClientRect();
             return [Math.round(l.bottom), Math.round(a.top), Math.round(l.height), list.getAttribute('data-side')];
-        };
-        for (var i = 0; i < 30 && read()[0] > read()[1]; i++) {
-            await new Promise(function (resolve) { setTimeout(resolve, 20); });
-        }
-        return read();
-    }
-    JS);
+        })()
+        JS);
 
-    expect($geometry[3])->toBe('top')
-        ->and($geometry[2])->toBeGreaterThan(0)
-        ->and($geometry[0])->toBeLessThanOrEqual($geometry[1]);
+        expect($geometry[3])->toBe('top')
+            ->and($geometry[2])->toBeGreaterThan(0)
+            ->and($geometry[0])->toBeLessThanOrEqual($geometry[1]);
+    });
 
     // The term goes to the server, which narrows the list; Ada leaving is something only the
     // server's answer can do.

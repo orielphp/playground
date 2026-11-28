@@ -581,7 +581,7 @@ describe('accessibility', function () {
     it('measures the contrast of the navigation it excused once scrolled into view', function (string $mode) {
         $page = withAxe(withoutMotion(visit('/oriel-form')->{$mode}()));
 
-        $outOfView = $page->script(<<<'JS'
+        $outOfView = settledScript($page, <<<'JS'
             (async () => {
                 const result = await window.axe.run({ runOnly: ['color-contrast'] });
                 return result.incomplete.flatMap((finding) => finding.nodes)
@@ -589,7 +589,7 @@ describe('accessibility', function () {
                     .map((node) => node.target[0])
                     .filter((target) => document.querySelector(target).closest('[data-slot="shell-navigation"]') !== null);
             })()
-        JS);
+        JS, AXE_SCAN_TIMEOUT);
 
         expect($outOfView)->not->toBeEmpty();
 
@@ -601,7 +601,7 @@ describe('accessibility', function () {
             ->toBe([...$outside, 'outsideSidebarScrollBox' => false]);
 
         // Each in turn, since the excused items can run longer than the box shows at once.
-        $measured = $page->script('(async (targets) => {
+        $measured = settledScript($page, '(async (targets) => {
             const measured = [];
             for (const target of targets) {
                 document.querySelector(target).scrollIntoView({ block: "nearest" });
@@ -609,7 +609,7 @@ describe('accessibility', function () {
                 measured.push(...result.passes.flatMap((rule) => rule.nodes).map((node) => node.target[0]));
             }
             return measured;
-        })('.json_encode($outOfView).')');
+        })('.json_encode($outOfView).')', AXE_SCAN_TIMEOUT);
 
         expect(array_values(array_diff($outOfView, $measured)))->toBe([]);
     })->with(['inLightMode', 'inDarkMode']);
