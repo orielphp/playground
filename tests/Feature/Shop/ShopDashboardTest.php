@@ -60,9 +60,11 @@ function shopDashboard(string $query = ''): array
 /** The widget regions' props as the band's deferred request answers them, by region. */
 function shopDashboardBand(string $query = ''): array
 {
-    $regions = shopPartialProps('/shop'.$query, array_map(fn (int $index): string => "regions.widgets-footer-{$index}", range(0, 7)))['regions'];
+    // Every footer widget is lazy: seven named by their place, the flagged orders table by its own identity.
+    $names = [...array_map(fn (int $index): string => "widgets-footer-{$index}", [0, 1, 2, 4, 5, 6, 7]), 'flagged'];
+    $regions = shopPartialProps('/shop'.$query, array_map(fn (string $name): string => "regions.{$name}", $names))['regions'];
 
-    return array_filter($regions, fn (string $name): bool => str_starts_with($name, 'widgets-footer-'), ARRAY_FILTER_USE_KEY);
+    return array_intersect_key($regions, array_flip($names));
 }
 
 /** The band's grid on the first paint: a region per lazy widget, the eager ones drawn. */
@@ -125,11 +127,12 @@ it('draws each widget lazily below the filters, in a two column grid the stats a
     $band = shopDashboardPaintedBand();
     $drawn = array_map(fn (array $nodes): string => $nodes[0]['type'], shopDashboardBand());
 
-    // v5's widgets are lazy by default (CanBeLazy::$isLazy), and the demo's turn none of it off; the table is the shortcut in ShopDashboardPage.
+    // v5's widgets are lazy by default (CanBeLazy::$isLazy), and the demo's turn none of it off.
     expect(array_column(shopProps('/shop')['envelope']['schema']['children'], 'type'))->toBe(['heading', 'form', 'grid'])
-        ->and(array_map(fn (array $node): string => $node['props']['skeleton']['shape'] ?? $node['type'], $band['children']))->toBe(['grid', 'chart', 'chart', 'table', 'chart', 'chart', 'chart', 'chart'])
+        ->and(array_map(fn (array $node): string => $node['type'], $band['children']))->toBe(array_fill(0, 8, 'region'))
+        ->and(array_map(fn (array $node): string => $node['props']['skeleton']['shape'] ?? 'none', $band['children']))->toBe(['grid', 'chart', 'chart', 'card', 'chart', 'chart', 'chart', 'chart'])
         ->and(array_keys(array_filter($band['children'], fn (array $node): bool => ($node['props']['columnSpan'] ?? null) === ['default' => 'full'])))->toBe([0, 3])
-        ->and($drawn)->toBe(['widgets-footer-0' => 'grid', 'widgets-footer-1' => 'chart', 'widgets-footer-2' => 'chart', 'widgets-footer-4' => 'chart', 'widgets-footer-5' => 'chart', 'widgets-footer-6' => 'chart', 'widgets-footer-7' => 'chart']);
+        ->and($drawn)->toBe(['widgets-footer-0' => 'grid', 'widgets-footer-1' => 'chart', 'widgets-footer-2' => 'chart', 'flagged' => 'table', 'widgets-footer-4' => 'chart', 'widgets-footer-5' => 'chart', 'widgets-footer-6' => 'chart', 'widgets-footer-7' => 'chart']);
 });
 
 it('runs no widget query on the first paint, and each once on the band\'s deferred request', function () {
@@ -139,11 +142,12 @@ it('runs no widget query on the first paint, and each once on the band\'s deferr
     $paint = $onShop(queriesDuring(fn () => shopProps('/shop')));
     $band = $onShop(queriesDuring(fn () => shopDashboardBand()));
 
-    // The paint reads the sidebar's two badge counts, the category filter's options and the flagged
-    // table's page and its customers; the band, each once, the stats' eight reads and one for each of the six charts.
-    expect($paint)->toHaveCount(5)
+    // The paint reads the sidebar's two badge counts and the category filter's options; the band,
+    // each once, the stats' eight reads, one for each of the six charts and the flagged table's page
+    // and its customers.
+    expect($paint)->toHaveCount(3)
         ->and(array_intersect($paint, $band))->toBe([])
-        ->and($band)->toHaveCount(14)->toBe(array_values(array_unique($band)));
+        ->and($band)->toHaveCount(16)->toBe(array_values(array_unique($band)));
 });
 
 it('styles the year over year series as the demo does, the prior year dashed over a faint fill', function () {

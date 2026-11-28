@@ -84,8 +84,7 @@ class ShopDashboardPage extends Page
             Grid::make(['md' => 2, 'xl' => 4])->columnSpanFull()->schema($this->kpis($filters)),
             $this->ordersYearOverYear($filters),
             $this->customerGrowth($filters),
-            // shortcut: drawn with the page, as core refuses a lazy table whose queryStringIdentifier is not its band region's positional name ("widgets-footer-3"); lazy again once core names it.
-            $this->flaggedOrders()->columnSpanFull()->lazyLoaded(false),
+            $this->flaggedOrders()->columnSpanFull(),
             $this->topProductsByRevenue($filters),
             $this->customerSegments($filters),
             $this->orderValueDistribution($filters),
