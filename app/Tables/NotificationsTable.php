@@ -83,6 +83,7 @@ final class NotificationsTable
             // link cannot reach another notifiable's row. Opening a notification does not mark it
             // read.
             ->recordUrl(fn (DatabaseNotification $record): string => route('oriel-notifications.show', $record, absolute: false))
+            ->recordTitle(fn (DatabaseNotification $record): ?string => is_string($record->data['title'] ?? null) ? $record->data['title'] : null)
             // Columns-layout mode, the inbox case: a title over its detail on the left, state and
             // timestamp trailing right, stacking on a narrow screen. The cost is visible: no
             // header row, no column manager, and the sort control below the toolbar.

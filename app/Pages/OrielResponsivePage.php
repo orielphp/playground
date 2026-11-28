@@ -36,6 +36,7 @@ class OrielResponsivePage extends Page
                 ->stackedOnMobile()
                 ->selectable()
                 ->recordUrl(fn (Project $project): string => '/oriel-projects/'.$project->id)
+                ->recordTitleAttribute('name')
                 ->columns([
                     TextColumn::make('code')->label('Code')->hiddenFrom('md'),
                     TextColumn::make('name')->label('Project')->searchable()->sortable(),

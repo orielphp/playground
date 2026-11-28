@@ -35,6 +35,7 @@ class OrielResponsiveCardsPage extends Page
                 ->query(Project::query())
                 ->contentGrid(['md' => 2, 'xl' => 3])
                 ->recordUrl(fn (Project $project): string => '/oriel-projects/'.$project->id)
+                ->recordTitleAttribute('name')
                 ->columns([
                     Split::make([
                         Stack::make([
