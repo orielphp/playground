@@ -34,6 +34,12 @@ function projectManagerLabels(array $props, string $relation, string $slot): arr
         ->all();
 }
 
+it('builds the table once on the first paint, the stats reading its query only when drawn', function () {
+    $departmentOptions = array_filter(queriesOn(queriesDuring(fn () => shopProps('/projects')), 'hr_departments'), fn (string $sql): bool => $sql === 'select "name", "id" from "hr_departments"');
+
+    expect($departmentOptions)->toHaveCount(1);
+});
+
 it('lists the demo\'s columns latest start first, with the budget and spent summed, the progress past 100% and a row opening its view page', function () {
     $department = Department::factory()->create(['name' => 'Engineering']);
     $over = Project::factory()->create(['name' => 'Over', 'department_id' => $department->id, 'budget' => 1000, 'spent' => 400, 'estimated_hours' => 10, 'actual_hours' => 12, 'start_date' => '2026-10-01']);

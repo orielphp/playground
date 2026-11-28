@@ -6,6 +6,7 @@ use App\Enums\HR\LeaveStatus;
 use App\Models\HR\Employee;
 use App\Models\HR\LeaveRequest;
 use App\Resources\HR\EmployeeResource;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
@@ -62,14 +63,20 @@ class ListEmployees extends ListRecords
      */
     protected function getHeaderWidgets(): array
     {
-        /** @var Builder<Employee> $inView */
-        $inView = EmployeeResource::getTable()->filteredQuery($this->request()) ?? Employee::query();
+        // The table's filtered query is read only when a stat is drawn, so the first paint builds the table once.
+        $query = null;
+        /** @var Closure(): Builder<Employee> $inView */
+        $inView = function () use (&$query): Builder {
+            $query ??= EmployeeResource::getTable()->filteredQuery($this->request()) ?? Employee::query();
+
+            return clone $query;
+        };
 
         return [
-            Stat::make('Total Employees', fn (): int => (clone $inView)->count()),
-            Stat::make('Active Employees', fn (): int => (clone $inView)->where('is_active', true)->count()),
-            Stat::make('Avg Salary', fn (): string => '$'.number_format((float) (clone $inView)->whereNotNull('salary')->avg('salary'))),
-            Stat::make('Avg Tenure', fn (): string => number_format((float) (clone $inView)->whereNotNull('hire_date')->get(['hire_date'])
+            Stat::make('Total Employees', fn (): int => $inView()->count()),
+            Stat::make('Active Employees', fn (): int => $inView()->where('is_active', true)->count()),
+            Stat::make('Avg Salary', fn (): string => '$'.number_format((float) $inView()->whereNotNull('salary')->avg('salary'))),
+            Stat::make('Avg Tenure', fn (): string => number_format((float) $inView()->whereNotNull('hire_date')->get(['hire_date'])
                 ->avg(fn (Employee $employee): float => $employee->hire_date->diffInDays(now()) / 365.25), 1).' years'),
         ];
     }

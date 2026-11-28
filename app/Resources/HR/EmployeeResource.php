@@ -109,8 +109,7 @@ class EmployeeResource extends Resource
                     CheckboxList::make('skills')
                         ->label('Skills')
                         ->options(array_combine(self::SKILLS, self::SKILLS))
-                        // v5's bare columns(5) is a count from lg up.
-                        ->columns(['lg' => 5])
+                        ->columns(5)
                         ->columnSpanFull(),
                 ])]),
                 Tab::make('Employment')->icon('briefcase')->schema([Grid::make(2)->schema([

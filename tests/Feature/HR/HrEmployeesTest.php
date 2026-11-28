@@ -43,6 +43,12 @@ it('lists the demo\'s columns by name, each row linking to its edit page, with t
         ->and($table['emptyStateHeading'])->toBe('No employees');
 });
 
+it('builds the table once on the first paint, the stats reading its query only when drawn', function () {
+    $departmentOptions = array_filter(queriesOn(queriesDuring(fn () => shopProps('/hr/employees')), 'hr_departments'), fn (string $sql): bool => $sql === 'select "name", "id" from "hr_departments"');
+
+    expect($departmentOptions)->toHaveCount(1);
+});
+
 it('heads the list with Leave requests, badged with the pending count in amber, before New employee', function () {
     LeaveRequest::factory()->count(2)->create(['status' => LeaveStatus::Pending]);
     LeaveRequest::factory()->create(['status' => LeaveStatus::Approved]);
@@ -138,7 +144,7 @@ it('draws the create form as the demo\'s three tabs, Full Time and today presele
         ->and(shopFieldNames($schema))->toBe(['name', 'email', 'phone', 'date_of_birth', 'team_color', 'skills', 'department_id', 'job_title', 'employment_type', 'hire_date', 'salary', 'is_active', 'metadata'])
         ->and(findFirstNodeNamed($schema, 'toggle-buttons', 'employment_type')['props']['default'])->toBe('full_time')
         ->and(findFirstNodeNamed($schema, 'date-picker', 'hire_date')['props']['default'])->toBe('2026-11-26')
-        ->and(findFirstNodeNamed($schema, 'checkbox-list', 'skills')['props']['columns'])->toBe(['lg' => 5])
+        ->and(findFirstNodeNamed($schema, 'checkbox-list', 'skills')['props']['columns'])->toBe(5)
         ->and(findFirstNodeNamed($schema, 'text-input', 'phone')['props'])->toMatchArray(['mask' => '(999) 999-9999'])
         ->and(findFirstNodeNamed($schema, 'text-input', 'salary')['props'])->toMatchArray(['minValue' => 0, 'maxValue' => 99999999.99])
         ->and(array_column(findFirstNodeNamed($schema, 'checkbox-list', 'skills')['props']['options'], 'label'))->toBe(['PHP', 'Laravel', 'JavaScript', 'TypeScript', 'React', 'Vue.js', 'Python', 'SQL', 'Docker', 'AWS'])
