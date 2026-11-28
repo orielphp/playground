@@ -139,6 +139,50 @@ it('sends the live blur from a line added on the client, and the line amount and
     $page->assertNoJavaScriptErrors();
 });
 
+it('recomputes the total when a line is added or deleted, sending the repeater\'s own round trip each time', function () {
+    Employee::factory()->create(['name' => 'Grace Hopper']);
+    $row = '[data-slot="oriel-repeater-item"]';
+    $passes = fn (mixed $page): array => array_values(array_map(
+        fn (mixed $request): array => json_decode((string) ((array) $request)['body'], true)['_oriel_reactive'],
+        array_filter((array) $page->script('window.__expense'), fn (mixed $request): bool => str_ends_with(((array) $request)['url'], '/hr/expenses/create/_oriel/reactive') && ((array) $request)['status'] === 200),
+    ));
+
+    $page = withoutMotion(visit('/hr/expenses/create'))
+        ->click('[data-oriel-select="employee_id"] input')
+        ->type('[data-oriel-select="employee_id"] input', 'Grace')
+        ->click('[role="option"] >> text="Grace Hopper"')
+        ->click('[data-slot="toggle-buttons"] >> text=Travel')
+        ->fill(hrExpenseField('Description', 'textarea'), 'Client visit')
+        ->click('[data-slot="wizard-next"]')
+        ->assertVisible($row);
+    $page->fill("{$row} >> nth=0 >> input >> nth=0", 'Train')
+        ->fill("{$row} >> nth=0 >> input >> nth=2", '100')
+        ->click("{$row} >> nth=0 >> input >> nth=0");
+    eventually(fn () => expect(hrExpenseAmounts($page)[0])->toBe('100.00'));
+
+    $page->script(HR_EXPENSE_RECORDER);
+    $page->click('[data-slot="oriel-repeater-add"]')->assertCount($row, 2);
+    eventually(fn () => expect(array_column($passes($page), 'updated'))->toBe(['expenseLines']));
+
+    $page->fill("{$row} >> nth=1 >> input >> nth=0", 'Hotel')
+        ->fill("{$row} >> nth=1 >> input >> nth=2", '50')
+        ->click("{$row} >> nth=1 >> input >> nth=0");
+    eventually(fn () => expect(count($passes($page)))->toBe(2));
+
+    $page->click('button[aria-label="Remove item 1"]')->assertCount($row, 1);
+    eventually(fn () => expect(count($passes($page)))->toBe(3));
+
+    $deleted = $passes($page)[2];
+
+    expect($deleted['updated'])->toBe('expenseLines')
+        ->and(array_column(array_values($deleted['state']['expenseLines']), 'description'))->toBe(['Hotel']);
+
+    $page->click('[data-slot="wizard-next"]')->assertVisible(hrExpenseField('Total amount'));
+
+    expect(hrExpenseAmounts($page)[1])->toBe('50.00');
+    $page->assertNoJavaScriptErrors();
+});
+
 it('keeps the list\'s overflow inside its own box at 1280, every column drawn and the row menu reachable', function () {
     $this->seed([HrSeeder::class, HrProjectsSeeder::class]);
 
