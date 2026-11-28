@@ -99,19 +99,39 @@ it('seeds the same records on a weekday morning and on a weekend night', functio
         ->and(tablesThatDiffer($weekdayMorning, $weekendNight))->toBe([]);
 });
 
-it('seeds the same Shop records, dates included, on the 4th and on the 31st of a month', function () {
-    // Every Shop date is an offset from now, so each one is read as its distance from now in seconds.
-    $shopRowsAt = fn (string $now): array => seedShowcaseAt($now, fn (): array => collect(['shop_brands', 'shop_product_categories', 'shop_products', 'shop_customers', 'shop_addresses', 'shop_orders', 'shop_order_items', 'shop_payments', 'comments'])
-        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->when($table === 'comments', fn ($query) => $query->where('commentable_type', Product::class))->orderBy('id')->get()->map(fn (object $row): array => array_map(
+/**
+ * Seeds the showcase at `$now` and reads the given tables back, each date as its distance from now in
+ * seconds, so a seeder whose every date is an offset from now reads the same at any clock.
+ *
+ * @param  list<string>  $tables
+ * @param  class-string  $commentable  whose comments to read
+ * @return array<string, list<array<string, mixed>>>
+ */
+function seededRowsByAge(string $now, array $tables, string $commentable): array
+{
+    return seedShowcaseAt($now, fn (): array => collect([...$tables, 'comments'])
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->when($table === 'comments', fn ($query) => $query->where('commentable_type', $commentable))->orderBy('id')->get()->map(fn (object $row): array => array_map(
             fn (mixed $value): mixed => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value) === 1 ? CarbonImmutable::parse($value)->diffInSeconds(CarbonImmutable::parse($now), false) : $value,
             (array) $row,
         ))->all()])
         ->all());
+}
 
-    $early = $shopRowsAt('2026-10-04 14:00:00');
-    $late = $shopRowsAt('2026-10-31 14:00:00');
+it('seeds the same Shop records, dates included, on the 4th and on the 31st of a month', function () {
+    $tables = ['shop_brands', 'shop_product_categories', 'shop_products', 'shop_customers', 'shop_addresses', 'shop_orders', 'shop_order_items', 'shop_payments'];
+    $early = seededRowsByAge('2026-10-04 14:00:00', $tables, Product::class);
+    $late = seededRowsByAge('2026-10-31 14:00:00', $tables, Product::class);
 
     expect(array_sum(array_map('count', $late)))->toBeGreaterThan(5000)
+        ->and(tablesThatDiffer($early, $late))->toBe([]);
+});
+
+it('seeds the same Blog records, dates included, on the 4th and on the 31st of a month', function () {
+    $tables = ['blog_post_categories', 'blog_authors', 'blog_posts'];
+    $early = seededRowsByAge('2026-10-04 14:00:00', $tables, Post::class);
+    $late = seededRowsByAge('2026-10-31 14:00:00', $tables, Post::class);
+
+    expect(array_sum(array_map('count', $late)))->toBeGreaterThan(500)
         ->and(tablesThatDiffer($early, $late))->toBe([]);
 });
 

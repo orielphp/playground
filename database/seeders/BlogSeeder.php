@@ -13,12 +13,12 @@ use Illuminate\Support\Str;
 
 /**
  * The Blog's demo data, as the Filament demo seeds it: 20 post categories, 10 authors with 5 to 12
- * posts each over the last 24 months (a weighted, growing cadence, 80% published, 85% categorised,
+ * posts each over the last 24 windows of 30 days (a weighted, growing cadence, 80% published, 85% categorised,
  * 2 to 5 tags), and 5 to 10 customer comments per post, with hand placed rows the screens and their
  * tests point at by id.
  *
- * Deterministic in the manner of ShopSeeder: one seeded faker, every id written, every date an
- * offset from now(), bulk inserts. Run after ShopSeeder, whose customers write the comments.
+ * Deterministic in the manner of ShopSeeder: one seeded faker, every id written, every date a
+ * whole day offset from now(), bulk inserts. Run after ShopSeeder, whose customers write the comments.
  */
 class BlogSeeder extends Seeder
 {
@@ -95,7 +95,7 @@ class BlogSeeder extends Seeder
     {
         foreach (self::CATEGORIES as $index => $name) {
             $id = $index + 1;
-            $created = $this->now->subMonthsNoOverflow(30)->addDays($id);
+            $created = $this->now->subDays(30 * 30)->addDays($id);
 
             $this->rows['blog_post_categories'][] = [
                 'id' => $id,
@@ -121,7 +121,7 @@ class BlogSeeder extends Seeder
         foreach (range(1, 10) as $author) {
             $name = $this->faker->unique()->name();
             $handle = Str::slug($name, '');
-            $created = $this->now->subMonthsNoOverflow(28)->addDays($author * 3);
+            $created = $this->now->subDays(30 * 28)->addDays($author * 3);
 
             $this->rows['blog_authors'][] = [
                 'id' => $author,
@@ -184,7 +184,7 @@ class BlogSeeder extends Seeder
         }
     }
 
-    /** The demo's cadence: monthly weights over 24 months, sparse at first, then growing. */
+    /** The demo's cadence: weights over 24 windows of 30 days ending now, sparse at first, then growing. Whole days, so a post lands the same on any day of a month. */
     private function publishingDate(): CarbonImmutable
     {
         $weights = [2, 1, 3, 2, 4, 5, 3, 6, 4, 5, 7, 3, 8, 6, 10, 12, 14, 18, 20, 16, 22, 15, 25, 10];
@@ -194,9 +194,7 @@ class BlogSeeder extends Seeder
             $pick -= $weight;
 
             if ($pick <= 0) {
-                $start = $this->now->subMonthsNoOverflow(23 - $index)->startOfMonth();
-
-                return $start->addDays($this->faker->numberBetween(0, (int) min($start->daysInMonth - 1, $start->diffInDays($this->now))));
+                return $this->now->subDays(30 * (24 - $index))->addDays($this->faker->numberBetween(0, 29));
             }
         }
 
