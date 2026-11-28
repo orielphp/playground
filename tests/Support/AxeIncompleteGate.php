@@ -195,6 +195,22 @@ final class AxeIncompleteGate
                 'expiry' => 'Retire when reka gives the item a role or drops the attribute; the node matcher stops '
                     .'matching and `deadExceptions()` then fails until the entry goes.',
             ],
+            [
+                'id' => 'axe-cannot-judge-one-letter-initials-under-a-toast',
+                'rule' => 'color-contrast',
+                'messageKey' => 'shortTextContent',
+                'node' => '/data-slot="shell-user-initials"/',
+                'why' => "The shell's user menu draws the signed in reader's initials at the top bar's end, where a "
+                    .'toast lands over it (on `/oriel-projects` after an export, its reader named with one word, so the '
+                    .'initials are one letter). axe cannot resolve the background under the toast and produces no '
+                    .'ratio (0), the `bgOverlap` class covered above, but for a single character it names the finding '
+                    .'`shortTextContent` instead.',
+                'falsifier' => '`OrielShellTest` scans the user menu trigger with no toast over it, a one word reader '
+                    .'drawing one letter, and requires the initials to pass `color-contrast`. Two or more letters, or '
+                    .'any node besides the initials, is outside this entry.',
+                'expiry' => 'Retire when the user menu leaves the toasts\' corner or axe resolves backgrounds through '
+                    .'overlapping elements; the matcher then stops matching and `deadExceptions()` fails until the entry goes.',
+            ],
         ];
     }
 

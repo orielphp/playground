@@ -591,6 +591,15 @@ describe('the signed in reader\'s user menu and notifications', function () {
         eventually(fn () => expect($page->script('document.activeElement?.dataset.slot'))->toBe('shell-user-menu-trigger'));
     })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 
+    it('draws a one word reader\'s single initial at a contrast axe passes when nothing covers it', function (string $mode) {
+        User::factory()->create(['email' => 'reader@example.com', 'name' => 'Ada']);
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
+
+        $page->assertSeeIn('[data-slot="shell-user-initials"]', 'A');
+
+        expect(axeRule($page, 'color-contrast', '[data-slot="shell-user-initials"]'))->toBe(['violations' => [], 'passes' => 1]);
+    })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
     it('opens the notifications slide over, traps focus in it, closes one and clears the rest, returning focus to the bell', function (string $mode) {
         $reader = User::factory()->create(['email' => 'reader@example.com']);
         Notification::make()->title('Order shipped')->success()->sendToDatabase($reader);
