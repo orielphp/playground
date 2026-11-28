@@ -26,6 +26,36 @@ final class LazyChunkPreloads
         'slider' => 'nouislider/dist/nouislider.mjs',
     ];
 
+    /** The on demand types the renderer fetches only once drawn (its `preload: false`): the rich editor's chunk carries Tiptap. */
+    private const array DRAWN_ONLY = ['rich-editor'];
+
+    /**
+     * The node types a value holds outside an action's or a bulk action's own nodes, which are its
+     * modal: the types the first paint draws.
+     *
+     * @return list<string>
+     */
+    private static function drawnTypes(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $type = $value['type'] ?? null;
+
+        if ($type === 'action' || $type === 'bulk-action') {
+            return [];
+        }
+
+        $types = is_string($type) ? [$type] : [];
+
+        foreach ($value as $child) {
+            array_push($types, ...self::drawnTypes($child));
+        }
+
+        return $types;
+    }
+
     /**
      * The built URLs to preload for a page: each on demand chunk its props name, with every chunk
      * that chunk statically imports, minus what the entry already loads. Empty under the dev server or with
@@ -45,7 +75,10 @@ final class LazyChunkPreloads
         /** @var array<string, array{file: string, imports?: list<string>}> $manifest */
         $manifest = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
         preg_match_all('/"type":"([a-z-]+)"/', (string) json_encode($page['props'] ?? []), $types);
-        $wanted = array_intersect_key(self::MODULES, array_flip($types[1]));
+        $types = array_diff($types[1], self::DRAWN_ONLY);
+        // The renderer fetches these only once one is drawn, so a closed modal's names none.
+        array_push($types, ...array_intersect(self::DRAWN_ONLY, self::drawnTypes($page['props'] ?? [])));
+        $wanted = array_intersect_key(self::MODULES, array_flip($types));
 
         if ($wanted === []) {
             return [];
@@ -63,7 +96,7 @@ final class LazyChunkPreloads
     /**
      * The chunks $starts reach through their static imports, never entering a chunk in $except.
      * A chunk's own dynamic imports are left to it, as the renderer's preload on tree arrival
-     * leaves them: a node type in a closed modal's schema names a chunk, never Tiptap.
+     * leaves them.
      *
      * @param  array<string, array{file: string, imports?: list<string>}>  $manifest
      * @param  list<string>  $starts
