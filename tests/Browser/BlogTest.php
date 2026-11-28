@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
+use App\Models\Comment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Page;
 
 // The Blog pages where only a browser proves them: the post form's slug from the title over the
 // reactive round trip and its create landing on the view page, Quick publish from its key binding
@@ -14,6 +16,20 @@ use Illuminate\Support\Facades\Storage;
 // labels beside the values, and the authors' split from md with the handle links that open a new tab.
 // What each route accepts and refuses is tests/Feature/Blog, the cover upload included; the upload's
 // browser round trip is ShopProductImagesTest.
+
+/** Records every XHR's method and path from now on, in window.__blogRequests. */
+const BLOG_RECORD_REQUESTS = <<<'JS'
+(() => {
+    window.__blogRequests = [];
+    if (window.__blogRecorder) return;
+    window.__blogRecorder = true;
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+        window.__blogRequests.push({ method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname });
+        return open.apply(this, arguments);
+    };
+})()
+JS;
 
 function blogField(string $label, string $control = 'input'): string
 {
@@ -153,4 +169,52 @@ it('names the view page\'s copyable slug by the text it draws, and fetches its c
     expect($axe['violations'])->toBe([])
         ->and($axe['passes'])->toBeGreaterThan(0)
         ->and($page->script('(() => { const image = document.querySelector(\'dd img[src$="/storage/blog/posts/cover.jpg"]\'); return [image.loading, image.getAttribute("fetchpriority")]; })()'))->toBe(['auto', 'high']);
+});
+
+it('opens a category\'s View modal from v5\'s tableAction address, and closing it takes the address back without a request', function () {
+    $category = PostCategory::factory()->create(['name' => 'Frontend', 'slug' => 'frontend']);
+    PostCategory::factory()->create(['name' => 'Backend', 'slug' => 'backend']);
+
+    $page = withoutMotion(visit("/blog/categories?tableAction=view&tableActionRecord={$category->id}"));
+
+    awaitDialogOpen($page)->assertSeeIn('[role="dialog"] [data-slot="dialog-title"]', 'View Frontend')->assertNoAccessibilityIssues();
+    $page->script(BLOG_RECORD_REQUESTS);
+
+    $page->keys('[role="dialog"]', ['Escape']);
+    awaitDialogClosed($page);
+
+    $page->assertScript('location.pathname + location.search', '/blog/categories')
+        ->assertSee('Backend');
+    expect($page->script('window.__blogRequests'))->toBe([]);
+});
+
+it('lists only the post\'s comments on its Comments page, editing and deleting through the post\'s own routes', function () {
+    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
+    $comment = Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read']);
+    Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => Post::factory()->create()->id, 'title' => 'On another post']);
+
+    $page = withoutMotion(visit("/blog/posts/{$post->id}/comments"))
+        ->assertSee('Manage Writing CSS That Lasts Comments')
+        ->assertSee('Nice read')
+        ->assertDontSee('On another post');
+    $page->script(BLOG_RECORD_REQUESTS);
+
+    $page->click('[data-slot="table-body"] tr:has-text("Nice read") button:has-text("Edit")');
+    awaitDialogOpen($page);
+    $page->assertValue(blogField('Title'), 'Nice read')
+        ->fill(blogField('Title'), 'Nicer read')
+        ->click('[role="dialog"] >> text="Save changes"');
+    awaitDialogClosed($page)->assertSee('Nicer read');
+
+    $page->click('[data-slot="table-body"] tr:has-text("Nicer read") button:has-text("Delete")')
+        ->click('[role="alertdialog"] button:has-text("Delete")');
+    awaitDialogClosed($page)->assertDontSee('Nicer read');
+
+    // The edit modal's mount pass reads the comment on the page's own reactive endpoint; the writes are the rest.
+    $writes = array_values(array_filter($page->script('window.__blogRequests'), fn (array $request): bool => $request['method'] !== 'GET' && ! str_ends_with($request['path'], '/'.Page::REACTIVE_SEGMENT)));
+
+    expect($writes)->toBe([
+        ['method' => 'PUT', 'path' => "/blog/posts/{$post->id}/comments/{$comment->id}"],
+        ['method' => 'DELETE', 'path' => "/blog/posts/{$post->id}/comments/{$comment->id}"],
+    ])->and(Comment::query()->pluck('title')->all())->toBe(['On another post']);
 });
