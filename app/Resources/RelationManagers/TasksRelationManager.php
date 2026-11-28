@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\Column;
@@ -247,6 +248,15 @@ class TasksRelationManager extends RelationManager
                     ->modalSubmitActionLabel('Save changes')
                     ->prefill()
                     ->schema(static::fields())
+                    // v5's before() hook: checked after validation, it halts the save, so the
+                    // modal stays open with what the reader typed and the danger toast says why.
+                    ->before(function (Action $action, array $data, Task $record) use ($parent): void {
+                        if ($parent->tasks()->whereKeyNot($record->getKey())->where('title', $data['title'] ?? null)->exists()) {
+                            Notification::make()->title('Another task of this project has that title')->danger()->send();
+
+                            $action->halt();
+                        }
+                    })
                     // Actions in the modal's content take the row too, and their mounts read it: a
                     // task with no SAVED due date declines, painted on the modal's own Due date
                     // field, since the reminder is scheduled from the stored task.

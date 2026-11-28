@@ -96,6 +96,24 @@ it('saves the edit through the row\'s own url after drawing it from the record',
     expect($done->fresh()->title)->toBe('Book the big room');
 });
 
+it('keeps the edit modal open with the typed title when its before() hook halts the save, showing the danger toast', function () {
+    [$project, $open, $done] = rowRecordProject();
+    $field = '[data-slot="dialog-content"] [placeholder="What needs doing"]';
+
+    $page = openTaskEdit($project, $done)
+        ->fill($field, $open->title)
+        ->click('[data-slot="dialog-content"] >> text="Save changes"')
+        ->assertSeeIn('[data-sonner-toast]', 'Another task of this project has that title');
+
+    expect(collect($page->script('window.__rowRecordCalls'))->contains(fn (array $call): bool => $call['method'] === 'PUT' && str_ends_with(parse_url($call['url'], PHP_URL_PATH), "/oriel-projects/{$project->id}/tasks/{$done->id}")))->toBeTrue();
+
+    $page->assertVisible($field)
+        ->assertValue($field, $open->title)
+        ->assertNoJavaScriptErrors();
+
+    expect($done->fresh()->title)->toBe('Book the room');
+});
+
 it('passes accessibility with the record-drawn modal open, in both modes', function (string $mode) {
     [$project, , $done] = rowRecordProject();
 

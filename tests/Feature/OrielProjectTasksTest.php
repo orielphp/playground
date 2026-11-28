@@ -6,6 +6,7 @@ use App\Models\Task;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 
 /**
@@ -267,6 +268,21 @@ it('updates and deletes a task', function () {
 
     $this->delete("/oriel-projects/{$project->id}/tasks/{$task->id}")->assertRedirect();
     expect(Task::find($task->id))->toBeNull();
+});
+
+it('halts a rename to another task\'s title in the edit action\'s before() hook, with a danger notification, and saves nothing', function () {
+    $project = taskSeedProject(0);
+    Task::factory()->create(['project_id' => $project->id, 'title' => 'Write the brief']);
+    $task = Task::factory()->create(['project_id' => $project->id, 'title' => 'Draft']);
+
+    $this->put("/oriel-projects/{$project->id}/tasks/{$task->id}", ['title' => 'Write the brief'])->assertRedirect();
+
+    expect($task->fresh()->title)->toBe('Draft')
+        ->and(session(Notification::FLASH_KEY)[0] ?? null)->toMatchArray(['title' => 'Another task of this project has that title', 'status' => 'danger']);
+
+    // The positive control: a title of its own saves.
+    $this->put("/oriel-projects/{$project->id}/tasks/{$task->id}", ['title' => 'Draft the brief'])->assertRedirect();
+    expect($task->fresh()->title)->toBe('Draft the brief');
 });
 
 it('bulk deletes the explicitly selected tasks', function () {
