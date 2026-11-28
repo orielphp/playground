@@ -12,6 +12,7 @@ use App\Models\HR\Project;
 use App\Models\HR\Timesheet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 
@@ -81,20 +82,20 @@ it('draws the workforce stats over the active staff, turnover over everyone hire
     seedHrDashboard();
 
     expect(array_intersect_key(hrDashboard(), array_flip(['Avg Tenure', 'Turnover Rate', 'Open Capacity', 'Contractor Ratio'])))->toBe([
-        'Avg Tenure' => ['2 yrs', '3 active employees', 'clock', 'primary', null],
-        'Turnover Rate' => ['40%', '2 departed of 5', 'log-out', 'danger', null],
-        'Open Capacity' => ['7', 'Limit: 10, filled: 3', 'user-plus', 'success', null],
-        'Contractor Ratio' => ['33.3%', '1 contractors', 'briefcase', 'info', null],
+        'Avg Tenure' => ['2 yrs', '3 active employees', 'clock', null, 'primary'],
+        'Turnover Rate' => ['40%', '2 departed of 5', 'log-out', null, 'danger'],
+        'Open Capacity' => ['7', 'Limit: 10, filled: 3', 'user-plus', null, 'success'],
+        'Contractor Ratio' => ['33.3%', '1 contractors', 'briefcase', null, 'info'],
     ]);
 });
 
-it('leaves a turnover of 20% or less gray, the stand in for the demo\'s amber', function () {
+it('colours a turnover of 20% or less warning, as the demo does, and a full house\'s open capacity gray', function () {
     $department = Department::factory()->create(['headcount_limit' => 1, 'is_active' => true]);
     Employee::factory()->count(4)->create(['department_id' => $department->id]);
     Employee::factory()->create(['department_id' => $department->id, 'is_active' => false]);
 
-    expect(hrDashboard()['Turnover Rate'])->toBe(['20%', '1 departed of 5', 'log-out', 'warning', null])
-        ->and(hrDashboard()['Open Capacity'])->toBe(['0', 'Limit: 1, filled: 4', 'user-plus', 'gray', null]);
+    expect(hrDashboard()['Turnover Rate'])->toBe(['20%', '1 departed of 5', 'log-out', null, 'warning'])
+        ->and(hrDashboard()['Open Capacity'])->toBe(['0', 'Limit: 1, filled: 4', 'user-plus', null, 'gray']);
 });
 
 it('draws the four charts over the year\'s leave, the active projects, the last twelve weeks and the last twelve months', function () {
@@ -120,10 +121,23 @@ it('loads the five widgets after the page, in one header band two columns wide, 
 
     // The stats span the band, the charts two a row (the grid's default), each placeholder shaped as its widget.
     expect(array_column($band['children'], 'type'))->toBe(['region', 'region', 'region', 'region', 'region'])
-        ->and(array_map(fn (array $region): string => $region['props']['skeleton']['shape'], $band['children']))->toBe(['card', 'chart', 'chart', 'chart', 'chart'])
+        ->and(array_map(fn (array $region): string => $region['props']['skeleton']['shape'], $band['children']))->toBe(['grid', 'chart', 'chart', 'chart', 'chart'])
         ->and($band['children'][0]['props']['columnSpan'])->toBe(['default' => 'full'])
         ->and(findFirstNodeOfType($props['envelope']['schema'], 'form'))->toBeNull()
         ->and(findFirstNodeOfType($props['envelope']['schema'], 'heading')['props']['content'])->toBe('HR Dashboard');
+});
+
+it('runs no widget query on the first paint, and each once on the band\'s deferred request', function () {
+    seedHrDashboard();
+    $sql = fn (array $queries): array => array_map(fn (QueryExecuted $query): string => $query->sql, $queries);
+    $onWidgetTables = fn (array $queries): array => array_merge(...array_map(fn (string $table): array => queriesOn($queries, $table), ['hr_employees', 'hr_departments', 'hr_leave_requests', 'hr_projects', 'hr_timesheets', 'hr_expenses']));
+
+    $paint = queriesDuring(fn () => shopProps('/hr'));
+    $band = queriesDuring(fn () => shopPartialProps('/hr', array_map(fn (int $index): string => "regions.widgets-header-{$index}", range(0, 4))));
+
+    // The paint's only reads of those tables are the sidebar's badge counts. The band, each query once: the stats' four, one each for the leave and project charts, two each for the utilization and the burn rate.
+    expect(array_intersect($sql($paint), $onWidgetTables($band)))->toBe([])
+        ->and($onWidgetTables($band))->toHaveCount(10);
 });
 
 it('sits in the sidebar after the Shop Dashboard, as the demo places it', function () {
