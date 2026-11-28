@@ -279,5 +279,6 @@ it('builds every shop model from its factory, pricing items from the product', f
         ->and(OrderAddress::factory()->create()->addressable)->toBeInstanceOf(Order::class)
         ->and(Comment::factory()->create()->commentable)->toBeInstanceOf(Product::class)
         ->and($payment->currency)->toBe(CurrencyCode::Usd)
-        ->and($payment->order->status)->toBe(OrderStatus::New);
+        ->and($payment->order->status)->toBe(OrderStatus::New)
+        ->and($payment->order->number)->toMatch('/^OR\d{6}$/');
 });
