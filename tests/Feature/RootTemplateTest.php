@@ -43,7 +43,7 @@ it('preloads the rich editor\'s chunk, which carries Tiptap, only for an editor 
         ->and($preloads('/shop/customers'))->not->toContain($editor);
 });
 
-it('ships Chart.js and the colour helper its outlines darken with as one chunk, so a chart costs one request', function () {
+it('ships Chart.js and the colour helper its outlines darken with as one chunk, so a chart costs one request, which a page drawing charts preloads', function () {
     $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);
     $closure = function (array $keys) use (&$closure, $manifest): array {
         $files = [];
@@ -57,6 +57,12 @@ it('ships Chart.js and the colour helper its outlines darken with as one chunk, 
     // What the renderer's chart loader imports on demand: Chart.js itself, or the renderer's module that carries it.
     $loads = array_keys(array_filter($manifest, fn (array $chunk, string $key): bool => ($chunk['isDynamicEntry'] ?? false) && (str_contains($key, 'node_modules/chart.js/') || str_ends_with($key, 'dist/lib/chartRuntime.js')), ARRAY_FILTER_USE_BOTH));
 
+    $chunk = array_values(array_diff($closure($loads), $closure($manifest['resources/js/app.ts']['imports'])));
+    $preloads = fn (string $url): array => preg_match_all('/<link rel="modulepreload" href="[^"]*\/build\/([^"]+)">/', $this->get($url)->assertOk()->getContent(), $found) ? $found[1] : [];
+
+    // The dashboard's first paint draws charts, so it announces the chunk; the welcome page draws none.
     expect($loads)->not->toBe([])
-        ->and(array_diff($closure($loads), $closure($manifest['resources/js/app.ts']['imports'])))->toHaveCount(1);
+        ->and($chunk)->toHaveCount(1)
+        ->and(array_values(array_intersect($preloads('/shop'), $chunk)))->toBe($chunk)
+        ->and(array_intersect($preloads('/'), $chunk))->toBe([]);
 });

@@ -21,7 +21,7 @@ final class LazyChunkPreloads
         'color-picker' => 'dist/components/OrielColorPicker2.vue.js',
         'rule-builder' => 'dist/components/OrielRuleBuilder2.vue.js',
         'currency' => 'dist/components/fields/OrielCurrencyControl2.vue.js',
-        'chart' => 'chart.js/dist/chart.js',
+        'chart' => 'dist/lib/chartRuntime.js',
         'markdown-editor' => 'easymde/src/js/easymde.js',
         'slider' => 'nouislider/dist/nouislider.mjs',
     ];
