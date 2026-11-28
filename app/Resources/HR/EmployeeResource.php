@@ -4,9 +4,11 @@ namespace App\Resources\HR;
 
 use App\Enums\HR\EmploymentType;
 use App\Http\Requests\HR\EmployeeRequest;
+use App\Models\HR\Department;
 use App\Models\HR\Employee;
 use App\Resources\HR\Pages\EditEmployee;
 use App\Resources\HR\Pages\ListEmployees;
+use App\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -225,7 +227,8 @@ class EmployeeResource extends Resource
 
     private static function departmentSelect(): Select
     {
-        return Select::make('department_id')->label('Department')->relationship('department', 'name')->searchable()->preload()->required();
+        // The row and bulk Change department modals are drawn with the page, where v5 draws each on mount, so their two selects share one read of the departments.
+        return Select::make('department_id')->label('Department')->options(fn (): array => RequestMemo::remember(self::class.'::departmentOptions', fn (): array => Department::query()->pluck('name', 'id')->all()))->searchable()->required();
     }
 
     /** The picked type, whether the state holds the case or its value. */

@@ -43,10 +43,11 @@ it('lists the demo\'s columns by name, each row linking to its edit page, with t
         ->and($table['emptyStateHeading'])->toBe('No employees');
 });
 
-it('builds the table once on the first paint, the stats reading its query only when drawn', function () {
-    $departmentOptions = array_filter(queriesOn(queriesDuring(fn () => shopProps('/hr/employees')), 'hr_departments'), fn (string $sql): bool => $sql === 'select "name", "id" from "hr_departments"');
+it('builds the table once on the first paint and reads the departments once for both Change department modals', function () {
+    $paint = queriesOn(queriesDuring(fn () => shopProps('/hr/employees')), 'hr_departments');
 
-    expect($departmentOptions)->toHaveCount(1);
+    // The department filter's options, read once because the stats read the table's query only when drawn, then the one list the row and bulk modals' selects share.
+    expect($paint)->toBe(['select "name", "id" from "hr_departments"', 'select "name", "id" from "hr_departments"']);
 });
 
 it('heads the list with Leave requests, badged with the pending count in amber, before New employee', function () {
