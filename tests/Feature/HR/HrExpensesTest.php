@@ -216,6 +216,19 @@ it('recomputes a line\'s amount and the total as a quantity or unit price change
         ->and(Expense::query()->count())->toBe(0);
 });
 
+it('recomputes the total when a line is added or deleted, as the demo\'s repeater hook does', function () {
+    $pass = fn (array $lines): array => $this->postJson('/hr/expenses/create/_oriel/reactive', [
+        Page::REACTIVE_KEY => ['state' => ['expenseLines' => $lines, 'total_amount' => '945.76'], 'updated' => 'expenseLines', Page::REACTIVE_FORM_KEY => '/hr/expenses'],
+    ], ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema');
+
+    $deleted = $pass([['description' => 'Taxi', 'quantity' => '2', 'unit_price' => '10']]);
+    $added = $pass([['description' => 'Taxi', 'quantity' => '2', 'unit_price' => '10'], ['description' => '', 'quantity' => '1'], ['description' => 'Hotel', 'unit_price' => '5']]);
+
+    expect(findFirstNodeNamed($deleted, 'repeater', 'expenseLines')['props']['liveItems'] ?? null)->toBeTrue()
+        ->and(findFirstNodeNamed($deleted, 'text-input', 'total_amount')['props']['default'])->toBe('20.00')
+        ->and(findFirstNodeNamed($added, 'text-input', 'total_amount')['props']['default'])->toBe('25.00');
+});
+
 it('creates a draft with its lines, each amount and the total derived on the server whatever the browser sent', function () {
     $this->post('/hr/expenses', hrExpensePayload(['status' => 'approved']))->assertSessionHasNoErrors()->assertRedirect();
 

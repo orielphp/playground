@@ -121,9 +121,9 @@ class ExpenseResource extends Resource
     }
 
     /**
-     * Each row's amount and the expense's total follow a quantity or unit price as it changes. The server derives both again on save (ExpenseLine), whatever the browser sent.
+     * Each row's amount and the expense's total follow a quantity or unit price as it changes, and the total follows a row added or deleted (the demo's repeater hook). The server derives both again on save (ExpenseLine), whatever the browser sent.
      *
-     * shortcut: the demo's repeater recomputes the total when a row is added or deleted too, Oriel runs no repeater afterStateUpdated() on an add or delete, so the total catches up at the next edit and on save; a repeater state hook on add and delete unlocks it.
+     * shortcut: v5 bubbles a line field's afterStateUpdated() up to the repeater's, so the demo's fields set only the amount; Oriel runs no parent hook after a child's, so the fields set the total too; parent bubbling unlocks it.
      */
     public static function linesRepeater(): Repeater
     {
@@ -138,6 +138,10 @@ class ExpenseResource extends Resource
             ->relationship('expenseLines')
             ->addActionLabel('Add to expense lines')
             ->defaultItems(1)
+            ->afterStateUpdated(function (?array $state, Set $set): void {
+                $set('total_amount', number_format(collect($state ?? [])
+                    ->sum(fn (mixed $line): float => is_array($line) ? self::lineAmount($line['quantity'] ?? null, $line['unit_price'] ?? null) : 0.0), 2, '.', ''));
+            })
             ->table([
                 TableColumn::make('Description'),
                 TableColumn::make('Quantity')->width('100px'),
