@@ -42,3 +42,21 @@ it('preloads the rich editor\'s chunk, which carries Tiptap, only for an editor 
     expect($preloads("/shop/orders/{$order->id}/edit"))->toContain($editor)
         ->and($preloads('/shop/customers'))->not->toContain($editor);
 });
+
+it('ships Chart.js and the colour helper its outlines darken with as one chunk, so a chart costs one request', function () {
+    $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);
+    $closure = function (array $keys) use (&$closure, $manifest): array {
+        $files = [];
+
+        foreach ($keys as $key) {
+            $files = [...$files, $manifest[$key]['file'], ...$closure($manifest[$key]['imports'] ?? [])];
+        }
+
+        return array_values(array_unique($files));
+    };
+    // What the renderer's chart loader imports on demand: Chart.js itself, or the renderer's module that carries it.
+    $loads = array_keys(array_filter($manifest, fn (array $chunk, string $key): bool => ($chunk['isDynamicEntry'] ?? false) && (str_contains($key, 'node_modules/chart.js/') || str_ends_with($key, 'dist/lib/chartRuntime.js')), ARRAY_FILTER_USE_BOTH));
+
+    expect($loads)->not->toBe([])
+        ->and(array_diff($closure($loads), $closure($manifest['resources/js/app.ts']['imports'])))->toHaveCount(1);
+});
