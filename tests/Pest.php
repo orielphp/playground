@@ -119,7 +119,7 @@ pest()->extend(TestCase::class)
     // on an open modal is only reproducible by whatever opened it. The marker closes each test's
     // window.
     ->afterEach(function (): void {
-        File::deleteDirectory((string) config('session.files'));
+        deleteTemporarySessionDirectory();
 
         $path = AxeGateRecorder::path();
 
@@ -156,6 +156,16 @@ function temporarySessionDirectory(): string
     File::ensureDirectoryExists($directory);
 
     return $directory;
+}
+
+function deleteTemporarySessionDirectory(): void
+{
+    $directory = (string) config('session.files');
+
+    // A hook that failed before pointing the store at its own directory leaves storage's in config.
+    if (str_starts_with($directory, sys_get_temp_dir().'/oriel-sessions-')) {
+        File::deleteDirectory($directory);
+    }
 }
 
 expect()->extend('toBeOne', function () {

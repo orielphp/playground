@@ -59,7 +59,14 @@ beforeEach(function () {
     Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $this->other->id, 'title' => 'Nice read']);
 });
 
-afterEach(fn () => File::deleteDirectory((string) config('session.files')));
+afterEach(function () {
+    // The file store's sessions land in the test's own directory, never in storage's.
+    if (config('session.driver') === 'file') {
+        expect(File::files((string) config('session.files')))->not->toBeEmpty()
+            ->and((string) config('session.files'))->not->toStartWith(storage_path());
+    }
+    deleteTemporarySessionDirectory();
+});
 
 function bsrUrl(string $page): string
 {
