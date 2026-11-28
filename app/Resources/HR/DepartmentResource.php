@@ -4,7 +4,6 @@ namespace App\Resources\HR;
 
 use App\Models\HR\Department;
 use App\Resources\HR\Pages\ManageDepartments;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
@@ -49,15 +48,6 @@ class DepartmentResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ManageDepartments::class];
-    }
-
-    /**
-     * shortcut: the demo links a result to the list with its View modal open (`?tableAction=view&tableActionRecord=`), Oriel has no table action addressed by url, so the result opens the list searched for the department; a url addressed record action unlocks it.
-     */
-    public static function getGlobalSearchResultUrl(Model $record): ?string
-    {
-        /** @var Department $record */
-        return static::getUrl('index').'?'.http_build_query(['search' => $record->name]);
     }
 
     public static function form(Form $form): Form

@@ -163,11 +163,12 @@ it('replicates a department under a fresh slug, and deletes one and a selection'
     expect(Department::query()->pluck('id')->all())->toBe([$copy->id]);
 });
 
-it('links a department search result to the list searched for it', function () {
-    Department::factory()->create(['name' => 'Design Studio']);
+it('links a department search result to the list addressing its view action, which opens nothing, as the demo\'s table has no view action, while edit opens', function () {
+    $department = Department::factory()->create(['name' => 'Design Studio']);
 
     $groups = collect($this->getJson('/oriel/search?search=design')->assertOk()->json('groups'))->keyBy('label');
 
-    expect($groups['Departments']['results'][0])->toMatchArray(['title' => 'Design Studio', 'url' => '/hr/departments?search=Design+Studio'])
-        ->and(array_column(hrDepartmentsTable('?search=Design+Studio')['rows'], 'name'))->toBe(['Design Studio']);
+    expect($groups['Departments']['results'][0])->toMatchArray(['title' => 'Design Studio', 'url' => "/hr/departments?tableAction=view&tableActionRecord={$department->id}"])
+        ->and(hrDepartmentsTable("?tableAction=view&tableActionRecord={$department->id}"))->not->toHaveKey('mountedRecordAction')
+        ->and(hrDepartmentsTable("?tableAction=edit&tableActionRecord={$department->id}")['mountedRecordAction']['action'])->toBe('edit');
 });

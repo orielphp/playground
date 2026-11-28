@@ -4,7 +4,6 @@ namespace App\Resources\Blog;
 
 use App\Models\Blog\PostCategory;
 use App\Resources\Blog\Pages\ManageCategories;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -49,15 +48,6 @@ class CategoryResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ManageCategories::class];
-    }
-
-    /**
-     * shortcut: the demo links a result to the list with its View modal open (`?tableAction=view&tableActionRecord=`), Oriel has no table action addressed by url, so the result opens the list searched for the category; a url addressed record action unlocks it.
-     */
-    public static function getGlobalSearchResultUrl(Model $record): ?string
-    {
-        /** @var PostCategory $record */
-        return static::getUrl('index').'?'.http_build_query(['search' => $record->name]);
     }
 
     public static function form(Form $form): Form

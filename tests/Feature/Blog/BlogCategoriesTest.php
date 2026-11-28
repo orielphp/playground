@@ -132,10 +132,13 @@ it('imports categories, updating by slug, with the demo\'s completion body', fun
         ->and($this->get(route('blog-categories.import-example', ['action' => 'import']))->assertOk()->streamedContent())->toContain('name,slug,description,is_visible,seo_title,seo_description');
 });
 
-it('finds a category in global search, linking to the list searched for it', function () {
-    PostCategory::factory()->create(['name' => 'Frontend craft']);
+it('finds a category in global search, linking to the list with its View modal open', function () {
+    $category = PostCategory::factory()->create(['name' => 'Frontend craft']);
 
     $results = collect($this->getJson('/oriel/search?search=craft')->assertOk()->json('groups'))->firstWhere('label', 'Post Categories')['results'];
+    $mounted = blogCategoriesTable("?tableAction=view&tableActionRecord={$category->id}")['mountedRecordAction'];
 
-    expect($results)->toBe([['title' => 'Frontend craft', 'url' => '/blog/categories?search=Frontend+craft']]);
+    expect($results)->toBe([['title' => 'Frontend craft', 'url' => "/blog/categories?tableAction=view&tableActionRecord={$category->id}"]])
+        ->and($mounted['action'])->toBe('view')
+        ->and($mounted['row']['name'])->toBe('Frontend craft');
 });

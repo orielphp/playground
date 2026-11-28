@@ -4,7 +4,6 @@ namespace App\Resources\Blog;
 
 use App\Models\Blog\Author;
 use App\Resources\Blog\Pages\ManageAuthors;
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\Layout\Stack;
@@ -46,15 +45,6 @@ class AuthorResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ManageAuthors::class];
-    }
-
-    /**
-     * shortcut: the demo links a result to the list with the author's modal open (`?tableAction=`), Oriel has no table action addressed by url, so the result opens the list searched for the author; a url addressed record action unlocks it.
-     */
-    public static function getGlobalSearchResultUrl(Model $record): ?string
-    {
-        /** @var Author $record */
-        return static::getUrl('index').'?'.http_build_query(['search' => $record->name]);
     }
 
     public static function form(Form $form): Form

@@ -107,9 +107,9 @@ it('exports the demo\'s columns under their labels and tells the reader when the
         ->and($ada->notifications()->sole()->data['downloads'][0]['label'])->toBe('Download .csv');
 });
 
-it('finds an author in global search, linking to the list searched for them', function () {
-    Author::factory()->create(['name' => 'Grace Hopper']);
+it('finds an author in global search, linking to the list addressing the view action, as the demo\'s does', function () {
+    $author = Author::factory()->create(['name' => 'Grace Hopper']);
 
     expect(collect($this->getJson('/oriel/search?search=Hopper')->assertOk()->json('groups'))->firstWhere('label', 'Authors')['results'])
-        ->toBe([['title' => 'Grace Hopper', 'url' => '/blog/authors?search=Grace+Hopper']]);
+        ->toBe([['title' => 'Grace Hopper', 'url' => "/blog/authors?tableAction=view&tableActionRecord={$author->id}"]]);
 });
