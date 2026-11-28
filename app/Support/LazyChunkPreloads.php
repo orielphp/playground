@@ -74,8 +74,13 @@ final class LazyChunkPreloads
 
         /** @var array<string, array{file: string, imports?: list<string>}> $manifest */
         $manifest = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-        preg_match_all('/"type":"([a-z-]+)"/', (string) json_encode($page['props'] ?? []), $types);
+        $props = (string) json_encode($page['props'] ?? []);
+        preg_match_all('/"type":"([a-z-]+)"/', $props, $types);
         $types = array_diff($types[1], self::DRAWN_ONLY);
+        // A lazy widget's placeholder shaped as a chart is a chart the band's request draws next.
+        if (str_contains($props, '"shape":"chart"')) {
+            $types[] = 'chart';
+        }
         // The renderer fetches these only once one is drawn, so a closed modal's names none.
         array_push($types, ...array_intersect(self::DRAWN_ONLY, self::drawnTypes($page['props'] ?? [])));
         $wanted = array_intersect_key(self::MODULES, array_flip($types));

@@ -60,9 +60,10 @@ it('ships Chart.js and the colour helper its outlines darken with as one chunk, 
     $chunk = array_values(array_diff($closure($loads), $closure($manifest['resources/js/app.ts']['imports'])));
     $preloads = fn (string $url): array => preg_match_all('/<link rel="modulepreload" href="[^"]*\/build\/([^"]+)">/', $this->get($url)->assertOk()->getContent(), $found) ? $found[1] : [];
 
-    // The dashboard's first paint draws charts, so it announces the chunk; the welcome page draws none.
+    // The dashboards' first paints hold lazy charts' placeholders, so they announce the chunk; the welcome page draws none.
     expect($loads)->not->toBe([])
         ->and($chunk)->toHaveCount(1)
         ->and(array_values(array_intersect($preloads('/shop'), $chunk)))->toBe($chunk)
+        ->and(array_values(array_intersect($preloads('/hr'), $chunk)))->toBe($chunk)
         ->and(array_intersect($preloads('/'), $chunk))->toBe([]);
 });
