@@ -478,7 +478,7 @@ class ShopSeeder extends Seeder
         $this->rows['shop_orders'][] = [
             'id' => $id,
             'customer_id' => $customer,
-            'number' => sprintf('OR-%06d', $this->faker->unique()->numberBetween(100_000, 999_999)),
+            'number' => sprintf('OR%06d', $this->faker->unique()->numberBetween(100_000, 999_999)),
             'total_price' => $this->money($total),
             'status' => $status->value,
             'shipping_price' => $this->money($shipping),

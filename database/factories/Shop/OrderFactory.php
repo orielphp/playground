@@ -21,7 +21,7 @@ class OrderFactory extends Factory
     {
         return [
             'customer_id' => Customer::factory(),
-            'number' => sprintf('OR-%06d', $this->faker->unique()->numberBetween(1, 999_999)),
+            'number' => sprintf('OR%06d', $this->faker->unique()->numberBetween(1, 999_999)),
             'total_price' => 0,
             'status' => OrderStatus::New,
             'shipping_price' => 0,

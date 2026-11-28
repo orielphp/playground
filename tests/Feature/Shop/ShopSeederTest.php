@@ -90,6 +90,8 @@ it('seeds the planned volumes', function () {
         ->and(Product::count())->toBe(60)
         ->and(Customer::withTrashed()->count())->toBe(1000)
         ->and(Order::withTrashed()->count())->toBe(1100)
+        // The demo seeds `OR` and digits; only orders made in the app take its `OR-` form.
+        ->and(Order::withTrashed()->pluck('number')->reject(fn (string $number): bool => preg_match('/^OR\d{6}$/', $number) === 1)->all())->toBe([])
         ->and(Storage::disk('public')->allFiles('shop/products'))->not->toBeEmpty();
 });
 
