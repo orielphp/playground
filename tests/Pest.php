@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,23 @@ if (env('ORIEL_AXE_MODE') === 'dark') {
 if (env('ORIEL_BROWSER_TRACE')) {
     Playwright::setShouldTrace(open: false);
 }
+
+// Every process (each --parallel worker included) gets its own storage directory, removed when it
+// exits, so no upload, export, seeded image, fake disk, session or log lands in the working tree.
+// The app reads it before it loads its configuration; the axe ledger keeps its own fixed directory.
+// A --parallel worker the runner stops with a signal skips its shutdown function, so each process
+// first removes the directories of processes that are gone.
+foreach (glob(sys_get_temp_dir().'/oriel-test-storage-*-*') ?: [] as $stale) {
+    if (! posix_kill((int) explode('-', basename($stale))[3], 0)) {
+        (new Filesystem)->deleteDirectory($stale);
+    }
+}
+$storage = sys_get_temp_dir().'/oriel-test-storage-'.getmypid().'-'.bin2hex(random_bytes(4));
+foreach (['app/public', 'app/private', 'framework/cache/data', 'framework/sessions', 'framework/testing', 'framework/views', 'logs'] as $directory) {
+    mkdir("{$storage}/{$directory}", 0777, true);
+}
+$_ENV['LARAVEL_STORAGE_PATH'] = $_SERVER['LARAVEL_STORAGE_PATH'] = $storage;
+register_shutdown_function(static fn () => (new Filesystem)->deleteDirectory($storage));
 
 // Names a --parallel run for the axe ledger. This is the parent process, which boots this file
 // before it starts the workers, and every worker inherits the name: a worker's first browser test
