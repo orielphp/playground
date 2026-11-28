@@ -8,6 +8,7 @@ use App\Models\Shop\Order;
 use App\Models\Shop\OrderItem;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
+use App\Support\Sql;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -215,10 +216,10 @@ class ShopDashboardPage extends Page
             ->where('created_at', '>=', $months->first())
             ->when($filters['orderStatuses'] !== [], fn (Builder $query): Builder => $query->whereIn('status', $filters['orderStatuses']))
             ->withCount('orderItems'))
-            ->selectRaw('count(*) as orders, sum(status = ?) as cancelled, sum(total_price) as revenue, sum(order_items_count) as items', [OrderStatus::Cancelled->value])
+            ->selectRaw('count(*) as orders, sum(case when status = ? then 1 else 0 end) as cancelled, sum(total_price) as revenue, sum(order_items_count) as items', [OrderStatus::Cancelled->value])
             ->get()->keyBy('month');
         $monthCustomers = self::monthly(Customer::query()->where('created_at', '>=', $months->first())->withCount('orders'))
-            ->selectRaw('count(*) as customers, sum(orders_count >= 2) as repeaters')
+            ->selectRaw('count(*) as customers, sum(case when orders_count >= 2 then 1 else 0 end) as repeaters')
             ->get()->keyBy('month');
         $series = fn (callable $value): array => array_values($months->map(fn (CarbonImmutable $month): float => $value(
             (array) ($monthOrders->get($month->format('Y-m')) ?? []) + ['orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'items' => 0],
@@ -466,7 +467,9 @@ class ShopDashboardPage extends Page
      */
     private static function monthly(Builder $query): QueryBuilder
     {
-        return DB::query()->fromSub($query->toBase(), 'rows')->selectRaw("strftime('%Y-%m', created_at) as month")->groupBy('month');
+        $rows = $query->toBase()->newQuery()->fromSub($query->toBase(), 'rows');
+
+        return $rows->selectRaw(Sql::yearMonth($rows, 'created_at').' as month')->groupBy('month');
     }
 
     /**

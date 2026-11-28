@@ -12,6 +12,7 @@ use App\Models\HR\Expense;
 use App\Models\HR\LeaveRequest;
 use App\Models\HR\Project;
 use App\Models\HR\Timesheet;
+use App\Support\Sql;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Collection;
@@ -207,8 +208,9 @@ class HrDashboardPage extends Page
             $spent = Expense::query()
                 ->whereIn('status', [ExpenseStatus::Approved, ExpenseStatus::Reimbursed])
                 ->where('created_at', '>=', $months->first())
-                ->toBase()
-                ->selectRaw("strftime('%Y-%m', created_at) as month, sum(total_amount) as total")
+                ->toBase();
+            $spent = $spent
+                ->selectRaw(Sql::yearMonth($spent, 'created_at').' as month, sum(total_amount) as total')
                 ->groupBy('month')
                 ->pluck('total', 'month')
                 ->map(fn (mixed $sum): float => is_numeric($sum) ? (float) $sum : 0.0);
