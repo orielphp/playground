@@ -60,7 +60,7 @@ class TimesheetResource extends Resource
     public static function form(Form $form): Form
     {
         $total = function (Get $get, Set $set): void {
-            $set('total_cost', self::totalCost($get('hours'), $get('hourly_rate')));
+            $set('total_cost', self::totalCost($get->float('hours'), $get->float('hourly_rate')));
         };
 
         return $form->schema([
@@ -84,7 +84,7 @@ class TimesheetResource extends Resource
                 Select::make('task_id')
                     ->label('Task')
                     ->options(fn (Get $get): array => Task::query()
-                        ->when(is_numeric($get('project_id')), fn (Builder $query): Builder => $query->where('project_id', $get('project_id')))
+                        ->when($get->filled('project_id'), fn (Builder $query): Builder => $query->where('project_id', $get->integer('project_id')))
                         ->orderBy('title')
                         ->pluck('title', 'id')
                         ->all())

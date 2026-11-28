@@ -72,7 +72,7 @@ class OrielDeferredFormPage extends Page
                     ->required()
                     ->live(),
                 Text::make('Budgets above 100,000 need a second approver.')
-                    ->visible(fn (Get $get): bool => is_numeric($budget = $get('budget')) && $budget > 100000),
+                    ->visible(fn (Get $get): bool => $get->float('budget') > 100000),
                 Section::make('Budget')
                     ->key(self::BUDGET_SECTION_KEY)
                     ->description('Loaded when this section scrolls into view.')

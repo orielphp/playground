@@ -70,7 +70,7 @@ class LeaveRequestResource extends Resource
                 DatePicker::make('end_date')
                     ->label('End date')
                     ->required()
-                    ->minDate(fn (Get $get): ?string => is_string($start = $get('start_date')) ? $start : null)
+                    ->minDate(fn (Get $get): ?string => $get->string('start_date', isNullable: true))
                     ->live()
                     ->afterStateUpdated(self::calculateDays(...)),
                 TimePicker::make('start_time')->label('Start time (half days)')->seconds(false),

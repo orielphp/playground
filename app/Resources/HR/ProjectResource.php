@@ -107,7 +107,7 @@ class ProjectResource extends Resource
                     ToggleButtons::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
                     ColorPicker::make('color')->label('Color'),
                     DatePicker::make('start_date')->label('Start date')->required()->live(),
-                    DatePicker::make('end_date')->label('End date')->minDate(fn (Get $get): ?string => is_string($get('start_date')) ? $get('start_date') : null),
+                    DatePicker::make('end_date')->label('End date')->minDate(fn (Get $get): ?string => $get->string('start_date', isNullable: true)),
                 ]),
                 Tab::make('Plan')->icon('clipboard-list')->schema([
                     BuilderField::make('plan')
