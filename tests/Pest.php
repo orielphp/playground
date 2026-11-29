@@ -54,6 +54,15 @@ $storage = sys_get_temp_dir().'/oriel-test-storage-'.getmypid().'-'.bin2hex(rand
 foreach (['app/public', 'app/private', 'framework/cache/data', 'framework/sessions', 'framework/testing', 'framework/views', 'logs'] as $directory) {
     mkdir("{$storage}/{$directory}", 0777, true);
 }
+// The browser server serves public_path('storage'), so this process gets its own public folder whose
+// storage link reaches its own public disk, and the faked public disk shares that root.
+mkdir("{$storage}/public");
+foreach (array_diff(scandir(dirname(__DIR__).'/public') ?: [], ['.', '..', 'storage']) as $entry) {
+    symlink(dirname(__DIR__)."/public/{$entry}", "{$storage}/public/{$entry}");
+}
+symlink("{$storage}/app/public", "{$storage}/public/storage");
+mkdir("{$storage}/framework/testing/disks");
+symlink("{$storage}/app/public", "{$storage}/framework/testing/disks/public");
 $_ENV['LARAVEL_STORAGE_PATH'] = $_SERVER['LARAVEL_STORAGE_PATH'] = $storage;
 register_shutdown_function(static fn () => (new Filesystem)->deleteDirectory($storage));
 

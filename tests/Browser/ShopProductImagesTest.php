@@ -67,4 +67,7 @@ it('loads the products list\'s thumbnails lazily', function () {
     $page = withoutMotion(visit('/shop/products'));
 
     eventually(fn () => expect($page->script('[...document.querySelectorAll("tbody img")].map((image) => image.loading)'))->toBe(['lazy', 'lazy', 'lazy']));
+
+    // The image lives only on this process's fake disk, so it loads only when /storage serves the test's storage.
+    eventually(fn () => expect($page->script('[...document.querySelectorAll("tbody img")].map((image) => image.complete && image.naturalWidth > 0)'))->toBe([true, true, true]));
 });

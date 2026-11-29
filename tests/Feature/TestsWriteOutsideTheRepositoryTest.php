@@ -15,6 +15,8 @@ function testWriteTargets(): array
         'session files' => config('session.files'),
         'compiled views' => config('view.compiled'),
         'log' => config('logging.channels.single.path'),
+        'public folder' => public_path(),
+        'served public disk' => realpath(public_path('storage')),
     ];
 }
 
