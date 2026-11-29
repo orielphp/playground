@@ -28,7 +28,7 @@ class ListTimesheets extends ListRecords
         };
 
         return [
-            Stat::make('Hours This Week', fn (): string => number_format((float) (clone $inView)->whereBetween('date', [now()->startOfWeek()->toDateString(), now()->endOfWeek()->toDateString()])->sum('hours'), 1)),
+            Stat::make('Hours This Week', fn (): string => number_format((float) (clone $inView)->whereBetween('date', [now()->startOfWeek(), now()->endOfWeek()])->sum('hours'), 1)),
             Stat::make('Billable %', $billable),
             Stat::make('Total Entries', fn (): string => number_format((clone $inView)->count())),
             Stat::make('Total Cost', fn (): string => '$'.number_format((float) (clone $inView)->sum('total_cost'))),

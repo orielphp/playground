@@ -35,6 +35,8 @@ function timesheetPayload(array $overrides = []): array
 }
 
 it('lists the demo\'s columns newest first, with the date range, hours total and average and cost sum in the footer, and its stats', function () {
+    // A Sunday, the last day of the week, where a date only upper bound dropped today's stored midnight.
+    $this->travelTo('2026-11-29 15:00:00');
     $project = Project::factory()->create(['name' => 'Apollo']);
     $task = Task::factory()->create(['project_id' => $project->id, 'title' => str_repeat('Long task title ', 3)]);
     Timesheet::factory()->create(['project_id' => $project->id, 'task_id' => $task->id, 'date' => '2026-08-28', 'hours' => 2, 'hourly_rate' => 50, 'total_cost' => 100, 'is_billable' => false]);
