@@ -68,6 +68,8 @@ it('creates a customer, refusing a taken email and a birthday in the future', fu
 });
 
 it('draws the edit page with its header actions, timestamps and the addresses and payments tabs', function () {
+    // Four weeks before 1 March reads "1 month ago", so the clock is pinned.
+    $this->travelTo('2026-11-18 12:00:00');
     $customer = Customer::factory()->create(['created_at' => now()->subWeeks(4), 'updated_at' => now()->subWeeks(2)]);
     $order = Order::factory()->create(['customer_id' => $customer->id, 'number' => 'OR-100200']);
     Payment::factory()->create(['order_id' => $order->id, 'amount' => '209', 'currency' => 'JPY']);

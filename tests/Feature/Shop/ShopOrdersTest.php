@@ -263,6 +263,8 @@ it('greys out in each drawn row the products the other rows hold', function () {
 });
 
 it('draws the edit page\'s header actions, the aside timestamps and the payments manager below the form', function () {
+    // A year before 29 February does not read "1 year ago", so the clock is pinned.
+    $this->travelTo('2026-11-18 12:00:00');
     $order = Order::factory()->create(['number' => 'OR-424242', 'created_at' => now()->subYear(), 'updated_at' => now()->subMonths(4)]);
     Payment::factory()->create(['order_id' => $order->id, 'amount' => '1717.92', 'currency' => 'BRL', 'provider' => 'paypal']);
 
