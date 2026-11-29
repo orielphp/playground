@@ -12,6 +12,8 @@ use App\Models\Shop\OrderItem;
 use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
+use App\Models\User;
+use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ShopSeeder;
@@ -79,6 +81,20 @@ it('seeds byte identical data into two fresh databases under a frozen clock', fu
     expect($second)->toBe($first)
         ->and(array_map(fn (string $table): int => DB::table($table)->count(), array_keys(SHOP_TABLES)))
         ->toMatchArray([20, 24, 60]);
+});
+
+it('sends the demo reader six "New order" notifications, each with the demo seeder\'s View action to its order', function () {
+    $reader = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+
+    $this->seed(ShopSeeder::class);
+
+    $stored = $reader->notifications()->get()->pluck('data');
+
+    expect($stored)->toHaveCount(6)
+        ->and($stored->pluck('title')->unique()->all())->toBe(['New order'])
+        ->and($stored->every(fn (array $data): bool => preg_match('#^/shop/orders/(\d+)/edit$#', $data['actions'][0]['props']['url'], $match) === 1
+            && $data['actions'][0]['props']['label'] === 'View'
+            && str_ends_with($data['body'], ' ordered '.Order::query()->findOrFail($match[1])->orderItems()->count().' products.')))->toBeTrue();
 });
 
 it('seeds the planned volumes', function () {

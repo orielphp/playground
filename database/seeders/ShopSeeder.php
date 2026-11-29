@@ -9,6 +9,8 @@ use App\Models\Shop\Brand;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
+use App\Resources\Shop\OrderResource;
+use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
 use Faker\Factory as FakerFactory;
 use Faker\Generator;
@@ -17,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use LogicException;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * The Shop's demo data: 20 brands, 24 categories, 60 products, 1000 customers and 1100 orders over
@@ -201,6 +205,29 @@ class ShopSeeder extends Seeder
                 }
             }
         });
+
+        $this->orderNotifications();
+    }
+
+    /** The demo seeder's "New order" database notifications, each with its View action, for the demo reader on six of the orders. */
+    private function orderNotifications(): void
+    {
+        $reader = DemoNotifiable::current();
+
+        if ($reader === null) {
+            return;
+        }
+
+        $ids = $this->faker->randomElements(array_column(array_filter($this->rows['shop_orders'], fn (array $row): bool => $row['deleted_at'] === null), 'id'), 6);
+
+        foreach (Order::query()->with('customer')->withCount('orderItems')->whereIn('id', $ids)->orderBy('id')->get() as $order) {
+            Notification::make()
+                ->title('New order')
+                ->icon('shopping-bag')
+                ->body(($order->customer->name ?? 'A guest customer')." ordered {$order->order_items_count} products.")
+                ->actions([Action::make('View')->url(OrderResource::getUrl('edit', ['record' => $order]))])
+                ->sendToDatabase($reader);
+        }
     }
 
     private function categories(): void
