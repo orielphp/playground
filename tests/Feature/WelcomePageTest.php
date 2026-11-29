@@ -143,9 +143,9 @@ it('draws the welcome heading with no breadcrumb, a card for the guest and one f
         ->and(collect(welcomeNodes($page['props']['envelope']['schema']))->firstWhere('type', 'heading')['props']['content'])->toBe('Welcome to the Oriel Playground!')
         ->and(collect(welcomeNodes(welcomeNode('account')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Guest'])
         ->and(collect($information)->where('type', 'text')->pluck('props.content')->all())->toBe([InstalledVersions::getPrettyVersion('oriel/oriel')])
-        ->and(collect($information)->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url']])->values()->all())->toBe([
-            ['Documentation', 'https://github.com/orielphp/oriel/blob/main/docs/README.md'],
-            ['GitHub', 'https://github.com/orielphp/oriel'],
+        ->and(collect($information)->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url'], $action['props']['icon']])->values()->all())->toBe([
+            ['Documentation', 'https://github.com/orielphp/oriel/blob/main/docs/README.md', 'book-open'],
+            ['GitHub', 'https://github.com/orielphp/oriel', 'github'],
         ]);
 });
 
