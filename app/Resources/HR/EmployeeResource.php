@@ -10,10 +10,12 @@ use App\Resources\HR\Pages\EditEmployee;
 use App\Resources\HR\Pages\ListEmployees;
 use App\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -188,8 +190,13 @@ class EmployeeResource extends Resource
                         ->label(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate')
                         ->icon(fn (Employee $record): string => $record->is_active ? 'x' : 'check')
                         ->color(fn (Employee $record): string => $record->is_active ? 'danger' : 'success')
-                        ->action('/hr/employees/{key}/toggle-active')
                         ->requiresConfirmation()
+                        ->action(function (Employee $record): void {
+                            static::authorizeMutation('update', $record);
+                            $record->update(['is_active' => ! $record->is_active]);
+
+                            Notification::make()->title($record->is_active ? 'Employee activated' : 'Employee deactivated')->success()->send();
+                        })
                         ->modalHeading(fn (Employee $record): string => $record->is_active ? 'Deactivate' : 'Activate'),
                     Action::make('Change department')
                         ->key('change_department')
@@ -205,18 +212,19 @@ class EmployeeResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
+                // Oriel finds a closure by key across a table's row and bulk actions, so the bulk ones take their own keys.
                 BulkAction::make('Change department')
-                    ->key('change_department')
+                    ->key('bulk_change_department')
                     ->icon('building-2')
                     ->color('gray')
-                    ->action('/hr/employees/bulk-department')
+                    ->action(fn (Collection $records, array $data) => static::updateEach($records, ['department_id' => $data['department_id']]))
                     ->schema([self::departmentSelect()])
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Toggle active')
-                    ->key('toggle_active')
+                    ->key('bulk_toggle_active')
                     ->icon('power')
                     ->color('warning')
-                    ->action('/hr/employees/bulk-active')
+                    ->action(fn (Collection $records, array $data) => static::updateEach($records, ['is_active' => (bool) $data['is_active']]))
                     ->schema([
                         ToggleButtons::make('is_active')->label('Is active')->options(['1' => 'Active', '0' => 'Inactive'])->inline()->required(),
                     ])
@@ -241,4 +249,18 @@ class EmployeeResource extends Resource
 
     /** The demo's ten skills, each its own label. */
     private const array SKILLS = ['PHP', 'Laravel', 'JavaScript', 'TypeScript', 'React', 'Vue.js', 'Python', 'SQL', 'Docker', 'AWS'];
+
+    /**
+     * A bulk write: each record of the selection asked the resource's update, then written, as the playground's bulk routes did.
+     *
+     * @param  Collection<int, Model>  $records
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function updateEach(Collection $records, array $attributes): void
+    {
+        $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
+        $records->each(fn (Model $record) => $record->update($attributes));
+
+        Notification::make()->title(trans_choice('1 employee updated|:count employees updated', $records->count(), ['count' => $records->count()]))->success()->send();
+    }
 }

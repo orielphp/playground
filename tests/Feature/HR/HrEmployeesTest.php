@@ -105,7 +105,7 @@ it('draws the row menu with one active toggle confirming per record, and the thr
 
     expect(array_column($menu, 'key'))->toBe(['view_profile', 'edit', 'toggle_active', 'change_department', 'delete'])
         ->and(array_map(fn (array $action): bool => $action['props']['confirm'] ?? false, $menu))->toBe([false, false, true, false, true])
-        ->and($menu[2]['props']['action'])->toBe('/hr/employees/{key}/toggle-active')
+        ->and($menu[2]['props']['action'])->toBe('/hr/employees/_oriel/call/toggle_active/{key}')
         ->and($menu[0]['props'])->toMatchArray(['icon' => 'eye', 'color' => 'gray'])
         ->and($menu[0]['props']['modal'])->toMatchArray(['heading' => 'View profile', 'width' => '4xl', 'slideOver' => true])
         ->and($menu[3]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save', 'prefill' => true])
@@ -211,10 +211,10 @@ it('draws the edit page with Delete and the two read only managers as tabs, Rest
 it('toggles an employee inactive and back, telling which way it went', function () {
     $employee = Employee::factory()->create(['is_active' => true]);
 
-    $this->post("/hr/employees/{$employee->id}/toggle-active")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee deactivated');
+    $this->post("/hr/employees/_oriel/call/toggle_active/{$employee->id}")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee deactivated');
     expect($employee->fresh()->is_active)->toBeFalse();
 
-    $this->post("/hr/employees/{$employee->id}/toggle-active")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee activated');
+    $this->post("/hr/employees/_oriel/call/toggle_active/{$employee->id}")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $notifications): bool => end($notifications)['title'] === 'Employee activated');
     expect($employee->fresh()->is_active)->toBeTrue();
 
     $this->post("/hr/employees/{$employee->id}/deactivate")->assertNotFound();
@@ -227,8 +227,8 @@ it('changes one employee\'s department from the row and a selection\'s from the 
     $this->getJson("/hr/employees/{$a->id}/department")->assertOk()->assertExactJson(['department_id' => $from->id]);
     $this->patch("/hr/employees/{$a->id}/department", ['department_id' => $to->id])->assertSessionHasNoErrors();
     $this->patch("/hr/employees/{$a->id}/department", ['department_id' => 999])->assertSessionHasErrors('department_id');
-    $this->post('/hr/employees/bulk-department', ['mode' => 'explicit', 'records' => [(string) $b->id], 'department_id' => $to->id])->assertRedirect();
-    $this->post('/hr/employees/bulk-active', ['mode' => 'all', 'deselected' => [(string) $a->id], 'is_active' => '0'])->assertRedirect();
+    $this->post('/hr/employees/_oriel/call/bulk_change_department', ['mode' => 'explicit', 'records' => [(string) $b->id], 'department_id' => $to->id])->assertRedirect();
+    $this->post('/hr/employees/_oriel/call/bulk_toggle_active', ['mode' => 'all', 'deselected' => [(string) $a->id], 'is_active' => '0'])->assertRedirect();
 
     expect(Employee::query()->orderBy('id')->get(['department_id', 'is_active'])->map->only(['department_id', 'is_active'])->all())->toBe([
         ['department_id' => $to->id, 'is_active' => true],

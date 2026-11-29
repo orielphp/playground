@@ -93,7 +93,7 @@ it('opens Deactivate from v5\'s tableAction address with focus inside, cancels w
 
     eventually(fn () => expect($employee->fresh()->is_active)->toBeFalse());
     expect(array_values(array_filter((array) $page->script('window.__hrRequests'), fn (mixed $request): bool => ((array) $request)[0] === 'POST')))
-        ->toBe([['POST', "/hr/employees/{$employee->id}/toggle-active"]]);
+        ->toBe([['POST', "/hr/employees/_oriel/call/toggle_active/{$employee->id}"]]);
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 
 it('sets a selection inactive from the Toggle active bulk action', function () {

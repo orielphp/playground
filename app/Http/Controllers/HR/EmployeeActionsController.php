@@ -6,31 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\HR\Department;
 use App\Models\HR\Employee;
 use App\Resources\HR\EmployeeResource;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The employees table's own routes: the active toggle, Change department with the read that
- * prefills it, and the three bulk actions. Each write asks the resource's policy hook, and the bulk
- * routes resolve the selection through the table the page drew.
+ * The employees table's own routes: Change department with the read that prefills it, and the bulk
+ * delete. Each write asks the resource's policy hook, and the bulk route resolves the selection
+ * through the table the page drew. The active toggle and the bulk Change department and Toggle
+ * active are closures on the resource.
  */
 class EmployeeActionsController extends Controller
 {
-    /** As the demo's toggle_active, the record's own state decides the way. */
-    public function toggleActive(Employee $employee): RedirectResponse
-    {
-        EmployeeResource::authorizeMutation('update', $employee);
-
-        $employee->update(['is_active' => ! $employee->is_active]);
-
-        Notification::make()->title($employee->is_active ? 'Employee activated' : 'Employee deactivated')->success()->send();
-
-        return back();
-    }
-
     /** What Change department opens with, read under the write's ability. */
     public function department(Employee $employee): JsonResponse
     {
@@ -50,30 +38,6 @@ class EmployeeActionsController extends Controller
         return back();
     }
 
-    public function bulkDepartment(Request $request): RedirectResponse
-    {
-        $data = $request->validate([...self::SELECTION, ...self::DEPARTMENT]);
-
-        $employees = $this->selected($request, 'update');
-        $employees->each->update(['department_id' => $data['department_id']]);
-
-        Notification::make()->title(trans_choice('1 employee updated|:count employees updated', $employees->count(), ['count' => $employees->count()]))->success()->send();
-
-        return back();
-    }
-
-    public function bulkActive(Request $request): RedirectResponse
-    {
-        $data = $request->validate([...self::SELECTION, 'is_active' => ['required', 'in:0,1']]);
-
-        $employees = $this->selected($request, 'update');
-        $employees->each->update(['is_active' => (bool) $data['is_active']]);
-
-        Notification::make()->title(trans_choice('1 employee updated|:count employees updated', $employees->count(), ['count' => $employees->count()]))->success()->send();
-
-        return back();
-    }
-
     public function bulkDelete(Request $request): RedirectResponse
     {
         $request->validate(self::SELECTION);
@@ -85,15 +49,6 @@ class EmployeeActionsController extends Controller
         Notification::make()->title(trans_choice('1 employee deleted|:count employees deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
-    }
-
-    /** @return Collection<int, Employee> */
-    private function selected(Request $request, string $ability): Collection
-    {
-        $employees = Employee::query()->whereKey(EmployeeResource::getTable()->selectedKeys($request))->get();
-        $employees->each(fn (Employee $employee) => EmployeeResource::authorizeMutation($ability, $employee));
-
-        return $employees;
     }
 
     private const array SELECTION = [
