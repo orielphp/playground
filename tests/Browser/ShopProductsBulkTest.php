@@ -65,3 +65,42 @@ it('opens Adjust price with the clicked row\'s price, fetched from the row\'s ow
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('runs the bulk Toggle visibility closure over every product the search matches, across pages', function () {
+    Product::factory()->count(12)->sequence(fn ($sequence) => ['name' => 'Boot '.($sequence->index + 1)])->create(['is_visible' => true, 'qty' => 50, 'security_stock' => 1]);
+    Product::factory()->count(2)->sequence(['name' => 'Sock 1'], ['name' => 'Sock 2'])->create(['is_visible' => true, 'qty' => 50, 'security_stock' => 1]);
+
+    $page = withoutMotion(visit('/shop/products?search=boot'))->assertSee('Boot 1');
+    $page->script(<<<'JS'
+        (() => {
+            window.__posts = [];
+            const open = XMLHttpRequest.prototype.open;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__post = [String(method).toUpperCase(), String(url)]; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function (body) { if (this.__post[0] === 'POST') { window.__posts.push([this.__post[1], String(body)]); } return send.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->click('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-select-all-matching"]')
+        ->assertSeeIn('[data-slot="table-selection-count"]', '12 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('Toggle visibility');
+
+    awaitDialogOpen($page)
+        ->click('[data-slot="dialog-content"] [data-slot="toggle-buttons"] >> text=Hidden')
+        ->click('[data-slot="dialog-content"] button[type=submit]');
+
+    awaitDialogClosed($page)->assertMissing('[data-slot="table-selection-count"]');
+
+    $posts = (array) $page->script('window.__posts');
+
+    expect($posts)->toHaveCount(1)
+        ->and(parse_url($posts[0][0], PHP_URL_PATH))->toBe('/shop/products/_oriel/call/bulk_toggle_visibility')
+        ->and($posts[0][0])->toContain('search=boot')
+        ->and(json_decode($posts[0][1], true))->toMatchArray(['mode' => 'all', 'is_visible' => '0'])
+        ->and(Product::query()->where('is_visible', false)->count())->toBe(12)
+        ->and(Product::query()->where('name', 'like', 'Sock%')->pluck('is_visible')->all())->toBe([true, true]);
+
+    $page->assertNoJavaScriptErrors();
+});

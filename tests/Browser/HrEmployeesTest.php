@@ -92,6 +92,7 @@ it('opens Deactivate from v5\'s tableAction address with focus inside, cancels w
     awaitDialogClosed($page);
 
     eventually(fn () => expect($employee->fresh()->is_active)->toBeFalse());
+    $page->assertSee('Employee deactivated');
     expect(array_values(array_filter((array) $page->script('window.__hrRequests'), fn (mixed $request): bool => ((array) $request)[0] === 'POST')))
         ->toBe([['POST', "/hr/employees/_oriel/call/toggle_active/{$employee->id}"]]);
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
@@ -219,3 +220,26 @@ it('gives the select page checkbox a target axe passes, at least 4px clear of th
         ->and($axe['violations'])->toBe([])
         ->and($axe['passes'])->toBeGreaterThan(0);
 })->with([1350, 412]);
+
+it('reveals the Employment tab after a failed save and scrolls its empty job title into view, leaving focus where it was', function () {
+    $employee = Employee::factory()->create(['job_title' => 'Engineer']);
+
+    $page = awaitMounted(visit("/hr/employees/{$employee->id}/edit"));
+    resizeAndSettle($page, 1280, 420);
+
+    $page->click('[data-slot="tabs-trigger"]:has-text("Employment")')
+        ->clear('[data-slot="field"]:has(label:text-is("Job title")) input')
+        ->click('[data-slot="tabs-trigger"]:has-text("Personal")')
+        ->assertMissing('[data-slot="field"]:has(label:text-is("Job title")) input');
+    $page->script('window.scrollTo(0, document.documentElement.scrollHeight)');
+
+    $page->click('button[type="submit"] >> text="Save changes"')
+        ->assertAttribute('[data-slot="tabs-trigger"]:has-text("Employment")', 'data-state', 'active');
+
+    // v5 scrolls after 200ms, once the tab has revealed the field.
+    eventually(fn () => expect($page->script('(() => { const box = [...document.querySelectorAll(\'[data-slot="field"]\')].find((field) => field.querySelector("label")?.textContent.trim().startsWith("Job title"))?.querySelector("input"); const rect = box.getBoundingClientRect(); return rect.top >= 0 && rect.bottom <= innerHeight; })()'))->toBeTrue());
+
+    expect($page->script('document.activeElement?.closest(\'[data-slot="field"]\') === null'))->toBeTrue()
+        ->and($employee->fresh()->job_title)->toBe('Engineer');
+    $page->assertNoJavaScriptErrors();
+});

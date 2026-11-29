@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Models\Comment;
 use App\Models\Shop\Brand;
 use App\Models\Shop\Customer;
@@ -89,4 +90,27 @@ it('creates a brand with Create & create another, posting the key, and lands on 
         ->and(Brand::query()->where('slug', 'northwind')->exists())->toBeTrue();
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('replicates an order from its edit page header through Oriel\'s ReplicateAction, posting to the page\'s call route', function () {
+    $order = Order::factory()->create(['number' => 'OR-600600']);
+
+    $page = withoutMotion(visit("/shop/orders/{$order->id}/edit"))->assertSee('OR-600600');
+    $page->script(<<<'JS'
+        (() => {
+            window.__posts = [];
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) { if (String(method).toUpperCase() === 'POST') { window.__posts.push(new URL(String(url), location.href).pathname); } return open.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->click('button:has-text("Replicate")');
+    awaitDialogOpen($page)->assertSeeIn('[role="alertdialog"]', 'Replicate OR-600600')
+        ->click('[role="alertdialog"] button >> text=Replicate');
+    awaitDialogClosed($page)->assertSee('Replicated');
+
+    expect($page->script('window.__posts'))->toBe(["/shop/orders/{$order->id}/edit/_oriel/call/replicate"])
+        ->and(Order::query()->whereKeyNot($order->id)->sole()->only(['status', 'customer_id']))->toEqual(['status' => OrderStatus::New, 'customer_id' => $order->customer_id]);
+
+    $page->assertNoJavaScriptErrors();
 });

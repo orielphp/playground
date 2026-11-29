@@ -242,3 +242,20 @@ it('tints the row menu\'s success and warning items in their text colours, and s
     expect($colours)->toBe(['approve' => true, 'flag' => true, 'edit' => true]);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('halts Submit in its before() hook for a zero total: the danger toast shows and the expense stays a draft', function () {
+    $expense = Expense::factory()->create(['expense_number' => 'EXP-000777']);
+
+    $page = withoutMotion(visit('/hr/expenses'))
+        ->click('[data-slot="table-body"] tr:has-text("EXP-000777") [data-slot="dropdown-menu-trigger"]')
+        ->click('[role="menuitem"] >> text=Submit');
+
+    awaitDialogOpen($page)->click('[role="alertdialog"] button >> text=Confirm');
+
+    $page->assertVisible('[data-sonner-toast][data-type="error"]')
+        ->assertSee('Cannot submit an expense with no amount')
+        ->assertDontSee('submitted for approval')
+        ->assertNoJavaScriptErrors();
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Draft);
+});
