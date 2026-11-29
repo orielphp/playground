@@ -106,7 +106,8 @@ class CategoryResource extends Resource
                     ->icon('eye')
                     ->color('gray')
                     ->label(fn (ProductCategory $record): string => $record->is_visible ? 'Hide' : 'Show')
-                    ->action('/shop/categories/{key}/visibility'),
+                    ->before(fn (ProductCategory $record) => static::authorizeMutation('update', $record))
+                    ->action(fn (ProductCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([

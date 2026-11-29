@@ -18,17 +18,17 @@ use Illuminate\Support\Facades\Gate;
 function shopTableRoutes(): array
 {
     return [
-        'product visibility' => ['post', '/shop/products/{product}/visibility', fn (): array => []],
+        'product visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility/{product}', fn (): array => []],
         'product price' => ['patch', '/shop/products/{product}/price', fn (): array => ['price' => '1.00']],
         'product stock' => ['patch', '/shop/products/{product}/stock', fn (): array => ['qty' => 1]],
         'product price prefill' => ['get', '/shop/products/{product}/price', fn (): array => []],
         'product stock prefill' => ['get', '/shop/products/{product}/stock', fn (): array => []],
-        'product bulk visibility' => ['post', '/shop/products/bulk-visibility', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
+        'product bulk visibility' => ['post', '/shop/products/_oriel/call/bulk_toggle_visibility', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
         'product bulk delete' => ['delete', '/shop/products/bulk-delete', fn (): array => ['mode' => 'all']],
-        'brand visibility' => ['post', '/shop/brands/{brand}/visibility', fn (): array => []],
+        'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
         'brand reorder' => ['post', '/shop/brands/reorder', fn (): array => ['keys' => []]],
         'brand bulk delete' => ['delete', '/shop/brands/bulk-delete', fn (): array => ['mode' => 'all']],
-        'category visibility' => ['post', '/shop/categories/{category}/visibility', fn (): array => []],
+        'category visibility' => ['post', '/shop/categories/_oriel/call/toggle_visibility/{category}', fn (): array => []],
         'category bulk delete' => ['delete', '/shop/categories/bulk-delete', fn (): array => ['mode' => 'all']],
         'order process' => ['post', '/shop/orders/_oriel/call/process/{order}', fn (): array => []],
         'order ship' => ['post', '/shop/orders/_oriel/call/ship/{processing}', fn (): array => ['notes' => 'Refused']],
@@ -170,9 +170,9 @@ it('lets an allowed reader through every table route', function () {
     $records = shopAuthorizationRecords();
     $this->actingAs(User::factory()->create());
 
-    $this->post(shopRouteUrl('/shop/products/{product}/visibility', $records))->assertRedirect();
-    $this->post(shopRouteUrl('/shop/brands/{brand}/visibility', $records))->assertRedirect();
-    $this->post(shopRouteUrl('/shop/categories/{category}/visibility', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/products/_oriel/call/toggle_visibility/{product}', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/brands/_oriel/call/toggle_visibility/{brand}', $records))->assertRedirect();
+    $this->post(shopRouteUrl('/shop/categories/_oriel/call/toggle_visibility/{category}', $records))->assertRedirect();
 
     expect([$records['product']->fresh()->is_visible, $records['brand']->fresh()->is_visible, $records['category']->fresh()->is_visible])->toBe([false, false, false]);
 });

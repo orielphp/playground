@@ -12,9 +12,9 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The products table's own routes: the row menu's visibility, price and stock writes with the read
- * that prefills their modals, the two bulk actions and the image upload. Each write asks the resource's `update` (or `delete`) policy hook,
- * and the bulk routes resolve the selection through the table the page drew.
+ * The products table's own routes: the row menu's price and stock writes with the read that
+ * prefills their modals, the bulk delete and the image upload. Each write asks the resource's `update` (or `delete`) policy hook,
+ * and the bulk route resolves the selection through the table the page drew. The visibility toggles are closures on the resource.
  */
 class ProductActionsController extends Controller
 {
@@ -23,17 +23,6 @@ class ProductActionsController extends Controller
         $file = ProductResource::imagesField()->validateUpload($request);
 
         return response()->json(Upload::receive($file, 'images')->toArray());
-    }
-
-    public function toggleVisibility(Product $product): RedirectResponse
-    {
-        ProductResource::authorizeMutation('update', $product);
-
-        $product->update(['is_visible' => ! $product->is_visible]);
-
-        Notification::make()->title($product->is_visible ? 'Product shown' : 'Product hidden')->success()->send();
-
-        return back();
     }
 
     /** What the Adjust price and Adjust stock modals open with: the row's own values, read under the write's ability. */
@@ -66,23 +55,6 @@ class ProductActionsController extends Controller
         $product->update($request->validate(['qty' => ['required', 'integer', 'min:0']]));
 
         Notification::make()->title('Stock adjusted')->success()->send();
-
-        return back();
-    }
-
-    public function bulkVisibility(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            ...self::SELECTION,
-            'is_visible' => ['required', 'in:0,1'],
-        ]);
-
-        $products = Product::query()->whereKey(ProductResource::getTable()->selectedKeys($request))->get();
-        $products->each(fn (Product $product) => ProductResource::authorizeMutation('update', $product));
-        $products->each->update(['is_visible' => (bool) $data['is_visible']]);
-        $count = $products->count();
-
-        Notification::make()->title(trans_choice('1 product updated|:count products updated', $count, ['count' => $count]))->success()->send();
 
         return back();
     }

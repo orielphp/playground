@@ -108,7 +108,8 @@ class BrandResource extends Resource
                     ->icon(fn (Brand $record): string => $record->is_visible ? 'eye-off' : 'eye')
                     ->color('gray')
                     ->tooltip(fn (Brand $record): string => $record->is_visible ? 'Hide brand' : 'Show brand')
-                    ->action('/shop/brands/{key}/visibility'),
+                    ->before(fn (Brand $record) => static::authorizeMutation('update', $record))
+                    ->action(fn (Brand $record) => $record->update(['is_visible' => ! $record->is_visible])),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([

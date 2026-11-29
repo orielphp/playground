@@ -685,9 +685,7 @@ Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 // `viewAny` first, as every route `routes()` registers does (ADR-0155).
 Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class)->controller(ProductActionsController::class)->group(function (): void {
     Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
-    Route::post('bulk-visibility', 'bulkVisibility')->name('bulk-visibility')->defaults('resource', ProductResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ProductResource::class);
-    Route::post('{product}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', ProductResource::class);
     Route::get('{product}/price', 'adjustments')->name('price.prefill')->defaults('resource', ProductResource::class);
     Route::patch('{product}/price', 'adjustPrice')->name('price')->defaults('resource', ProductResource::class);
     Route::get('{product}/stock', 'adjustments')->name('stock.prefill')->defaults('resource', ProductResource::class);
@@ -714,7 +712,6 @@ CustomerPaymentsRelationManager::routes(CustomerResource::class, except: ['assoc
 Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
     Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', BrandResource::class);
-    Route::post('{brand}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', BrandResource::class);
 });
 BrandResource::routes('shop/brands', except: ['restore', 'forceDelete']);
 BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
@@ -722,7 +719,6 @@ BrandAddressesRelationManager::routes(BrandResource::class);
 
 Route::prefix('shop/categories')->name('shop.categories.')->middleware(AuthorizeResourceAccess::class)->controller(CategoryActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CategoryResource::class);
-    Route::post('{category}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', CategoryResource::class);
 });
 CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
 CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);

@@ -9,6 +9,7 @@ use App\Resources\Shop\Pages\EditProduct;
 use App\Resources\Shop\Pages\ListProducts;
 use App\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -338,7 +339,8 @@ class ProductResource extends Resource
                         ->icon(fn (Product $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->label(fn (Product $record): string => $record->is_visible ? 'Hide' : 'Show')
                         ->color('gray')
-                        ->action('/shop/products/{key}/visibility'),
+                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->action(fn (Product $record) => $record->update(['is_visible' => ! $record->is_visible])),
                     Action::make('Adjust price')
                         ->key('adjust_price')
                         ->icon('dollar-sign')
@@ -371,11 +373,15 @@ class ProductResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
+                // The demo names both toggles toggle_visibility; Oriel finds a closure by key across the table's row and bulk actions, so the bulk one takes its own.
                 BulkAction::make('Toggle visibility')
-                    ->key('toggle_visibility')
+                    ->key('bulk_toggle_visibility')
                     ->icon('eye')
                     ->color('gray')
-                    ->action(route('shop.products.bulk-visibility', absolute: false))
+                    ->action(function (Collection $records, array $data): void {
+                        $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
+                        $records->each(fn (Model $record) => $record->update(['is_visible' => (bool) $data['is_visible']]));
+                    })
                     ->schema([
                         ToggleButtons::make('is_visible')
                             ->label('Visibility')

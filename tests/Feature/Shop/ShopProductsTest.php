@@ -166,7 +166,7 @@ it('deletes a product from its edit page header', function () {
 it('toggles visibility, adjusts the price and refuses a negative stock', function () {
     $product = Product::factory()->create(['is_visible' => true, 'qty' => 5]);
 
-    $this->post("/shop/products/{$product->id}/visibility")->assertRedirect();
+    $this->post("/shop/products/_oriel/call/toggle_visibility/{$product->id}")->assertRedirect();
     $this->patch("/shop/products/{$product->id}/price", ['price' => '99.50', 'old_price' => '120'])->assertRedirect();
     $this->patch("/shop/products/{$product->id}/stock", ['qty' => -1])->assertSessionHasErrors('qty');
     $this->patch("/shop/products/{$product->id}/stock", ['qty' => 40])->assertSessionHasNoErrors();
@@ -177,7 +177,7 @@ it('toggles visibility, adjusts the price and refuses a negative stock', functio
 it('sets the visibility of a selection and deletes a selection', function () {
     [$a, $b, $c] = Product::factory()->count(3)->create(['is_visible' => true]);
 
-    $this->post('/shop/products/bulk-visibility', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id], 'is_visible' => '0'])->assertRedirect();
+    $this->post('/shop/products/_oriel/call/bulk_toggle_visibility', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id], 'is_visible' => '0'])->assertRedirect();
 
     expect(Product::query()->where('is_visible', false)->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
 

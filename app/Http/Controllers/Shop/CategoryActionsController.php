@@ -9,20 +9,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
-/** The categories table's own routes: the visibility toggle and the bulk delete. */
+/** The categories table's bulk delete. The visibility toggle is a closure on the resource. */
 class CategoryActionsController extends Controller
 {
-    public function toggleVisibility(ProductCategory $category): RedirectResponse
-    {
-        CategoryResource::authorizeMutation('update', $category);
-
-        $category->update(['is_visible' => ! $category->is_visible]);
-
-        Notification::make()->title($category->is_visible ? 'Category shown' : 'Category hidden')->success()->send();
-
-        return back();
-    }
-
     public function bulkDelete(Request $request): RedirectResponse
     {
         $request->validate([

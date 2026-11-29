@@ -10,20 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
-/** The brands table's own routes: the visibility toggle, the drag reorder and the bulk delete. */
+/** The brands table's own routes: the drag reorder and the bulk delete. The visibility toggle is a closure on the resource. */
 class BrandActionsController extends Controller
 {
-    public function toggleVisibility(Brand $brand): RedirectResponse
-    {
-        BrandResource::authorizeMutation('update', $brand);
-
-        $brand->update(['is_visible' => ! $brand->is_visible]);
-
-        Notification::make()->title($brand->is_visible ? 'Brand shown' : 'Brand hidden')->success()->send();
-
-        return back();
-    }
-
     public function reorder(Request $request): JsonResponse
     {
         BrandResource::authorizeMutation('reorder');
