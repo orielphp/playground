@@ -33,7 +33,7 @@ it('shares the reader\'s own notifications with the unread count and v5\'s polli
     expect($shared['unread'])->toBe(1)
         ->and(array_column($shared['notifications'], 'title'))->toBe(['Order shipped'])
         ->and($shared['polling'])->toBe('30s')
-        ->and($shared['urls'])->toBe(['markAllAsRead' => '/oriel/notifications/mark-all-as-read', 'clear' => '/oriel/notifications', 'close' => '/oriel/notifications/{id}']);
+        ->and($shared['urls'])->toBe(['markAllAsRead' => '/oriel/notifications/mark-all-as-read', 'clear' => '/oriel/notifications', 'close' => '/oriel/notifications/{id}', 'markAsRead' => '/oriel/notifications/{id}/mark-as-read', 'markAsUnread' => '/oriel/notifications/{id}/mark-as-unread']);
 });
 
 it('marks all read, clears and closes only the reader\'s own rows, refusing a guest and another reader\'s row', function () {
