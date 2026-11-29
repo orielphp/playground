@@ -65,7 +65,7 @@ it('stores a queued export\'s download links as data, and the notification page 
     $notification = $this->reader->notifications()->sole();
 
     expect($notification->data['downloads'][0]['label'])->toBe('Download .csv')
-        ->and($notification->data)->not->toHaveKey('actions');
+        ->and($notification->data['actions'][0]['props'])->toMatchArray(['label' => 'Download .csv', 'url' => $notification->data['downloads'][0]['url'], 'urlInNewTab' => true, 'markAsRead' => true]);
 
     $this->get(route('oriel-notifications.show', $notification))
         ->assertOk()

@@ -63,7 +63,7 @@ it('stores a queued import\'s failed rows link as data, and the notification pag
     $notification = $this->reader->notifications()->sole();
 
     expect($notification->data['downloads'][0]['label'])->toBe('Download information about the failed row')
-        ->and($notification->data)->not->toHaveKey('actions');
+        ->and($notification->data['actions'][0]['props'])->toMatchArray(['label' => 'Download information about the failed row', 'url' => $notification->data['downloads'][0]['url'], 'urlInNewTab' => true, 'markAsRead' => true]);
 
     $this->get('/oriel-projects?as=ada@example.com');
     $this->get(route('oriel-notifications.show', $notification))
