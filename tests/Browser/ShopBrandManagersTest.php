@@ -107,3 +107,33 @@ it('asks for a manager above the fold at once, and for one below the fold only o
         ->and($requests[0]['loaded'])->not->toBe('');
     $page->assertNoJavaScriptErrors();
 });
+
+it('lands a manager\'s create, delete and bulk delete back on the edit page and tab they were made from', function () {
+    $brand = Brand::factory()->create(['name' => 'Acme']);
+    $brand->addresses()->attach(Address::factory()->count(2)->sequence(['street' => '1 Harbour Road', 'city' => 'Leith'], ['street' => '2 Quay Street', 'city' => 'Perth'])->create());
+    $here = "/shop/brands/{$brand->id}/edit?relation=addresses";
+    $landed = fn ($page): string => $page->script('location.pathname + location.search');
+
+    $page = withoutMotion(visit($here))->assertSee('1 Harbour Road')->click('text=New address');
+    awaitDialogOpen($page)
+        ->fill('[data-slot="dialog-content"] [data-slot="field"]:has(label:text-is("Street")) input', '3 Dock Lane')
+        ->click('[data-slot="dialog-content"] button[type=submit]');
+    awaitDialogClosed($page)->assertSee('3 Dock Lane');
+    expect($landed($page))->toBe($here);
+
+    $page->click('[data-slot="table-body"] tr:has-text("2 Quay Street") >> text=Delete');
+    awaitDialogOpen($page)->click('[role="alertdialog"] button >> text=Delete');
+    awaitDialogClosed($page);
+    eventually(fn () => expect($brand->addresses()->pluck('street')->sort()->values()->all())->toBe(['1 Harbour Road', '3 Dock Lane']));
+    $page->assertDontSee('2 Quay Street');
+    expect($landed($page))->toBe($here);
+
+    $page->click('[data-slot="table-body"] tr:has-text("1 Harbour Road") [data-slot="table-select-row"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"] >> text=Delete selected');
+    awaitDialogOpen($page)->click('[role="alertdialog"] button >> text=Delete');
+    awaitDialogClosed($page);
+    eventually(fn () => expect($brand->addresses()->pluck('street')->all())->toBe(['3 Dock Lane']));
+    $page->assertDontSee('1 Harbour Road')->assertNoJavaScriptErrors();
+    expect($landed($page))->toBe($here);
+});

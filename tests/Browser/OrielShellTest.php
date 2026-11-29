@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\DemoNotifiable;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * OrielShell, the default application shell (ADR-0154), as the Oriel pages' persistent layout:
@@ -633,6 +634,34 @@ describe('the signed in reader\'s user menu and notifications', function () {
         awaitDialogClosed($page);
         eventually(fn () => expect($page->script('document.activeElement?.dataset.slot'))->toBe('shell-notifications-trigger'));
         $page->assertAttribute($bell, 'aria-label', 'Notifications');
+    })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+    it('runs a stored View action: marks its notification read before visiting its url, scanned with the action drawn', function (string $mode) {
+        $reader = User::factory()->create(['email' => 'reader@example.com']);
+        Notification::make()->title('New order')->body('Ada Lovelace ordered 3 products.')
+            ->actions([Action::make('View')->url('/oriel-form')->markAsRead()])
+            ->sendToDatabase($reader);
+        $id = $reader->notifications()->sole()->id;
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
+        $item = '[data-slot="shell-notification"]';
+
+        $page->click('[data-slot="shell-notifications-trigger"]');
+        awaitDialogOpen($page);
+        $page->assertPresent($item.'[data-unread]')->assertSeeIn($item.' [data-slot="shell-notification-actions"]', 'View');
+        assertOpenOverlayAccessible($page, '[data-slot="shell-notifications"]');
+
+        $page->script(shellRecordRequests());
+        $page->click($item.' [data-slot="shell-notification-actions"] >> text=View');
+
+        eventually(fn () => expect($page->script('window.__shellRequests.map((r) => [r.method, new URL(r.url, location.href).pathname])'))
+            ->toBe([['POST', "/oriel/notifications/{$id}/mark-as-read"], ['GET', '/oriel-form']]));
+        $page->assertPathIs('/oriel-form');
+        expect($reader->notifications()->sole()->read_at)->not->toBeNull();
+        awaitDialogClosed($page);
+
+        $page->click('[data-slot="shell-notifications-trigger"]');
+        awaitDialogOpen($page);
+        $page->assertPresent($item)->assertMissing($item.'[data-unread]');
     })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 });
 

@@ -60,6 +60,42 @@ it('confirms Deactivate in a dialog drawn with its icon, then writes it', functi
     expect($employee->fresh()->is_active)->toBeFalse();
 });
 
+it('opens Deactivate from v5\'s tableAction address with focus inside, cancels without a request and confirms with one', function (string $mode) {
+    $employee = Employee::factory()->create(['name' => 'Grace Hopper', 'is_active' => true]);
+    $address = "/hr/employees?tableAction=toggle_active&tableActionRecord={$employee->id}";
+    $record = <<<'JS'
+        (() => {
+            window.__hrRequests = [];
+            const send = XMLHttpRequest.prototype.send;
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__hr = [String(method).toUpperCase(), new URL(String(url), location.href).pathname]; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function () { window.__hrRequests.push(this.__hr); return send.apply(this, arguments); };
+        })()
+    JS;
+
+    $page = withoutMotion(visit($address)->{$mode}());
+    awaitDialogOpen($page)->assertSee('Deactivate');
+    eventually(fn () => expect($page->script('document.querySelector(\'[role="alertdialog"]\').contains(document.activeElement)'))->toBeTrue());
+    $page->assertNoAccessibilityIssues();
+
+    $page->script($record);
+    $page->click('[role="alertdialog"] button >> text=Cancel');
+    awaitDialogClosed($page);
+    expect($page->script('location.search'))->toBe('')
+        ->and($page->script('window.__hrRequests'))->toBe([])
+        ->and($employee->fresh()->is_active)->toBeTrue();
+
+    $page = withoutMotion(visit($address)->{$mode}());
+    awaitDialogOpen($page);
+    $page->script($record);
+    $page->click('[role="alertdialog"] button >> text=Confirm');
+    awaitDialogClosed($page);
+
+    eventually(fn () => expect($employee->fresh()->is_active)->toBeFalse());
+    expect(array_values(array_filter((array) $page->script('window.__hrRequests'), fn (mixed $request): bool => ((array) $request)[0] === 'POST')))
+        ->toBe([['POST', "/hr/employees/{$employee->id}/toggle-active"]]);
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
 it('sets a selection inactive from the Toggle active bulk action', function () {
     Employee::factory()->count(2)->sequence(['name' => 'Alpha'], ['name' => 'Beta'])->create(['is_active' => true]);
 
