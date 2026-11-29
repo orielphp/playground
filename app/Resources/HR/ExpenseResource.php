@@ -121,16 +121,12 @@ class ExpenseResource extends Resource
     }
 
     /**
-     * Each row's amount and the expense's total follow a quantity or unit price as it changes, and the total follows a row added or deleted (the demo's repeater hook). The server derives both again on save (ExpenseLine), whatever the browser sent.
-     *
-     * shortcut: v5 bubbles a line field's afterStateUpdated() up to the repeater's, so the demo's fields set only the amount; Oriel runs no parent hook after a child's, so the fields set the total too; parent bubbling unlocks it.
+     * The demo's line hooks: a quantity or unit price sets its row's amount, and the repeater's own afterStateUpdated(), which runs after the field's as v5 bubbles it, sets the total, also when a row is added or deleted. The server derives both again on save (ExpenseLine), whatever the browser sent.
      */
     public static function linesRepeater(): Repeater
     {
-        $recompute = function (Get $get, Set $set): void {
+        $amount = function (Get $get, Set $set): void {
             $set('amount', number_format(self::lineAmount($get('quantity'), $get('unit_price')), 2, '.', ''));
-            $set('../../total_amount', number_format(collect((array) $get('../../expenseLines'))
-                ->sum(fn (mixed $line): float => is_array($line) ? self::lineAmount($line['quantity'] ?? null, $line['unit_price'] ?? null) : 0.0), 2, '.', ''));
         };
 
         return Repeater::make('expenseLines')
@@ -151,8 +147,8 @@ class ExpenseResource extends Resource
             ])
             ->schema([
                 TextInput::make('description')->label('Description')->required()->maxLength(255),
-                TextInput::make('quantity')->label('Quantity')->integer()->minValue(1)->maxValue(2147483647)->default(1)->required()->live(onBlur: true)->afterStateUpdated($recompute),
-                TextInput::make('unit_price')->label('Unit Price')->numeric()->prefix('$')->minValue(0)->maxValue(99999999.99)->required()->live(onBlur: true)->afterStateUpdated($recompute),
+                TextInput::make('quantity')->label('Quantity')->integer()->minValue(1)->maxValue(2147483647)->default(1)->required()->live(onBlur: true)->afterStateUpdated($amount),
+                TextInput::make('unit_price')->label('Unit Price')->numeric()->prefix('$')->minValue(0)->maxValue(99999999.99)->required()->live(onBlur: true)->afterStateUpdated($amount),
                 TextInput::make('amount')->label('Amount')->numeric()->prefix('$')->disabled()->dehydrated(),
                 DatePicker::make('date')->label('Date')->required()->default(fn (): string => now()->toDateString()),
             ])
