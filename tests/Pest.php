@@ -55,14 +55,15 @@ foreach (['app/public', 'app/private', 'framework/cache/data', 'framework/sessio
     mkdir("{$storage}/{$directory}", 0777, true);
 }
 // The browser server serves public_path('storage'), so this process gets its own public folder whose
-// storage link reaches its own public disk, and the faked public disk shares that root.
+// storage link reaches its own public disk, and the faked public disk shares that root (under
+// --parallel, Storage::fake() roots it at public_test_{token}).
 mkdir("{$storage}/public");
 foreach (array_diff(scandir(dirname(__DIR__).'/public') ?: [], ['.', '..', 'storage']) as $entry) {
     symlink(dirname(__DIR__)."/public/{$entry}", "{$storage}/public/{$entry}");
 }
 symlink("{$storage}/app/public", "{$storage}/public/storage");
 mkdir("{$storage}/framework/testing/disks");
-symlink("{$storage}/app/public", "{$storage}/framework/testing/disks/public");
+symlink("{$storage}/app/public", "{$storage}/framework/testing/disks/public".(isset($_SERVER['TEST_TOKEN']) ? "_test_{$_SERVER['TEST_TOKEN']}" : ''));
 $_ENV['LARAVEL_STORAGE_PATH'] = $_SERVER['LARAVEL_STORAGE_PATH'] = $storage;
 register_shutdown_function(static fn () => (new Filesystem)->deleteDirectory($storage));
 
