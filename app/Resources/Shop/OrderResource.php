@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -260,19 +261,30 @@ class OrderResource extends Resource
             ->key('ship')
             ->icon('truck')
             ->color('success')
-            ->action('/shop/orders/{key}/ship')
             ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Processing)
             ->slideOver()
             ->modalSubmitActionLabel('Ship')
             ->schema([
                 Textarea::make('notes')->label('Shipping notes')->rows(3),
-            ]);
+            ])
+            ->before(static::authorizeUpdate(...))
+            ->action(function (Order $record, array $data, array $arguments): void {
+                $record->update(['status' => OrderStatus::Shipped, 'notes' => $data['notes'] ?? null]);
+
+                Notification::make()->title(($arguments['notify'] ?? false) ? 'Order shipped & customer notified' : 'Order shipped')->success()->send();
+            });
 
         return $ship->extraModalFooterActions([
             $ship->makeModalSubmitAction('ship_and_notify', arguments: ['notify' => true])
                 ->label('Ship & notify customer')
                 ->color('info'),
         ]);
+    }
+
+    /** What the playground's routes asked before the status actions became closures: the resource's `update`. */
+    public static function authorizeUpdate(Order $record): void
+    {
+        static::authorizeMutation('update', $record);
     }
 
     public static function table(Table $table): Table
@@ -323,25 +335,40 @@ class OrderResource extends Resource
                         ->key('process')
                         ->icon('refresh-cw')
                         ->color('warning')
-                        ->action('/shop/orders/{key}/process')
-                        ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::New),
+                        ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::New)
+                        ->before(static::authorizeUpdate(...))
+                        ->action(function (Order $record): void {
+                            $record->update(['status' => OrderStatus::Processing]);
+
+                            Notification::make()->title('Order is now processing')->success()->send();
+                        }),
                     static::shipAction(),
                     Action::make('Deliver')
                         ->key('deliver')
                         ->icon('badge-check')
                         ->color('success')
-                        ->action('/shop/orders/{key}/deliver')
                         ->requiresConfirmation()
-                        ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Shipped),
+                        ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Shipped)
+                        ->before(static::authorizeUpdate(...))
+                        ->action(function (Order $record): void {
+                            $record->update(['status' => OrderStatus::Delivered]);
+
+                            Notification::make()->title('Order marked as delivered')->success()->send();
+                        }),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
                     Action::make('Cancel')
                         ->key('cancel')
                         ->icon('circle-x')
                         ->color('danger')
-                        ->action('/shop/orders/{key}/cancel')
                         ->requiresConfirmation()
                         ->visible(fn (?Order $record): bool => ! in_array($record?->status, [OrderStatus::Delivered, OrderStatus::Cancelled], true))
-                        ->disabled(fn (Order $record): bool => $record->status === OrderStatus::Shipped),
+                        ->disabled(fn (Order $record): bool => $record->status === OrderStatus::Shipped)
+                        ->before(static::authorizeUpdate(...))
+                        ->action(function (Order $record): void {
+                            $record->update(['status' => OrderStatus::Cancelled]);
+
+                            Notification::make()->title('Order cancelled')->danger()->send();
+                        }),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])

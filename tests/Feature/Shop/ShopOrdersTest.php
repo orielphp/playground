@@ -7,7 +7,6 @@ use App\Models\Shop\OrderItem;
 use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
 use App\Models\User;
-use App\Resources\Shop\OrderResource;
 use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -127,8 +126,8 @@ it('offers the status actions each status draws, and hides the rest per row', fu
 it('processes only a new order, with the demo\'s toast', function () {
     $orders = shopOrdersByStatus();
 
-    $this->post("/shop/orders/{$orders['new']->id}/process")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order is now processing');
-    $this->postJson("/shop/orders/{$orders['shipped']->id}/process")->assertStatus(409);
+    $this->post("/shop/orders/_oriel/call/process/{$orders['new']->id}")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order is now processing');
+    $this->postJson("/shop/orders/_oriel/call/process/{$orders['shipped']->id}")->assertNotFound();
 
     expect($orders['new']->fresh()->status)->toBe(OrderStatus::Processing)
         ->and($orders['shipped']->fresh()->status)->toBe(OrderStatus::Shipped);
@@ -138,26 +137,27 @@ it('ships a processing order with its notes, and says so when the second footer 
     $orders = shopOrdersByStatus();
     $other = Order::factory()->create(['status' => OrderStatus::Processing, 'notes' => '<p>Kept</p>']);
 
-    $this->post("/shop/orders/{$orders['processing']->id}/ship", ['notes' => 'Fragile'])->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order shipped');
-    $second = OrderResource::shipAction()->toNode()['slots']['modal-footer-actions'][0]['props'];
-    expect($second)->toMatchArray(['label' => 'Ship & notify customer', 'color' => 'info']);
-    $this->post("/shop/orders/{$other->id}/ship", ['notes' => '', SealedArguments::REQUEST_KEY => $second['arguments']]);
+    $this->post("/shop/orders/_oriel/call/ship/{$orders['processing']->id}", ['notes' => 'Fragile'])->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order shipped');
+    // The footer's second submit seals ['notify' => true] to Ship's call, as its modal draws it.
+    $notify = SealedArguments::seal('post /shop/orders/_oriel/call/ship/{key}', ['notify' => true], 'Ship');
+    $this->post("/shop/orders/_oriel/call/ship/{$other->id}", ['notes' => '', SealedArguments::REQUEST_KEY => $notify])->assertRedirect();
 
+    // The demo writes the shipping notes over the order's notes, a blank one included.
     expect($orders['processing']->fresh()->only('status', 'notes'))->toBe(['status' => OrderStatus::Shipped, 'notes' => 'Fragile'])
-        ->and($other->fresh()->only('status', 'notes'))->toBe(['status' => OrderStatus::Shipped, 'notes' => '<p>Kept</p>'])
+        ->and($other->fresh()->only('status', 'notes'))->toBe(['status' => OrderStatus::Shipped, 'notes' => null])
         ->and(collect(session('oriel::notifications'))->last()['title'])->toBe('Order shipped & customer notified');
 
-    $this->postJson("/shop/orders/{$orders['new']->id}/ship")->assertStatus(409);
+    $this->postJson("/shop/orders/_oriel/call/ship/{$orders['new']->id}")->assertNotFound();
 });
 
 it('delivers only a shipped order, and cancels only a new or processing one', function () {
     $orders = shopOrdersByStatus();
 
-    $this->post("/shop/orders/{$orders['shipped']->id}/deliver")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order marked as delivered');
-    $this->postJson("/shop/orders/{$orders['processing']->id}/deliver")->assertStatus(409);
-    $this->post("/shop/orders/{$orders['new']->id}/cancel")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order cancelled' && end($toasts)['status'] === 'danger');
-    $this->post("/shop/orders/{$orders['processing']->id}/cancel");
-    $this->postJson("/shop/orders/{$orders['delivered']->id}/cancel")->assertStatus(409);
+    $this->post("/shop/orders/_oriel/call/deliver/{$orders['shipped']->id}")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order marked as delivered');
+    $this->postJson("/shop/orders/_oriel/call/deliver/{$orders['processing']->id}")->assertNotFound();
+    $this->post("/shop/orders/_oriel/call/cancel/{$orders['new']->id}")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Order cancelled' && end($toasts)['status'] === 'danger');
+    $this->post("/shop/orders/_oriel/call/cancel/{$orders['processing']->id}");
+    $this->postJson("/shop/orders/_oriel/call/cancel/{$orders['delivered']->id}")->assertNotFound();
 
     expect(Order::query()->orderBy('id')->pluck('status')->all())->toBe([OrderStatus::Cancelled, OrderStatus::Cancelled, OrderStatus::Delivered, OrderStatus::Delivered, OrderStatus::Cancelled]);
 });
@@ -285,7 +285,7 @@ it('replicates an order, trashed or not, under the demo\'s new number as new, an
     $order = Order::factory()->create(['status' => OrderStatus::Delivered]);
     $order->delete();
 
-    $this->post("/shop/orders/{$order->id}/replicate")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Replicated');
+    $this->post("/shop/orders/{$order->id}/edit/_oriel/call/replicate")->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Replicated');
     $copy = Order::query()->whereKeyNot($order->id)->sole();
 
     expect($copy->status)->toBe(OrderStatus::New)

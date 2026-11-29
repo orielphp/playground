@@ -698,11 +698,6 @@ ProductCommentsRelationManager::routes(ProductResource::class, except: ['associa
 
 Route::prefix('shop/orders')->name('shop.orders.')->middleware(AuthorizeResourceAccess::class)->controller(OrderActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', OrderResource::class);
-    Route::post('{order}/process', 'process')->name('process')->defaults('resource', OrderResource::class)->withTrashed();
-    Route::post('{order}/ship', 'ship')->name('ship')->defaults('resource', OrderResource::class)->withTrashed();
-    Route::post('{order}/deliver', 'deliver')->name('deliver')->defaults('resource', OrderResource::class)->withTrashed();
-    Route::post('{order}/cancel', 'cancel')->name('cancel')->defaults('resource', OrderResource::class)->withTrashed();
-    Route::post('{order}/replicate', 'replicate')->name('replicate')->defaults('resource', OrderResource::class)->withTrashed();
 });
 OrderResource::routes('shop/orders');
 OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
