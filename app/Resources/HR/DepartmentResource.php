@@ -91,7 +91,7 @@ class DepartmentResource extends Resource
         $action = Action::make('New department')
             ->key('create')
             ->action('/hr/departments')
-            ->modalHeading('Create department')
+            ->modalHeading('Create Department')
             ->modalWidth(Width::FourExtraLarge)
             ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
@@ -127,7 +127,7 @@ class DepartmentResource extends Resource
                         ->action('/hr/departments/{key}')
                         ->method('put')
                         ->prefill()
-                        ->modalHeading('Edit department')
+                        ->modalHeading(fn (Department $record): string => "Edit {$record->name}")
                         ->modalWidth(Width::FourExtraLarge)
                         ->modalSubmitActionLabel('Save changes')
                         ->schema(static::fields()),
@@ -160,11 +160,11 @@ class DepartmentResource extends Resource
                         ->action('/hr/departments/{key}/replicate')
                         ->requiresConfirmation()
                         ->modalIcon('copy')
-                        ->modalHeading('Replicate department')
+                        ->modalHeading(fn (Department $record): string => "Replicate {$record->name}")
                         ->modalSubmitActionLabel('Replicate'),
                     DeleteAction::make()
                         ->action('/hr/departments/{key}')
-                        ->modalHeading('Delete department'),
+                        ->modalHeading(fn (Department $record): string => "Delete {$record->name}"),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

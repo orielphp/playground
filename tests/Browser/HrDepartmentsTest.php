@@ -24,7 +24,7 @@ it('opens a row\'s Edit modal with its values on a click, and saves it', functio
         ->click('[data-slot="table-body"] tr:has-text("Engineering") td:has-text("$")');
 
     awaitDialogOpen($page)
-        ->assertSeeIn('[data-slot="dialog-title"]', 'Edit department')
+        ->assertSeeIn('[data-slot="dialog-title"]', 'Edit Engineering')
         ->assertValue(hrDepartmentField('Name'), 'Engineering')
         ->assertValue(hrDepartmentField('Slug'), 'engineering')
         ->assertNoAccessibilityIssues()

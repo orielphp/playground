@@ -60,12 +60,23 @@ it('draws the row menu with Deactivate or Activate per record and Delete selecte
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected']);
 });
 
+it('heads the Edit, Replicate and Delete modals with the department\'s name, as v5\'s record actions do', function () {
+    Department::factory()->create(['name' => 'Design']);
+    Department::factory()->create(['name' => 'Research']);
+
+    $rows = hrDepartmentsTable()['rows'];
+
+    foreach (['edit' => 'Edit', 'replicate' => 'Replicate', 'delete' => 'Delete'] as $key => $verb) {
+        expect(array_map(fn (array $row): ?string => $row['_actionProps'][$key]['modal']['heading'] ?? null, $rows))->toBe(["{$verb} Design", "{$verb} Research"]);
+    }
+});
+
 it('heads the list with New department, whose modal draws the demo\'s form and Create & create another', function () {
     $create = shopHeaderActions('/hr/departments')[0];
 
     expect(array_map(fn (array $action): string => $action['props']['label'], shopHeaderActions('/hr/departments')))->toBe(['New department'])
         ->and(shopFieldNames($create))->toBe(['name', 'slug', 'parent_id', 'description', 'budget', 'headcount_limit', 'color', 'is_active'])
-        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create department', 'width' => '4xl', 'submitLabel' => 'Create'])
+        ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create Department', 'width' => '4xl', 'submitLabel' => 'Create'])
         ->and($create['slots']['modal-footer-actions'][0]['props'])->toMatchArray(['label' => 'Create & create another', 'keepsModalOpen' => true])
         ->and(findFirstNodeNamed($create, 'text-input', 'budget')['props'])->toMatchArray(['prefix' => '$', 'default' => 0])
         ->and(findFirstNodeNamed($create, 'toggle', 'is_active')['props']['default'])->toBeTrue();
