@@ -9,7 +9,6 @@ use App\Resources\Shop\Pages\ListBrands;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -65,7 +64,7 @@ class BrandResource extends Resource
                             ->dehydrated()
                             ->required()
                             ->maxLength(255)
-                            ->rules(fn (?Brand $record): array => [Rule::unique('shop_brands', 'slug')->ignore($record)]),
+                            ->unique(Brand::class, 'slug', ignoreRecord: true),
                     ]),
                     TextInput::make('website')->label('Website')->required()->maxLength(255)->url(),
                     Toggle::make('is_visible')->label('Visibility')->default(true),

@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -142,7 +141,7 @@ class ProductResource extends Resource
                                 ->dehydrated()
                                 ->required()
                                 ->maxLength(255)
-                                ->rules(fn (?Product $record): array => [Rule::unique('shop_products', 'slug')->ignore($record)]),
+                                ->unique(Product::class, 'slug', ignoreRecord: true),
                             RichEditor::make('description')->label('Description')->columnSpanFull(),
                         ]),
                     Section::make('Images')
@@ -165,12 +164,12 @@ class ProductResource extends Resource
                                 ->label('SKU (Stock Keeping Unit)')
                                 ->maxLength(255)
                                 ->required()
-                                ->rules(fn (?Product $record): array => [Rule::unique('shop_products', 'sku')->ignore($record)]),
+                                ->unique(Product::class, 'sku', ignoreRecord: true),
                             TextInput::make('barcode')
                                 ->label('Barcode (ISBN, UPC, GTIN, etc.)')
                                 ->maxLength(255)
                                 ->required()
-                                ->rules(fn (?Product $record): array => [Rule::unique('shop_products', 'barcode')->ignore($record)]),
+                                ->unique(Product::class, 'barcode', ignoreRecord: true),
                             TextInput::make('qty')->label('Quantity')->numeric()->integer()->minValue(0)->required(),
                             TextInput::make('security_stock')->label('Security stock')
                                 ->helperText('The minimum quantity to keep before a low-stock warning is shown.')

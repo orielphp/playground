@@ -5,6 +5,7 @@ namespace App\Resources\Shop;
 use App\Enums\CountryCode;
 use App\Enums\OrderStatus;
 use App\Http\Requests\Shop\OrderRequest;
+use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
 use App\Resources\Shop\Pages\CreateOrder;
@@ -16,7 +17,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -151,7 +151,7 @@ class OrderResource extends Resource
                 ->dehydrated()
                 ->required()
                 ->maxLength(32)
-                ->rules(fn (?Order $record): array => [Rule::unique('shop_orders', 'number')->ignore($record)]),
+                ->unique(Order::class, 'number', ignoreRecord: true),
             Select::make('customer_id')
                 ->label('Customer')
                 ->relationship('customer', 'name')
@@ -164,7 +164,7 @@ class OrderResource extends Resource
                         ->required()
                         ->email()
                         ->maxLength(255)
-                        ->rules([Rule::unique('shop_customers', 'email')]),
+                        ->unique(Customer::class, 'email'),
                     TextInput::make('phone')->label('Phone')->maxLength(255),
                 ])
                 ->createOptionModalHeading('Create customer')

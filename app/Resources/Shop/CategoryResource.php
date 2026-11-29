@@ -9,7 +9,6 @@ use App\Resources\Shop\Pages\ListCategories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -67,7 +66,7 @@ class CategoryResource extends Resource
                             ->dehydrated()
                             ->required()
                             ->maxLength(255)
-                            ->rules(fn (?ProductCategory $record): array => [Rule::unique('shop_product_categories', 'slug')->ignore($record)]),
+                            ->unique(ProductCategory::class, 'slug', ignoreRecord: true),
                     ]),
                     Select::make('parent_id')
                         ->label('Parent')

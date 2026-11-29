@@ -14,7 +14,6 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -100,7 +99,7 @@ class ProjectResource extends Resource
                         ->dehydrated()
                         ->required()
                         ->maxLength(255)
-                        ->rules(fn (?Project $record): array => [Rule::unique('hr_projects', 'slug')->ignore($record)]),
+                        ->unique(Project::class, 'slug', ignoreRecord: true),
                     RichEditor::make('description')->label('Description')->columnSpanFull(),
                     Select::make('department_id')->label('Department')->relationship('department', 'name')->searchable()->preload(),
                     ToggleButtons::make('status')->label('Status')->options(ProjectStatus::class)->inline()->required()->default(ProjectStatus::Planning->value),

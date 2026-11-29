@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Resources\Resource;
@@ -109,7 +108,7 @@ class PostResource extends Resource
                     ->dehydrated()
                     ->required()
                     ->maxLength(255)
-                    ->rules(fn (?Post $record): array => [Rule::unique('blog_posts', 'slug')->ignore($record)]),
+                    ->unique(Post::class, 'slug', ignoreRecord: true),
                 static::richEditor('content')->label('Content')->required()->columnSpanFull(),
                 Select::make('author_id')->label('Author')->relationship('author', 'name')->searchable()->required(),
                 Select::make('post_category_id')->label('Post category')->relationship('postCategory', 'name')->searchable()->required(),

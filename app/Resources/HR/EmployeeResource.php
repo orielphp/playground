@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
@@ -106,7 +105,7 @@ class EmployeeResource extends Resource
                         ->required()
                         ->email()
                         ->maxLength(255)
-                        ->rules(fn (?Employee $record): array => [Rule::unique('hr_employees', 'email')->ignore($record)]),
+                        ->unique(Employee::class, 'email', ignoreRecord: true),
                     TextInput::make('phone')->label('Phone')->tel()->mask('(999) 999-9999')->maxLength(255),
                     DatePicker::make('date_of_birth')->label('Date of birth')->maxDate(fn (): string => now()->toDateString()),
                     ColorPicker::make('team_color')->label('Team color')->hex(),

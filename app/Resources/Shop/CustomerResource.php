@@ -8,7 +8,6 @@ use App\Resources\Shop\Pages\EditCustomer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -71,7 +70,7 @@ class CustomerResource extends Resource
                         ->required()
                         ->email()
                         ->maxLength(255)
-                        ->rules(fn (?Customer $record): array => [Rule::unique('shop_customers', 'email')->ignore($record)]),
+                        ->unique(Customer::class, 'email', ignoreRecord: true),
                     TextInput::make('phone')->label('Phone')->maxLength(255),
                     DatePicker::make('birthday')->label('Birthday')->maxDate(fn (): string => now()->toDateString()),
                 ]),
