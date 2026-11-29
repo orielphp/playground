@@ -6,6 +6,7 @@ use App\Enums\HR\LeaveStatus;
 use App\Enums\HR\LeaveType;
 use App\Http\Requests\HR\LeaveRequestRequest;
 use App\Models\HR\LeaveRequest;
+use App\Resources\HR\Pages\CreateLeaveRequest;
 use App\Resources\HR\Pages\EditLeaveRequest;
 use App\Resources\HR\Pages\ListLeaveRequests;
 use App\Resources\HR\Pages\ViewLeaveRequest;
@@ -52,7 +53,7 @@ class LeaveRequestResource extends Resource
 
     public static function getPages(): array
     {
-        return [...parent::getPages(), 'index' => ListLeaveRequests::class, 'view' => ViewLeaveRequest::class, 'edit' => EditLeaveRequest::class];
+        return [...parent::getPages(), 'index' => ListLeaveRequests::class, 'create' => CreateLeaveRequest::class, 'view' => ViewLeaveRequest::class, 'edit' => EditLeaveRequest::class];
     }
 
     public static function getNavigationBadge(): ?string
@@ -107,17 +108,6 @@ class LeaveRequestResource extends Resource
                 TextEntry::make('reviewer_notes')->label('Reviewer notes')->placeholder('No notes')->columnSpanFull(),
             ]),
         ]);
-    }
-
-    /** The demo's mutateFormDataBefore*(): the days are the span, counted on the server whatever the browser sent. */
-    public static function mutateFormDataBeforeCreate(array $data): array
-    {
-        return [...$data, 'days_requested' => self::days($data['start_date'] ?? null, $data['end_date'] ?? null) ?? $data['days_requested']];
-    }
-
-    public static function mutateFormDataBeforeSave(array $data): array
-    {
-        return static::mutateFormDataBeforeCreate($data);
     }
 
     public static function table(Table $table): Table
@@ -211,7 +201,7 @@ class LeaveRequestResource extends Resource
     }
 
     /** The demo's count: end minus start plus one, never under half a day. */
-    private static function days(mixed $start, mixed $end): ?float
+    public static function days(mixed $start, mixed $end): ?float
     {
         if (! is_string($start) || $start === '' || ! is_string($end) || $end === '') {
             return null;

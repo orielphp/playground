@@ -6,6 +6,7 @@ use App\Http\Requests\HR\TimesheetRequest;
 use App\Models\HR\Employee;
 use App\Models\HR\Task;
 use App\Models\HR\Timesheet;
+use App\Resources\HR\Pages\CreateTimesheet;
 use App\Resources\HR\Pages\EditTimesheet;
 use App\Resources\HR\Pages\ListTimesheets;
 use Carbon\CarbonImmutable;
@@ -54,7 +55,7 @@ class TimesheetResource extends Resource
 
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListTimesheets::class, 'edit' => EditTimesheet::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListTimesheets::class, 'create' => CreateTimesheet::class, 'edit' => EditTimesheet::class];
     }
 
     public static function form(Form $form): Form
@@ -98,17 +99,6 @@ class TimesheetResource extends Resource
                 Textarea::make('description')->label('Description')->rows(2)->maxLength(65535)->columnSpanFull(),
             ]),
         ]);
-    }
-
-    /** The demo's mutateFormDataBefore*(): the cost is the hours at the rate, whatever the browser sent. */
-    public static function mutateFormDataBeforeCreate(array $data): array
-    {
-        return [...$data, 'total_cost' => self::totalCost($data['hours'] ?? 0, $data['hourly_rate'] ?? 0)];
-    }
-
-    public static function mutateFormDataBeforeSave(array $data): array
-    {
-        return static::mutateFormDataBeforeCreate($data);
     }
 
     public static function totalCost(mixed $hours, mixed $rate): string

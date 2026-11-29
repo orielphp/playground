@@ -7,18 +7,16 @@ use App\Enums\OrderStatus;
 use App\Http\Requests\Shop\OrderRequest;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
+use App\Resources\Shop\Pages\CreateOrder;
 use App\Resources\Shop\Pages\EditOrder;
 use App\Resources\Shop\Pages\ListOrders;
-use App\Support\DemoNotifiable;
 use App\Support\RequestMemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -69,7 +67,7 @@ class OrderResource extends Resource
     /** The demo's three pages: no view page. */
     public static function getPages(): array
     {
-        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'edit' => EditOrder::class];
+        return [...Arr::except(parent::getPages(), 'view'), 'index' => ListOrders::class, 'create' => CreateOrder::class, 'edit' => EditOrder::class];
     }
 
     public static function getNavigationBadge(): ?string
@@ -99,32 +97,6 @@ class OrderResource extends Resource
     protected static function recordRouteBindingWithoutScopes(): array
     {
         return [SoftDeletingScope::class];
-    }
-
-    /**
-     * The demo's CreateOrder::afterCreate(): a "New order" database notification to the signed in
-     * reader, sent once the items are saved, since the body counts them.
-     *
-     * shortcut: the demo's notification carries a View action to the order, Oriel's database notifications cannot carry actions; actions on a stored notification unlock it.
-     */
-    public static function handleRecordCreation(array $data): Model
-    {
-        /** @var Order $order */
-        $order = parent::handleRecordCreation($data);
-
-        DB::afterCommit(function () use ($order): void {
-            $recipient = DemoNotifiable::current();
-
-            if ($recipient !== null) {
-                Notification::make()
-                    ->title('New order')
-                    ->icon('shopping-bag')
-                    ->body("{$order->customer?->name} ordered {$order->orderItems()->count()} products.")
-                    ->sendToDatabase($recipient);
-            }
-        });
-
-        return $order;
     }
 
     /** The demo's two step wizard on create, its order form with the timestamps aside on edit. */

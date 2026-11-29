@@ -6,6 +6,7 @@ use App\Enums\HR\ExpenseCategory;
 use App\Enums\HR\ExpenseStatus;
 use App\Http\Requests\HR\ExpenseRequest;
 use App\Models\HR\Expense;
+use App\Resources\HR\Pages\CreateExpense;
 use App\Resources\HR\Pages\EditExpense;
 use App\Resources\HR\Pages\ListExpenses;
 use App\Resources\HR\Pages\ViewExpense;
@@ -60,7 +61,7 @@ class ExpenseResource extends Resource
 
     public static function getPages(): array
     {
-        return [...parent::getPages(), 'index' => ListExpenses::class, 'view' => ViewExpense::class, 'edit' => EditExpense::class];
+        return [...parent::getPages(), 'index' => ListExpenses::class, 'create' => CreateExpense::class, 'view' => ViewExpense::class, 'edit' => EditExpense::class];
     }
 
     public static function getNavigationBadge(): ?string
@@ -176,14 +177,12 @@ class ExpenseResource extends Resource
     }
 
     /**
-     * The demo's mutateFormDataBefore*(): a new expense starts as a draft, and the total is the lines' sum, which ExpenseLine writes as the lines save, so the browser's total is dropped.
+     * What the create and edit pages' mutators save: the total is the lines' sum, which ExpenseLine writes as the lines save, so the browser's total is dropped, and an uploaded receipt is claimed.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
      */
-    public static function mutateFormDataBeforeCreate(array $data): array
-    {
-        return [...static::mutateFormDataBeforeSave($data), 'status' => ExpenseStatus::Draft];
-    }
-
-    public static function mutateFormDataBeforeSave(array $data): array
+    public static function savedData(array $data): array
     {
         unset($data['total_amount']);
 

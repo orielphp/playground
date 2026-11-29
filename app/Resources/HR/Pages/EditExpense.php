@@ -21,4 +21,9 @@ class EditExpense extends EditRecord
             ExpenseResource::deleteAction()->action(ExpenseResource::routeUrl('destroy', $record)),
         ];
     }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return ExpenseResource::savedData($data);
+    }
 }

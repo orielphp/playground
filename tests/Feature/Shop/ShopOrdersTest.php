@@ -200,7 +200,10 @@ it('creates an order with its items, address and derived total, and sends the ne
         ->and((float) $order->total_price)->toBe(175.0)
         ->and($order->orderItems()->orderBy('sort')->get(['qty', 'unit_price'])->toArray())->toEqual([['qty' => 2, 'unit_price' => 80], ['qty' => 3, 'unit_price' => 5]])
         ->and($order->address->only('street', 'city'))->toBe(['street' => '1 Harbour Road', 'city' => 'Leith'])
-        ->and($reader->notifications()->sole()->data)->toMatchArray(['title' => 'New order', 'body' => 'Grace Hopper ordered 2 products.']);
+        ->and($reader->notifications()->sole()->data)->toMatchArray(['title' => 'New order', 'body' => 'Grace Hopper ordered 2 products.'])
+        ->and($reader->notifications()->sole()->data['actions'])->toBe([
+            ['type' => 'action', 'props' => ['label' => 'View', 'url' => "/shop/orders/{$order->id}/edit", 'variant' => 'link']],
+        ]);
 });
 
 it('refuses an order without items, with a repeated product, or with a taken number', function () {
