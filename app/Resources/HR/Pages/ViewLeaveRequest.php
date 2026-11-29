@@ -2,7 +2,6 @@
 
 namespace App\Resources\HR\Pages;
 
-use App\Models\HR\LeaveRequest;
 use App\Resources\HR\LeaveRequestResource;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Components\Action;
@@ -15,13 +14,9 @@ class ViewLeaveRequest extends ViewRecord
      */
     protected function getHeaderActions(): array
     {
-        /** @var LeaveRequest $request */
-        $request = $this->getRecord();
-        $key = $request->id;
-
         return [
-            LeaveRequestResource::approveAction("/hr/leave-requests/{$key}/approve"),
-            LeaveRequestResource::rejectAction("/hr/leave-requests/{$key}/reject"),
+            LeaveRequestResource::approveAction(),
+            LeaveRequestResource::rejectAction(),
             ...parent::getHeaderActions(),
         ];
     }

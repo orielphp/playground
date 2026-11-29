@@ -145,17 +145,17 @@ it('opens Edit and Adjust budget with the row\'s values and writes them', functi
     expect($department->fresh()->only(['name', 'slug', 'budget', 'headcount_limit']))->toBe(['name' => 'Product design', 'slug' => 'design', 'budget' => '750.50', 'headcount_limit' => 5]);
 });
 
-it('deactivates and activates a department, refusing a forged request for one already in that state', function () {
+it('deactivates and activates a department, refusing a forged request for one already in that state as a missing action', function () {
     $department = Department::factory()->create(['is_active' => true]);
 
-    $this->post("/hr/departments/{$department->id}/activate")->assertStatus(409);
+    $this->post("/hr/departments/_oriel/call/activate/{$department->id}")->assertNotFound();
     expect($department->fresh()->is_active)->toBeTrue();
 
-    $this->post("/hr/departments/{$department->id}/deactivate")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/deactivate/{$department->id}")->assertRedirect();
     expect($department->fresh()->is_active)->toBeFalse();
 
-    $this->post("/hr/departments/{$department->id}/deactivate")->assertStatus(409);
-    $this->post("/hr/departments/{$department->id}/activate")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/deactivate/{$department->id}")->assertNotFound();
+    $this->post("/hr/departments/_oriel/call/activate/{$department->id}")->assertRedirect();
     expect($department->fresh()->is_active)->toBeTrue();
 });
 
@@ -163,7 +163,7 @@ it('replicates a department under a fresh slug, and deletes one and a selection'
     $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design', 'budget' => 900]);
     $other = Department::factory()->create();
 
-    $this->post("/hr/departments/{$department->id}/replicate")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/replicate/{$department->id}")->assertRedirect();
 
     $copy = Department::query()->where('name', 'Design')->whereKeyNot($department->id)->sole();
     expect($copy->slug)->toMatch('/^design-[a-z0-9]{5}$/')->and($copy->budget)->toBe('900.00');

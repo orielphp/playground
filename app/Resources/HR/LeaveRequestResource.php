@@ -12,6 +12,9 @@ use App\Resources\HR\Pages\ListLeaveRequests;
 use App\Resources\HR\Pages\ViewLeaveRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -134,27 +137,28 @@ class LeaveRequestResource extends Resource
             ->emptyStateHeading('No leave requests')
             ->recordActions([
                 ActionGroup::make([
-                    static::approveAction('/hr/leave-requests/{key}/approve'),
-                    static::rejectAction('/hr/leave-requests/{key}/reject'),
+                    static::approveAction(),
+                    static::rejectAction(),
                     Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
+                // Oriel finds a closure by key across a table's row and bulk actions, so the bulk ones take their own keys.
                 BulkAction::make('Approve')
-                    ->key('approve')
+                    ->key('bulk_approve')
                     ->icon('check')
                     ->color('success')
-                    ->action('/hr/leave-requests/bulk-approve')
+                    ->action(fn (Collection $records) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]))
                     ->requiresConfirmation()
                     ->modalHeading('Approve selected')
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Reject')
-                    ->key('reject')
+                    ->key('bulk_reject')
                     ->icon('x')
                     ->color('danger')
-                    ->action('/hr/leave-requests/bulk-reject')
+                    ->action(fn (Collection $records, array $data) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]))
                     ->schema([self::reasonField()])
                     ->deselectRecordsAfterCompletion(),
                 DeleteBulkAction::make()->action('/hr/leave-requests/bulk-delete'),
@@ -162,28 +166,51 @@ class LeaveRequestResource extends Resource
     }
 
     /** Drawn on pending requests only, in the row menu and the view page's header. */
-    public static function approveAction(string $url): Action
+    public static function approveAction(): Action
     {
         return Action::make('Approve')
             ->key('approve')
             ->icon('check')
             ->color('success')
-            ->action($url)
             ->visible(fn (?LeaveRequest $record): bool => $record?->status === LeaveStatus::Pending)
-            ->requiresConfirmation();
+            ->requiresConfirmation()
+            ->action(function (LeaveRequest $record): void {
+                static::authorizeMutation('update', $record);
+                $record->update(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]);
+
+                Notification::make()->title('Leave request approved')->success()->send();
+            });
     }
 
-    public static function rejectAction(string $url): Action
+    public static function rejectAction(): Action
     {
         return Action::make('Reject')
             ->key('reject')
             ->icon('x')
             ->color('danger')
-            ->action($url)
             ->visible(fn (?LeaveRequest $record): bool => $record?->status === LeaveStatus::Pending)
             ->modalWidth(Width::Medium)
             ->modalSubmitActionLabel('Reject')
-            ->schema([self::reasonField()]);
+            ->schema([self::reasonField()])
+            ->action(function (LeaveRequest $record, array $data): void {
+                static::authorizeMutation('update', $record);
+                $record->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]);
+
+                Notification::make()->title('Leave request rejected')->danger()->send();
+            });
+    }
+
+    /**
+     * The selection's pending requests, each asked the resource's update.
+     *
+     * @param  Collection<int, Model>  $records
+     * @return Collection<int, LeaveRequest>
+     */
+    public static function pendingIn(Collection $records): Collection
+    {
+        return $records->filter(fn (Model $record): bool => $record instanceof LeaveRequest && $record->status === LeaveStatus::Pending)
+            ->values()
+            ->each(fn (LeaveRequest $record) => static::authorizeMutation('update', $record));
     }
 
     private static function reasonField(): Textarea

@@ -21,9 +21,9 @@ function hrTableRoutes(): array
         'department update' => ['put', '/hr/departments/{department}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
         'department budget prefill' => ['get', '/hr/departments/{department}/budget', fn (): array => []],
         'department budget' => ['patch', '/hr/departments/{department}/budget', fn (): array => ['budget' => '1']],
-        'department deactivate' => ['post', '/hr/departments/{department}/deactivate', fn (): array => []],
-        'department activate' => ['post', '/hr/departments/{inactive}/activate', fn (): array => []],
-        'department replicate' => ['post', '/hr/departments/{department}/replicate', fn (): array => []],
+        'department deactivate' => ['post', '/hr/departments/_oriel/call/deactivate/{department}', fn (): array => []],
+        'department activate' => ['post', '/hr/departments/_oriel/call/activate/{inactive}', fn (): array => []],
+        'department replicate' => ['post', '/hr/departments/_oriel/call/replicate/{department}', fn (): array => []],
         'department delete' => ['delete', '/hr/departments/{department}', fn (): array => []],
         'department bulk delete' => ['delete', '/hr/departments/bulk-delete', fn (): array => ['mode' => 'all']],
         'employee toggle active' => ['post', '/hr/employees/{employee}/toggle-active', fn (): array => []],
@@ -32,11 +32,11 @@ function hrTableRoutes(): array
         'employee bulk department' => ['post', '/hr/employees/bulk-department', fn (): array => ['mode' => 'all', 'department_id' => '{inactive}']],
         'employee bulk active' => ['post', '/hr/employees/bulk-active', fn (): array => ['mode' => 'all', 'is_active' => '0']],
         'employee bulk delete' => ['delete', '/hr/employees/bulk-delete', fn (): array => ['mode' => 'all']],
-        'leave approve' => ['post', '/hr/leave-requests/{leave}/approve', fn (): array => []],
-        'leave reject' => ['post', '/hr/leave-requests/{leave}/reject', fn (): array => ['reviewer_notes' => 'Refused']],
+        'leave approve' => ['post', '/hr/leave-requests/_oriel/call/approve/{leave}', fn (): array => []],
+        'leave reject' => ['post', '/hr/leave-requests/_oriel/call/reject/{leave}', fn (): array => ['reviewer_notes' => 'Refused']],
         'leave status cell' => ['patch', '/hr/leave-requests/{leave}/cell', fn (): array => ['column' => 'status', 'value' => 'taken']],
-        'leave bulk approve' => ['post', '/hr/leave-requests/bulk-approve', fn (): array => ['mode' => 'all']],
-        'leave bulk reject' => ['post', '/hr/leave-requests/bulk-reject', fn (): array => ['mode' => 'all', 'reviewer_notes' => 'Refused']],
+        'leave bulk approve' => ['post', '/hr/leave-requests/_oriel/call/bulk_approve', fn (): array => ['mode' => 'all']],
+        'leave bulk reject' => ['post', '/hr/leave-requests/_oriel/call/bulk_reject', fn (): array => ['mode' => 'all', 'reviewer_notes' => 'Refused']],
         'leave bulk delete' => ['delete', '/hr/leave-requests/bulk-delete', fn (): array => ['mode' => 'all']],
         'expense submit' => ['post', '/hr/expenses/_oriel/call/submit/{draft}', fn (): array => []],
         'expense approve' => ['post', '/hr/expenses/_oriel/call/approve/{submitted}', fn (): array => []],
@@ -130,7 +130,6 @@ it('answers 403 on the write each other ability guards, and writes nothing', fun
     expect(($records['snapshot'])())->toBe($before);
 })->with([
     'department create' => ['create', 'department create'],
-    'department replicate' => ['replicate', 'department replicate'],
     'department delete' => ['delete', 'department delete'],
     'department bulk delete' => ['deleteAny', 'department bulk delete'],
     'employee bulk delete' => ['deleteAny', 'employee bulk delete'],
@@ -172,3 +171,14 @@ it('answers 403 on the employee resource routes for the ability each asks, and w
     'expense update' => ['update', 'put', '/hr/expenses/{draft}'],
     'expense delete' => ['delete', 'delete', '/hr/expenses/{draft}'],
 ]);
+
+it('hides the department Replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
+    $records = hrAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $asked): ?bool => $asked === 'replicate' ? false : null);
+
+    $this->json('post', hrRouteUrl('/hr/departments/_oriel/call/replicate/{department}', $records))->assertNotFound();
+
+    expect(($records['snapshot'])())->toBe($before);
+});

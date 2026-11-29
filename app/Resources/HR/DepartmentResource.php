@@ -6,6 +6,8 @@ use App\Models\HR\Department;
 use App\Resources\HR\Pages\ManageDepartments;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -143,22 +145,27 @@ class DepartmentResource extends Resource
                         ->schema([
                             TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99),
                         ]),
-                    // Run at once, with no confirmation, as the demo's toggle does. One action per state, so each route refuses a record already in it.
+                    // Run at once, with no confirmation, as the demo's toggle does. One action per state, so a call for a record already in it answers as a missing action.
                     Action::make('Deactivate')
                         ->key('deactivate')
                         ->icon('x')
                         ->color('danger')
-                        ->action('/hr/departments/{key}/deactivate')
-                        ->visible(fn (?Department $record): bool => $record === null || $record->is_active),
+                        ->visible(fn (?Department $record): bool => $record === null || $record->is_active)
+                        ->action(fn (Department $record) => static::setActive($record, false)),
                     Action::make('Activate')
                         ->key('activate')
                         ->icon('check')
                         ->color('success')
-                        ->action('/hr/departments/{key}/activate')
-                        ->visible(fn (?Department $record): bool => $record === null || ! $record->is_active),
+                        ->visible(fn (?Department $record): bool => $record === null || ! $record->is_active)
+                        ->action(fn (Department $record) => static::setActive($record, true)),
                     ReplicateAction::make()
-                        ->action('/hr/departments/{key}/replicate')
                         ->requiresConfirmation()
+                        // Oriel refuses a refused reader on call (403); v5 hides the button, so it asks the same ability to draw it.
+                        ->visible(fn (?Department $record): bool => $record === null || PolicyCheck::allows('replicate', $record))
+                        ->excludeAttributes(['id', 'employees_count'])
+                        ->beforeReplicaSaved(function (Department $replica): void {
+                            $replica->slug = Str::slug($replica->name).'-'.Str::lower(Str::random(5));
+                        })
                         ->modalIcon('copy')
                         ->modalHeading(fn (Department $record): string => "Replicate {$record->name}")
                         ->modalSubmitActionLabel('Replicate'),
@@ -170,5 +177,14 @@ class DepartmentResource extends Resource
             ->toolbarActions([
                 DeleteBulkAction::make()->action('/hr/departments/bulk-delete'),
             ]);
+    }
+
+    public static function setActive(Department $department, bool $active): void
+    {
+        static::authorizeMutation('update', $department);
+
+        $department->update(['is_active' => $active]);
+
+        Notification::make()->title($active ? 'Department activated' : 'Department deactivated')->success()->send();
     }
 }

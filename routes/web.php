@@ -736,9 +736,6 @@ Route::prefix('hr/departments')->name('hr.departments.')->middleware(AuthorizeRe
     Route::delete('{department}', 'destroy')->name('destroy')->defaults('resource', DepartmentResource::class);
     Route::get('{department}/budget', 'budget')->name('budget.prefill')->defaults('resource', DepartmentResource::class);
     Route::patch('{department}/budget', 'adjustBudget')->name('budget')->defaults('resource', DepartmentResource::class);
-    Route::post('{department}/deactivate', 'deactivate')->name('deactivate')->defaults('resource', DepartmentResource::class);
-    Route::post('{department}/activate', 'activate')->name('activate')->defaults('resource', DepartmentResource::class);
-    Route::post('{department}/replicate', 'replicate')->name('replicate')->defaults('resource', DepartmentResource::class);
 });
 DepartmentResource::routes('hr/departments');
 
@@ -753,11 +750,7 @@ Route::prefix('hr/employees')->name('hr.employees.')->middleware(AuthorizeResour
 EmployeeResource::routes('hr/employees');
 
 Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
-    Route::post('bulk-approve', 'bulkApprove')->name('bulk-approve')->defaults('resource', LeaveRequestResource::class);
-    Route::post('bulk-reject', 'bulkReject')->name('bulk-reject')->defaults('resource', LeaveRequestResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', LeaveRequestResource::class);
-    Route::post('{leaveRequest}/approve', 'approve')->name('approve')->defaults('resource', LeaveRequestResource::class);
-    Route::post('{leaveRequest}/reject', 'reject')->name('reject')->defaults('resource', LeaveRequestResource::class);
     Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
 });
 LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDelete']);

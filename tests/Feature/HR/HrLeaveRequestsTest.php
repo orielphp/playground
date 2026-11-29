@@ -83,13 +83,13 @@ it('approves and rejects a pending request with the demo\'s toasts, refusing one
     $this->travelTo(CarbonImmutable::parse('2026-11-26 10:00:00'));
     [$a, $b] = LeaveRequest::factory()->count(2)->create(['status' => LeaveStatus::Pending]);
 
-    $this->post("/hr/leave-requests/{$a->id}/approve")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Leave request approved');
+    $this->post("/hr/leave-requests/_oriel/call/approve/{$a->id}")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Leave request approved');
     expect($a->fresh()->only(['status', 'reviewed_at']))->toEqual(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]);
 
-    $this->post("/hr/leave-requests/{$a->id}/approve")->assertStatus(409);
-    $this->post("/hr/leave-requests/{$a->id}/reject", ['reviewer_notes' => 'Late'])->assertStatus(409);
-    $this->post("/hr/leave-requests/{$b->id}/reject")->assertSessionHasErrors('reviewer_notes');
-    $this->post("/hr/leave-requests/{$b->id}/reject", ['reviewer_notes' => 'Busy week'])->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Leave request rejected');
+    $this->post("/hr/leave-requests/_oriel/call/approve/{$a->id}")->assertNotFound();
+    $this->post("/hr/leave-requests/_oriel/call/reject/{$a->id}", ['reviewer_notes' => 'Late'])->assertNotFound();
+    $this->post("/hr/leave-requests/_oriel/call/reject/{$b->id}")->assertSessionHasErrors('reviewer_notes');
+    $this->post("/hr/leave-requests/_oriel/call/reject/{$b->id}", ['reviewer_notes' => 'Busy week'])->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Leave request rejected');
 
     expect($b->fresh()->only(['status', 'reviewer_notes']))->toEqual(['status' => LeaveStatus::Rejected, 'reviewer_notes' => 'Busy week'])
         ->and($a->fresh()->status)->toBe(LeaveStatus::Approved);
@@ -102,9 +102,9 @@ it('approves or rejects only the pending requests of a selection, and deletes a 
         LeaveRequest::factory()->create(['status' => LeaveStatus::Taken]),
     ];
 
-    $this->post('/hr/leave-requests/bulk-approve', ['mode' => 'explicit', 'records' => [(string) $pending->id, (string) $taken->id]])->assertRedirect();
-    $this->post('/hr/leave-requests/bulk-reject', ['mode' => 'all'])->assertSessionHasErrors('reviewer_notes');
-    $this->post('/hr/leave-requests/bulk-reject', ['mode' => 'all', 'reviewer_notes' => 'Freeze'])->assertRedirect();
+    $this->post('/hr/leave-requests/_oriel/call/bulk_approve', ['mode' => 'explicit', 'records' => [(string) $pending->id, (string) $taken->id]])->assertRedirect();
+    $this->post('/hr/leave-requests/_oriel/call/bulk_reject', ['mode' => 'all'])->assertSessionHasErrors('reviewer_notes');
+    $this->post('/hr/leave-requests/_oriel/call/bulk_reject', ['mode' => 'all', 'reviewer_notes' => 'Freeze'])->assertRedirect();
 
     expect([$pending->fresh()->status, $other->fresh()->status, $taken->fresh()->status])->toBe([LeaveStatus::Approved, LeaveStatus::Rejected, LeaveStatus::Taken])
         ->and($other->fresh()->reviewer_notes)->toBe('Freeze');
