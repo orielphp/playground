@@ -179,7 +179,6 @@ class WelcomePage extends Page
                 self::feature('URL actions', 'Click "Visit website" on a row to open the brand\'s site in a new tab', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Tooltips', 'Hover over a row\'s action icons to read their tooltips', Brand::class, route('brands.index'), 'Brands'),
                 self::feature('Dynamic state', 'Open "..." on any row: the toggle shows its own icon, label and color for each employee', Employee::class, route('employees.index'), 'Employees'),
-                // shortcut: the demo checks the total in Submit's before() hook, Oriel runs the hooks only for the actions it runs itself and Submit posts to the playground's own route, so the route refuses a total of zero before it submits; Oriel running a record action's closure on the page's own request unlocks it.
                 self::feature('Lifecycle hooks', 'Click "Submit" on a draft expense\'s row: a total of zero is refused before it runs', Expense::class, route('expenses.index'), 'Expenses'),
                 self::feature('Infolist modals', 'Click "View profile" in the row menu for a read only slide-over', Employee::class, route('employees.index'), 'Employees'),
                 self::feature('Bulk actions', 'Select rows with their checkboxes, then open the bulk actions menu', Product::class, route('products.index'), 'Products'),

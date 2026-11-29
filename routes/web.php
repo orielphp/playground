@@ -774,11 +774,6 @@ LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDele
 Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class)->controller(ExpenseActionsController::class)->group(function (): void {
     Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts')->defaults('resource', ExpenseResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ExpenseResource::class);
-    Route::post('{expense}/submit', 'submit')->name('submit')->defaults('resource', ExpenseResource::class);
-    Route::post('{expense}/approve', 'approve')->name('approve')->defaults('resource', ExpenseResource::class);
-    Route::post('{expense}/reject', 'reject')->name('reject')->defaults('resource', ExpenseResource::class);
-    Route::post('{expense}/reimburse', 'reimburse')->name('reimburse')->defaults('resource', ExpenseResource::class);
-    Route::post('{expense}/flag', 'flag')->name('flag')->defaults('resource', ExpenseResource::class);
 });
 ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
 

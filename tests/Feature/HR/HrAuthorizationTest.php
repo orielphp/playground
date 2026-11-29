@@ -38,11 +38,11 @@ function hrTableRoutes(): array
         'leave bulk approve' => ['post', '/hr/leave-requests/bulk-approve', fn (): array => ['mode' => 'all']],
         'leave bulk reject' => ['post', '/hr/leave-requests/bulk-reject', fn (): array => ['mode' => 'all', 'reviewer_notes' => 'Refused']],
         'leave bulk delete' => ['delete', '/hr/leave-requests/bulk-delete', fn (): array => ['mode' => 'all']],
-        'expense submit' => ['post', '/hr/expenses/{draft}/submit', fn (): array => []],
-        'expense approve' => ['post', '/hr/expenses/{submitted}/approve', fn (): array => []],
-        'expense reject' => ['post', '/hr/expenses/{submitted}/reject', fn (): array => ['rejection_reason' => 'Refused']],
-        'expense reimburse' => ['post', '/hr/expenses/{approved}/reimburse', fn (): array => []],
-        'expense flag' => ['post', '/hr/expenses/{draft}/flag', fn (): array => ['flag_reason' => 'Refused']],
+        'expense submit' => ['post', '/hr/expenses/_oriel/call/submit/{draft}', fn (): array => []],
+        'expense approve' => ['post', '/hr/expenses/_oriel/call/approve/{submitted}', fn (): array => []],
+        'expense reject' => ['post', '/hr/expenses/_oriel/call/reject/{submitted}', fn (): array => ['rejection_reason' => 'Refused']],
+        'expense reimburse' => ['post', '/hr/expenses/_oriel/call/reimburse/{approved}', fn (): array => []],
+        'expense flag' => ['post', '/hr/expenses/_oriel/call/flag/{draft}', fn (): array => ['flag_reason' => 'Refused']],
         'expense bulk delete' => ['delete', '/hr/expenses/bulk-delete', fn (): array => ['mode' => 'all']],
     ];
 }

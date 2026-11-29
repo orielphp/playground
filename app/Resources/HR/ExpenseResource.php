@@ -12,6 +12,7 @@ use App\Resources\HR\Pages\ListExpenses;
 use App\Resources\HR\Pages\ViewExpense;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -251,7 +252,7 @@ class ExpenseResource extends Resource
                 ActionGroup::make([
                     Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    ...static::statusActions('/hr/expenses/{key}'),
+                    ...static::statusActions(),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])
@@ -261,38 +262,73 @@ class ExpenseResource extends Resource
     }
 
     /**
-     * Approve, Reject, Submit, Reimburse and Flag, each drawn only on the statuses the demo draws it on, in the row menu (in this order) and the view page's header.
+     * Approve, Reject, Submit, Reimburse and Flag, each drawn only on the statuses the demo draws it on, in the row menu (in this order) and the view page's header. Each closure runs on the page's call route and asks the resource's `update` first.
      *
      * @return array<string, Action>
      */
-    public static function statusActions(string $recordUrl): array
+    public static function statusActions(): array
     {
         $on = fn (ExpenseStatus $status): \Closure => fn (?Expense $record): bool => $record?->status === $status;
+        $authorize = fn (Expense $record) => static::authorizeMutation('update', $record);
 
         return [
             'approve' => Action::make('Approve')->key('approve')->icon('check')->color('success')
-                ->action("{$recordUrl}/approve")
                 ->visible($on(ExpenseStatus::Submitted))
-                ->requiresConfirmation(),
+                ->requiresConfirmation()
+                ->before($authorize)
+                ->action(function (Expense $record): void {
+                    $record->update(['status' => ExpenseStatus::Approved, 'approved_at' => now()]);
+
+                    Notification::make()->title('Expense approved')->success()->send();
+                }),
             'reject' => Action::make('Reject')->key('reject')->icon('x')->color('danger')
-                ->action("{$recordUrl}/reject")
                 ->visible($on(ExpenseStatus::Submitted))
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Reject')
-                ->schema([Textarea::make('rejection_reason')->label('Reason for rejection')->required()->maxLength(65535)]),
+                ->schema([Textarea::make('rejection_reason')->label('Reason for rejection')->required()->maxLength(65535)])
+                ->before($authorize)
+                ->action(function (Expense $record, array $data): void {
+                    $record->update(['status' => ExpenseStatus::Rejected, 'notes' => $data['rejection_reason']]);
+
+                    Notification::make()->title('Expense rejected')->danger()->send();
+                }),
             'submit' => Action::make('Submit')->key('submit')->icon('send')->color('info')
-                ->action("{$recordUrl}/submit")
                 ->visible($on(ExpenseStatus::Draft))
-                ->requiresConfirmation(),
+                ->requiresConfirmation()
+                ->before(function (Expense $record, Action $action) use ($authorize): void {
+                    $authorize($record);
+
+                    if ($record->total_amount <= 0) {
+                        Notification::make()->title('Cannot submit an expense with no amount')->danger()->send();
+
+                        $action->halt();
+                    }
+                })
+                ->action(function (Expense $record): void {
+                    $record->update(['status' => ExpenseStatus::Submitted, 'submitted_at' => now()]);
+                })
+                ->after(function (Expense $record): void {
+                    Notification::make()->title("Expense {$record->expense_number} submitted for approval")->success()->send();
+                }),
             'reimburse' => Action::make('Reimburse')->key('reimburse')->icon('banknote')->color('success')
-                ->action("{$recordUrl}/reimburse")
                 ->visible($on(ExpenseStatus::Approved))
-                ->requiresConfirmation(),
+                ->requiresConfirmation()
+                ->before($authorize)
+                ->action(function (Expense $record): void {
+                    $record->update(['status' => ExpenseStatus::Reimbursed]);
+
+                    Notification::make()->title('Expense reimbursed')->success()->send();
+                }),
             'flag' => Action::make('Flag')->key('flag')->icon('flag')->color('warning')
-                ->action("{$recordUrl}/flag")
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Flag')
-                ->schema([Textarea::make('flag_reason')->label('Reason for flagging')->required()->maxLength(65535)]),
+                ->schema([Textarea::make('flag_reason')->label('Reason for flagging')->required()->maxLength(65535)])
+                ->before($authorize)
+                ->action(function (Expense $record, array $data): void {
+                    $record->update(['status' => ExpenseStatus::Draft, 'notes' => $data['flag_reason']]);
+
+                    Notification::make()->title('Expense flagged and returned to draft')->warning()->send();
+                }),
         ];
     }
 }

@@ -9,6 +9,7 @@ use App\Models\HR\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
@@ -124,45 +125,62 @@ it('tabs the list by status with the demo\'s badge colours, and draws the four s
         ->and($stats('?tab=draft')[2][1])->toBe('$10');
 });
 
+/** The row action's call route on the list page, where the demo's closure runs. */
+function expenseCall(string $action, Expense $expense): string
+{
+    return "/hr/expenses/_oriel/call/{$action}/{$expense->id}";
+}
+
 it('moves an expense along its flow with the demo\'s toasts, refusing a forged request for one in another status', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-26 10:00:00'));
     $expense = Expense::factory()->create(['expense_number' => 'EXP-000042']);
     ExpenseLine::factory()->create(['expense_id' => $expense->id, 'quantity' => 2, 'unit_price' => 15]);
     $toast = fn (string $title): Closure => fn (array $toasts): bool => end($toasts)['title'] === $title;
 
-    $this->post("/hr/expenses/{$expense->id}/approve")->assertStatus(409);
-    $this->post("/hr/expenses/{$expense->id}/submit")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense EXP-000042 submitted for approval'));
+    // A status action the row does not draw answers as a missing one.
+    $this->post(expenseCall('approve', $expense))->assertNotFound();
+    $this->post(expenseCall('submit', $expense))->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense EXP-000042 submitted for approval'));
     expect($expense->fresh()->only(['status', 'submitted_at']))->toEqual(['status' => ExpenseStatus::Submitted, 'submitted_at' => now()]);
 
-    $this->post("/hr/expenses/{$expense->id}/submit")->assertStatus(409);
-    $this->post("/hr/expenses/{$expense->id}/reimburse")->assertStatus(409);
-    $this->post("/hr/expenses/{$expense->id}/approve")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense approved'));
+    $this->post(expenseCall('submit', $expense))->assertNotFound();
+    $this->post(expenseCall('reimburse', $expense))->assertNotFound();
+    $this->post(expenseCall('approve', $expense))->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense approved'));
     expect($expense->fresh()->only(['status', 'approved_at']))->toEqual(['status' => ExpenseStatus::Approved, 'approved_at' => now()]);
 
-    $this->post("/hr/expenses/{$expense->id}/reject", ['rejection_reason' => 'Late'])->assertStatus(409);
-    $this->post("/hr/expenses/{$expense->id}/reimburse")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense reimbursed'));
+    $this->post(expenseCall('reject', $expense), ['rejection_reason' => 'Late'])->assertNotFound();
+    $this->post(expenseCall('reimburse', $expense))->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense reimbursed'));
     expect($expense->fresh()->status)->toBe(ExpenseStatus::Reimbursed);
 
-    $this->post("/hr/expenses/{$expense->id}/flag")->assertSessionHasErrors('flag_reason');
-    $this->post("/hr/expenses/{$expense->id}/flag", ['flag_reason' => 'Duplicate'])->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense flagged and returned to draft'));
+    $this->post(expenseCall('flag', $expense))->assertSessionHasErrors('flag_reason');
+    $this->post(expenseCall('flag', $expense), ['flag_reason' => 'Duplicate'])->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Expense flagged and returned to draft'));
     expect($expense->fresh()->only(['status', 'notes']))->toEqual(['status' => ExpenseStatus::Draft, 'notes' => 'Duplicate']);
+});
+
+it('runs the view page header\'s status actions on that page\'s own call route', function () {
+    $expense = Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
+
+    $this->post("/hr/expenses/{$expense->id}/_oriel/call/approve")->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Expense approved');
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Approved);
 });
 
 it('rejects a submitted expense with its reason as the notes', function () {
     $expense = Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
 
-    $this->post("/hr/expenses/{$expense->id}/reject")->assertSessionHasErrors('rejection_reason');
-    $this->post("/hr/expenses/{$expense->id}/reject", ['rejection_reason' => 'No receipt'])->assertRedirect()
+    $this->post(expenseCall('reject', $expense))->assertSessionHasErrors('rejection_reason');
+    $this->post(expenseCall('reject', $expense), ['rejection_reason' => 'No receipt'])->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Expense rejected');
 
     expect($expense->fresh()->only(['status', 'notes']))->toEqual(['status' => ExpenseStatus::Rejected, 'notes' => 'No receipt']);
 });
 
-it('refuses to submit an expense with no amount, with a danger toast, and leaves it a draft', function () {
+it('halts Submit in before() for an expense with no amount, with the demo\'s danger toast, and leaves it a draft', function () {
     $expense = Expense::factory()->create();
 
-    $this->post("/hr/expenses/{$expense->id}/submit")->assertRedirect()
-        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Cannot submit an expense with no amount' && end($toasts)['status'] === 'danger');
+    $this->post(expenseCall('submit', $expense))->assertRedirect()
+        ->assertSessionHas(ActionLifecycle::HALTED_FLASH_KEY, true)
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => count($toasts) === 1 && $toasts[0]['title'] === 'Cannot submit an expense with no amount' && $toasts[0]['status'] === 'danger');
 
     expect($expense->fresh()->only(['status', 'submitted_at']))->toEqual(['status' => ExpenseStatus::Draft, 'submitted_at' => null]);
 });

@@ -198,7 +198,7 @@ it('draws a failed flag\'s errors in its modal when the lazy stats\' read lands 
 
     // Opened from the view page, so the probe is in place before the list's first request.
     $page = withoutMotion(visit("/hr/expenses/{$expense->id}"))->assertSee($expense->expense_number);
-    $page->script(holdBackgroundReads('/hr/expenses/'.$expense->id.'/flag$'));
+    $page->script(holdBackgroundReads('/hr/expenses/_oriel/call/flag/'.$expense->id.'$'));
     $page->click('[data-slot="breadcrumb-link"] >> text=Expenses')->assertPresent("[data-slot=\"table-body\"] tr:has-text(\"{$expense->expense_number}\")");
 
     // The header stats ask after the list draws; the probe holds that read in the browser.
@@ -212,14 +212,14 @@ it('draws a failed flag\'s errors in its modal when the lazy stats\' read lands 
     // Every request has ended, the held read included, which reached the server behind the flag.
     eventually(fn () => expect(collect(backgroundReadRequests($page))->every(fn (array $request): bool => $request['done'] && (! $request['held'] || $request['status'] !== null)))->toBeTrue());
     $requests = collect(backgroundReadRequests($page));
-    $flag = $requests->sole(fn (array $request): bool => $request['method'] === 'POST' && str_ends_with($request['url'], '/flag'));
+    $flag = $requests->sole(fn (array $request): bool => $request['method'] === 'POST' && str_ends_with($request['url'], '/_oriel/call/flag/'.$expense->id));
     $late = $requests->filter(fn (array $request): bool => $request['held']);
 
     expect($flag['status'])->toBe(200)
         ->and($late)->not->toBeEmpty()
         ->and($late->every(fn (array $request): bool => $request['status'] === 200 && $request['sentAt'] > $flag['sentAt']))->toBeTrue();
 
-    $page->assertSeeIn('[role="dialog"]', 'The flag reason field is required.')->assertSee('Pending Approval')->assertNoJavaScriptErrors();
+    $page->assertSeeIn('[role="dialog"]', 'The reason for flagging field is required.')->assertSee('Pending Approval')->assertNoJavaScriptErrors();
     expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
 });
 
