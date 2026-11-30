@@ -168,11 +168,11 @@ class TimesheetResource extends Resource
             ->toolbarActions([
                 BulkAction::make('Mark billable')->key('mark_billable')->icon('dollar-sign')->color('success')
                     ->requiresConfirmation()
-                    ->action(fn (Collection $records) => static::setBillable($records, true))
+                    ->action(fn (Collection $records) => self::setBillable($records, true))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Mark non billable')->key('mark_non_billable')->icon('ban')->color('gray')
                     ->requiresConfirmation()
-                    ->action(fn (Collection $records) => static::setBillable($records, false))
+                    ->action(fn (Collection $records) => self::setBillable($records, false))
                     ->deselectRecordsAfterCompletion(),
                 DeleteBulkAction::make()->action('/timesheets/bulk-delete'),
             ]);

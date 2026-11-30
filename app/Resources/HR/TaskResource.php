@@ -10,6 +10,7 @@ use App\Resources\HR\Pages\EditTask;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\PolicyCheck;
@@ -223,8 +224,8 @@ class TaskResource extends Resource
             BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
                 ->schema([self::statusField()])
                 ->action(function (Collection $records, array $data): void {
-                    $records->each(fn (Task $record) => static::authorizeMutation('update', $record));
-                    $records->each(fn (Task $record) => $record->update($data));
+                    $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
+                    $records->each(fn (Model $record) => $record->update($data));
                     $status = $data['status'] instanceof TaskStatus ? $data['status'] : TaskStatus::from($data['status']);
 
                     Notification::make()->title("Updated {$records->count()} tasks to {$status->getLabel()}")->success()->send();
