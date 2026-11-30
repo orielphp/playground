@@ -80,3 +80,24 @@ it('judges the parent again when the review is submitted, and writes nothing', f
 it('refuses a review with no parent open', function (): void {
     $this->post('/oriel-parent-data/review', ['reviewer' => 'Ada', 'subject' => 'x'])->assertStatus(409);
 });
+
+it('opens the nested code modal with the prefix the server computes from the parent\'s title', function (?string $title, string $prefix): void {
+    $scope = $this->post('/oriel-parent-data/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [
+        'state' => ['prefix' => ''],
+        'updated' => null,
+        Page::REACTIVE_ACTION_KEY => 'suggest-code',
+        Page::REACTIVE_PARENTS_KEY => [['key' => 'plan-task', 'state' => ['title' => $title, 'code' => '']]],
+        Page::REACTIVE_OPENING_KEY => ['prefix'],
+        Page::REACTIVE_MOUNTING_KEY => true,
+    ]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect(collect($scope['children'])->firstWhere('props.name', 'prefix')['props']['default'])->toBe($prefix);
+})->with([
+    'a title' => ['Quarterly render report', 'QRR'],
+    'no title' => [null, 'TSK'],
+]);

@@ -338,3 +338,43 @@ it('restores nothing and says nothing for a live project', function (): void {
     ownedSend('restore', $seed['owner'], $seed['mine'])->assertRedirect();
     expect($fired)->toBe(1);
 });
+
+it('offers Restore and Force delete on a trashed row and Delete on a live one', function (): void {
+    $seed = ownedSeed();
+    $url = "/oriel-owned-projects/{$seed['owner']->id}?owned-projects[filter][trashed][value]=1";
+    $withheld = collect(shopProps($url)['envelope']['schema']['children'] ?? [])->firstWhere('type', 'table');
+    $table = collect(shopPartialProps($url, ['envelope'], [$withheld['props']['id']])['envelope']['schema']['children'] ?? [])->firstWhere('type', 'table');
+    $offered = static function (string $name) use ($table): array {
+        $row = collect($table['props']['rows'])->firstWhere('name', $name);
+
+        return array_values(array_diff(array_column($table['props']['recordActions'], 'key'), $row['_hiddenActions'] ?? []));
+    };
+
+    expect(array_column(array_column($table['props']['recordActions'], 'props'), 'label'))->toBe(['Delete', 'Restore', 'Force delete'])
+        ->and($offered('Mine trashed'))->toBe(['restore', 'forceDelete'])
+        ->and($offered('Mine live'))->toBe(['delete']);
+});
+
+it('force deletes a trashed project through its row action, only that one, and says so', function (): void {
+    $seed = ownedSeed();
+
+    ownedSend('forceDelete', $seed['owner'], $seed['mine'])->assertRedirect();
+
+    expect(ownedGone($seed['mine']))->toBeTrue()
+        ->and(ownedTrashed($seed['mineTwo']))->toBeTrue()
+        ->and(Notification::flashed())->toHaveCount(1)
+        ->and(Notification::flashed()[0])->toMatchArray(['title' => 'Deleted permanently', 'status' => 'success']);
+});
+
+it('force deletes the selection through the bulk action, only the selection, and says how many', function (): void {
+    $seed = ownedSeed();
+
+    ownedSend('bulkForceDelete', $seed['owner'], $seed['mine'], $seed['mineTwo'])->assertRedirect();
+
+    expect(ownedGone($seed['mine']))->toBeTrue()
+        ->and(ownedGone($seed['mineTwo']))->toBeTrue()
+        ->and(ownedTrashed($seed['theirs']))->toBeTrue()
+        ->and(ownedGone($seed['live']))->toBeFalse()
+        ->and(Notification::flashed())->toHaveCount(1)
+        ->and(Notification::flashed()[0])->toMatchArray(['title' => 'Processed 2 records', 'status' => 'success']);
+});

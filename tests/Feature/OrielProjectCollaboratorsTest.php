@@ -470,3 +470,34 @@ it('serves the labels table with no pagination block and the collaborators table
         ->and(shopManager($url, 'tasks')[0]['props'])->toHaveKey('pagination')
         ->and(shopManager($url, 'collaborators')[0]['props']['maxSelectableRecords'])->toBe(2);
 });
+
+it('bulk detaches the selected collaborators and deletes none of the users', function () {
+    $project = collabSeedProject();
+    [$keep, $goA, $goB] = User::factory()->count(3)->create()->all();
+
+    $project->collaborators()->attach([$keep->id => ['role' => 'viewer'], $goA->id => ['role' => 'viewer'], $goB->id => ['role' => 'viewer']]);
+
+    $this->post("/oriel-projects/{$project->id}/collaborators/bulk-detach", [
+        'mode' => 'explicit',
+        'records' => [(string) $goA->id, (string) $goB->id],
+    ])->assertRedirect();
+
+    expect($project->collaborators()->count())->toBe(1)
+        ->and(User::query()->whereKey([$keep->id, $goA->id, $goB->id])->count())->toBe(3);
+});
+
+it('attaches a task\'s label over the morph pivot and lists it on the project with its note', function () {
+    $project = collabSeedProject();
+    $task = Task::factory()->create(['project_id' => $project->id]);
+    $research = Label::create(['name' => 'Research']);
+    $task->labels()->attach($research->id, ['note' => 'On a task']);
+
+    expect(array_column($this->getJson("/oriel-projects/{$project->id}/labels/attachable?search=Research")->assertOk()->json(), 'value'))->toContain($research->id);
+
+    $this->post("/oriel-projects/{$project->id}/labels/attach", ['recordId' => $research->id, 'note' => 'Follow up next week'])->assertRedirect();
+
+    $row = collect(collabRegionRows("/oriel-projects/{$project->id}/edit", 'labels'))->firstWhere('name', 'Research');
+
+    expect($row)->not->toBeNull()
+        ->and($row['pivot.note'] ?? null)->toBe('Follow up next week');
+});

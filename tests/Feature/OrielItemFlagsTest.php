@@ -115,3 +115,20 @@ it('lets the relationship page, which declares neither flag, add and remove thro
 
     expect($project->tasks()->pluck('title')->sort()->values()->all())->toBe(['Alpha', 'Delta']);
 });
+
+it('serves the locked page with buttons to reorder and none to add or remove, and saves the order they make', function (): void {
+    [$project, $a, $b, $c] = flagsSeed();
+
+    $tasks = flagsNodes(shopProps('/oriel-locked-tasks')['envelope']['schema'])['tasks'];
+
+    expect($tasks)->toMatchArray(['reorderableWithButtons' => true, 'addable' => false, 'deletable' => false]);
+
+    // The first row moved down one place, as its Move down button posts it.
+    $this->from('/oriel-locked-tasks')->post('/oriel-locked-tasks', ['tasks' => [
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]])->assertRedirect('/oriel-locked-tasks')->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Order saved' && $n[0]['status'] === 'success');
+
+    expect($project->tasks()->orderBy('position')->pluck('title')->all())->toBe(['Beta', 'Alpha', 'Gamma']);
+});

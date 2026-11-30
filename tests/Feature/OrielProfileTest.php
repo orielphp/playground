@@ -351,3 +351,29 @@ it('keys an over-long skill to its child index with the 30 character message', f
         ->assertSessionHasErrors(['skills.0' => 'The skills.0 field must not be greater than 30 characters.'])
         ->assertSessionDoesntHaveErrors(['birthday']);
 });
+
+it('accepts the form as it is served, with only the birthday filled in, and says Profile saved', function () {
+    $defaults = [];
+    $collect = function (array $node) use (&$collect, &$defaults): void {
+        $name = $node['props']['name'] ?? null;
+
+        if (is_string($name) && ! str_contains($name, '.') && array_key_exists('default', $node['props'])) {
+            $defaults[$name] = $node['props']['default'];
+        }
+
+        foreach ([...($node['children'] ?? []), ...array_merge(...array_values($node['slots'] ?? []))] as $child) {
+            $collect($child);
+        }
+    };
+    $collect(shopProps(route('oriel-profile', absolute: false))['envelope']['schema']);
+
+    expect($defaults)->toHaveKey('contact_preference', 'email');
+
+    $this->from(route('oriel-profile'))
+        ->post(route('oriel-profile.store'), [...$defaults, 'birthday' => '1990-05-01'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('oriel-profile'))
+        ->assertSessionHas('oriel::notifications', fn (array $notifications): bool => count($notifications) === 1
+            && $notifications[0]['title'] === 'Profile saved'
+            && $notifications[0]['status'] === 'success');
+});

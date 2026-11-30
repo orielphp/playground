@@ -1243,3 +1243,48 @@ it('serves each empty view entry with its own placeholder and no value', functio
         ->and($entries['Budget'])->toBe([null, 'Unbudgeted'])
         ->and($entries['Owner'])->toBe([null, 'Unassigned']);
 });
+
+it('commits a reviewer the row fetched lazily, and answers the cell naming them', function (): void {
+    [$apollo, , , $grace] = seedProjectsWithDistinctOwners();
+
+    $offered = $this->getJson("/oriel-projects/{$apollo->id}/reviewer-options?search=")->assertOk()->json();
+    $pick = collect($offered)->firstWhere('label', 'Grace Hopper');
+
+    expect($pick)->not->toBeNull();
+
+    $response = $this->patchJson("/oriel-projects/{$apollo->id}/cell", [
+        'key' => (string) $apollo->id,
+        'column' => 'reviewer_id',
+        'value' => $pick['value'],
+    ])->assertOk();
+
+    expect($apollo->fresh()->reviewer_id)->toBe($grace->id)
+        ->and($response->json('cell'))->toBe(['value' => $grace->id, 'selectedOptions' => [['value' => $grace->id, 'label' => 'Grace Hopper']]]);
+});
+
+it('searches owners through the resource options route and saves the pick on the edit page, which says Saved', function (): void {
+    $project = Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'planned', 'tags' => []]);
+    User::factory()->count(3)->create();
+    $priya = User::factory()->create(['name' => 'Priya Verma', 'email' => 'pv@example.com']);
+
+    $pick = $this->getJson('/oriel-projects/options/owner_id?search=priya')->assertOk()->json();
+
+    expect($pick)->toBe([['value' => $priya->id, 'label' => 'Priya Verma']]);
+
+    $this->put("/oriel-projects/{$project->id}", ['name' => 'Wire protocol v2', 'status' => 'planned', 'owner_id' => $pick[0]['value']])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect("/oriel-projects/{$project->id}/edit")
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Saved');
+
+    expect($project->refresh()->owner_id)->toBe($priya->id);
+});
+
+it('archives through the cell action and says Project archived', function (): void {
+    $project = Project::factory()->create(['archived_at' => null]);
+
+    $this->post("/oriel-projects/{$project->id}/archive")
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Project archived');
+
+    expect($project->fresh()->archived_at)->not->toBeNull();
+});
