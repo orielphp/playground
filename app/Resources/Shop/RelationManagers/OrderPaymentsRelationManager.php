@@ -67,6 +67,7 @@ class OrderPaymentsRelationManager extends RelationManager
         return $table
             ->columns(static::columns())
             ->stackedOnMobile()
+            ->paginationPageOptions([5, 10, 25, 50])
             // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
     }
