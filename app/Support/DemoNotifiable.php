@@ -6,7 +6,7 @@ use App\Models\User;
 use RuntimeException;
 
 /**
- * The demo shortcut, in one place. This playground has no login, so every Oriel page is reachable
+ * The demo shortcut, in one place. Signing in is optional here, so every Oriel page is reachable
  * anonymously for the browser suite, and the notifications reader pins a notifiable instead.
  *
  * A real application resolves `auth()->user()` and scopes the reader to that user. The scoping

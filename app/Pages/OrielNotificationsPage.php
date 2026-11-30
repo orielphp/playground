@@ -50,7 +50,7 @@ class OrielNotificationsPage extends Page
                     // On the page itself, loudly: a reader copying this screen into a real
                     // application has to see the shortcut.
                     Text::make(sprintf(
-                        'Demo shortcut: this playground has no login, so every notification below belongs to the fixed demo account %s. A real application resolves auth()->user() and scopes the reader query to it.',
+                        'Demo shortcut: signing in is optional here, so every notification below belongs to the fixed demo account %s, signed in or not. A real application resolves auth()->user() and scopes the reader query to it.',
                         DemoNotifiable::EMAIL,
                     )),
                     NotificationsTable::make(),

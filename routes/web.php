@@ -158,8 +158,8 @@ Route::get('oriel-container-chrome', OrielContainerChromePage::class)->name('ori
 // searchable set is discovered from app/Resources, the config default.
 OrielSearch::routes();
 
-// A finished export's download, signed; only the reader who made the export downloads it. The
-// playground has no login, so an export runs as the `?as=` demo reader (ActingAsDemoUser).
+// A finished export's download, signed; only the reader who made the export downloads it. A guest
+// has no reader, so an export runs as the signed in reader or the `?as=` demo reader (ActingAsDemoUser).
 OrielExports::routes();
 
 // A finished import's failed rows, signed; only the reader who uploaded the file downloads them.
