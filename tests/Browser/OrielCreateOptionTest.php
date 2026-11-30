@@ -212,8 +212,9 @@ it('paints the option modal at the declared width and labels its submit button (
         ->assertMissing('[data-slot="dialog-content"]');
 
     // The reviewer select declares neither setter, so its modal keeps the
-    // defaults: narrower, and labelled "Create". The positive control that makes
-    // the measurement above a reading rather than a coincidence.
+    // defaults: v5's 4xl, wider than the declared 2xl, and labelled "Create". The
+    // positive control that makes the measurement above a reading rather than a
+    // coincidence.
     $page->click('[data-oriel-select-create-for="reviewer_id"]')
         ->assertVisible('[data-slot="dialog-content"]')
         ->assertSeeIn('[data-slot="dialog-content"] button[type="submit"]', 'Create');
@@ -222,7 +223,8 @@ it('paints the option modal at the declared width and labels its submit button (
     Math.round(document.querySelector('[data-slot="dialog-content"]').getBoundingClientRect().width)
     JS);
 
-    expect($ownerWidth)->toBeGreaterThan($reviewerWidth);
+    expect($ownerWidth)->toBe(672)
+        ->and($reviewerWidth)->toBe(896);
 
     $page->assertNoJavaScriptErrors();
 });
