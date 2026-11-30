@@ -16,8 +16,8 @@ use App\Models\Shop\Order;
  * forget: the server sanitizer never touches the value on that path, and what makes it inert there
  * is Tiptap's own schema dropping nodes it has no rule for.
  *
- * Both are asserted below, each with a `window.__xss` sentinel that a real payload would have set,
- * and each beside a positive control.
+ * The edit page is asserted below with a `window.__xss` sentinel that a real payload would have set,
+ * beside a positive control; the view page's hostile half is asserted in tests/Feature/OrielRichEditorTest.php.
  */
 const RICH_SURFACE = '.oriel-rich-editor';
 
@@ -50,7 +50,7 @@ function viewRich(Project $project)
     return visit("/oriel-projects/{$project->getKey()}");
 }
 
-/** The payload used by both hostile assertions, so the two surfaces face the same input. */
+/** The payload the editor loads here and the view page draws in the feature suite, so both surfaces face the same input. */
 const HOSTILE_BODY = '<p>visible text</p>'
     .'<script>window.__xss = true</script>'
     .'<img src=x onerror="window.__xss = true">'
@@ -199,55 +199,6 @@ it('is axe-clean with the table toolbar showing, in both modes', function () {
 
         $page->assertNoAccessibilityIssues();
     }
-});
-
-it('RENDERS A HOSTILE PAYLOAD INERT on the view page, and nothing executes', function () {
-    $page = viewRich(seedRichProject(HOSTILE_BODY));
-
-    // The benign part of the same payload arrived, which is what proves the entry
-    // rendered at all rather than failing closed.
-    $page->assertSee('visible text');
-
-    $inspection = $page->script(<<<'JS'
-        (() => {
-            const prose = document.querySelector('.oriel-prose');
-            return {
-                found: prose !== null,
-                scripts: prose.querySelectorAll('script').length,
-                iframes: prose.querySelectorAll('iframe').length,
-                images: prose.querySelectorAll('img').length,
-                handlers: Array.from(prose.querySelectorAll('*')).filter(
-                    (el) => Array.from(el.attributes).some((a) => a.name.toLowerCase().startsWith('on')),
-                ).length,
-                unsafeHrefs: Array.from(prose.querySelectorAll('a')).filter(
-                    (a) => (a.getAttribute('href') ?? '').toLowerCase().startsWith('javascript:'),
-                ).length,
-                styled: prose.querySelectorAll('[style]').length,
-                hostClasses: Array.from(prose.querySelectorAll('[class]')).filter(
-                    (el) => Array.from(el.classList).some((c) => !c.startsWith('oriel-align-')),
-                ).length,
-                executed: window.__xss === true,
-            };
-        })()
-    JS);
-
-    expect($inspection['found'])->toBeTrue()
-        ->and($inspection['scripts'])->toBe(0)
-        ->and($inspection['iframes'])->toBe(0)
-        // Not zero, and this is where rich content differs from markdown, whose preview escapes
-        // the same payload to text. Here the state is markup, so the element survives with its
-        // handler stripped and its relative src left inert. What matters is that nothing on it can
-        // run, not that the tag is gone.
-        ->and($inspection['images'])->toBe(1)
-        ->and($inspection['handlers'])->toBe(0)
-        ->and($inspection['unsafeHrefs'])->toBe(0)
-        // Belt one has no objection to either of these two, which is the whole
-        // reason belt two exists: neither executes anything, and both paint over
-        // the page using the host's own compiled CSS.
-        ->and($inspection['styled'])->toBe(0)
-        ->and($inspection['hostClasses'])->toBe(0)
-        // ...and, the property that actually matters, nothing ran.
-        ->and($inspection['executed'])->toBeFalse();
 });
 
 it('renders benign stored content as real markup on the view page, which is the positive control', function () {
