@@ -73,21 +73,27 @@ class WelcomePage extends Page
         ]);
     }
 
-    /** The demo's account widget: the reader's name and Sign out, or, as the playground stays public, the guest the shell serves and Log in. */
+    /**
+     * The demo's account widget (v5's `widgets/account-widget.blade.php`): the reader's initials avatar, "Welcome", the name
+     * and Sign out; as signing in is optional here, a guest gets the shell's guest and Sign in. Core has no account widget or
+     * avatar node, so the avatar is the application's own component.
+     */
     private static function account(): Section
     {
         $user = auth()->user();
 
         return Section::make()->key('account')->schema([
             Flex::make([
-                Icon::make('circle-user')->size('2xl')->color('gray')->grow(false),
+                $user === null
+                    ? Icon::make('circle-user')->size('2xl')->color('gray')->grow(false)
+                    : Stack::make()->schema([Custom::make('playground:avatar')->key('avatar')->prop('name', $user->name)])->grow(false),
                 Stack::make()->gap(1)->schema([
                     Heading::make('Welcome')->level(2),
                     Text::make($user === null ? 'Guest' : $user->name)->color('gray')->size('sm'),
                 ]),
                 Stack::make()->schema([
                     $user === null
-                    ? Action::make('Log in')->key('log-in')->url(route('login', absolute: false))->icon('log-in')->color('gray')
+                    ? Action::make('Sign in')->key('sign-in')->url(route('login', absolute: false))->icon('log-in')->color('gray')
                     : Action::make('Sign out')->key('sign-out')->action(route('logout', absolute: false))->icon('log-out')->color('gray'),
                 ])->grow(false),
             ])->verticalAlignment('center'),

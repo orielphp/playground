@@ -120,14 +120,18 @@ it('hands the demo\'s category cards to the application\'s own component, each w
         ]);
 });
 
-it('greets the guest with Log in, and a signed in reader by name with Sign out', function () {
+it('greets the guest with Sign in, and a signed in reader with the initials avatar, the name and Sign out', function () {
     $actions = fn (): array => collect(welcomeNodes(welcomeNode('account')))->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url'] ?? $action['props']['action']])->values()->all();
+    $avatars = fn (): array => collect(welcomeNodes(welcomeNode('account')))->where('type', 'playground:avatar')->pluck('props.name')->all();
 
-    expect($actions())->toBe([['Log in', '/login']]);
+    expect($actions())->toBe([['Sign in', '/login']])
+        ->and($avatars())->toBe([]);
 
     $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
 
     expect(collect(welcomeNodes(welcomeNode('account')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Ada Lovelace'])
+        ->and(collect(welcomeNodes(welcomeNode('account')))->where('type', 'heading')->pluck('props.content')->all())->toBe(['Welcome'])
+        ->and($avatars())->toBe(['Ada Lovelace'])
         ->and($actions())->toBe([['Sign out', '/logout']]);
 
     $this->post('/logout')->assertRedirect();

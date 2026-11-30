@@ -4,21 +4,32 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use Database\Seeders\DemoUserSeeder;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Sign out returns the reader to the page they were on, a page of this site only, or to the welcome page.
+        $this->app->instance(LogoutResponse::class, new class implements LogoutResponse
+        {
+            public function toResponse($request): RedirectResponse
+            {
+                $back = (string) $request->headers->get('referer');
+
+                return redirect(str_starts_with($back, $request->root().'/') ? $back : '/');
+            }
+        });
     }
 
     public function boot(): void
@@ -36,10 +47,21 @@ class FortifyServiceProvider extends ServiceProvider
 
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::loginView(function (Request $request) {
+            // The Sign in link carries the page it was followed from; only a path on this site becomes the intended url.
+            $return = $request->string('redirect')->toString();
+
+            if (str_starts_with($return, '/') && ! str_starts_with($return, '//') && ! str_contains($return, '\\')) {
+                redirect()->setIntendedUrl(url($return));
+            }
+
+            // The demo's Login page fills its form with the demo account (filamentphp/demo app/Filament/Pages/Auth/Login.php).
+            return Inertia::render('auth/Login', [
+                'email' => DemoUserSeeder::EMAIL,
+                'password' => DemoUserSeeder::PASSWORD,
+                'status' => $request->session()->get('status'),
+            ]);
+        });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
             'email' => $request->email,

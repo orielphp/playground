@@ -75,6 +75,11 @@ return [
 
     'home' => '/dashboard',
 
+    // A signed in reader lands on the welcome page, as the demo's panel does (an intended url still wins).
+    'redirects' => [
+        'login' => '/',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Fortify Routes Prefix / Subdomain

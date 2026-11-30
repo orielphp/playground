@@ -110,6 +110,7 @@
         "Tests\\Browser\\ShopProductImagesTest": 10.0,
         "Tests\\Browser\\ShopProductsBulkTest": 10.0,
         "Tests\\Browser\\ShopRecordActionsTest": 10.0,
+        "Tests\\Browser\\SignInTest": 1.6,
         "Tests\\Browser\\WelcomeTest": 6.0
     },
     "checksum": "c9062ab65a6ff2b7a12a7edc4aa334f4",

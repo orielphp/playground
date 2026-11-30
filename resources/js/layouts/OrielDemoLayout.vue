@@ -4,18 +4,18 @@ import { Bell, LogIn } from '@lucide/vue';
 import { OrielShell } from '@orielphp/vue3';
 import { computed } from 'vue';
 import { useAppearance } from '@/composables/useAppearance';
-import { login } from '@/routes';
+import { login, logout } from '@/routes';
 
 // The Oriel pages' persistent layout: Oriel's default shell, fed by the orielNavigation prop the
-// pages and resources declare (HandleInertiaRequests). A signed in reader (the `?as=` demo reader)
-// gets the shell's user menu and its database notifications bell; a guest gets the playground's
-// bell linking the demo account's notifications and a Log in row. Both get the theme button.
+// pages and resources declare (HandleInertiaRequests). A signed in reader (or the `?as=` demo reader)
+// gets the shell's user menu with Sign out and its database notifications bell; a guest gets the
+// playground's bell linking the demo account's notifications and a Sign in row that returns to this
+// page. Both get the theme button.
 const page = usePage();
 
 // Typed non-null by the starter kit, but the demo pages are public, so a guest is the usual reader.
 const user = computed(() => page.props.auth.user ?? null);
 
-// shortcut: no sign out, as the `?as=` demo reader is no session sign in; a playground sign in unlocks it.
 const shellUser = computed(() =>
     user.value === null
         ? undefined
@@ -24,6 +24,7 @@ const shellUser = computed(() =>
               items: [
                   { label: 'Profile', url: '/oriel-profile', icon: 'user' },
               ],
+              signOutUrl: logout().url,
           },
 );
 
@@ -93,8 +94,8 @@ const rowSize = (collapsed: boolean) =>
 
         <template v-if="user === null" #user="{ collapsed }">
             <Link
-                :href="login()"
-                :aria-label="collapsed ? 'Log in' : undefined"
+                :href="login({ query: { redirect: page.url } })"
+                :aria-label="collapsed ? 'Sign in' : undefined"
                 :class="[rowClass, rowSize(collapsed)]"
                 data-testid="user-login"
             >
@@ -108,7 +109,7 @@ const rowSize = (collapsed: boolean) =>
                     <span class="truncate font-medium">Guest</span>
                     <span
                         class="truncate text-xs text-muted-foreground group-hover:text-sidebar-accent-foreground"
-                        >Log in</span
+                        >Sign in</span
                     >
                 </span>
             </Link>
