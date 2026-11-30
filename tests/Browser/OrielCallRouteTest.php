@@ -214,3 +214,107 @@ it('runs a column\'s cell action closure on its row from a click on the cell', f
 
     expect(array_column((array) $page->script('window.__callPosts'), 'path'))->toBe(["/oriel-call-route/_oriel/call/rename/{$project->id}"]);
 });
+
+it('runs a page form section\'s header action, which sets another field, through the form\'s reactive pass', function () {
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Note tools');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click('button:has-text("Stamp note")');
+
+    eventually(fn () => expect($page->script(callRouteValue('Note')))->toBe('stamped'));
+    // A closure writing the form's state runs in the reactive pass, which answers the new state.
+    expect(array_column((array) $page->script('window.__callPosts'), 'path'))->toBe(['/oriel-call-route/_oriel/reactive']);
+});
+
+it('posts a row\'s postToUrl() to that row\'s own url with the CSRF header once its confirmation is accepted', function () {
+    $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'active']);
+    $borealis = Project::factory()->create(['name' => 'Borealis', 'status' => 'active']);
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Borealis');
+    $page->script(<<<'JS'
+        (() => {
+            window.__pinPosts = [];
+            const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__pin = { method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname, xsrf: false }; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) { if (this.__pin && String(name).toLowerCase() === 'x-xsrf-token' && value !== '') this.__pin.xsrf = true; return header.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function () { if (this.__pin && this.__pin.method === 'POST') window.__pinPosts.push(this.__pin); return send.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->click('[data-slot="table-body"] tr:has-text("Borealis") button:has-text("Pin")');
+    awaitDialogOpen($page)->assertNoAccessibilityIssues()->click('[role="alertdialog"] button:has-text("Confirm")');
+
+    eventually(fn () => expect($page->script('window.__pinPosts'))->toBe([['method' => 'POST', 'path' => "/oriel-call-route/pin/{$borealis->id}", 'xsrf' => true]]));
+    eventually(fn () => expect($borealis->fresh()->status)->toBe('pinned'));
+    expect($apollo->fresh()->status)->toBe('active');
+});
+
+it('draws a row action its authorization refuses disabled, naming the refusal on hover and on focus, and scans clean', function (string $mode) {
+    Project::factory()->create(['name' => 'Locked']);
+    Project::factory()->create(['name' => 'Open']);
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Locked');
+    $locked = '[data-slot="table-body"] tr:has-text("Locked") button[aria-disabled="true"]';
+
+    expect($page->script('document.querySelector(\'[data-slot="table-body"] tr[data-oriel-row-key] button[aria-disabled="true"]\') !== null'))->toBeTrue()
+        // The positive control: the open row's Lock is enabled.
+        ->and($page->script('[...document.querySelectorAll(\'[data-slot="table-body"] tr\')].find((row) => row.textContent.includes("Open")).querySelector("button[aria-disabled]")'))->toBeNull();
+
+    $page->hover($locked)->assertSeeIn('[data-slot="tooltip-content"]', 'A locked project stays as it is');
+    $page->assertNoAccessibilityIssues();
+
+    // Escape closes the tooltip, so the focus below opens it afresh.
+    $page->keys($locked, 'Escape');
+    $page->assertMissing('[data-slot="tooltip-content"]');
+    // A keyboard reader reaches it with Tab from the row's last control before it, the Rename cell action.
+    $page->keys('[data-slot="table-body"] tr:has-text("Locked") [data-slot="table-cell-action"] button', 'Tab');
+    expect($page->script('document.activeElement?.getAttribute("aria-disabled")'))->toBe('true');
+    $page->assertSeeIn('[data-slot="tooltip-content"]', 'A locked project stays as it is');
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+it('toasts an action\'s refusal under authorizationNotification() and a rate limit\'s on the second click', function () {
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Guarded actions');
+
+    $page->click('button:has-text("Told")')
+        ->assertSeeIn('[data-sonner-toast]', 'Only an editor may export');
+
+    $page->click('button:has-text("Limited")')
+        ->assertSeeIn('[data-sonner-toast][data-type="success"]', 'Sent once');
+    $page->click('button:has-text("Limited")')
+        ->assertSee('Too many attempts')
+        ->assertNoAccessibilityIssues();
+});
+
+it('warns how many of the selection a bulk delete deleted, and clears the selection after it', function () {
+    Project::factory()->create(['name' => 'Kept']);
+    $gone = Project::factory()->create(['name' => 'Gone']);
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Gone');
+
+    $page->click('[data-slot="table-select-page"]')
+        ->assertSeeIn('[data-slot="table-selection-count"]', '2 selected')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"]:has-text("Delete selected")');
+    awaitDialogOpen($page)->click('[role="alertdialog"] button:has-text("Delete")');
+
+    $page->assertSeeIn('[data-sonner-toast][data-type="warning"]', 'Deleted 1 of 2')
+        ->assertMissing('[data-slot="table-selection-count"]')
+        ->assertNoAccessibilityIssues();
+    expect(Project::query()->find($gone->id))->toBeNull();
+});
+
+it('keeps a bulk menu item\'s confirmation open with its toast when before() halts', function () {
+    $halted = Project::factory()->create(['name' => 'Halted', 'status' => 'active']);
+    Project::factory()->create(['name' => 'Other', 'status' => 'active']);
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Halted');
+
+    $page->click('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"]:has-text("More")')
+        ->click('[role="menuitem"]:has-text("Purge")');
+    awaitDialogOpen($page)->click('[role="alertdialog"] button:has-text("Confirm")');
+
+    $page->assertSeeIn('[data-sonner-toast][data-type="error"]', 'A halted project cannot be purged')
+        ->assertVisible('[role="alertdialog"]')
+        ->assertNoAccessibilityIssues();
+    expect($halted->fresh()->status)->toBe('active');
+});

@@ -48,6 +48,7 @@ use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\TeamMembershipController;
 use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
+use App\Models\Project;
 use App\Pages\HrDashboardPage;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCallRoutePage;
@@ -433,6 +434,12 @@ Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 
 // The browser surfaces of the actions Oriel runs itself: affix and hint actions, a toast's dispatch, url actions, a primary menu item, a halt, a link's sealed arguments and a cell action.
 Page::route('oriel-call-route', OrielCallRoutePage::class, 'oriel-call-route');
+// The fixture's per row postToUrl() target: a plain POST route, as an application's own would be.
+Route::post('oriel-call-route/pin/{project}', function (Project $project) {
+    $project->update(['status' => 'pinned']);
+
+    return back();
+})->name('oriel-call-route.pin');
 
 // The two modals whose schemas re-evaluate. Each answers with a notification naming what it
 // received and changes nothing: the modal's round trip and the submit after it are what is under

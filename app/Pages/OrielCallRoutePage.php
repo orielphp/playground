@@ -3,6 +3,8 @@
 namespace App\Pages;
 
 use App\Models\Project;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Request;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
@@ -11,6 +13,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Actions;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -21,7 +25,9 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
  * The smallest surfaces for what only a browser proves about actions Oriel runs itself (ADR-0170)
  * and the v5 action features the showcase draws nowhere: affix and hint actions writing another
  * field, a toast's dispatch(), url actions the browser follows, a primary menu item, a halt keeping
- * a confirmation open, a link's sealed arguments and a column's cell action.
+ * a confirmation open, a link's sealed arguments, a column's cell action, a per row postToUrl(), the
+ * authorization tooltip and notification, a rate limit, a halted bulk menu item and a partly refused
+ * bulk delete.
  */
 class OrielCallRoutePage extends Page
 {
@@ -49,7 +55,16 @@ class OrielCallRoutePage extends Page
                         ->prefixAction(Action::make('Clear note')->key('clear-note')->icon('x')->iconButton()->action(fn (Set $set) => $set('note', 'cleared')))
                         ->suffixAction(Action::make('Generate note')->key('generate-note')->icon('sparkles')->iconButton()->action(fn (Set $set) => $set('note', 'generated')))
                         ->hintAction(Action::make('Suggest note')->key('suggest-note')->action(fn (Set $set) => $set('note', 'suggested'))),
-                    TextInput::make('note')->label('Note'),
+                    Section::make('Note tools')
+                        ->headerActions([Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped'))])
+                        ->schema([TextInput::make('note')->label('Note')]),
+                ]),
+            ]),
+            Section::make('Guarded actions')->schema([
+                Actions::make([
+                    Action::make('Tipped')->key('tipped')->color('gray')->authorize(fn (): Response => Response::deny('Only an editor may publish'))->authorizationTooltip()->action(fn () => null),
+                    Action::make('Told')->key('told')->color('gray')->authorize(fn (): Response => Response::deny('Only an editor may export'))->authorizationNotification()->action(fn () => null),
+                    Action::make('Limited')->key('limited')->color('gray')->rateLimit(1)->action(fn () => Notification::make()->title('Sent once')->success()->send()),
                 ]),
             ]),
             Section::make('Page actions')->schema([
@@ -72,6 +87,13 @@ class OrielCallRoutePage extends Page
                     TextColumn::make('description')->label('Description'),
                 ])
                 ->recordActions([
+                    Action::make('Lock')->key('lock')->icon('lock')->color('gray')
+                        ->authorize(fn (Project $record): Response => $record->name === 'Locked' ? Response::deny('A locked project stays as it is') : Response::allow())
+                        ->authorizationTooltip()
+                        ->action(fn (Project $record) => $record->update(['status' => 'locked'])),
+                    Action::make('Pin')->key('pin')->icon('pin')->color('gray')->requiresConfirmation()
+                        ->url(fn (Project $record): string => "/oriel-call-route/pin/{$record->id}")
+                        ->postToUrl(),
                     ActionGroup::make([
                         Action::make('Feature')->key('feature')->icon('star')->color('primary')
                             ->action(fn (Project $record) => $record->update(['status' => 'featured'])),
@@ -86,6 +108,19 @@ class OrielCallRoutePage extends Page
                         Action::make('Tag')->key('tag')->icon('tag')->requiresConfirmation()->arguments(['label' => 'none'])
                             ->action(fn (Project $record, array $arguments) => $record->update(['description' => 'Tagged '.(is_string($arguments['label'] ?? null) ? $arguments['label'] : 'none')])),
                     ])->key('row-actions'),
+                ])
+                ->toolbarActions([
+                    ActionGroup::make([
+                        BulkAction::make('Purge')->key('purge')->requiresConfirmation()
+                            ->before(function (Collection $records, Action $action): void {
+                                if ($records->contains('name', 'Halted')) {
+                                    Notification::make()->title('A halted project cannot be purged')->danger()->send();
+                                    $action->halt();
+                                }
+                            })
+                            ->action(fn (Collection $records) => $records->each->update(['status' => 'purged'])),
+                    ])->label('More'),
+                    DeleteBulkAction::make()->authorizeIndividualRecords(fn (Project $record): bool => $record->name !== 'Kept'),
                 ]),
         ];
     }
