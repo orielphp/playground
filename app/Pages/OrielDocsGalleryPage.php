@@ -95,6 +95,11 @@ class OrielDocsGalleryPage extends Page
                                 ->label('Keywords')
                                 ->prefixIcon('hash')
                                 ->suffix('max 5'),
+                            // Affixed beside plain twins, so the browser suite can hold each box to its plain control's height.
+                            TagsInput::make('topics')->label('Topics'),
+                            Select::make('region')->label('Region')->options(['eu' => 'Europe', 'us' => 'Americas'])->prefixIcon('globe')->suffix('zone'),
+                            Select::make('city')->label('City')->searchable()->options(['lisbon' => 'Lisbon', 'osaka' => 'Osaka']),
+                            Select::make('timezone')->label('Timezone')->searchable()->options(['utc' => 'UTC', 'cet' => 'CET'])->prefix('GMT')->suffixIcon('clock'),
                             Repeater::make('members')
                                 ->label('Members')
                                 ->schema([TextInput::make('name')->label('Name')])
