@@ -21,9 +21,10 @@ function trashedProject(string $name = 'Retired'): Project
 it('restores a trashed project and flashes Restored', function () {
     $project = trashedProject();
 
-    $response = $this->put("/oriel-projects/{$project->id}/restore");
+    // v5's restore names no redirect: the reader stays on the list the row was restored from.
+    $response = $this->from('/oriel-projects?filter[trashed][value]=1')->put("/oriel-projects/{$project->id}/restore");
 
-    $response->assertRedirect('/oriel-projects');
+    $response->assertRedirect('/oriel-projects?filter[trashed][value]=1');
     $response->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Restored');
 
     expect(Project::query()->find($project->id))->not->toBeNull();
