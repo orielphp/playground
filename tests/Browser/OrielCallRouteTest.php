@@ -318,3 +318,44 @@ it('keeps a bulk menu item\'s confirmation open with its toast when before() hal
         ->assertNoAccessibilityIssues();
     expect($halted->fresh()->status)->toBe('active');
 });
+
+it('paints the affix row as one bordered box, the input borderless inside it with a divider beside each affix and the focus ring on the box, and the hint action as a primary link', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Field actions');
+    $paint = <<<'JS'
+        (() => {
+            const field = [...document.querySelectorAll('[data-slot="field"]')].find((node) => node.querySelector('label')?.textContent.trim() === 'Code');
+            const style = (node) => getComputedStyle(node);
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--primary)';
+            document.body.append(probe);
+            const primary = getComputedStyle(probe).color;
+            probe.remove();
+            const hint = [...field.querySelectorAll('button')].find((node) => node.textContent.includes('Suggest note'));
+            return {
+                box: style(field.querySelector('[data-slot="affixes"]')).borderTopWidth,
+                boxShadow: style(field.querySelector('[data-slot="affixes"]')).boxShadow,
+                input: style(field.querySelector('input')).borderTopWidth,
+                prefixDivider: style(field.querySelector('[data-slot="affix-prefix-region"]')).borderInlineEndWidth,
+                suffixDivider: style(field.querySelector('[data-slot="affix-suffix-region"]')).borderInlineStartWidth,
+                hintVariant: hint.dataset.variant,
+                hintColor: style(hint).color,
+                primary,
+            };
+        })()
+    JS;
+
+    $before = $page->script($paint);
+
+    expect($before['box'])->toBe('1px')
+        ->and($before['input'])->toBe('0px')
+        ->and($before['prefixDivider'])->toBe('1px')
+        ->and($before['suffixDivider'])->toBe('1px')
+        ->and($before['hintVariant'])->toBe('link')
+        ->and($before['hintColor'])->toBe($before['primary']);
+
+    $page->click('[data-slot="field"]:has(label:text-is("Code")) input');
+
+    eventually(fn () => expect($page->script($paint)['boxShadow'])->not->toBe($before['boxShadow']));
+
+    $page->assertNoAccessibilityIssues();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
