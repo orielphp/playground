@@ -52,12 +52,14 @@ it('paints the " days" suffix right after the value on the view page, not at the
         (() => {
             const suffix = [...document.querySelectorAll('[data-slot="affix-suffix"]')].find((element) => element.textContent.trim() === 'days');
             const affixes = suffix.closest('[data-slot="affixes"]');
+            // The value is the affix row's own text, the suffix sits in its region after it.
+            const text = affixes.querySelector('[data-slot="table-cell-text"]');
             const range = document.createRange();
-            range.selectNodeContents(suffix.previousElementSibling);
+            range.selectNodeContents(text);
             const value = range.getBoundingClientRect();
             const box = affixes.parentElement.getBoundingClientRect();
             const drawn = suffix.getBoundingClientRect();
-            return { value: suffix.previousElementSibling.textContent.trim(), gap: Math.round(drawn.left - value.right), room: Math.round(box.right - drawn.right) };
+            return { value: text.textContent.trim(), gap: Math.round(drawn.left - value.right), room: Math.round(box.right - drawn.right) };
         })()
     JS);
 
