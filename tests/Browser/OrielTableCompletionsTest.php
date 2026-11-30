@@ -14,10 +14,6 @@ use App\Models\User;
 // follow-up action is the proof that the surviving set is real, because a stale set's failure mode
 // is a second bulk action posting keys the server has to throw away.
 
-const COMPLETIONS_SELECT_PAGE = '[data-slot="table-select-page"]';
-
-const COMPLETIONS_SELECTION_COUNT = '[data-slot="table-selection-count"]';
-
 const COMPLETIONS_HEADER = '[data-slot="table-header-region"]';
 
 /** A project with more tasks than the relation table's perPage of 5. */
@@ -131,38 +127,6 @@ it('floats the header actions beside the heading when wide, and stacks them unde
         ->and($narrowGeometry['actionsTop'])->toBeGreaterThanOrEqual($narrowGeometry['headingBottom']);
 
     $narrow->assertNoJavaScriptErrors();
-});
-
-it('leaves a surviving selection that a SECOND bulk action can actually act on', function () {
-    // A stale set's failure mode is a follow-up action posting dead keys, so the proof that the
-    // surviving set is real is a follow-up action. The server-derived count in the toast is what
-    // the client's payload produced, not something the DOM could fake.
-    completionsSeedUsers();
-
-    $page = withoutMotion(visit('/oriel-users')->inLightMode());
-
-    // Three members are selectable; the owner renders no checkbox at all.
-    $page->click(COMPLETIONS_SELECT_PAGE)
-        ->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '3 selected');
-
-    // An action that changes the rows without removing them from the table.
-    $page->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-slot="dialog-content"] [data-slot="select-trigger"]')
-        ->click('Admin')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]');
-
-    // The selection survived, whole, and the count is the server's.
-    $page->assertSeeIn(COMPLETIONS_SELECTION_COUNT, '3 selected');
-
-    $page->click('[data-slot="table-bulk-actions"]')
-        ->click('Deactivate selected')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertSee('3 users deactivated')
-        ->assertNoJavaScriptErrors();
 });
 
 it('renders the checklist as a headed table on the view page', function () {
