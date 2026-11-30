@@ -97,7 +97,6 @@ class DepartmentResource extends Resource
                 IconColumn::make('is_active')->label('Active'),
             ])
             ->defaultSort('name')
-            ->paginationPageOptions([5, 10, 25, 50])
             ->recordAction('edit')
             ->recordClasses(fn (Department $record): array => [
                 'bg-destructive/10' => $record->headcount_limit > 0 && $record->employees_count > $record->headcount_limit,

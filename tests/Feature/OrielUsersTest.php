@@ -502,10 +502,10 @@ it('keeps the full table query string in the reminder redirect when a Referer is
         ->assertRedirect($referer);
 });
 
-it('offers the globally configured page-size options (ADR-0013 demo)', function () {
+it('offers the configureUsing() page-size options (ADR-0013 demo)', function () {
     User::factory()->create();
 
-    // AppServiceProvider registers Table::configureUsing(paginationPageOptions([10, 25, 100])),
+    // AppServiceProvider registers Table::configureUsing(paginationPageOptions([10, 25, 100])) for this table,
     // a non-default set, so the users table carries it without a per-table call.
     expect(usersTableProps()['pagination']['pageOptions'])->toBe([10, 25, 100]);
 });

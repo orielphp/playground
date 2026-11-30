@@ -314,7 +314,6 @@ class OrderResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->stackedOnMobile()
-            ->paginationPageOptions([5, 10, 25, 50])
             ->filters([
                 TrashedFilter::make(),
                 Filter::make('created_at')

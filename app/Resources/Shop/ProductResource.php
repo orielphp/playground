@@ -331,7 +331,6 @@ class ProductResource extends Resource
             ])
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->defaultSort('name')
-            ->paginationPageOptions([5, 10, 25, 50])
             ->stackedOnMobile()
             ->aboveContent([
                 Callout::make()

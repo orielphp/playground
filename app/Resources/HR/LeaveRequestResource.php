@@ -136,7 +136,6 @@ class LeaveRequestResource extends Resource
                 TextColumn::make('approver.name')->label('Approver')->toggleable(isToggledHiddenByDefault: true)->placeholder('Not assigned'),
             ])
             ->defaultSort('start_date', 'desc')
-            ->paginationPageOptions([5, 10, 25, 50])
             ->recordActions([
                 ActionGroup::make([
                     static::approveAction(),

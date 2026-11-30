@@ -189,7 +189,6 @@ class ProjectResource extends Resource
                 TextColumn::make('end_date')->date()->sortable()->toggleable(),
             ])
             ->defaultSort('start_date', 'desc')
-            ->paginationPageOptions([5, 10, 25, 50])
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(ProjectStatus::class),
                 SelectFilter::make('priority')->label('Priority')->options(TaskPriority::class),

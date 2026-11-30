@@ -23,13 +23,15 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Global configuration: every table offers this non-default set of page sizes; a per-table
-     * paginationPageOptions() still overrides it.
+     * Application wide configuration (the ADR-0013 demo), narrowed to the users table so the showcase keeps v5's page
+     * sizes; a per-table paginationPageOptions() still overrides it. The table's id is set before configureUsing() runs.
      */
     protected function configureOriel(): void
     {
         Table::configureUsing(function (Table $table): void {
-            $table->paginationPageOptions([10, 25, 100]);
+            if ($table->deferredLoadingKey() === 'users') {
+                $table->paginationPageOptions([10, 25, 100]);
+            }
         });
     }
 

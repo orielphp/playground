@@ -152,7 +152,6 @@ class TimesheetResource extends Resource
                         'until' => filled($data['until'] ?? null) ? 'Until '.CarbonImmutable::parse($data['until'])->toFormattedDateString() : null,
                     ])),
             ])
-            ->paginationPageOptions([5, 10, 25, 50])
             ->recordActions([
                 Action::make('Toggle billable')
                     ->key('toggle_billable')

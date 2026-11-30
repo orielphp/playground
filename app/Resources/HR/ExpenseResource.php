@@ -249,7 +249,6 @@ class ExpenseResource extends Resource
                 TextColumn::make('project.name')->label('Project')->sortable()->toggleable()->placeholder('No project'),
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
-            ->paginationPageOptions([5, 10, 25, 50])
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),

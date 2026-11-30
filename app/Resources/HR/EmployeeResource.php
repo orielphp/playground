@@ -156,7 +156,6 @@ class EmployeeResource extends Resource
                 IconColumn::make('is_active')->label('Active')->sortable(),
             ])
             ->defaultSort('name')
-            ->paginationPageOptions([5, 10, 25, 50])
             ->filters([
                 SelectFilter::make('employment_type')->label('Employment type')->options(EmploymentType::class),
                 SelectFilter::make('department')->label('Department')->relationship('department', 'name'),
