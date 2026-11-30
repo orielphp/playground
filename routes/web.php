@@ -98,7 +98,6 @@ use App\Pages\WelcomePage;
 use App\Resources\Blog\AuthorResource;
 use App\Resources\Blog\CategoryResource as BlogCategoryResource;
 use App\Resources\Blog\PostResource;
-use App\Resources\Blog\RelationManagers\PostCommentsRelationManager;
 use App\Resources\HR\DepartmentResource;
 use App\Resources\HR\EmployeeResource;
 use App\Resources\HR\ExpenseResource;
@@ -728,7 +727,6 @@ Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAc
     Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
 });
 PostResource::routes('blog/posts', except: ['restore', 'forceDelete']);
-PostCommentsRelationManager::routes(PostResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 BlogCategoryResource::routes('blog/categories');
 

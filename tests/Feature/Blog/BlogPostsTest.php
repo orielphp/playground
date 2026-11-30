@@ -276,11 +276,11 @@ it('writes a comment on the post the url names whatever the body names, and refu
     $customer = Customer::factory()->create();
     $comment = ['title' => 'Great', 'customer_id' => $customer->id, 'is_visible' => true, 'content' => '<p>Yes.</p>', 'commentable_type' => Post::class, 'commentable_id' => $other->id];
 
-    $this->post("/blog/posts/{$post->id}/comments", $comment)->assertSessionHasNoErrors()->assertRedirect();
-    $this->post('/blog/posts/999999/comments', $comment)->assertNotFound();
-    $this->put("/blog/posts/{$post->id}/comments/{$foreign->id}", $comment)->assertNotFound();
-    $this->delete("/blog/posts/{$post->id}/comments/{$foreign->id}")->assertNotFound();
-    $this->post("/blog/posts/{$post->id}/comments", [...$comment, 'customer_id' => 999999])->assertSessionHasErrors('customer_id');
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/create", $comment)->assertSessionHasNoErrors()->assertRedirect();
+    $this->post('/blog/posts/999999/comments/_oriel/call/create', $comment)->assertNotFound();
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/edit/{$foreign->id}", $comment)->assertNotFound();
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/delete/{$foreign->id}")->assertNotFound();
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/create", [...$comment, 'customer_id' => 999999])->assertSessionHasErrors('customer_id');
 
     expect($post->comments()->pluck('title')->all())->toBe(['Great'])
         ->and($other->comments()->pluck('id')->all())->toBe([$foreign->id]);

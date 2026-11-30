@@ -134,10 +134,10 @@ it('answers 403 on the post resource and comments manager routes for the ability
     'update' => ['update', 'put', '/blog/posts/{post}'],
     'edit page' => ['update', 'get', '/blog/posts/{post}/edit'],
     'delete' => ['delete', 'delete', '/blog/posts/{post}'],
-    'comment create' => ['update', 'post', '/blog/posts/{post}/comments'],
-    'comment update' => ['update', 'put', '/blog/posts/{post}/comments/{comment}'],
-    'comment delete' => ['update', 'delete', '/blog/posts/{post}/comments/{comment}'],
-    'comment bulk delete' => ['update', 'post', '/blog/posts/{post}/comments/bulk-destroy'],
+    'comment create' => ['update', 'post', '/blog/posts/{post}/comments/_oriel/call/create'],
+    'comment update' => ['update', 'post', '/blog/posts/{post}/comments/_oriel/call/edit/{comment}'],
+    'comment delete' => ['update', 'post', '/blog/posts/{post}/comments/_oriel/call/delete/{comment}'],
+    'comment bulk delete' => ['update', 'post', '/blog/posts/{post}/comments/_oriel/call/deleteBulk?bulk=1'],
 ]);
 
 it('refuses the Comments page and leaves its tab out when the reader may not list comments, keeping View and Edit', function () {

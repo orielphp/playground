@@ -30,7 +30,7 @@ function blogCommentsOnTwoPostsAndAProduct(): array
 it('deletes every comment of the post in the url on select all, and no other post\'s or product\'s', function () {
     ['post' => $post, 'foreign' => $foreign] = blogCommentsOnTwoPostsAndAProduct();
 
-    $this->post("/blog/posts/{$post->id}/comments/bulk-destroy", ['mode' => 'all'])->assertRedirect();
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/deleteBulk?bulk=1", ['mode' => 'all'])->assertRedirect();
 
     expect($post->comments()->count())->toBe(0)
         ->and(Comment::query()->pluck('id')->sort()->values()->all())->toBe($foreign);
@@ -39,7 +39,7 @@ it('deletes every comment of the post in the url on select all, and no other pos
 it('deletes only the named comments that belong to the post in the url, ignoring another post\'s and a product\'s', function () {
     ['post' => $post, 'mine' => $mine, 'foreign' => $foreign] = blogCommentsOnTwoPostsAndAProduct();
 
-    $this->post("/blog/posts/{$post->id}/comments/bulk-destroy", ['mode' => 'explicit', 'records' => array_map('strval', [$mine[0], ...$foreign])]);
+    $this->post("/blog/posts/{$post->id}/comments/_oriel/call/deleteBulk?bulk=1", ['mode' => 'explicit', 'records' => array_map('strval', [$mine[0], ...$foreign])]);
 
     expect(Comment::query()->pluck('id')->sort()->values()->all())->toBe([$mine[1], ...$foreign]);
 });

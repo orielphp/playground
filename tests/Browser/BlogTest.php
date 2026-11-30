@@ -194,7 +194,7 @@ it('opens a category\'s View modal from v5\'s tableAction address, and closing i
     expect($page->script('window.__blogRequests'))->toBe([]);
 });
 
-it('lists only the post\'s comments on its Comments page, editing and deleting through the post\'s own routes', function () {
+it('lists only the post\'s comments on its Comments page, editing and deleting on the page\'s call route', function () {
     $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
     $comment = Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read']);
     Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => Post::factory()->create()->id, 'title' => 'On another post']);
@@ -220,7 +220,7 @@ it('lists only the post\'s comments on its Comments page, editing and deleting t
     $writes = array_values(array_filter($page->script('window.__blogRequests'), fn (array $request): bool => $request['method'] !== 'GET' && ! str_ends_with($request['path'], '/'.Page::REACTIVE_SEGMENT)));
 
     expect($writes)->toBe([
-        ['method' => 'PUT', 'path' => "/blog/posts/{$post->id}/comments/{$comment->id}"],
-        ['method' => 'DELETE', 'path' => "/blog/posts/{$post->id}/comments/{$comment->id}"],
+        ['method' => 'POST', 'path' => "/blog/posts/{$post->id}/comments/_oriel/call/edit/{$comment->id}"],
+        ['method' => 'POST', 'path' => "/blog/posts/{$post->id}/comments/_oriel/call/delete/{$comment->id}"],
     ])->and(Comment::query()->pluck('title')->all())->toBe(['On another post']);
 });
