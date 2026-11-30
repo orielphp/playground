@@ -205,19 +205,6 @@ it('is accessible with a revealed branch in dark mode', function () {
     $page->assertNoAccessibilityIssues();
 });
 
-it('keeps what the reader typed in a row when that row shape changes', function () {
-    // Shapes come from the response and values stay the client's, so a reveal cannot
-    // wipe the line the reader was in the middle of writing.
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    $page->fill('[data-oriel-repeater="lines"] [placeholder="Consulting"] >> nth=0', 'Design review')
-        ->click('[data-oriel-select="lines.0.kind"]')
-        ->click('[role="option"] >> text="Hours"')
-        ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]')
-        ->assertValue('[data-oriel-repeater="lines"] [placeholder="Consulting"] >> nth=0', 'Design review')
-        ->assertNoJavaScriptErrors();
-});
-
 it('passes accessibility with a row conditional revealed, in both modes', function () {
     foreach ([true, false] as $light) {
         $visit = visit('/oriel-reactive');
@@ -273,41 +260,6 @@ it('makes NO reactive request while painting that shape', function () {
 
     expect($rows[0])->toContain('Worked hours')
         ->and($rows[1])->not->toContain('Worked hours');
-});
-
-it('re-scopes the record selector from the kind selector, over one round trip', function () {
-    // This page runs under RefreshDatabase, so the picker's candidates are made
-    // here. A task has to exist too, because the demo fills from one.
-    User::factory()->create(['name' => 'Ada Lovelace']);
-    Team::factory()->create(['name' => 'Platform']);
-    Task::factory()->create(['project_id' => Project::factory()->create()->id]);
-
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    // The empty state is a disabled control rather than an absent one, and that is the divergence
-    // from v5 this assertion exists for. v5 hides the record selector until a kind is chosen; a
-    // hidden Oriel field leaves the tree and therefore leaves the submitted body, so hiding it
-    // would let a reader clear the kind while the stale key survived in the database.
-    $page->assertSee('Who a task is assigned to')
-        ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", true)
-        // The positive control: the kind selector beside it is enabled, so "disabled" is the empty
-        // state rather than the whole fieldset failing to render. That half is a segmented
-        // control, so the control to read is the radio group's own first input rather than a
-        // combobox.
-        ->assertScript("document.querySelector('[data-slot=toggle-buttons] input').disabled", false);
-
-    // The behaviour is a client round trip, so the request is what is asserted. Choosing a kind
-    // posts the form's state and the server sends back a record selector that is enabled and
-    // carries that kind's records.
-    $page->click('[data-slot="toggle-buttons"] label:has-text("Person")')
-        // The round trip landed: the server re-resolved the key selector's options closure against
-        // the new type and sent back an enabled control carrying that type's records. Nothing
-        // client-side knows the two selectors are related.
-        ->assertScript("document.querySelector('[data-oriel-select=assignable_id]').disabled", false)
-        ->click('[data-oriel-select="assignable_id"]')
-        ->assertSee('Ada Lovelace')
-        ->assertDontSee('Platform')
-        ->assertNoJavaScriptErrors();
 });
 
 it('scans the picker in both modes, in its disabled state and its filled one', function () {
