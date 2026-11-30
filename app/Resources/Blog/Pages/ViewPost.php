@@ -21,8 +21,8 @@ class ViewPost extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            PostResource::quickPublishAction($this->post()),
-            PostResource::unpublishAction($this->post()),
+            PostResource::quickPublishAction(),
+            PostResource::unpublishAction(),
             ...parent::getHeaderActions(),
         ];
     }

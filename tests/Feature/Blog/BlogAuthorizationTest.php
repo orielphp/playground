@@ -19,9 +19,9 @@ function blogTableRoutes(): array
     return [
         'post image upload' => ['post', '/blog/posts/image', fn (): array => ['file' => UploadedFile::fake()->image('cover.jpg')]],
         'post editor attachment' => ['post', '/blog/posts/attachments', fn (): array => ['file' => UploadedFile::fake()->image('inline.png')]],
-        'post toggle publish' => ['post', '/blog/posts/{draft}/toggle-publish', fn (): array => []],
-        'post publish' => ['post', '/blog/posts/{draft}/publish', fn (): array => []],
-        'post unpublish' => ['post', '/blog/posts/{post}/unpublish', fn (): array => []],
+        'post toggle publish' => ['post', '/blog/posts/_oriel/call/toggle_publish/{draft}', fn (): array => []],
+        'post publish' => ['post', '/blog/posts/{draft}/_oriel/call/quick_publish', fn (): array => []],
+        'post unpublish' => ['post', '/blog/posts/{post}/_oriel/call/unpublish', fn (): array => []],
         'post bulk delete' => ['delete', '/blog/posts/bulk-delete', fn (): array => ['mode' => 'all']],
         'category create' => ['post', '/blog/categories', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'is_visible' => true]],
         'category prefill' => ['get', '/blog/categories/{category}', fn (): array => []],

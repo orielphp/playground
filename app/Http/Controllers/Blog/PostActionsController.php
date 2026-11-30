@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Uploads\Upload;
 
-/** The posts' own routes: the image upload, the Blog editors' attachments, the table's publish toggle, the view page's Quick publish and Unpublish, and the bulk delete. */
+/** The posts' own routes: the image upload, the Blog editors' attachments and the bulk delete. The publish toggle, Quick publish and Unpublish are closures on the resource. */
 class PostActionsController extends Controller
 {
     public function upload(Request $request): JsonResponse
@@ -19,43 +19,6 @@ class PostActionsController extends Controller
         $file = PostResource::imageField()->validateUpload($request);
 
         return response()->json(Upload::receive($file, 'image')->toArray());
-    }
-
-    /** The demo's toggle_publish row action: a published post goes back to draft, a draft is published today. */
-    public function togglePublish(Post $post): RedirectResponse
-    {
-        PostResource::authorizeMutation('update', $post);
-
-        $post->update(['published_at' => $post->isPublished() ? null : now()]);
-
-        Notification::make()->title($post->published_at === null ? 'Post unpublished' : 'Post published')->success()->send();
-
-        return back();
-    }
-
-    /** A forged request for a post already published is refused, as the page draws no Quick publish there. */
-    public function publish(Post $post): RedirectResponse
-    {
-        PostResource::authorizeMutation('update', $post);
-        abort_if($post->isPublished(), 409);
-
-        $post->update(['published_at' => now()]);
-
-        Notification::make()->title('Post published')->success()->send();
-
-        return back();
-    }
-
-    public function unpublish(Post $post): RedirectResponse
-    {
-        PostResource::authorizeMutation('update', $post);
-        abort_unless($post->isPublished(), 409);
-
-        $post->update(['published_at' => null]);
-
-        Notification::make()->title('Post unpublished')->warning()->send();
-
-        return back();
     }
 
     /** Attach files for every Blog rich editor. */

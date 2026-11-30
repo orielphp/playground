@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Resources\Resource;
@@ -239,7 +240,12 @@ class PostResource extends Resource
                         ->label(fn (Post $record): string => $record->isPublished() ? 'Unpublish' : 'Publish')
                         ->icon(fn (Post $record): string => $record->isPublished() ? 'circle-x' : 'rocket')
                         ->color(fn (Post $record): string => $record->isPublished() ? 'warning' : 'success')
-                        ->action('/blog/posts/{key}/toggle-publish'),
+                        ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+                        ->action(function (Post $record): void {
+                            $record->update(['published_at' => $record->isPublished() ? null : now()]);
+
+                            Notification::make()->title($record->published_at ? 'Post published' : 'Post unpublished')->success()->send();
+                        }),
                     Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
                     static::deleteAction(),
@@ -251,24 +257,34 @@ class PostResource extends Resource
     }
 
     /** The view page's Quick publish, on a draft, with the demo's key binding. */
-    public static function quickPublishAction(Post $post): Action
+    public static function quickPublishAction(): Action
     {
         return Action::make('Quick publish')
             ->key('quick_publish')
             ->icon('rocket')
             ->color('success')
             ->keyBindings(['mod+shift+p'])
-            ->visible(! $post->isPublished())
-            ->action("/blog/posts/{$post->id}/publish");
+            ->visible(fn (Post $record): bool => ! $record->isPublished())
+            ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+            ->action(function (Post $record): void {
+                $record->update(['published_at' => now()]);
+
+                Notification::make()->title('Post published')->success()->send();
+            });
     }
 
-    public static function unpublishAction(Post $post): Action
+    public static function unpublishAction(): Action
     {
         return Action::make('Unpublish')
             ->key('unpublish')
             ->icon('circle-x')
             ->color('warning')
-            ->visible($post->isPublished())
-            ->action("/blog/posts/{$post->id}/unpublish");
+            ->visible(fn (Post $record): bool => $record->isPublished())
+            ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+            ->action(function (Post $record): void {
+                $record->update(['published_at' => null]);
+
+                Notification::make()->title('Post unpublished')->warning()->send();
+            });
     }
 }

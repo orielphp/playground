@@ -775,9 +775,6 @@ Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAc
     Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
     Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', PostResource::class);
-    Route::post('{post}/toggle-publish', 'togglePublish')->name('toggle-publish')->defaults('resource', PostResource::class);
-    Route::post('{post}/publish', 'publish')->name('publish')->defaults('resource', PostResource::class);
-    Route::post('{post}/unpublish', 'unpublish')->name('unpublish')->defaults('resource', PostResource::class);
 });
 PostResource::routes('blog/posts', except: ['restore', 'forceDelete']);
 PostCommentsRelationManager::routes(PostResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);

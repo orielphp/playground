@@ -91,15 +91,15 @@ it('draws the row menu with Publish or Unpublish following the record, then View
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected']);
 });
 
-it('toggles a post between draft and published from its row', function () {
+it('toggles a post between draft and published from its row with the demo\'s closure', function () {
     $post = Post::factory()->draft()->create();
 
     $toast = fn (string $title): Closure => fn (array $toasts): bool => [end($toasts)['title'], end($toasts)['status']] === [$title, 'success'];
 
-    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published'));
+    $this->post("/blog/posts/_oriel/call/toggle_publish/{$post->id}")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published'));
     expect($post->fresh()->published_at?->toDateString())->toBe(now()->toDateString());
 
-    $this->post("/blog/posts/{$post->id}/toggle-publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished'));
+    $this->post("/blog/posts/_oriel/call/toggle_publish/{$post->id}")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished'));
     expect($post->fresh()->published_at)->toBeNull();
 });
 
@@ -111,22 +111,22 @@ it('titles the view page by the post and heads it with Quick publish on a draft,
     expect(findFirstNodeOfType(shopProps("/blog/posts/{$draft->id}")['envelope']['schema'], 'heading')['props']['content'])->toBe('Draft post')
         ->and(array_column(shopProps("/blog/posts/{$draft->id}")['orielBreadcrumbs'], 'label'))->toBe(['Posts', 'Draft post', 'View'])
         ->and(hrLabels(shopHeaderActions("/blog/posts/{$draft->id}")))->toBe(['Quick publish', 'Edit'])
-        ->and($quick['props'])->toMatchArray(['color' => 'success', 'icon' => 'rocket', 'keyBindings' => ['mod+shift+p'], 'action' => "/blog/posts/{$draft->id}/publish"])
+        ->and($quick['props'])->toMatchArray(['color' => 'success', 'icon' => 'rocket', 'keyBindings' => ['mod+shift+p'], 'action' => "/blog/posts/{$draft->id}/_oriel/call/quick_publish"])
         ->and(hrLabels(shopHeaderActions("/blog/posts/{$published->id}")))->toBe(['Unpublish', 'Edit'])
         ->and(shopHeaderActions("/blog/posts/{$published->id}")[0]['props'])->toMatchArray(['color' => 'warning', 'icon' => 'circle-x']);
 });
 
-it('publishes and unpublishes from the view page, refusing a forged request for a post already in that state', function () {
+it('publishes and unpublishes from the view page with the demo\'s closures, answering a post already in that state as a missing action', function () {
     $post = Post::factory()->draft()->create();
 
-    $this->post("/blog/posts/{$post->id}/unpublish")->assertStatus(409);
+    $this->post("/blog/posts/{$post->id}/_oriel/call/unpublish")->assertNotFound();
     $toast = fn (string $title, string $status): Closure => fn (array $toasts): bool => [end($toasts)['title'], end($toasts)['status']] === [$title, $status];
 
-    $this->post("/blog/posts/{$post->id}/publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published', 'success'));
+    $this->post("/blog/posts/{$post->id}/_oriel/call/quick_publish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post published', 'success'));
     expect($post->fresh()->isPublished())->toBeTrue();
 
-    $this->post("/blog/posts/{$post->id}/publish")->assertStatus(409);
-    $this->post("/blog/posts/{$post->id}/unpublish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished', 'warning'));
+    $this->post("/blog/posts/{$post->id}/_oriel/call/quick_publish")->assertNotFound();
+    $this->post("/blog/posts/{$post->id}/_oriel/call/unpublish")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Post unpublished', 'warning'));
     expect($post->fresh()->published_at)->toBeNull();
 });
 
