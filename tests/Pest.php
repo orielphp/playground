@@ -5,6 +5,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -789,6 +790,38 @@ function usersTableProps(string $query = ''): array
 function shopProps(string $url): array
 {
     return json_decode(json_encode(test()->get($url)->assertOk()->viewData('page')['props']), associative: true);
+}
+
+/**
+ * The values a record's action modal opens with: the mount pass naming the action and the record
+ * answers its fields with the defaults its `fillForm()` closure read (ADR-0065 amendment).
+ *
+ * @return array<string, mixed> each field's name to its default
+ */
+function actionModalFill(string $page, string $action, ?Model $record = null, ?string $region = null): array
+{
+    $answer = test()->post(rtrim($page, '/').'/'.Oriel\Oriel\Page::REACTIVE_SEGMENT, [
+        Oriel\Oriel\Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => $action, ...($record === null ? [] : [Oriel\Oriel\Page::REACTIVE_RECORD_KEY => (string) $record->getKey()]), ...($region === null ? [] : [Oriel\Oriel\Page::REACTIVE_REGION_KEY => $region])],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => Oriel\Oriel\Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => (string) config('oriel.inertia.page_component'),
+    ])->assertOk()->json('props.'.Oriel\Oriel\Page::ACTION_SCOPE_PROP);
+
+    $fill = [];
+    $walk = function (array $node) use (&$walk, &$fill): void {
+        if (is_string($node['props']['name'] ?? null) && array_key_exists('default', $node['props'])) {
+            $fill[$node['props']['name']] = $node['props']['default'];
+        }
+
+        foreach ($node['children'] ?? [] as $child) {
+            $walk($child);
+        }
+    };
+    $walk($answer);
+
+    return $fill;
 }
 
 /**

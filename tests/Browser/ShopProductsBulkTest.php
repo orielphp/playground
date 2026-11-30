@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Models\Shop\Product;
 
 // The products bulk action end to end: a selection, the bulk menu, its form modal, the write and
-// the selection the action clears after itself. And a row modal's mount: Adjust price fetching the
+// the selection the action clears after itself. And a row modal's mount: Adjust price reading the
 // clicked row's values.
 
 it('hides two selected products from the bulk menu, writes them and clears the selection', function () {
@@ -31,24 +31,18 @@ it('hides two selected products from the bulk menu, writes them and clears the s
     $page->assertNoJavaScriptErrors();
 });
 
-it('opens Adjust price with the clicked row\'s price, fetched from the row\'s own url', function () {
+it('opens Adjust price with the clicked row\'s price, read on the mount that names the row', function () {
     Product::factory()->create(['name' => 'Alpha', 'price' => 12, 'old_price' => 15, 'qty' => 50, 'security_stock' => 1]);
     $product = Product::factory()->create(['name' => 'Beta', 'price' => 299, 'old_price' => 349, 'qty' => 50, 'security_stock' => 1]);
 
     $page = withoutMotion(visit('/shop/products'));
     $page->script(<<<'JS'
         (() => {
-            window.__gets = [];
+            window.__posts = [];
             const open = XMLHttpRequest.prototype.open;
-            XMLHttpRequest.prototype.open = function (method, url) {
-                if (String(method).toUpperCase() === 'GET') { window.__gets.push(String(url)); }
-                return open.apply(this, arguments);
-            };
-            const fetch = window.fetch;
-            window.fetch = function (input, init) {
-                if (String(init?.method ?? 'GET').toUpperCase() === 'GET') { window.__gets.push(String(input?.url ?? input)); }
-                return fetch.apply(this, arguments);
-            };
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__post = [String(method).toUpperCase(), String(url)]; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function (body) { if (this.__post[0] === 'POST') { window.__posts.push([this.__post[1], String(body)]); } return send.apply(this, arguments); };
         })()
     JS);
 
@@ -58,7 +52,9 @@ it('opens Adjust price with the clicked row\'s price, fetched from the row\'s ow
     awaitDialogOpen($page);
     eventually(fn () => expect($page->script("[...document.querySelectorAll('[data-slot=\"dialog-content\"] input')].map((input) => input.value)"))->toBe(['$299.00', '$349.00']));
 
-    expect($page->script('window.__gets.filter((url) => url.endsWith("/shop/products/'.$product->id.'/price"))'))->toHaveCount(1);
+    $mounts = $page->script('window.__posts.filter(([url]) => new URL(url, location.href).pathname === "/shop/products/_oriel/reactive").map(([, body]) => JSON.parse(body)._oriel_reactive)');
+    expect($mounts)->toHaveCount(1)
+        ->and($mounts[0])->toMatchArray(['action' => 'adjust_price', 'record' => (string) $product->id]);
 
     // The demo's modal icon, scanned in its drawn state.
     $page->assertVisible('[data-slot="dialog-content"] [data-slot="modal-icon"]')

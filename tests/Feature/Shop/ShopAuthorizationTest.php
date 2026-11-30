@@ -19,10 +19,8 @@ function shopTableRoutes(): array
 {
     return [
         'product visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility/{product}', fn (): array => []],
-        'product price' => ['patch', '/shop/products/{product}/price', fn (): array => ['price' => '1.00']],
-        'product stock' => ['patch', '/shop/products/{product}/stock', fn (): array => ['qty' => 1]],
-        'product price prefill' => ['get', '/shop/products/{product}/price', fn (): array => []],
-        'product stock prefill' => ['get', '/shop/products/{product}/stock', fn (): array => []],
+        'product price' => ['post', '/shop/products/_oriel/call/adjust_price/{product}', fn (): array => ['price' => '1.00']],
+        'product stock' => ['post', '/shop/products/_oriel/call/adjust_stock/{product}', fn (): array => ['qty' => 1]],
         'product bulk visibility' => ['post', '/shop/products/_oriel/call/bulk_toggle_visibility', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
         'product bulk delete' => ['delete', '/shop/products/bulk-delete', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
@@ -94,7 +92,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, shopRouteUrl($url, $records), $body())->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product price prefill', 'product stock prefill', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer email prefill'])));
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer email prefill'])));
 
 it('hides the order replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
     $records = shopAuthorizationRecords();

@@ -344,30 +344,35 @@ class ProductResource extends Resource
                         ->key('adjust_price')
                         ->icon('dollar-sign')
                         ->color('warning')
-                        ->modalIcon('dollar-sign')
-                        ->modalIconColor('warning')
-                        ->action('/shop/products/{key}/price')
-                        ->method('patch')
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
-                        // The row's values come from a GET to the action's own url: a table describes the action once for every row.
-                        ->prefill()
+                        ->modalIcon('dollar-sign')
+                        ->modalIconColor('warning')
+                        ->fillForm(fn (Product $record): array => [
+                            'price' => $record->price,
+                            'old_price' => $record->old_price,
+                        ])
                         ->schema([
                             self::money('price')->label('Price')->required(),
                             self::money('old_price')->label('Compare at price'),
-                        ]),
+                        ])
+                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->action(fn (Product $record, array $data) => $record->update($data)),
                     Action::make('Adjust stock')
                         ->key('adjust_stock')
                         ->icon('box')
                         ->color('info')
-                        ->action('/shop/products/{key}/stock')
-                        ->method('patch')
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
-                        ->prefill()
+                        ->fillForm(fn (Product $record): array => [
+                            'qty' => $record->qty,
+                        ])
                         ->schema([
+                            // The demo accepts a negative quantity; the column is unsigned.
                             TextInput::make('qty')->label('Quantity')->numeric()->integer()->minValue(0)->required(),
-                        ]),
+                        ])
+                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->action(fn (Product $record, array $data) => $record->update($data)),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])

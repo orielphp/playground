@@ -167,11 +167,14 @@ it('toggles visibility, adjusts the price and refuses a negative stock', functio
     $product = Product::factory()->create(['is_visible' => true, 'qty' => 5]);
 
     $this->post("/shop/products/_oriel/call/toggle_visibility/{$product->id}")->assertRedirect();
-    $this->patch("/shop/products/{$product->id}/price", ['price' => '99.50', 'old_price' => '120'])->assertRedirect();
-    $this->patch("/shop/products/{$product->id}/stock", ['qty' => -1])->assertSessionHasErrors('qty');
-    $this->patch("/shop/products/{$product->id}/stock", ['qty' => 40])->assertSessionHasNoErrors();
+    $this->post("/shop/products/_oriel/call/adjust_price/{$product->id}", ['price' => '99.50', 'old_price' => '120'])->assertRedirect();
+    $this->post("/shop/products/_oriel/call/adjust_stock/{$product->id}", ['qty' => -1])->assertSessionHasErrors('qty');
+    $this->post("/shop/products/_oriel/call/adjust_price/{$product->id}", ['price' => ''])->assertSessionHasErrors('price');
+    $this->post("/shop/products/_oriel/call/adjust_stock/{$product->id}", ['qty' => 40])->assertSessionHasNoErrors()
+        // The demo's adjust actions send no toast.
+        ->assertSessionMissing('oriel::notifications');
 
-    expect($product->fresh()->only(['is_visible', 'price', 'qty']))->toEqual(['is_visible' => false, 'price' => 99.5, 'qty' => 40]);
+    expect($product->fresh()->only(['is_visible', 'price', 'old_price', 'qty']))->toEqual(['is_visible' => false, 'price' => 99.5, 'old_price' => 120, 'qty' => 40]);
 });
 
 it('sets the visibility of a selection and deletes a selection', function () {
@@ -265,20 +268,19 @@ it('draws a product\'s first image as its thumbnail, and nothing for one without
         ->and($rows[1]['images']['value'])->toBeNull();
 });
 
-it('opens Adjust price and Adjust stock with the clicked row\'s own values, fetched from each action\'s url', function () {
+it('opens Adjust price and Adjust stock with the clicked row\'s own values, read by the demo\'s fillForm() on the mount naming the row', function () {
     Product::factory()->create(['name' => 'Alpha', 'price' => 12, 'old_price' => 15, 'qty' => 3]);
     $product = Product::factory()->create(['name' => 'Beta', 'price' => 299, 'old_price' => 349.5, 'qty' => 41]);
 
     $actions = collect(shopProductsTable()['recordActions'][0]['children'])->keyBy('key');
 
-    // No data rides the table's one description of each action: the modal fetches the row's.
-    expect($actions['adjust_price']['props']['modal']['prefill'])->toBeTrue()
-        ->and($actions['adjust_stock']['props']['modal']['prefill'])->toBeTrue()
-        ->and($actions['adjust_price']['props']['action'])->toBe('/shop/products/{key}/price')
-        ->and($actions['adjust_stock']['props']['action'])->toBe('/shop/products/{key}/stock');
-
-    $this->getJson("/shop/products/{$product->id}/price")->assertOk()->assertExactJson(['price' => 299, 'old_price' => 349.5, 'qty' => 41]);
-    $this->getJson("/shop/products/{$product->id}/stock")->assertOk()->assertJsonPath('qty', 41);
+    // No data rides the table's one description of each action, and nothing is fetched from a url.
+    expect($actions['adjust_price']['props']['modal'])->not->toHaveKey('prefill')
+        ->and($actions['adjust_stock']['props']['modal'])->not->toHaveKey('prefill')
+        ->and($actions['adjust_price']['props']['action'])->toBe('/shop/products/_oriel/call/adjust_price/{key}')
+        ->and($actions['adjust_stock']['props']['action'])->toBe('/shop/products/_oriel/call/adjust_stock/{key}')
+        ->and(actionModalFill('/shop/products', 'adjust_price', $product))->toEqual(['price' => 299, 'old_price' => 349.5])
+        ->and(actionModalFill('/shop/products', 'adjust_stock', $product))->toEqual(['qty' => 41]);
 });
 
 it('sends each stored image to the edit page\'s images field as a JPEG with its public url, so the tile draws a preview', function () {

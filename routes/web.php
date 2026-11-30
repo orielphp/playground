@@ -686,10 +686,6 @@ Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class)->controller(ProductActionsController::class)->group(function (): void {
     Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ProductResource::class);
-    Route::get('{product}/price', 'adjustments')->name('price.prefill')->defaults('resource', ProductResource::class);
-    Route::patch('{product}/price', 'adjustPrice')->name('price')->defaults('resource', ProductResource::class);
-    Route::get('{product}/stock', 'adjustments')->name('stock.prefill')->defaults('resource', ProductResource::class);
-    Route::patch('{product}/stock', 'adjustStock')->name('stock')->defaults('resource', ProductResource::class);
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
