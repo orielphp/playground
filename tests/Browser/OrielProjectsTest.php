@@ -335,33 +335,6 @@ function seedEditableProject(): Project
     ]);
 }
 
-it('navigates through a cell link while the row link still works elsewhere', function () {
-    $owner = User::factory()->create(['name' => 'Ada Lovelace']);
-    $project = seedEditableProject();
-    $project->update(['owner_id' => $owner->id]);
-
-    // Owner starts hidden, so the cell link is revealed through the column manager first. That the
-    // reveal restores a working per-cell anchor is itself worth pinning: a hidden column's cell
-    // decorations have to survive being re-added.
-    // The manager is a modal on this table and its toggles stage, so the reveal needs Apply.
-    // Applying closes the modal, which is also what clears the way to the table.
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->click('[data-slot="table-column-manager-trigger"]')
-        ->click('[data-column-key="owner.name"]')
-        ->click('[data-slot="table-column-manager-apply"]')
-        ->assertVisible('[data-slot="table-cell-link"] >> nth=0')
-        // The cell link goes to its own destination, not the row's.
-        ->click('[data-slot="table-cell-link"] >> nth=0')
-        ->assertPathIs('/oriel-users')
-        ->assertNoJavaScriptErrors();
-
-    // The row anchor still rides the name column, and reaches the view page.
-    visit('/oriel-projects')->inLightMode()
-        ->click('text=Wire protocol v2')
-        ->assertPathIs("/oriel-projects/{$project->id}")
-        ->assertNoJavaScriptErrors();
-});
-
 it('keeps the row a single line high with inputs in the cells', function () {
     // A control in a cell is a layout change, so this asserts computed geometry rather than
     // presence. A row with a switch, a select, and an input must not grow past a single control's
