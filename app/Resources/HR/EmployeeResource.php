@@ -201,12 +201,14 @@ class EmployeeResource extends Resource
                         ->key('change_department')
                         ->icon('building-2')
                         ->color('gray')
-                        ->action('/hr/employees/{key}/department')
-                        ->method('patch')
-                        ->prefill()
                         ->modalWidth(Width::Medium)
                         ->modalSubmitActionLabel('Save')
-                        ->schema([self::departmentSelect()]),
+                        ->fillForm(fn (Employee $record): array => [
+                            'department_id' => $record->department_id,
+                        ])
+                        ->schema([self::departmentSelect()])
+                        ->before(fn (Employee $record) => static::authorizeMutation('update', $record))
+                        ->action(fn (Employee $record, array $data) => $record->update($data)),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])

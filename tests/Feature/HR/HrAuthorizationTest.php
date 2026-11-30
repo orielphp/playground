@@ -25,8 +25,7 @@ function hrTableRoutes(): array
         'department delete' => ['delete', '/hr/departments/{department}', fn (): array => []],
         'department bulk delete' => ['delete', '/hr/departments/bulk-delete', fn (): array => ['mode' => 'all']],
         'employee toggle active' => ['post', '/hr/employees/_oriel/call/toggle_active/{employee}', fn (): array => []],
-        'employee department prefill' => ['get', '/hr/employees/{employee}/department', fn (): array => []],
-        'employee department' => ['patch', '/hr/employees/{employee}/department', fn (): array => ['department_id' => '{inactive}']],
+        'employee department' => ['post', '/hr/employees/_oriel/call/change_department/{employee}', fn (): array => ['department_id' => '{inactive}']],
         'employee bulk department' => ['post', '/hr/employees/_oriel/call/bulk_change_department', fn (): array => ['mode' => 'all', 'department_id' => '{inactive}']],
         'employee bulk active' => ['post', '/hr/employees/_oriel/call/bulk_toggle_active', fn (): array => ['mode' => 'all', 'is_active' => '0']],
         'employee bulk delete' => ['delete', '/hr/employees/bulk-delete', fn (): array => ['mode' => 'all']],
@@ -114,7 +113,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget', 'department toggle active', 'employee toggle active', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget', 'department toggle active', 'employee toggle active', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = hrAuthorizationRecords();

@@ -108,7 +108,8 @@ it('draws the row menu with one active toggle confirming per record, and the thr
         ->and($menu[2]['props']['action'])->toBe('/hr/employees/_oriel/call/toggle_active/{key}')
         ->and($menu[0]['props'])->toMatchArray(['icon' => 'eye', 'color' => 'gray'])
         ->and($menu[0]['props']['modal'])->toMatchArray(['heading' => 'View profile', 'width' => '4xl', 'slideOver' => true])
-        ->and($menu[3]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save', 'prefill' => true])
+        ->and($menu[3]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Save'])->not->toHaveKey('prefill')
+        ->and($menu[3]['props']['action'])->toBe('/hr/employees/_oriel/call/change_department/{key}')
         // As the demo's toggle_active: the label, icon, colour and heading follow each record, and the confirmation keeps v5's triangle.
         ->and($menu[2]['props']['modal']['icon'] ?? null)->toBe('triangle-alert')
         ->and(array_column(array_column($table['rows'], '_actionProps'), 'toggle_active'))->toBe([
@@ -220,13 +221,25 @@ it('toggles an employee inactive and back, telling which way it went', function 
     $this->post("/hr/employees/{$employee->id}/deactivate")->assertNotFound();
 });
 
-it('changes one employee\'s department from the row and a selection\'s from the bulk menu, and toggles a selection active', function () {
+it('changes one employee\'s department from the row through the demo\'s fillForm() and closure, refusing an unknown department', function () {
+    [$from, $to] = Department::factory()->count(2)->create();
+    $employee = Employee::factory()->create(['department_id' => $from->id]);
+
+    expect(actionModalFill('/hr/employees', 'change_department', $employee))->toBe(['department_id' => $from->id]);
+
+    $this->post("/hr/employees/_oriel/call/change_department/{$employee->id}", ['department_id' => 999])->assertSessionHasErrors('department_id');
+    $this->post("/hr/employees/_oriel/call/change_department/{$employee->id}", ['department_id' => $to->id])->assertSessionHasNoErrors()
+        // The demo's change_department sends no toast.
+        ->assertSessionMissing('oriel::notifications');
+
+    expect($employee->fresh()->department_id)->toBe($to->id);
+});
+
+it('changes a selection\'s department from the bulk menu, and toggles a selection active', function () {
     [$from, $to] = Department::factory()->count(2)->create();
     [$a, $b, $c] = Employee::factory()->count(3)->create(['department_id' => $from->id, 'is_active' => true]);
+    $a->update(['department_id' => $to->id]);
 
-    $this->getJson("/hr/employees/{$a->id}/department")->assertOk()->assertExactJson(['department_id' => $from->id]);
-    $this->patch("/hr/employees/{$a->id}/department", ['department_id' => $to->id])->assertSessionHasNoErrors();
-    $this->patch("/hr/employees/{$a->id}/department", ['department_id' => 999])->assertSessionHasErrors('department_id');
     $this->post('/hr/employees/_oriel/call/bulk_change_department', ['mode' => 'explicit', 'records' => [(string) $b->id], 'department_id' => $to->id])->assertRedirect();
     $this->post('/hr/employees/_oriel/call/bulk_toggle_active', ['mode' => 'all', 'deselected' => [(string) $a->id], 'is_active' => '0'])->assertRedirect();
 
