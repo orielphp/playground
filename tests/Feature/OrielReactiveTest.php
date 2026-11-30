@@ -205,3 +205,25 @@ it('redirects to the page itself after a submit, not wherever the client last vi
     // MethodNotAllowedHttpException.
     test()->get($response->headers->get('Location'))->assertOk();
 });
+
+/** The re-evaluated schema's field named $name, as one reactive round trip answers it. */
+function reactiveField(array $state, ?string $updated, string $name): ?array
+{
+    $schema = test()->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+    ])->postJson('/oriel-reactive/'.Page::REACTIVE_SEGMENT, reactivePayload($state, $updated))->assertOk()->json('props.envelope.schema');
+
+    return findFirstNodeNamed($schema, 'select', $name) ?? findFirstNodeNamed($schema, 'text-input', $name);
+}
+
+it('re-evaluates disabled() in the same round trip: the company branch disables the billing period, the individual branch leaves it editable', function () {
+    expect(reactiveField(['type' => 'company'], 'type', 'billing_period')['props']['disabled'] ?? false)->toBeTrue()
+        ->and(reactiveField(['type' => 'individual'], 'type', 'billing_period')['props']['disabled'] ?? false)->toBeFalse();
+});
+
+it('fills the currency the server side hook chose from its map, not one the client could guess', function () {
+    expect(reactiveField(['country' => 'fr', 'currency' => ''], 'country', 'currency')['props']['default'] ?? null)->toBe('EUR');
+});
