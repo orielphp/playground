@@ -5,6 +5,7 @@ namespace App\Resources\HR\Pages;
 use App\Resources\HR\TimesheetResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 
 /** The demo's EditTimesheet: Delete in the header, and the cost derived on the server. */
 class EditTimesheet extends EditRecord
@@ -14,7 +15,7 @@ class EditTimesheet extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [TimesheetResource::deleteAction()->action(TimesheetResource::routeUrl('destroy', ['record' => $this->getRecord()]))];
+        return [DeleteAction::make()];
     }
 
     protected function mutateFormDataBeforeSave(array $data): array

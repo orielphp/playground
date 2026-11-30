@@ -3,7 +3,6 @@
 namespace App\Resources\Shop\Pages;
 
 use App\Models\Shop\Product;
-use App\Resources\Shop\ProductResource;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Component;
@@ -18,7 +17,7 @@ class EditProduct extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()->action(ProductResource::routeUrl('destroy', ['record' => $this->getRecord()])),
+            DeleteAction::make(),
         ];
     }
 

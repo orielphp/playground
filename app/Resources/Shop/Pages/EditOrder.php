@@ -4,7 +4,6 @@ namespace App\Resources\Shop\Pages;
 
 use App\Enums\OrderStatus;
 use App\Models\Shop\Order;
-use App\Resources\Shop\OrderResource;
 use App\Resources\Shop\RelationManagers\OrderPaymentsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Component;
@@ -37,9 +36,9 @@ class EditOrder extends EditRecord
 
                     return $data;
                 }),
-            DeleteAction::make()->action(OrderResource::routeUrl('destroy', $record))->modalHeading("Delete {$this->order()->number}"),
-            RestoreAction::make()->action(OrderResource::routeUrl('restore', $record)),
-            ForceDeleteAction::make()->action(OrderResource::routeUrl('forceDelete', $record)),
+            DeleteAction::make()->modalHeading("Delete {$this->order()->number}"),
+            RestoreAction::make(),
+            ForceDeleteAction::make(),
         ];
     }
 

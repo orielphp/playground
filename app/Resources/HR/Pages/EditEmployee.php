@@ -3,7 +3,6 @@
 namespace App\Resources\HR\Pages;
 
 use App\Models\HR\Employee;
-use App\Resources\HR\EmployeeResource;
 use App\Resources\HR\RelationManagers\EmployeeLeaveRequestsRelationManager;
 use App\Resources\HR\RelationManagers\EmployeeTimesheetsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -27,9 +26,9 @@ class EditEmployee extends EditRecord
         $record = ['record' => $this->employee()];
 
         return [
-            DeleteAction::make()->action(EmployeeResource::routeUrl('destroy', $record))->modalHeading("Delete {$this->employee()->name}"),
-            RestoreAction::make()->action(EmployeeResource::routeUrl('restore', $record)),
-            ForceDeleteAction::make()->action(EmployeeResource::routeUrl('forceDelete', $record)),
+            DeleteAction::make()->modalHeading("Delete {$this->employee()->name}"),
+            RestoreAction::make(),
+            ForceDeleteAction::make(),
         ];
     }
 

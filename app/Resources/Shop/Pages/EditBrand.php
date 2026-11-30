@@ -3,7 +3,6 @@
 namespace App\Resources\Shop\Pages;
 
 use App\Models\Shop\Brand;
-use App\Resources\Shop\BrandResource;
 use App\Resources\Shop\RelationManagers\BrandAddressesRelationManager;
 use App\Resources\Shop\RelationManagers\BrandProductsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -29,7 +28,7 @@ class EditBrand extends EditRecord
                 ->url((string) $this->brand()->website)
                 ->openUrlInNewTab()
                 ->hidden(blank($this->brand()->website)),
-            DeleteAction::make()->action(BrandResource::routeUrl('destroy', ['record' => $this->brand()])),
+            DeleteAction::make(),
         ];
     }
 

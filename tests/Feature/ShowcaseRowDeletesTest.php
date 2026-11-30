@@ -78,11 +78,40 @@ it('deletes from the edit page\'s header Delete and lands on the list, not on th
     $edit = "{$list}/{$record->getKey()}/edit";
     $delete = collect(shopHeaderActions($edit))->firstWhere('key', 'delete');
 
-    expect($delete)->not->toBeNull();
+    // The demo's bare DeleteAction, run on the edit page's own call route.
+    expect($delete['props']['action'] ?? null)->toBe("{$edit}/_oriel/call/delete")
+        ->and($delete['props'])->not->toHaveKey('method');
 
-    $this->from($edit)->call(strtoupper($delete['props']['method'] ?? 'post'), $delete['props']['action'])
+    $this->from($edit)->post($delete['props']['action'])
         ->assertRedirect($list)
         ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Deleted');
 
     expect($record::query()->find($record->getKey()))->toBeNull();
 })->with('showcase edit page deletes');
+
+it('restores a trashed record from its edit page and stays, and force deletes one and lands on the list', function (string $list, Closure $make) {
+    $restored = $make();
+    $restored->delete();
+    $edit = "{$list}/{$restored->getKey()}/edit";
+    $actions = collect(shopHeaderActions($edit))->keyBy('key');
+
+    expect($actions['restore']['props']['action'] ?? null)->toBe("{$edit}/_oriel/call/restore")
+        ->and($actions['forceDelete']['props']['action'] ?? null)->toBe("{$edit}/_oriel/call/forceDelete");
+
+    $this->from($edit)->post("{$edit}/_oriel/call/restore")->assertRedirect($edit);
+
+    expect($restored::query()->find($restored->getKey()))->not->toBeNull();
+
+    $gone = $make();
+    $gone->delete();
+    $goneEdit = "{$list}/{$gone->getKey()}/edit";
+
+    $this->from($goneEdit)->post("{$goneEdit}/_oriel/call/forceDelete")->assertRedirect($list);
+
+    expect($gone::withTrashed()->find($gone->getKey()))->toBeNull();
+})->with([
+    'customer' => ['/shop/customers', fn (): Model => Customer::factory()->create()],
+    'order' => ['/shop/orders', fn (): Model => Order::factory()->create()],
+    'employee' => ['/hr/employees', fn (): Model => Employee::factory()->create()],
+    'project' => ['/projects', fn (): Model => Project::factory()->create()],
+]);

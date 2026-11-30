@@ -5,6 +5,7 @@ namespace App\Resources\HR\Pages;
 use App\Resources\HR\ExpenseResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 
 /** The demo's EditExpense: View and Delete in the header. */
 class EditExpense extends EditRecord
@@ -18,7 +19,7 @@ class EditExpense extends EditRecord
 
         return [
             Action::make('View')->key('view')->color('gray')->url(ExpenseResource::getUrl('view', $record)),
-            ExpenseResource::deleteAction()->action(ExpenseResource::routeUrl('destroy', $record)),
+            DeleteAction::make(),
         ];
     }
 

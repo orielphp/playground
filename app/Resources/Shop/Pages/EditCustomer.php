@@ -27,9 +27,9 @@ class EditCustomer extends EditRecord
 
         return [
             CustomerResource::sendEmailAction(),
-            DeleteAction::make()->action(CustomerResource::routeUrl('destroy', $record)),
-            RestoreAction::make()->action(CustomerResource::routeUrl('restore', $record)),
-            ForceDeleteAction::make()->action(CustomerResource::routeUrl('forceDelete', $record)),
+            DeleteAction::make(),
+            RestoreAction::make(),
+            ForceDeleteAction::make(),
         ];
     }
 

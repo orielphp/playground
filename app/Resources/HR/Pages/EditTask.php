@@ -2,9 +2,9 @@
 
 namespace App\Resources\HR\Pages;
 
-use App\Resources\HR\TaskResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 
 /** The demo's EditTask: Delete in the header. */
 class EditTask extends EditRecord
@@ -14,6 +14,6 @@ class EditTask extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [TaskResource::deleteAction()->action(TaskResource::routeUrl('destroy', ['record' => $this->getRecord()]))];
+        return [DeleteAction::make()];
     }
 }
