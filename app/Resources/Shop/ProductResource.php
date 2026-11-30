@@ -213,7 +213,7 @@ class ProductResource extends Resource
                     Section::make('Associations')->schema([
                         ...($withBrand ? [Select::make('brand_id')->label('Brand')->relationship('brand', 'name')->searchable()] : []),
                         Select::make('productCategories')
-                            ->label('Categories')
+                            ->label('Product categories')
                             ->relationship('productCategories', 'name')
                             ->multiple()
                             ->required(),

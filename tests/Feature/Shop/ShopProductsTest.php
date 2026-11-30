@@ -113,6 +113,13 @@ it('draws the form in the demo\'s order, with the type and dimension fields besi
     ]);
 });
 
+it('labels the categories select as v5 labels the demo\'s productCategories, and the brand select Brand', function () {
+    $schema = shopProps('/shop/products/create')['envelope']['schema'];
+
+    expect(findFirstNodeNamed($schema, 'select', 'productCategories')['props']['label'])->toBe('Product categories')
+        ->and(findFirstNodeNamed($schema, 'select', 'brand_id')['props']['label'])->toBe('Brand');
+});
+
 it('creates a product with its categories and claimed images', function () {
     $token = $this->post(route('shop.products.images'), ['field' => 'images', 'file' => UploadedFile::fake()->image('front.jpg')], ['Accept' => 'application/json'])
         ->assertOk()
