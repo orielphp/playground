@@ -184,7 +184,7 @@ class ProductResource extends Resource
                         ->schema([
                             Checkbox::make('backorder')->label('Allow purchases when out of stock'),
                             Checkbox::make('requires_shipping')->label('This product will be shipped'),
-                            // The demo's `type`, `*_value` and `*_unit` columns, which its form never shows.
+                            // The demo's `type`, `*_value` and `*_unit` columns, which its form never shows: kept on purpose, as the Currency prices are (docs/differences-from-the-demo.md).
                             Radio::make('type')
                                 ->label('Product type')
                                 ->options(['deliverable' => 'Deliverable', 'downloadable' => 'Downloadable'])
