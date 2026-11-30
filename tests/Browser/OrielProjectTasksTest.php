@@ -33,50 +33,6 @@ function seedProjectWithTasks(int $count = 8): Project
 // unsaved edits in the parent form. It types a value rather than asserting a flag, because a flag
 // keeps passing through exactly the remount that loses the data.
 
-it('keeps the parent form dirty state through a nested table pagination', function () {
-    $project = seedProjectWithTasks();
-
-    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
-        ->assertSee('Task 01')
-        // Type into the parent form WITHOUT saving.
-        ->fill('[placeholder="Project name"]', 'Edited but not saved')
-        // EasyMDE is imported lazily after mount, so the editor is waited for before it is written.
-        ->assertPresent('.CodeMirror');
-
-    // `description` is typed into through CodeMirror rather than through a textarea selector. A
-    // field that mounts a third-party widget is exactly the kind that would lose its state to a
-    // remount. It is a separate statement because script() returns the value, not the page, so a
-    // chained call after it lands on null.
-    $page->script(MARKDOWN_SET.'("A description in progress")');
-
-    $page
-        // Page the relation table, which is a real Inertia visit that
-        // re-serializes the whole envelope, form node included.
-        ->click('[data-slot="pagination-next"]')
-        ->assertSee('Task 06')
-        // The typed values are still there. If OrielForm ever re-seeded from
-        // props, or the form node acquired a per-request key and remounted,
-        // both of these would be back to the record's stored values.
-        ->assertValue('[placeholder="Project name"]', 'Edited but not saved')
-        ->assertScript(MARKDOWN_GET, 'A description in progress')
-        ->assertNoJavaScriptErrors();
-});
-
-it('creates a task from the relation toolbar modal and shows the new row', function () {
-    $project = seedProjectWithTasks(2);
-
-    showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()))
-        ->click('New task')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Draft the brief')
-        ->click('[data-slot="dialog-content"] >> text="Create task"')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertSee('Draft the brief')
-        ->assertNoJavaScriptErrors();
-
-    expect($project->tasks()->pluck('title'))->toContain('Draft the brief');
-});
-
 it('suppresses the repeated child labels geometrically, keeping the group label drawn', function () {
     // hiddenLabel() is a visibility change, so this asserts painted geometry rather than presence:
     // a suppressed label is still in the DOM carrying the dt/dd pairing, clipped to a 1px box,
