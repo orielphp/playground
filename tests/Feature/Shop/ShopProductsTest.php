@@ -187,7 +187,7 @@ it('toggles visibility, adjusts the price and refuses a negative stock', functio
 it('sets the visibility of a selection and deletes a selection', function () {
     [$a, $b, $c] = Product::factory()->count(3)->create(['is_visible' => true]);
 
-    $this->post('/shop/products/_oriel/call/bulk_toggle_visibility', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id], 'is_visible' => '0'])->assertRedirect();
+    $this->post('/shop/products/_oriel/call/toggle_visibility?bulk=1', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id], 'is_visible' => '0'])->assertRedirect();
 
     expect(Product::query()->where('is_visible', false)->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
 

@@ -145,9 +145,8 @@ class LeaveRequestResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                // Oriel finds a closure by key across a table's row and bulk actions, so the bulk ones take their own keys.
                 BulkAction::make('Approve')
-                    ->key('bulk_approve')
+                    ->key('approve')
                     ->icon('check')
                     ->color('success')
                     ->action(fn (Collection $records) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]))
@@ -155,7 +154,7 @@ class LeaveRequestResource extends Resource
                     ->modalHeading('Approve selected')
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Reject')
-                    ->key('bulk_reject')
+                    ->key('reject')
                     ->icon('x')
                     ->color('danger')
                     ->action(fn (Collection $records, array $data) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]))

@@ -90,10 +90,12 @@ it('runs the bulk Toggle visibility closure over every product the search matche
     awaitDialogClosed($page)->assertMissing('[data-slot="table-selection-count"]');
 
     $posts = (array) $page->script('window.__posts');
+    parse_str((string) parse_url((string) ($posts[0][0] ?? ''), PHP_URL_QUERY), $query);
 
     expect($posts)->toHaveCount(1)
-        ->and(parse_url($posts[0][0], PHP_URL_PATH))->toBe('/shop/products/_oriel/call/bulk_toggle_visibility')
-        ->and($posts[0][0])->toContain('search=boot')
+        // The row's Toggle visibility shares the key; the bulk call names its kind.
+        ->and(parse_url($posts[0][0], PHP_URL_PATH))->toBe('/shop/products/_oriel/call/toggle_visibility')
+        ->and($query)->toMatchArray(['bulk' => '1', 'search' => 'boot'])
         ->and(json_decode($posts[0][1], true))->toMatchArray(['mode' => 'all', 'is_visible' => '0'])
         ->and(Product::query()->where('is_visible', false)->count())->toBe(12)
         ->and(Product::query()->where('name', 'like', 'Sock%')->pluck('is_visible')->all())->toBe([true, true]);

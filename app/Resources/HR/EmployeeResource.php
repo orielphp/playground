@@ -213,16 +213,15 @@ class EmployeeResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                // Oriel finds a closure by key across a table's row and bulk actions, so the bulk ones take their own keys.
                 BulkAction::make('Change department')
-                    ->key('bulk_change_department')
+                    ->key('change_department')
                     ->icon('building-2')
                     ->color('gray')
                     ->action(fn (Collection $records, array $data) => static::updateEach($records, ['department_id' => $data['department_id']]))
                     ->schema([self::departmentSelect()])
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Toggle active')
-                    ->key('bulk_toggle_active')
+                    ->key('toggle_active')
                     ->icon('power')
                     ->color('warning')
                     ->action(fn (Collection $records, array $data) => static::updateEach($records, ['is_active' => (bool) $data['is_active']]))

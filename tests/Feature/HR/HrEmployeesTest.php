@@ -240,8 +240,8 @@ it('changes a selection\'s department from the bulk menu, and toggles a selectio
     [$a, $b, $c] = Employee::factory()->count(3)->create(['department_id' => $from->id, 'is_active' => true]);
     $a->update(['department_id' => $to->id]);
 
-    $this->post('/hr/employees/_oriel/call/bulk_change_department', ['mode' => 'explicit', 'records' => [(string) $b->id], 'department_id' => $to->id])->assertRedirect();
-    $this->post('/hr/employees/_oriel/call/bulk_toggle_active', ['mode' => 'all', 'deselected' => [(string) $a->id], 'is_active' => '0'])->assertRedirect();
+    $this->post('/hr/employees/_oriel/call/change_department?bulk=1', ['mode' => 'explicit', 'records' => [(string) $b->id], 'department_id' => $to->id])->assertRedirect();
+    $this->post('/hr/employees/_oriel/call/toggle_active?bulk=1', ['mode' => 'all', 'deselected' => [(string) $a->id], 'is_active' => '0'])->assertRedirect();
 
     expect(Employee::query()->orderBy('id')->get(['department_id', 'is_active'])->map->only(['department_id', 'is_active'])->all())->toBe([
         ['department_id' => $to->id, 'is_active' => true],

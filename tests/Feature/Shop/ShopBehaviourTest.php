@@ -19,7 +19,7 @@ it('sets the visibility of every product the search matches, less the deselected
     $gamma = Product::factory()->create(['name' => 'Gamma sock', 'is_visible' => true]);
     $delta = Product::factory()->create(['name' => 'Delta boot', 'is_visible' => true]);
 
-    $this->post('/shop/products/_oriel/call/bulk_toggle_visibility?search=boot', ['mode' => 'all', 'deselected' => [(string) $delta->id], 'is_visible' => '0'])->assertRedirect();
+    $this->post('/shop/products/_oriel/call/toggle_visibility?bulk=1&search=boot', ['mode' => 'all', 'deselected' => [(string) $delta->id], 'is_visible' => '0'])->assertRedirect();
 
     expect(Product::query()->orderBy('name')->pluck('is_visible', 'name')->all())
         ->toBe(['Alpha boot' => false, 'Beta boot' => false, 'Delta boot' => true, 'Gamma sock' => true]);

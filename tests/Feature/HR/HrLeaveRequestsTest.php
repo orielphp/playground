@@ -102,9 +102,9 @@ it('approves or rejects only the pending requests of a selection, and deletes a 
         LeaveRequest::factory()->create(['status' => LeaveStatus::Taken]),
     ];
 
-    $this->post('/hr/leave-requests/_oriel/call/bulk_approve', ['mode' => 'explicit', 'records' => [(string) $pending->id, (string) $taken->id]])->assertRedirect();
-    $this->post('/hr/leave-requests/_oriel/call/bulk_reject', ['mode' => 'all'])->assertSessionHasErrors('reviewer_notes');
-    $this->post('/hr/leave-requests/_oriel/call/bulk_reject', ['mode' => 'all', 'reviewer_notes' => 'Freeze'])->assertRedirect();
+    $this->post('/hr/leave-requests/_oriel/call/approve?bulk=1', ['mode' => 'explicit', 'records' => [(string) $pending->id, (string) $taken->id]])->assertRedirect();
+    $this->post('/hr/leave-requests/_oriel/call/reject?bulk=1', ['mode' => 'all'])->assertSessionHasErrors('reviewer_notes');
+    $this->post('/hr/leave-requests/_oriel/call/reject?bulk=1', ['mode' => 'all', 'reviewer_notes' => 'Freeze'])->assertRedirect();
 
     expect([$pending->fresh()->status, $other->fresh()->status, $taken->fresh()->status])->toBe([LeaveStatus::Approved, LeaveStatus::Rejected, LeaveStatus::Taken])
         ->and($other->fresh()->reviewer_notes)->toBe('Freeze');

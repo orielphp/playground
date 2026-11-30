@@ -21,7 +21,7 @@ function shopTableRoutes(): array
         'product visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility/{product}', fn (): array => []],
         'product price' => ['post', '/shop/products/_oriel/call/adjust_price/{product}', fn (): array => ['price' => '1.00']],
         'product stock' => ['post', '/shop/products/_oriel/call/adjust_stock/{product}', fn (): array => ['qty' => 1]],
-        'product bulk visibility' => ['post', '/shop/products/_oriel/call/bulk_toggle_visibility', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
+        'product bulk visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility?bulk=1', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
         'product bulk delete' => ['delete', '/shop/products/bulk-delete', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
         'brand reorder' => ['post', '/shop/brands/reorder', fn (): array => ['keys' => []]],

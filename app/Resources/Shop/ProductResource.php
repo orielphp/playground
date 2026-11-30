@@ -377,9 +377,8 @@ class ProductResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                // The demo names both toggles toggle_visibility; Oriel finds a closure by key across the table's row and bulk actions, so the bulk one takes its own.
                 BulkAction::make('Toggle visibility')
-                    ->key('bulk_toggle_visibility')
+                    ->key('toggle_visibility')
                     ->icon('eye')
                     ->color('gray')
                     ->action(function (Collection $records, array $data): void {
