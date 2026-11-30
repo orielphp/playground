@@ -361,3 +361,21 @@ it('paints the affix row as one bordered box, the input borderless inside it wit
 
     $page->assertNoAccessibilityIssues();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+it('draws a confirmation at v5\'s md width, and at its own modalWidth() when it names one', function () {
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active']);
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode());
+    resizeAndSettle($page, 1400);
+    $width = "Math.round(document.querySelector('[role=\"alertdialog\"]').getBoundingClientRect().width)";
+    $rem = (float) $page->script('parseFloat(getComputedStyle(document.documentElement).fontSize)');
+
+    foreach (['Archive' => 28, 'Tag' => 42] as $action => $rems) {
+        $page->click('[data-slot="table-body"] tr:has-text("Apollo") [data-slot="dropdown-menu-trigger"]')
+            ->click("[role=\"menuitem\"] >> text={$action}");
+        awaitDialogOpen($page);
+        // md is 28rem and 2xl 42rem, as v5's Width enum.
+        expect($page->script($width))->toBe((int) round($rems * $rem));
+        $page->keys('[role="alertdialog"]', 'Escape');
+        awaitDialogClosed($page);
+    }
+});
