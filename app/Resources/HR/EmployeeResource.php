@@ -157,7 +157,6 @@ class EmployeeResource extends Resource
             ])
             ->defaultSort('name')
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No employees')
             ->filters([
                 SelectFilter::make('employment_type')->label('Employment type')->options(EmploymentType::class),
                 SelectFilter::make('department')->label('Department')->relationship('department', 'name'),

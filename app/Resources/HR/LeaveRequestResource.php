@@ -137,7 +137,6 @@ class LeaveRequestResource extends Resource
             ])
             ->defaultSort('start_date', 'desc')
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No leave requests')
             ->recordActions([
                 ActionGroup::make([
                     static::approveAction(),

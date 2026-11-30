@@ -250,7 +250,6 @@ class ExpenseResource extends Resource
                 TextColumn::make('submitted_at')->dateTime('M j, Y H:i:s')->sortable()->toggleable(),
             ])
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No expenses')
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),

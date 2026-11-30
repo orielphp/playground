@@ -190,7 +190,6 @@ class ProjectResource extends Resource
             ])
             ->defaultSort('start_date', 'desc')
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No projects')
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(ProjectStatus::class),
                 SelectFilter::make('priority')->label('Priority')->options(TaskPriority::class),

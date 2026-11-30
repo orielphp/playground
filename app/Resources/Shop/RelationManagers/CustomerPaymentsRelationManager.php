@@ -48,9 +48,7 @@ class CustomerPaymentsRelationManager extends OrderPaymentsRelationManager
                 ->sortable()
                 ->weight('medium'),
             ...static::columns(referenceWeighted: false),
-        ])
-            ->emptyStateHeading('No payments')
-            ->emptyStateDescription('Create a payment to get started.');
+        ]);
     }
 
     #[Override]

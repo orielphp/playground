@@ -98,7 +98,6 @@ class DepartmentResource extends Resource
             ])
             ->defaultSort('name')
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No departments')
             ->recordAction('edit')
             ->recordClasses(fn (Department $record): array => [
                 'bg-destructive/10' => $record->headcount_limit > 0 && $record->employees_count > $record->headcount_limit,

@@ -153,7 +153,6 @@ class TimesheetResource extends Resource
                     ])),
             ])
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No timesheets')
             ->recordActions([
                 Action::make('Toggle billable')
                     ->key('toggle_billable')

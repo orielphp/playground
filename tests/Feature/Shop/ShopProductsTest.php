@@ -67,7 +67,8 @@ it('lists the demo\'s columns, query builder constraints and collapsible filter 
             'is_visible', 'featured', 'backorder', 'requires_shipping', 'published_at',
         ])
         ->and($table['sort'])->toMatchArray(['column' => 'name'])
-        ->and($table['pagination']['pageOptions'])->toBe([5, 10, 25, 50]);
+        ->and($table['pagination']['pageOptions'])->toBe([5, 10, 25, 50])
+        ->and($table['emptyStateHeading'])->toBe('No products');
 });
 
 it('gives the description v5\'s Attach files, storing an image on the public disk and refusing a file that is not one', function () {

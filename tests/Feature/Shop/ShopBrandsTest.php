@@ -132,6 +132,7 @@ it('manages the brand\'s products with the product form, less the brand', functi
     $create = $table['headerActions'][0];
 
     expect(array_column($table['rows'], 'name'))->toBe(['Ours'])
+        ->and([$table['emptyStateHeading'], $table['emptyStateDescription']])->toBe(['No products', 'Create a product to get started.'])
         ->and(array_column($table['columns'], 'key'))->toContain('sku')
         ->and(shopFieldNames($create))->not->toContain('brand_id')->toContain('productCategories')
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['Delete']);

@@ -135,7 +135,6 @@ class TaskResource extends Resource
                 SelectFilter::make('assignee')->label('Assignee')->relationship('assignee', 'name'),
             ])
             ->paginationPageOptions([5, 10, 25, 50])
-            ->emptyStateHeading('No tasks')
             ->recordClasses(fn (Task $record): array => ['bg-destructive/10' => self::isOverdue($record)]);
     }
 
