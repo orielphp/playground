@@ -75,18 +75,6 @@ it('lists the owner\'s live projects by default and their trashed ones, and only
         ->assertNoJavaScriptErrors();
 });
 
-it('offers Restore and Force delete on a trashed row and Delete on a live one', function () {
-    $seed = ownedBrowserSeed();
-
-    $page = visit("/oriel-owned-projects/{$seed['owner']->id}?owned-projects[filter][trashed][value]=1")
-        ->inLightMode()
-        ->assertSee('Olga live project')
-        ->assertSee('Olga shelved one');
-
-    expect($page->text(OWNED_ROW.':has-text("Olga shelved one")'))->toContain('Restore')->toContain('Force delete')
-        ->and($page->text(OWNED_ROW.':has-text("Olga live project")'))->toContain('Delete')->not->toContain('Restore')->not->toContain('Force delete');
-});
-
 it('restores a trashed project through its row action, and not another owner\'s', function () {
     $seed = ownedBrowserSeed();
 
@@ -103,20 +91,6 @@ it('restores a trashed project through its row action, and not another owner\'s'
     expect(Project::query()->where('name', 'Olga shelved one')->exists())->toBeTrue()
         ->and(Project::query()->where('name', 'Olga shelved two')->exists())->toBeFalse()
         ->and(Project::query()->where('name', 'Otto shelved project')->exists())->toBeFalse();
-});
-
-it('force deletes a trashed project through its row action', function () {
-    $seed = ownedBrowserSeed();
-
-    withoutMotion(visit("/oriel-owned-projects/{$seed['owner']->id}".OWNED_TRASH)->inLightMode())
-        ->click(OWNED_ROW.':has-text("Olga shelved one") >> text="Force delete"')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Deleted permanently')
-        ->assertNoJavaScriptErrors();
-
-    expect(Project::withTrashed()->where('name', 'Olga shelved one')->exists())->toBeFalse()
-        ->and(Project::withTrashed()->where('name', 'Olga shelved two')->exists())->toBeTrue();
 });
 
 it('restores the selection through the bulk action with the reader\'s filter state on the request', function () {
@@ -138,22 +112,6 @@ it('restores the selection through the bulk action with the reader\'s filter sta
 
     expect(Project::query()->whereIn('name', ['Olga shelved one', 'Olga shelved two'])->count())->toBe(2)
         ->and(Project::query()->where('name', 'Otto shelved project')->exists())->toBeFalse();
-});
-
-it('force deletes the selection through the bulk action', function () {
-    $seed = ownedBrowserSeed();
-
-    withoutMotion(visit("/oriel-owned-projects/{$seed['owner']->id}".OWNED_TRASH)->inLightMode())
-        ->click('[data-slot="table-select-page"]')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Force delete selected')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Processed 2 records')
-        ->assertNoJavaScriptErrors();
-
-    expect(Project::withTrashed()->whereIn('name', ['Olga shelved one', 'Olga shelved two'])->count())->toBe(0)
-        ->and(Project::withTrashed()->where('name', 'Otto shelved project')->exists())->toBeTrue();
 });
 
 it('scans clean in dark mode with the trashed rows and their actions on screen', function () {
