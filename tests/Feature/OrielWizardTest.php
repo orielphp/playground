@@ -255,3 +255,25 @@ it('persists the wizard as it is served with only the typed fields filled, and s
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Apollo created' && $n[0]['status'] === 'success');
 });
+
+// The playground halves of the browser walks of the two modal flows: what each final submit route answers.
+
+it('finishes the chain on its computed step with the success toast, and refuses a solo step without a workspace', function () {
+    $this->post(route('oriel-actions.chain.two'), ['workspace' => ''])->assertSessionHasErrors('workspace');
+
+    $this->post(route('oriel-actions.chain.two'), ['workspace' => 'Solo workspace'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Setup complete' && $n[0]['body'] === 'The chain chose its own second step.' && $n[0]['status'] === 'success');
+});
+
+it('submits the multi-step modal on its route, saying the project was set up, and refuses a contact taken as owner', function () {
+    $body = ['project' => 'Artemis', 'contact_email' => 'ada@example.com', 'owner_email' => 'grace@example.com', 'confirm' => true];
+
+    $this->post(route('oriel-actions.setup'), [...$body, 'owner_email' => 'ada@example.com'])->assertSessionHasErrors('owner_email');
+
+    $this->post(route('oriel-actions.setup'), $body)
+        ->assertSessionHasNoErrors()
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Artemis set up' && $n[0]['status'] === 'success');
+});

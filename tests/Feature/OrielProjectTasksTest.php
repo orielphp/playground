@@ -741,3 +741,21 @@ it('serves the checklist key-value and repeatable entries on the view page, and 
         ->and(array_map(fn (array $node): array => $node['children'] ?? [], $bareRepeatables))
         ->toBe([[], [], []]);
 });
+
+it('routes a missing step body to its own row through the manager create route, and persists the rows in order once filled', function () {
+    $project = taskSeedProject(0);
+
+    $this->post("/oriel-projects/{$project->id}/tasks", ['title' => 'Ship the thing', 'steps_items' => [['body' => '', 'owner' => ''], ['body' => 'Second step', 'owner' => '']]])
+        ->assertSessionHasErrors('steps_items.0.body')
+        ->assertSessionDoesntHaveErrors('steps_items.1.body');
+
+    expect($project->tasks()->count())->toBe(0);
+
+    $this->post("/oriel-projects/{$project->id}/tasks", ['title' => 'Ship the thing', 'steps_items' => [['body' => 'First step', 'owner' => ''], ['body' => 'Second step', 'owner' => '']]])
+        ->assertSessionHasNoErrors();
+
+    expect($project->tasks()->sole()->steps_items)->toBe([
+        ['body' => 'First step', 'owner' => null],
+        ['body' => 'Second step', 'owner' => null],
+    ]);
+});
