@@ -692,6 +692,54 @@ describe('the signed in reader\'s user menu and notifications', function () {
         awaitDialogOpen($page);
         $page->assertPresent($item)->assertMissing($item.'[data-unread]');
     })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+    it('runs a stored postToUrl action: the browser follows the answer to its url with a POST, the CSRF header sent', function (string $mode) {
+        $reader = User::factory()->create(['email' => 'reader@example.com']);
+        $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+        Notification::make()->title('Backup finished')->sendToDatabase($demo);
+        Notification::make()->title('Unread mail')->body('Mark everything read.')
+            ->actions([Action::make('Mark all')->url('/oriel-notifications/read-all')->postToUrl()])
+            ->sendToDatabase($reader);
+        $id = $reader->notifications()->sole()->id;
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
+        $item = '[data-slot="shell-notification"]';
+
+        $page->click('[data-slot="shell-notifications-trigger"]');
+        awaitDialogOpen($page);
+        assertOpenOverlayAccessible($page, '[data-slot="shell-notifications"]');
+        $page->script(<<<'JS'
+            (() => {
+                window.__posts = [];
+                const open = XMLHttpRequest.prototype.open;
+                const header = XMLHttpRequest.prototype.setRequestHeader;
+                const send = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.open = function (method, url) { this.__post = { method: String(method).toUpperCase(), url: new URL(String(url), location.href).pathname, xsrf: false }; return open.apply(this, arguments); };
+                XMLHttpRequest.prototype.setRequestHeader = function (name, value) { if (this.__post && String(name).toLowerCase() === 'x-xsrf-token' && value !== '') this.__post.xsrf = true; return header.apply(this, arguments); };
+                XMLHttpRequest.prototype.send = function () { if (this.__post && this.__post.method === 'POST') window.__posts.push(this.__post); return send.apply(this, arguments); };
+            })()
+        JS);
+
+        $page->click($item.' [data-slot="shell-notification-actions"] >> text=Mark all');
+
+        eventually(fn () => expect($page->script('window.__posts.map((r) => [r.method, r.url, r.xsrf])'))->toBe([['POST', "/oriel/notifications/{$id}/actions/0", true]]));
+        // The answer is a 307 to the url, which the browser follows as a POST; a GET there marks nothing, so only a followed POST marks the demo account's mail read.
+        eventually(fn () => expect($demo->notifications()->whereNull('read_at')->count())->toBe(0));
+    })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+    it('runs a stored dispatch action: a window listener hears its event with its data', function () {
+        $reader = User::factory()->create(['email' => 'reader@example.com']);
+        Notification::make()->title('Report ready')
+            ->actions([Action::make('Refresh')->dispatch('report-refreshed', ['report' => 7])])
+            ->sendToDatabase($reader);
+        $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->inLightMode());
+
+        $page->script('window.__heard = []; window.addEventListener("report-refreshed", (event) => window.__heard.push(event.detail));');
+        $page->click('[data-slot="shell-notifications-trigger"]');
+        awaitDialogOpen($page);
+        $page->click('[data-slot="shell-notification"] [data-slot="shell-notification-actions"] >> text=Refresh');
+
+        eventually(fn () => expect($page->script('window.__heard'))->toBe([['report' => 7]]));
+    });
 });
 
 describe('the search results panel (R9)', function () {

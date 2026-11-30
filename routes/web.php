@@ -50,6 +50,7 @@ use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
 use App\Pages\HrDashboardPage;
 use App\Pages\OrielActionsPage;
+use App\Pages\OrielCallRoutePage;
 use App\Pages\OrielCheckPage;
 use App\Pages\OrielColumnGroupsPage;
 use App\Pages\OrielContainerChromePage;
@@ -429,6 +430,9 @@ Route::put('oriel-team-membership', [TeamMembershipController::class, 'update'])
 // send state to, applying anything chained to both so the two cannot be protected apart. The
 // re-evaluation endpoint hangs off its own segment because the submit below shares the URI.
 Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
+
+// The browser surfaces of the actions Oriel runs itself: affix and hint actions, a toast's dispatch, url actions, a primary menu item, a halt, a link's sealed arguments and a cell action.
+Page::route('oriel-call-route', OrielCallRoutePage::class, 'oriel-call-route');
 
 // The two modals whose schemas re-evaluate. Each answers with a notification naming what it
 // received and changes nothing: the modal's round trip and the submit after it are what is under
