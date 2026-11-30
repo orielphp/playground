@@ -527,65 +527,94 @@ describe('the navigation prop on the wire', function () {
     });
 });
 
-describe('the theme choice', function () {
-    it('moves and selects v5\'s three theme radios by arrow keys with a focus ring, and keeps the choice across a reload with no flash for system', function () {
+describe('the theme button', function () {
+    it('cycles light, dark and system on one keyboard operable button with a focus ring, and keeps the choice across a reload with no flash for system', function () {
         $page = withoutMotion(visit('/oriel-check')->inDarkMode());
-        $radio = fn (string $value): string => '[data-slot="shell-theme-switcher"] input[value="'.$value.'"]';
-        $ring = 'getComputedStyle(document.activeElement.closest("label")).boxShadow';
+        $button = '[data-slot="shell-theme-switcher"]';
+        $ring = 'getComputedStyle(document.activeElement).boxShadow';
 
         // No stored choice: system, which the dark scheme draws dark.
-        $page->assertChecked($radio('system'))
+        $page->assertCount($button, 1)
+            ->assertAttribute($button, 'data-appearance', 'system')
+            ->assertAttribute($button, 'aria-label', 'Theme: System, Enable light theme')
             ->assertScript('document.documentElement.classList.contains("dark")', true)
             ->assertNoAccessibilityIssues();
 
-        $page->keys($radio('system'), ['ArrowLeft']);
+        $page->keys($button, ['Enter']);
 
-        eventually(fn () => expect($page->script('document.activeElement.value'))->toBe('dark'));
-        $page->assertChecked($radio('dark'))
-            ->assertScript('localStorage.getItem("appearance")', 'dark')
-            ->assertScript('document.cookie.split("; ").includes("appearance=dark")', true);
-        expect($page->script($ring))->not->toBe('none');
-
-        $page->keys($radio('dark'), ['ArrowLeft']);
-
-        eventually(fn () => expect($page->script('document.activeElement.value'))->toBe('light'));
-        $page->assertChecked($radio('light'))
+        eventually(fn () => expect($page->script('document.activeElement.dataset.appearance'))->toBe('light'));
+        $page->assertAttribute($button, 'aria-label', 'Theme: Light, Enable dark theme')
+            ->assertSeeIn('[data-slot="shell-theme-status"]', 'Theme: Light')
+            ->assertScript('localStorage.getItem("appearance")', 'light')
+            ->assertScript('document.cookie.split("; ").includes("appearance=light")', true)
             ->assertScript('document.documentElement.classList.contains("dark")', false)
             ->assertAttribute('[data-sonner-toaster]', 'data-theme', 'light')
+            ->assertNoAccessibilityIssues();
+        expect($page->script($ring))->not->toBe('none');
+
+        $page->keys($button, [' ']);
+
+        eventually(fn () => expect($page->script('document.activeElement.dataset.appearance'))->toBe('dark'));
+        $page->assertAttribute($button, 'aria-label', 'Theme: Dark, Enable system theme')
+            ->assertScript('localStorage.getItem("appearance")', 'dark')
+            ->assertScript('document.documentElement.classList.contains("dark")', true)
             ->assertNoAccessibilityIssues();
 
         $page->refresh();
         awaitMounted($page);
-        $page->assertChecked($radio('light'))->assertScript('document.documentElement.classList.contains("dark")', false);
+        $page->assertAttribute($button, 'data-appearance', 'dark')->assertScript('document.documentElement.classList.contains("dark")', true);
 
         // System under a dark scheme: the server renders no dark class for it, so the head script
         // that runs before the body resolves it, and the first paint is already dark.
-        $page->keys($radio('light'), ['ArrowLeft']);
+        $page->keys($button, ['Enter']);
         eventually(fn () => expect($page->script('document.cookie.split("; ").includes("appearance=system")'))->toBeTrue());
         $page->refresh();
         awaitMounted($page);
 
-        $page->assertChecked($radio('system'))
+        $page->assertAttribute($button, 'data-appearance', 'system')
             ->assertScript('document.documentElement.classList.contains("dark")', true)
             ->assertScript('(() => { const head = [...document.head.children]; const script = head.findIndex((node) => node.tagName === "SCRIPT" && node.textContent.includes("prefers-color-scheme")); const sheet = head.findIndex((node) => node.matches(\'link[rel="stylesheet"], style\')); return script !== -1 && (sheet === -1 || script < sheet); })()', true);
     });
 });
 
+describe('the sidebar\'s scroll container', function () {
+    // Headless Chromium hides native scrollbars, so the paint is asserted through the properties
+    // that decide it: the vendored no-scrollbar utility and the inherited color-scheme.
+    it('scrolls without a native scrollbar, and carries the page\'s color-scheme', function (string $mode, string $scheme) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->{$mode}()), 1440, 320);
+        $content = '[data-slot="sidebar"]:not([data-mobile]) [data-slot="sidebar-content"]';
+        $read = '(() => { const node = document.querySelector(\''.$content.'\'); const style = getComputedStyle(node); return { overflows: node.scrollHeight > node.clientHeight, overflowY: style.overflowY, scrollbarWidth: style.scrollbarWidth, colorScheme: style.colorScheme, root: getComputedStyle(document.documentElement).scrollbarWidth }; })()';
+
+        expect($page->script($read))->toBe([
+            'overflows' => true,
+            'overflowY' => 'auto',
+            'scrollbarWidth' => 'none',
+            'colorScheme' => $scheme,
+            // Positive control: a container without the utility keeps the native scrollbar.
+            'root' => 'auto',
+        ]);
+    })->with(['light' => ['inLightMode', 'light'], 'dark' => ['inDarkMode', 'dark']]);
+});
+
 describe('the signed in reader\'s user menu and notifications', function () {
-    it('opens the user menu from the keyboard with the theme choice, and scans it in both modes', function (string $mode) {
+    it('opens the user menu from the keyboard with no theme rows beside the theme button, and scans it in both modes', function (string $mode) {
         User::factory()->create(['email' => 'reader@example.com', 'name' => 'Demo User']);
         $page = withoutMotion(visit('/oriel-check?as=reader@example.com')->{$mode}());
         $trigger = '[data-slot="shell-user-menu-trigger"]';
 
         $page->assertAttribute($trigger, 'aria-label', 'User menu: Demo User')
             ->assertSeeIn('[data-slot="shell-user-initials"]', 'DU')
-            ->assertMissing('[data-slot="shell-theme-switcher"]')
+            ->assertCount('[data-slot="shell-theme-switcher"]', 1)
             ->assertMissing('[data-testid="user-login"]');
+
+        // The top bar's three icon buttons draw at one size.
+        $sizes = $page->script('[...document.querySelectorAll(\'[data-slot="shell-header"] :is([data-slot="shell-notifications-trigger"], [data-slot="shell-theme-switcher"], [data-slot="shell-user-menu-trigger"])\')].map((node) => { const box = node.getBoundingClientRect(); return [box.width, box.height]; })');
+        expect($sizes)->toBe([[36, 36], [36, 36], [36, 36]]);
 
         $page->keys($trigger, ['Enter']);
         eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="shell-user-menu"]\')?.contains(document.activeElement) ?? false'))->toBeTrue());
-        $page->assertSeeIn('[data-slot="shell-user-menu"]', 'Enable dark theme')
-            ->assertCount('[data-slot="shell-user-menu"] [role="menuitemradio"]', 3);
+        $page->assertSeeIn('[data-slot="shell-user-menu"] [data-slot="shell-user-menu-item"]', 'Profile')
+            ->assertCount('[data-slot="shell-user-menu"] [role="menuitemradio"]', 0);
         assertOpenOverlayAccessible($page, '[data-slot="shell-user-menu"]');
 
         $page->keys(':focus', ['Escape']);

@@ -58,7 +58,7 @@ JS;
   const d = document.querySelector('[role="alertdialog"]');
   const nodes = [
     document.querySelector('a[data-slot="shell-item"]'),
-    document.querySelector('[data-slot="shell-theme-switcher"] input:checked'),
+    document.querySelector('[data-slot="shell-theme-switcher"]'),
   ];
   const out = [];
   for (const n of nodes) {
@@ -82,7 +82,7 @@ JS);
 
     $control = settledScript($page, <<<'JS'
 (async () => {
-  const n = document.querySelector('[data-slot="shell-theme-switcher"] input:checked');
+  const n = document.querySelector('[data-slot="shell-theme-switcher"]');
   n.focus();
   await new Promise((r) => setTimeout(r, 100));
   return document.activeElement === n;

@@ -8,8 +8,8 @@ import { login } from '@/routes';
 
 // The Oriel pages' persistent layout: Oriel's default shell, fed by the orielNavigation prop the
 // pages and resources declare (HandleInertiaRequests). A signed in reader (the `?as=` demo reader)
-// gets the shell's user menu and its database notifications bell; a guest gets the shell's theme
-// radios, the playground's bell linking the demo account's notifications and a Log in row.
+// gets the shell's user menu and its database notifications bell; a guest gets the playground's
+// bell linking the demo account's notifications and a Log in row. Both get the theme button.
 const page = usePage();
 
 // Typed non-null by the starter kit, but the demo pages are public, so a guest is the usual reader.
@@ -17,7 +17,14 @@ const user = computed(() => page.props.auth.user ?? null);
 
 // shortcut: no sign out, as the `?as=` demo reader is no session sign in; a playground sign in unlocks it.
 const shellUser = computed(() =>
-    user.value === null ? undefined : { name: user.value.name },
+    user.value === null
+        ? undefined
+        : {
+              name: user.value.name,
+              items: [
+                  { label: 'Profile', url: '/oriel-profile', icon: 'user' },
+              ],
+          },
 );
 
 const unreadNotifications = computed(() => {

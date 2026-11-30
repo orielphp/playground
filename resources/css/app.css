@@ -192,14 +192,4 @@
     body {
         @apply bg-background text-foreground;
     }
-
-    /*
-     * The table's scroll container is the vendored `[data-slot="table-container"]` wrapper, which
-     * sets no color-scheme, so its native scrollbar painted light in dark mode. data-slot is the
-     * vendored component's public styling hook, so the host stylesheet reaches it without editing
-     * the renderer; color-scheme tells the browser which palette to paint native chrome in.
-     */
-    [data-slot='table-container'] {
-        @apply scheme-light dark:scheme-dark;
-    }
 }

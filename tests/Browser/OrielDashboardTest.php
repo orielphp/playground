@@ -197,7 +197,11 @@ it('repaints the chart when the reader flips the theme', function () {
         return $sampled;
     });
 
-    $page->click('[data-slot="shell-theme-switcher"] label[data-appearance="dark"]');
+    // The theme button cycles from the unstored system choice: light first, then dark.
+    $page->click('[data-slot="shell-theme-switcher"]');
+    $page->assertAttribute('[data-slot="shell-theme-switcher"]', 'data-appearance', 'light');
+    $page->click('[data-slot="shell-theme-switcher"]');
+    $page->assertAttribute('[data-slot="shell-theme-switcher"]', 'data-appearance', 'dark');
 
     $dark = eventually(function () use ($page, $settled, $light): array {
         $sampled = $page->script($settled);
