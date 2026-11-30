@@ -728,8 +728,6 @@ Route::prefix('hr/departments')->name('hr.departments.')->middleware(AuthorizeRe
     Route::get('{department}', 'show')->name('show')->defaults('resource', DepartmentResource::class);
     Route::put('{department}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', DepartmentResource::class);
     Route::delete('{department}', 'destroy')->name('destroy')->defaults('resource', DepartmentResource::class);
-    Route::get('{department}/budget', 'budget')->name('budget.prefill')->defaults('resource', DepartmentResource::class);
-    Route::patch('{department}/budget', 'adjustBudget')->name('budget')->defaults('resource', DepartmentResource::class);
 });
 DepartmentResource::routes('hr/departments');
 

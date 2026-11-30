@@ -45,18 +45,23 @@ it('draws no breadcrumbs, as v5\'s manage records page, where the employees list
         ->and(array_column(shopProps('/hr/employees')['orielBreadcrumbs'], 'label'))->toBe(['Employees', 'List']);
 });
 
-it('draws the row menu with Deactivate or Activate per record and Delete selected as the only bulk action', function () {
+it('draws the row menu with the demo\'s one toggle_active labelled per record, and Delete selected as the only bulk action', function () {
     Department::factory()->create(['name' => 'Active one', 'is_active' => true]);
     Department::factory()->create(['name' => 'Inactive one', 'is_active' => false]);
 
     $table = hrDepartmentsTable();
     $menu = $table['recordActions'][0]['children'];
 
-    expect(array_map(fn (array $action): string => $action['props']['label'], $menu))->toBe(['Edit', 'Adjust budget', 'Deactivate', 'Activate', 'Replicate', 'Delete'])
-        ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $menu))->toBe([null, 'success', 'danger', 'success', null, 'danger'])
-        ->and(array_column($table['rows'], '_hiddenActions'))->toBe([['activate'], ['deactivate']])
+    expect(array_column($menu, 'key'))->toBe(['edit', 'adjust_budget', 'toggle_active', 'replicate', 'delete'])
+        ->and($menu[2]['props']['action'])->toBe('/hr/departments/_oriel/call/toggle_active/{key}')
+        // As the demo's toggle_active: the label, icon and colour follow each record.
+        ->and(array_column(array_column($table['rows'], '_actionProps'), 'toggle_active'))->toBe([
+            ['label' => 'Deactivate', 'color' => 'danger', 'icon' => 'x'],
+            ['label' => 'Activate', 'color' => 'success', 'icon' => 'check'],
+        ])
+        ->and(array_column($table['rows'], '_hiddenActions'))->toBe([])
         // The demo's toggle runs at once, with no confirmation, where Replicate and Delete confirm.
-        ->and(array_map(fn (array $action): bool => $action['props']['confirm'] ?? false, $menu))->toBe([false, false, false, false, true, true])
+        ->and(array_map(fn (array $action): bool => $action['props']['confirm'] ?? false, $menu))->toBe([false, false, false, true, true])
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected']);
 });
 
@@ -132,30 +137,28 @@ it('keeps the slug field\'s own required and length rules beside its uniqueness,
     expect(Department::query()->count())->toBe(1);
 });
 
-it('opens Edit and Adjust budget with the row\'s values and writes them', function () {
+it('opens Edit and Adjust budget with the row\'s values and writes them, Adjust budget through the demo\'s fillForm() and closure', function () {
     $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design', 'budget' => 500, 'headcount_limit' => 4]);
 
     $this->getJson("/hr/departments/{$department->id}")->assertOk()->assertJson(['name' => 'Design', 'slug' => 'design', 'headcount_limit' => 4]);
-    $this->getJson("/hr/departments/{$department->id}/budget")->assertOk()->assertExactJson(['budget' => '500.00']);
+    expect(actionModalFill('/hr/departments', 'adjust_budget', $department))->toBe(['budget' => '500.00']);
 
     $this->put("/hr/departments/{$department->id}", ['name' => 'Product design', 'slug' => 'design', 'budget' => '600', 'headcount_limit' => 5, 'is_active' => true])->assertSessionHasNoErrors();
-    $this->patch("/hr/departments/{$department->id}/budget", ['budget' => '750.50'])->assertSessionHasNoErrors();
-    $this->patch("/hr/departments/{$department->id}/budget", ['budget' => '-5'])->assertSessionHasErrors('budget');
+    $this->post("/hr/departments/_oriel/call/adjust_budget/{$department->id}", ['budget' => '750.50'])->assertSessionHasNoErrors()
+        // The demo's Adjust budget sends no toast.
+        ->assertSessionMissing('oriel::notifications');
+    $this->post("/hr/departments/_oriel/call/adjust_budget/{$department->id}", ['budget' => '-5'])->assertSessionHasErrors('budget');
 
     expect($department->fresh()->only(['name', 'slug', 'budget', 'headcount_limit']))->toBe(['name' => 'Product design', 'slug' => 'design', 'budget' => '750.50', 'headcount_limit' => 5]);
 });
 
-it('deactivates and activates a department, refusing a forged request for one already in that state as a missing action', function () {
+it('toggles a department active and back with the one toggle_active, as the demo\'s flips it, with no toast', function () {
     $department = Department::factory()->create(['is_active' => true]);
 
-    $this->post("/hr/departments/_oriel/call/activate/{$department->id}")->assertNotFound();
-    expect($department->fresh()->is_active)->toBeTrue();
-
-    $this->post("/hr/departments/_oriel/call/deactivate/{$department->id}")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/toggle_active/{$department->id}")->assertRedirect()->assertSessionMissing('oriel::notifications');
     expect($department->fresh()->is_active)->toBeFalse();
 
-    $this->post("/hr/departments/_oriel/call/deactivate/{$department->id}")->assertNotFound();
-    $this->post("/hr/departments/_oriel/call/activate/{$department->id}")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/toggle_active/{$department->id}")->assertRedirect();
     expect($department->fresh()->is_active)->toBeTrue();
 });
 

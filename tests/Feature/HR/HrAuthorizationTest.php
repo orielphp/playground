@@ -19,10 +19,8 @@ function hrTableRoutes(): array
         'department create' => ['post', '/hr/departments', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
         'department prefill' => ['get', '/hr/departments/{department}', fn (): array => []],
         'department update' => ['put', '/hr/departments/{department}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
-        'department budget prefill' => ['get', '/hr/departments/{department}/budget', fn (): array => []],
-        'department budget' => ['patch', '/hr/departments/{department}/budget', fn (): array => ['budget' => '1']],
-        'department deactivate' => ['post', '/hr/departments/_oriel/call/deactivate/{department}', fn (): array => []],
-        'department activate' => ['post', '/hr/departments/_oriel/call/activate/{inactive}', fn (): array => []],
+        'department budget' => ['post', '/hr/departments/_oriel/call/adjust_budget/{department}', fn (): array => ['budget' => '1']],
+        'department toggle active' => ['post', '/hr/departments/_oriel/call/toggle_active/{department}', fn (): array => []],
         'department replicate' => ['post', '/hr/departments/_oriel/call/replicate/{department}', fn (): array => []],
         'department delete' => ['delete', '/hr/departments/{department}', fn (): array => []],
         'department bulk delete' => ['delete', '/hr/departments/bulk-delete', fn (): array => ['mode' => 'all']],
@@ -116,7 +114,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget prefill', 'department budget', 'department deactivate', 'department activate', 'employee toggle active', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget', 'department toggle active', 'employee toggle active', 'employee department prefill', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = hrAuthorizationRecords();

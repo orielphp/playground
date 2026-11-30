@@ -56,10 +56,10 @@ it('deactivates a department at once from the row menu, with no confirmation', f
 
     $page = withoutMotion(visit('/hr/departments'))
         ->click('[data-slot="table-body"] tr:has-text("Design") [data-slot="dropdown-menu-trigger"]')
-        ->click('[role="menuitem"] >> text=Deactivate')
-        ->assertSee('Department deactivated');
+        ->click('[role="menuitem"] >> text=Deactivate');
 
-    expect($department->fresh()->is_active)->toBeFalse();
+    // The demo's toggle sends no toast: the write itself is the settled signal.
+    eventually(fn () => expect($department->fresh()->is_active)->toBeFalse());
 
     $page->assertMissing('[role="alertdialog"]')->assertMissing('[data-slot="dialog-content"]')->assertNoJavaScriptErrors();
 });

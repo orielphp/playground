@@ -12,9 +12,9 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The departments list's modal writes: create, edit, Adjust budget, Delete and the bulk delete, with
- * the reads that prefill the edit and budget modals. Each asks the resource's policy hook for its
- * ability. The active toggle and Replicate are closures on the resource.
+ * The departments list's modal writes: create, edit, Delete and the bulk delete, with the read that
+ * prefills the edit modal. Each asks the resource's policy hook for its ability. Adjust budget, the
+ * active toggle and Replicate are closures on the resource.
  */
 class DepartmentActionsController extends Controller
 {
@@ -44,24 +44,6 @@ class DepartmentActionsController extends Controller
         $department->update($request->validated());
 
         Notification::make()->title('Saved')->success()->send();
-
-        return back();
-    }
-
-    public function budget(Department $department): JsonResponse
-    {
-        DepartmentResource::authorizeMutation('update', $department);
-
-        return response()->json($department->only(['budget']));
-    }
-
-    public function adjustBudget(Request $request, Department $department): RedirectResponse
-    {
-        DepartmentResource::authorizeMutation('update', $department);
-
-        $department->update($request->validate(['budget' => ['required', 'numeric', 'min:0', 'max:9999999999.99']]));
-
-        Notification::make()->title('Budget adjusted')->success()->send();
 
         return back();
     }
