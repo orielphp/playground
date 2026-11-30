@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Models\Project;
+use App\Models\User;
+use App\Support\DemoNotifiable;
 use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Notifications\Notification;
 
 // The fixture page app/Pages/OrielCallRoutePage.php: what only a browser proves about the actions
 // Oriel runs itself (ADR-0170) and the v5 action features the showcase draws nowhere. What the
@@ -79,6 +82,30 @@ it('fires a toast action\'s dispatch() as a window event with its data', functio
 
     eventually(fn () => expect($page->script('window.__heard'))->toBe([['report' => 7]]));
     $page->assertNoJavaScriptErrors();
+});
+
+it('posts a toast action\'s postToUrl() with the CSRF header, and the server follows it to the url', function () {
+    $demo = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+    Notification::make()->title('Backup finished')->sendToDatabase($demo);
+    $page = withoutMotion(visit('/oriel-call-route')->inLightMode())->assertSee('Page actions');
+
+    $page->click('button:has-text("Send toast")')->assertSeeIn('[data-sonner-toast]', 'Report ready');
+    $page->script(<<<'JS'
+        (() => {
+            window.__toastPosts = [];
+            const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__toast = { method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname, xsrf: false }; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) { if (this.__toast && String(name).toLowerCase() === 'x-xsrf-token' && value !== '') this.__toast.xsrf = true; return header.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function () { if (this.__toast && this.__toast.method === 'POST') window.__toastPosts.push(this.__toast); return send.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->click('[data-sonner-toast] button:has-text("Mark all read")');
+
+    eventually(fn () => expect($page->script('window.__toastPosts'))->toBe([['method' => 'POST', 'path' => '/oriel-notifications/read-all', 'xsrf' => true]]));
+    eventually(fn () => expect($demo->notifications()->whereNull('read_at')->count())->toBe(0));
 });
 
 it('downloads a same origin url action\'s file without leaving the page or drawing Inertia\'s error dialog', function () {

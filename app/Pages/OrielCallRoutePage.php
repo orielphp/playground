@@ -50,6 +50,7 @@ class OrielCallRoutePage extends Page
                 Actions::make([
                     Action::make('Send toast')->key('send-toast')->action(fn () => Notification::make()->title('Report ready')->actions([
                         Action::make('Refresh')->dispatch('report-refreshed', ['report' => 7]),
+                        Action::make('Mark all read')->url('/oriel-notifications/read-all')->postToUrl(),
                     ])->send()),
                     Action::make('Download example')->key('download')->color('gray')->url('/blog/categories/import/import/example'),
                     Action::make('Other origin')->key('other-origin')->color('gray')->url($other.'/oriel-check'),
