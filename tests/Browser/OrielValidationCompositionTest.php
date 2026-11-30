@@ -6,26 +6,9 @@ declare(strict_types=1);
  * Validation composition at the layer a reader actually stands in.
  *
  * Which keys a composed FormRequest refuses, and that each message lands on the row showing its
- * field, are pinned lower (the playground feature test and the renderer's repeater suite). What
- * stays here is the required marker, the settled 422 under axe, and the browser location.
+ * field, and the required marker its rule draws, are pinned lower (the playground feature test and
+ * the renderer's suites). What stays here is the settled 422 under axe and the browser location.
  */
-
-/** Every row of the `lines` repeater: its labels verbatim, its inputs, its own messages. */
-const COMPOSITION_ROWS_JS = <<<'JS'
-    JSON.stringify(
-        Array.from(document.querySelectorAll('[data-oriel-repeater="lines"] [data-slot="oriel-repeater-item"]')).map(function (row) {
-            return {
-                labels: Array.from(row.querySelectorAll('label')).map(function (label) {
-                    return label.textContent.trim();
-                }),
-                errors: Array.from(row.querySelectorAll('[data-slot="field-error"]')).map(function (error) {
-                    return error.textContent.trim();
-                }),
-                hoursInputs: row.querySelectorAll('[placeholder="8"]').length,
-            };
-        })
-    )
-JS;
 
 /**
  * The page staged for the submit under test: the company branch chosen, two lines, the first
@@ -57,20 +40,6 @@ function compositionStagedPage(bool $light = true): object
 
     return $page;
 }
-
-it('marks the row field required with the asterisk its rule comes from', function () {
-    // One declaration does both jobs, so the asterisk and the rule cannot disagree: the marker
-    // below and the message above have one source.
-    $page = compositionStagedPage();
-
-    $rows = json_decode((string) $page->script(COMPOSITION_ROWS_JS), true);
-
-    expect($rows[0]['labels'])->toContain('Hours *')
-        // The control: the row's other fields declare no required(), so the
-        // marker is this field's rather than the row's chrome.
-        ->and($rows[0]['labels'])->toContain('Description')
-        ->and($rows[0]['labels'])->toContain('Rate');
-});
 
 it('is accessible on the settled 422 in light mode', function () {
     $page = compositionStagedPage();
