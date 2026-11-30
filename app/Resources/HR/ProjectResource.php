@@ -228,9 +228,8 @@ class ProjectResource extends Resource
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Save')
                 ->stickyModalFooter()
-                // shortcut: the demo fills the enum itself, which Oriel's fill drops (reported to the framework lane); drop ->value once it fills a BackedEnum.
                 ->fillForm(fn (Project $record): array => [
-                    'status' => $record->status->value,
+                    'status' => $record->status,
                 ])
                 ->schema([self::statusField()])
                 ->before($authorize)
