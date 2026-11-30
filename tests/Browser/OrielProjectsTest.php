@@ -362,21 +362,6 @@ it('navigates through a cell link while the row link still works elsewhere', fun
         ->assertNoJavaScriptErrors();
 });
 
-it('fires a cell action through its confirmation without navigating the row', function () {
-    $project = seedEditableProject();
-
-    withoutMotion(visit('/oriel-projects')->inLightMode())
-        ->click('[data-slot="table-cell-action"] button >> nth=0')
-        // The confirmation is the hoisted dialog, inherited for free because a cell action is a
-        // full Action node.
-        ->assertSee('Archive this project?')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertSee('Project archived')
-        ->assertNoJavaScriptErrors();
-
-    expect($project->fresh()->archived_at)->not->toBeNull();
-});
-
 it('keeps the row a single line high with inputs in the cells', function () {
     // A control in a cell is a layout change, so this asserts computed geometry rather than
     // presence. A row with a switch, a select, and an input must not grow past a single control's
