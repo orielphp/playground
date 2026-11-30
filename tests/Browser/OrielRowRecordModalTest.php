@@ -353,6 +353,22 @@ it('answers a live field of a non-fetching row action in the inner table, naming
             && ($trip['payload'][Page::REACTIVE_OUTER_RECORD_KEY] ?? null) === (string) $open->id))->toBeTrue();
 });
 
+it('runs a row action of the table inside the row modal through its chain, naming the outer task row', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = openCompare($project, $open)
+        ->click(dialogTitled('Compare with other projects').' tr:has-text("Wire protocol v2") button:has-text("Shortlist")')
+        ->assertVisible('[data-sonner-toast][data-type="success"]')
+        ->assertSee('Wire protocol v2 shortlisted')
+        ->assertNoJavaScriptErrors();
+
+    $calls = array_values(array_filter((array) $page->script('window.__rowRecordCalls'), static fn (array $call): bool => str_contains($call['url'], Page::CALL_SEGMENT.'/shortlist-project/')));
+
+    expect($calls)->toHaveCount(1)
+        ->and($calls[0]['method'])->toBe('POST')
+        ->and(urldecode($calls[0]['url']))->toContain('/oriel-projects/'.$project->id.'/edit/'.Page::CALL_SEGMENT.'/shortlist-project/'.$project->id.'?region=tasks&outer=["'.$open->id.'"]');
+});
+
 it('passes accessibility with the new nested modals open, in both modes', function (string $mode) {
     [$project, $open] = rowRecordProject();
     $open->update(['due_date' => '2026-10-15']);

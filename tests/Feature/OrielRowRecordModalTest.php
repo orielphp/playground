@@ -63,3 +63,16 @@ it('draws the withheld reminder confirmation\'s content against its row', functi
 
     expect(rowRecordMount($project, 'remind-task', $open))->toContain('\\"Draft the brief\\" is due Oct 15, 2026.');
 });
+
+it('runs a closure of the table inside the row modal on the page\'s call route, for the task row its chain names', function () {
+    [$project, $open, $done] = rowRecordFeatureProject();
+    $call = fn (Task $task): string => "/oriel-projects/{$project->id}/edit/".Page::CALL_SEGMENT."/shortlist-project/{$project->id}?region=tasks&outer=".rawurlencode(json_encode([(string) $task->id]));
+
+    expect(rowRecordMount($project, 'edit-task', $open))->toContain('/oriel-projects/'.$project->id.'/edit/'.Page::CALL_SEGMENT.'/shortlist-project/{key}?region=tasks&outer={outer}');
+
+    $this->post($call($open))->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Wire protocol v2 shortlisted');
+
+    // The comparison is hidden for a finished task, so its table's action answers nothing for that row.
+    $this->post($call($done))->assertNotFound();
+});

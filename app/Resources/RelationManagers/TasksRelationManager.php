@@ -330,6 +330,11 @@ class TasksRelationManager extends RelationManager
                                         ->query(Project::query())
                                         ->columns([TextColumn::make('name')->label('Project')])
                                         ->recordActions([
+                                            // Code the page runs on its call route, naming the task row this table sits in.
+                                            Action::make('Shortlist')
+                                                ->key('shortlist-project')
+                                                ->color('gray')
+                                                ->action(fn (Project $record): mixed => Notification::make()->title("{$record->name} shortlisted")->success()->send()),
                                             Action::make('Peek')
                                                 ->key('peek-project')
                                                 ->color('gray')
