@@ -20,6 +20,14 @@ class OrielFusedGroupPage extends Page
 {
     protected static ?string $title = 'Fused groups';
 
+    protected static ?string $navigationLabel = 'Fused groups';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * @return array<Component>
      */

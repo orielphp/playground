@@ -20,6 +20,14 @@ class OrielGalleryPage extends Page
 {
     protected static ?string $title = 'Oriel Gallery';
 
+    protected static ?string $navigationLabel = 'File upload';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     public const DIRECTORY = 'gallery';
 
     /**

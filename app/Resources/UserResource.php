@@ -37,9 +37,9 @@ class UserResource extends Resource
 
     protected static ?string $navigationIcon = 'users';
 
-    protected static ?string $navigationGroup = 'People';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 100;
 
     // A neutral badge: no colour. On users rather than projects, because the defer loading demo
     // proves its first response runs no projects query.

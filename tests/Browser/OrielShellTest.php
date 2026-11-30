@@ -798,7 +798,7 @@ describe('accessibility', function () {
         $outside = ['inSidebar' => true, 'inShellNavigation' => true, 'outsideSidebarScrollBox' => true];
         expect($page->script(json_encode($outOfView).'.map((target) => window.__orielAxePlace([target]))'))
             ->toBe(array_fill(0, count($outOfView), $outside))
-            ->and($page->script('window.__orielAxePlace([\'a[data-slot="shell-item"][href="/oriel-dashboard"]\'])'))
+            ->and($page->script('window.__orielAxePlace([\'a[data-slot="shell-item"][href="/shop"]\'])'))
             ->toBe([...$outside, 'outsideSidebarScrollBox' => false]);
 
         // Each in turn, since the excused items can run longer than the box shows at once.

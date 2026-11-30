@@ -28,9 +28,9 @@ class OrielDeferredFormPage extends Page
 
     protected static ?string $navigationIcon = 'hourglass';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 43;
+    protected static ?int $navigationSort = 200;
 
     /** The key the renderer names the section by in its loaded set. */
     public const string BUDGET_SECTION_KEY = 'project-budget';

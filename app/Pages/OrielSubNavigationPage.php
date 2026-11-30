@@ -17,7 +17,11 @@ class OrielSubNavigationPage extends Page
 {
     protected static ?string $title = 'Sub navigation';
 
-    protected static bool $shouldRegisterNavigation = false;
+    protected static ?string $navigationIcon = 'panels-top-left';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 500;
 
     /**
      * @return array<Component>

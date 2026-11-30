@@ -28,9 +28,9 @@ class OrielContainerChromePage extends Page
 
     protected static ?string $navigationIcon = 'panels-top-left';
 
-    protected static ?string $navigationGroup = 'Showcase';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 62;
+    protected static ?int $navigationSort = 400;
 
     /**
      * @return array<Component>

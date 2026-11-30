@@ -24,6 +24,14 @@ class OrielSelectCellsPage extends Page
 {
     protected static ?string $title = 'Oriel Select Cells';
 
+    protected static ?string $navigationLabel = 'Select cells';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     public const string CELL_URL = '/oriel-select-cells/{key}/cell';
 
     /**

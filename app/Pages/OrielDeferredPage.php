@@ -40,9 +40,9 @@ class OrielDeferredPage extends Page
 
     protected static ?string $navigationIcon = 'timer';
 
-    protected static ?string $navigationGroup = 'Showcase';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 61;
+    protected static ?int $navigationSort = 400;
 
     /** The region name is the table's query-string identity, used in three places and spelled once. */
     private const string ROSTER_REGION = 'roster';

@@ -14,6 +14,14 @@ class OrielParentDataPage extends Page
 {
     protected static ?string $title = 'Oriel Parent Data';
 
+    protected static ?string $navigationLabel = 'Parent data';
+
+    protected static ?string $navigationIcon = 'zap';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 300;
+
     /**
      * Actions nested inside a modal read what the reader has typed there. One reads it as its own
      * modal opens, one validates it before writing, and one fills a field back. One validates it

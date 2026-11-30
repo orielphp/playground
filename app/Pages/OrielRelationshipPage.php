@@ -15,6 +15,14 @@ class OrielRelationshipPage extends Page
 {
     protected static ?string $title = 'Oriel Relationship Repeater';
 
+    protected static ?string $navigationLabel = 'Relationship repeater';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * A Repeater whose items are rows of a relation. On its own page rather than beside
      * `TasksRelationManager` on the edit screen: two editors of one relation on one screen would

@@ -14,6 +14,14 @@ class OrielLockedTasksPage extends Page
 {
     protected static ?string $title = 'Oriel Locked Tasks';
 
+    protected static ?string $navigationLabel = 'Locked tasks';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * The relationship repeater's tasks again, as a list that can be reordered but not grown or
      * shrunk. The flags hold at the server here: a request that adds or drops a task is refused.

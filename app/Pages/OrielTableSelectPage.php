@@ -26,9 +26,9 @@ class OrielTableSelectPage extends Page
 
     protected static ?string $navigationIcon = 'table-properties';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 46;
+    protected static ?int $navigationSort = 200;
 
     /**
      * v5's ModalTableSelect: a task's project, picked from a table of projects in the field's own

@@ -19,6 +19,14 @@ class OrielTableScopePage extends Page
 {
     protected static ?string $title = 'Oriel Table Scope';
 
+    protected static ?string $navigationLabel = 'Table scope';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     /**
      * @return array<Component>
      */

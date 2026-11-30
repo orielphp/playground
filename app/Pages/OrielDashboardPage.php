@@ -33,7 +33,9 @@ class OrielDashboardPage extends Page
 
     protected static ?string $navigationIcon = 'layout-dashboard';
 
-    protected static ?int $navigationSort = -2;
+    protected static ?int $navigationSort = 400;
+
+    protected static ?string $navigationGroup = 'Components';
 
     /**
      * The name is the region's and the poll's alike; nothing else on this page

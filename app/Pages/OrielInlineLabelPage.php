@@ -30,9 +30,9 @@ class OrielInlineLabelPage extends Page
 
     protected static ?string $navigationIcon = 'tag';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 47;
+    protected static ?int $navigationSort = 200;
 
     /**
      * @return array<Component>

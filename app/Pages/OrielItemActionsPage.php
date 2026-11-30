@@ -17,6 +17,14 @@ class OrielItemActionsPage extends Page
 {
     protected static ?string $title = 'Oriel Item Actions';
 
+    protected static ?string $navigationLabel = 'Item actions';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * Actions drawn in every item of a repeater and a builder. Each posts the list's rows and its
      * own position to a handler, which reads the item it was clicked in and may hand back the rows

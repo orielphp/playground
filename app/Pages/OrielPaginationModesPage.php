@@ -26,9 +26,9 @@ class OrielPaginationModesPage extends Page
 
     protected static ?string $navigationIcon = 'list-ordered';
 
-    protected static ?string $navigationGroup = 'Tables';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 53;
+    protected static ?int $navigationSort = 100;
 
     /**
      * @return array<Component>

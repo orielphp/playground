@@ -24,9 +24,9 @@ class OrielActionsPage extends Page
 
     protected static ?string $navigationIcon = 'mouse-pointer-click';
 
-    protected static ?string $navigationGroup = 'Showcase';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 60;
+    protected static ?int $navigationSort = 300;
 
     /** The per-channel action as the page and its handler both build it, arguments aside. */
     public static function notifyBy(): Action

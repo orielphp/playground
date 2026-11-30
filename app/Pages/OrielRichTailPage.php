@@ -26,9 +26,9 @@ class OrielRichTailPage extends Page
 
     protected static ?string $navigationIcon = 'pilcrow';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 45;
+    protected static ?int $navigationSort = 200;
 
     public const SESSION_KEY = 'oriel-rich-tail.body';
 

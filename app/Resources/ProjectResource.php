@@ -94,9 +94,9 @@ class ProjectResource extends Resource
 
     protected static ?string $navigationIcon = 'folder-kanban';
 
-    protected static ?string $navigationGroup = 'Work';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 100;
 
     protected static ?string $storeRequest = StoreProjectRequest::class;
 

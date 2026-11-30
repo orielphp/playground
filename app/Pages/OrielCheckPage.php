@@ -20,7 +20,9 @@ class OrielCheckPage extends Page
 
     protected static ?string $navigationLabel = 'Check';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 500;
+
+    protected static ?string $navigationGroup = 'Components';
 
     /**
      * @return array<Component>

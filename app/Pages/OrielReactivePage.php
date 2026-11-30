@@ -45,9 +45,9 @@ class OrielReactivePage extends Page
 
     protected static ?string $navigationIcon = 'zap';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 42;
+    protected static ?int $navigationSort = 200;
 
     /**
      * The map the $set hook reads, server side on purpose: arbitrary server logic reaches the

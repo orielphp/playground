@@ -29,6 +29,14 @@ class OrielTableRegionsPage extends Page
 {
     protected static ?string $title = 'Oriel Table Regions';
 
+    protected static ?string $navigationLabel = 'Table regions';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     public const string COLUMNS_SESSION_KEY = 'oriel-table-regions.columns';
 
     /**

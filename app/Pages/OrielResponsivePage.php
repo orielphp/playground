@@ -21,6 +21,14 @@ class OrielResponsivePage extends Page
 {
     protected static ?string $title = 'Oriel Responsive Table';
 
+    protected static ?string $navigationLabel = 'Responsive table';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     /**
      * @return array<Component>
      */

@@ -32,9 +32,9 @@ class OrielWorkspaceSettingsPage extends Page
 
     protected static ?string $navigationIcon = 'settings';
 
-    protected static ?string $navigationGroup = 'Settings';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 200;
 
     /** @return array<Component> */
     protected function content(): array

@@ -26,9 +26,9 @@ class OrielDocsGalleryPage extends Page
 
     protected static ?string $navigationIcon = 'images';
 
-    protected static ?string $navigationGroup = 'Showcase';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 63;
+    protected static ?int $navigationSort = 400;
 
     /**
      * @return array<Component>

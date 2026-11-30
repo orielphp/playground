@@ -26,9 +26,9 @@ class OrielQueryBuilderPage extends Page
 
     protected static ?string $navigationIcon = 'list-filter';
 
-    protected static ?string $navigationGroup = 'Tables';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 51;
+    protected static ?int $navigationSort = 100;
 
     /**
      * @return array<Component>

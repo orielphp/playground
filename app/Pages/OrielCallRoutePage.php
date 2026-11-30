@@ -27,7 +27,13 @@ class OrielCallRoutePage extends Page
 {
     protected static ?string $title = 'Oriel Call Route';
 
-    protected static bool $shouldRegisterNavigation = false;
+    protected static ?string $navigationLabel = 'Call route';
+
+    protected static ?string $navigationIcon = 'zap';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 300;
 
     /**
      * @return array<Component>

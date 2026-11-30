@@ -20,6 +20,14 @@ class OrielWizardDeferralPage extends Page
 {
     protected static ?string $title = 'Oriel Wizard Deferral';
 
+    protected static ?string $navigationLabel = 'Wizard deferral';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * @return array<Component>
      */

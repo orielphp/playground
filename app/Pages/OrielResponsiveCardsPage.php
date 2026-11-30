@@ -21,6 +21,14 @@ class OrielResponsiveCardsPage extends Page
 {
     protected static ?string $title = 'Oriel Responsive Cards';
 
+    protected static ?string $navigationLabel = 'Responsive cards';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     /**
      * @return array<Component>
      */

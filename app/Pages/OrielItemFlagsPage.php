@@ -17,6 +17,14 @@ class OrielItemFlagsPage extends Page
 {
     protected static ?string $title = 'Oriel Item Flags';
 
+    protected static ?string $navigationLabel = 'Item flags';
+
+    protected static ?string $navigationIcon = 'text-cursor-input';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 200;
+
     /**
      * One field per state of the item-container flags, each filled so its controls paint.
      *

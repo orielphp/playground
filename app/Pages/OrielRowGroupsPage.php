@@ -23,6 +23,14 @@ class OrielRowGroupsPage extends Page
 {
     protected static ?string $title = 'Oriel Row Groups';
 
+    protected static ?string $navigationLabel = 'Row groups';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     /**
      * @return array<Component>
      */

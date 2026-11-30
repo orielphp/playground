@@ -30,9 +30,9 @@ class OrielProfilePage extends Page
 
     protected static ?string $navigationIcon = 'circle-user';
 
-    protected static ?string $navigationGroup = 'Settings';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 31;
+    protected static ?int $navigationSort = 200;
 
     /**
      * The layout flagship: the profile fields under Tabs, each panel on the grid. `skills` is

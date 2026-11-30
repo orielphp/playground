@@ -28,9 +28,9 @@ class OrielCustomDataPage extends Page
 
     protected static ?string $navigationIcon = 'database';
 
-    protected static ?string $navigationGroup = 'Tables';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 54;
+    protected static ?int $navigationSort = 100;
 
     /**
      * @return array<Component>

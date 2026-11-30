@@ -30,9 +30,9 @@ class OrielFormPage extends Page
 
     protected static ?string $navigationIcon = 'text-cursor-input';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 200;
 
     /**
      * The contact form, extracted so `ContactFormRequest` can compose the rules these fields

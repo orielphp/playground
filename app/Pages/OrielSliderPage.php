@@ -19,9 +19,9 @@ class OrielSliderPage extends Page
 
     protected static ?string $navigationIcon = 'sliders-horizontal';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 44;
+    protected static ?int $navigationSort = 200;
 
     /**
      * The slider, v5's field drawn by noUiSlider behind one adapter. Between them the sliders

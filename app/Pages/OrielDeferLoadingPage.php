@@ -44,9 +44,9 @@ class OrielDeferLoadingPage extends Page
 
     protected static ?string $navigationIcon = 'loader';
 
-    protected static ?string $navigationGroup = 'Tables';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 55;
+    protected static ?int $navigationSort = 100;
 
     /** The region name is the feed table's query-string identity. */
     public const string FEED_REGION = 'feed';

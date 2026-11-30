@@ -27,6 +27,14 @@ class OrielColumnGroupsPage extends Page
 {
     protected static ?string $title = 'Oriel Column Groups';
 
+    protected static ?string $navigationLabel = 'Column groups';
+
+    protected static ?string $navigationIcon = 'table-properties';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 100;
+
     public const string VIEWS_TABLE_KEY = 'grouped-projects';
 
     /**

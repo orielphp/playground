@@ -6,8 +6,10 @@ use App\Models\User;
 use App\Resources\ProjectWorkItemResource;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
+use Oriel\Oriel\Page;
 
 /**
  * The nested resource over a project's tasks (ProjectWorkItemResource at
@@ -83,7 +85,8 @@ function wiPropsOf(TestResponse $response): array
 
 function wiProps(TestResponse $response): string
 {
-    return json_encode(wiPropsOf($response), JSON_THROW_ON_ERROR);
+    // The shared sidebar is not the page, and its labels could hold a title by chance.
+    return json_encode(Arr::except(wiPropsOf($response), Page::NAVIGATION_PROP), JSON_THROW_ON_ERROR);
 }
 
 function wiEnforceCsrf(): void

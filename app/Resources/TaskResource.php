@@ -28,9 +28,9 @@ class TaskResource extends Resource
 
     protected static ?string $navigationIcon = 'list-checks';
 
-    protected static ?string $navigationGroup = 'Work';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 11;
+    protected static ?int $navigationSort = 100;
 
     protected static ?string $updateRequest = UpdateTaskAssignmentRequest::class;
 

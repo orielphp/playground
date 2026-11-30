@@ -21,6 +21,14 @@ class OrielVisibleRegionsPage extends Page
 {
     protected static ?string $title = 'Oriel Visible Regions';
 
+    protected static ?string $navigationLabel = 'Visible regions';
+
+    protected static ?string $navigationIcon = 'panels-top-left';
+
+    protected static ?string $navigationGroup = 'Components';
+
+    protected static ?int $navigationSort = 400;
+
     /**
      * @return array<Component>
      */

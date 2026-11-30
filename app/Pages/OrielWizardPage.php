@@ -26,9 +26,9 @@ class OrielWizardPage extends Page
 
     protected static ?string $navigationIcon = 'wand-sparkles';
 
-    protected static ?string $navigationGroup = 'Forms';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 41;
+    protected static ?int $navigationSort = 200;
 
     /**
      * @return array<Component>

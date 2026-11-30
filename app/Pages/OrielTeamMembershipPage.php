@@ -28,9 +28,9 @@ class OrielTeamMembershipPage extends Page
 
     protected static ?string $navigationIcon = 'users-round';
 
-    protected static ?string $navigationGroup = 'People';
+    protected static ?string $navigationGroup = 'Components';
 
-    protected static ?int $navigationSort = 21;
+    protected static ?int $navigationSort = 200;
 
     /**
      * @return array<Component>

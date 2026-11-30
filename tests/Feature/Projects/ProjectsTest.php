@@ -206,7 +206,7 @@ it('places the Projects group after HR, badged with the active projects and the 
             ['label' => 'Tasks', 'url' => '/tasks', 'icon' => 'clipboard-check', 'badge' => ['value' => '1']],
             ['label' => 'Timesheets', 'url' => '/timesheets', 'icon' => 'clock'],
         ])
-        ->and(array_column($groups['Work']['items'], 'url'))->toContain('/oriel-projects');
+        ->and(array_column($groups['Components']['items'], 'url'))->toContain('/oriel-projects');
 });
 
 it('finds projects by name and tasks by title in global search, each linking to its own page', function () {
