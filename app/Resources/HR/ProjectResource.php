@@ -14,6 +14,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -197,7 +198,7 @@ class ProjectResource extends Resource
                 ActionGroup::make([
                     Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
                     Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
-                    ...array_values(static::statusActions('/projects/{key}')),
+                    ...array_values(static::statusActions()),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])
@@ -213,40 +214,58 @@ class ProjectResource extends Resource
     }
 
     /**
-     * Change status, Put on hold, Resume and Complete, each drawn only on the statuses the demo draws it on, in the row menu and the view page's header.
+     * The demo's Change status, Put on hold, Resume and Complete, each drawn only on the statuses the demo draws it on, in the row menu and the view page's header. Each asks the resource's update first.
      *
      * @return array<string, Action>
      */
-    public static function statusActions(string $recordUrl): array
+    public static function statusActions(): array
     {
         $in = fn (ProjectStatus ...$statuses): Closure => fn (?Project $record): bool => $record !== null && in_array($record->status, $statuses, true);
+        $authorize = fn (Project $record) => static::authorizeMutation('update', $record);
 
         return [
             'change_status' => Action::make('Change status')->key('change_status')->icon('repeat')->color('gray')
-                ->action("{$recordUrl}/status")
-                ->method('patch')
-                ->prefill()
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Save')
                 ->stickyModalFooter()
-                ->schema([self::statusField()]),
+                // shortcut: the demo fills the enum itself, which Oriel's fill drops (reported to the framework lane); drop ->value once it fills a BackedEnum.
+                ->fillForm(fn (Project $record): array => [
+                    'status' => $record->status->value,
+                ])
+                ->schema([self::statusField()])
+                ->before($authorize)
+                ->action(fn (Project $record, array $data) => $record->update($data)),
             'put_on_hold' => Action::make('Put on hold')->key('put_on_hold')->icon('pause')->color('warning')
-                ->action("{$recordUrl}/hold")
                 ->visible($in(ProjectStatus::Active))
                 ->requiresConfirmation()
                 ->modalHeading('Put Project On Hold')
-                ->modalDescription('This will pause all work on this project.'),
+                ->modalDescription('This will pause all work on this project.')
+                ->before($authorize)
+                ->action(function (Project $record): void {
+                    $record->update(['status' => ProjectStatus::OnHold]);
+
+                    Notification::make()->title('Project put on hold')->warning()->send();
+                }),
             'resume' => Action::make('Resume')->key('resume')->icon('play')->color('success')
-                ->action("{$recordUrl}/resume")
-                ->visible($in(ProjectStatus::OnHold)),
+                ->visible($in(ProjectStatus::OnHold))
+                ->before($authorize)
+                ->action(function (Project $record): void {
+                    $record->update(['status' => ProjectStatus::Active]);
+
+                    Notification::make()->title('Project resumed')->success()->send();
+                }),
             'complete' => Action::make('Complete')->key('complete')->icon('circle-check')->color('success')
-                ->action("{$recordUrl}/complete")
                 ->visible($in(ProjectStatus::Active, ProjectStatus::OnHold))
-                ->requiresConfirmation(),
+                ->requiresConfirmation()
+                ->before($authorize)
+                ->action(function (Project $record): void {
+                    $record->update(['status' => ProjectStatus::Completed, 'end_date' => now()]);
+
+                    Notification::make()->title('Project completed')->success()->send();
+                }),
         ];
     }
 
-    /** Shared with the status route, so it validates what the modal draws. */
     public static function statusField(): ToggleButtons
     {
         return ToggleButtons::make('status')->label('Status')->options(ProjectStatus::class)->inline()->required();

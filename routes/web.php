@@ -751,11 +751,6 @@ ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
 // Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
 Route::prefix('projects')->name('hr.projects.')->middleware(AuthorizeResourceAccess::class)->controller(ProjectActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrProjectResource::class);
-    Route::get('{project}/status', 'status')->name('status.prefill')->defaults('resource', HrProjectResource::class);
-    Route::patch('{project}/status', 'changeStatus')->name('status')->defaults('resource', HrProjectResource::class);
-    Route::post('{project}/hold', 'hold')->name('hold')->defaults('resource', HrProjectResource::class);
-    Route::post('{project}/resume', 'resume')->name('resume')->defaults('resource', HrProjectResource::class);
-    Route::post('{project}/complete', 'complete')->name('complete')->defaults('resource', HrProjectResource::class);
 });
 Route::prefix('projects/{project}/tasks')->name('hr.projects.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
     Route::post('bulk-status', 'bulkStatus')->name('bulk-status')->defaults('resource', HrTaskResource::class);

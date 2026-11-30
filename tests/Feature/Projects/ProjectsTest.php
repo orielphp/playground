@@ -88,24 +88,31 @@ it('draws the row menu each status draws', function () {
         ->and($table['recordActions'][0]['children'][3]['props'])->toMatchArray(['color' => 'warning', 'modal' => ['heading' => 'Put Project On Hold', 'description' => 'This will pause all work on this project.', 'submitLabel' => 'Confirm', 'cancelLabel' => 'Cancel', 'icon' => 'triangle-alert']]);
 });
 
-it('puts on hold, resumes, completes and changes a project\'s status, refusing a forged request for a project in the wrong status', function () {
+it('puts on hold, resumes, completes and changes a project\'s status as the demo\'s closures, answering a project in the wrong status as a missing action', function (string $page) {
     $projects = projectsByStatus();
+    $call = fn (string $action, Project $project): string => $page === 'row' ? "/projects/_oriel/call/{$action}/{$project->id}" : "/projects/{$project->id}/_oriel/call/{$action}";
+    $toast = fn (string $title): Closure => fn (array $toasts): bool => end($toasts)['title'] === $title;
 
-    $this->post("/projects/{$projects['planning']->id}/hold")->assertStatus(409);
-    $this->post("/projects/{$projects['active']->id}/resume")->assertStatus(409);
-    $this->post("/projects/{$projects['completed']->id}/complete")->assertStatus(409);
+    $this->post($call('put_on_hold', $projects['planning']))->assertNotFound();
+    $this->post($call('resume', $projects['active']))->assertNotFound();
+    $this->post($call('complete', $projects['completed']))->assertNotFound();
 
-    $this->post("/projects/{$projects['active']->id}/hold")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Project put on hold');
-    $this->post("/projects/{$projects['active']->id}/resume")->assertRedirect();
-    $this->post("/projects/{$projects['on_hold']->id}/complete")->assertRedirect();
-    $this->getJson("/projects/{$projects['planning']->id}/status")->assertOk()->assertExactJson(['status' => 'planning']);
-    $this->patch("/projects/{$projects['planning']->id}/status", ['status' => 'nonsense'])->assertSessionHasErrors('status');
-    $this->patch("/projects/{$projects['planning']->id}/status", ['status' => 'cancelled'])->assertRedirect();
+    $this->post($call('put_on_hold', $projects['active']))->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Project put on hold' && end($toasts)['status'] === 'warning');
+    $this->post($call('resume', $projects['active']))->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Project resumed'));
+    $this->post($call('complete', $projects['on_hold']))->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Project completed'));
+    // On the row the mount naming it fills the modal; on the view page the record is known, so the data rides the node.
+    $fill = $page === 'row'
+        ? actionModalFill('/projects', 'change_status', $projects['planning'])
+        : collect(json_decode(json_encode(shopProps("/projects/{$projects['planning']->id}")), true))->dot()->filter(fn (mixed $value, string $path): bool => str_contains($path, 'modal.prefill.'))->all();
+    expect(array_values($fill))->toBe(['planning']);
+    $this->post($call('change_status', $projects['planning']), ['status' => 'nonsense'])->assertSessionHasErrors('status');
+    $this->post($call('change_status', $projects['planning']), ['status' => 'cancelled'])->assertRedirect()->assertSessionMissing('oriel::notifications');
 
     expect($projects['active']->fresh()->status)->toBe(ProjectStatus::Active)
-        ->and($projects['on_hold']->fresh()->only(['status', 'end_date']))->toEqual(['status' => ProjectStatus::Completed, 'end_date' => now()->startOfDay()])
+        ->and($projects['on_hold']->fresh()->status)->toBe(ProjectStatus::Completed)
+        ->and($projects['on_hold']->fresh()->end_date->isToday())->toBeTrue()
         ->and($projects['planning']->fresh()->status)->toBe(ProjectStatus::Cancelled);
-});
+})->with(['row', 'view header']);
 
 it('draws the form in Overview, Plan and Budget tabs, filling the slug from the name on create only', function () {
     $schema = shopProps('/projects/create')['envelope']['schema'];

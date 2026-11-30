@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\Gate;
 function projectsTableRoutes(): array
 {
     return [
-        'project status prefill' => ['get', '/projects/{active}/status', fn (): array => []],
-        'project status' => ['patch', '/projects/{active}/status', fn (): array => ['status' => 'cancelled']],
-        'project hold' => ['post', '/projects/{active}/hold', fn (): array => []],
-        'project resume' => ['post', '/projects/{held}/resume', fn (): array => []],
-        'project complete' => ['post', '/projects/{active}/complete', fn (): array => []],
+        'project status' => ['post', '/projects/_oriel/call/change_status/{active}', fn (): array => ['status' => 'cancelled']],
+        'project hold' => ['post', '/projects/_oriel/call/put_on_hold/{active}', fn (): array => []],
+        'project resume' => ['post', '/projects/_oriel/call/resume/{held}', fn (): array => []],
+        'project complete' => ['post', '/projects/_oriel/call/complete/{active}', fn (): array => []],
+        'project view status' => ['post', '/projects/{active}/_oriel/call/change_status', fn (): array => ['status' => 'cancelled']],
+        'project view hold' => ['post', '/projects/{active}/_oriel/call/put_on_hold', fn (): array => []],
         'project bulk delete' => ['delete', '/projects/bulk-delete', fn (): array => ['mode' => 'all']],
         'task start' => ['post', '/tasks/{backlog}/start', fn (): array => []],
         'task review' => ['post', '/tasks/{started}/review', fn (): array => []],
