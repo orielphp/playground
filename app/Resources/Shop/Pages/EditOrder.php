@@ -7,7 +7,6 @@ use App\Models\Shop\Order;
 use App\Resources\Shop\OrderResource;
 use App\Resources\Shop\RelationManagers\OrderPaymentsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -31,8 +30,6 @@ class EditOrder extends EditRecord
                 ->requiresConfirmation()
                 ->modalHeading("Replicate {$this->order()->number}")
                 ->modalSubmitActionLabel('Replicate')
-                // Oriel refuses a refused reader on call (403); v5 hides the button, so it asks the same ability to draw it.
-                ->visible(fn (Order $record): bool => PolicyCheck::allows('replicate', $record))
                 ->excludeAttributes(['id', 'number', 'status', 'created_at', 'updated_at', 'deleted_at'])
                 ->mutateRecordDataUsing(function (array $data): array {
                     $data['number'] = 'OR-'.now()->format('Ymd').'-'.strtoupper(substr(uniqid(), -5));

@@ -7,7 +7,6 @@ use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\HR\ExpenseActionsController;
 use App\Http\Controllers\HR\LeaveRequestActionsController;
-use App\Http\Controllers\HR\TaskActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
@@ -716,16 +715,9 @@ Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResource
 ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
 
 // Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
-Route::prefix('projects/{project}/tasks')->name('hr.projects.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
-    Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
-});
 HrProjectResource::routes('projects');
 ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
-Route::prefix('tasks')->name('hr.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
-    Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/assign', 'assign')->name('assign')->defaults('resource', HrTaskResource::class);
-});
 HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
 
 TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);

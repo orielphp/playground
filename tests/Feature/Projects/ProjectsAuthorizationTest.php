@@ -25,13 +25,13 @@ function projectsTableRoutes(): array
         'task start' => ['post', '/tasks/_oriel/call/start/{backlog}', fn (): array => []],
         'task review' => ['post', '/tasks/_oriel/call/send_to_review/{started}', fn (): array => []],
         'task complete' => ['post', '/tasks/_oriel/call/complete/{started}', fn (): array => ['actual_hours' => '1']],
-        'task assign' => ['post', '/tasks/{backlog}/assign', fn (): array => ['assigned_to' => '{employee}']],
+        'task assign' => ['post', '/tasks/_oriel/call/assign/{backlog}', fn (): array => ['assigned_to' => '{employee}']],
         'task priority' => ['post', '/tasks/_oriel/call/set_priority/{backlog}', fn (): array => ['priority' => 'critical']],
         'task bulk status' => ['post', '/tasks/_oriel/call/set_status?bulk=1', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
-        'task bulk assign' => ['post', '/tasks/bulk-assign', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
+        'task bulk assign' => ['post', '/tasks/_oriel/call/assign?bulk=1', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
         'project tasks start' => ['post', '/projects/{active}/edit/_oriel/call/start/{backlog}?region=tasks', fn (): array => []],
         'project tasks bulk status' => ['post', '/projects/{active}/edit/_oriel/call/set_status?bulk=1&region=tasks', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
-        'project tasks bulk assign' => ['post', '/projects/{active}/tasks/bulk-assign', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
+        'project tasks bulk assign' => ['post', '/projects/{active}/edit/_oriel/call/assign?bulk=1&region=tasks', fn (): array => ['mode' => 'all', 'assigned_to' => '{employee}']],
         'project view tasks bulk status' => ['post', '/projects/{active}/_oriel/call/set_status?bulk=1&region=tasks', fn (): array => ['mode' => 'all', 'status' => 'cancelled']],
         'timesheet billable' => ['post', '/timesheets/_oriel/call/toggle_billable/{timesheet}', fn (): array => []],
         'timesheet bulk billable' => ['post', '/timesheets/_oriel/call/mark_billable?bulk=1', fn (): array => ['mode' => 'all']],
@@ -157,13 +157,17 @@ it('answers 403 on the resource and manager routes for the ability each asks, an
     'timesheet delete' => ['delete', 'delete', '/timesheets/{timesheet}'],
 ]);
 
-it('hides the task Replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
+it('hides the task Replicate preset from a reader replicate refuses, as v5 does, and refuses its call with 403, copying nothing', function () {
     $records = projectsAuthorizationRecords();
     $before = ($records['snapshot'])();
     $this->actingAs(User::factory()->create());
     Gate::before(fn (User $user, string $asked): ?bool => $asked === 'replicate' ? false : null);
 
-    $this->postJson(projectsRouteUrl('/tasks/_oriel/call/replicate/{backlog}', $records))->assertNotFound();
+    $rows = findFirstNodeOfType(shopProps('/tasks')['envelope']['schema'], 'table')['props']['rows'];
+
+    expect(collect($rows)->every(fn (array $row): bool => in_array('replicate', $row['_hiddenActions'] ?? [], true)))->toBeTrue();
+
+    $this->postJson(projectsRouteUrl('/tasks/_oriel/call/replicate/{backlog}', $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
 });

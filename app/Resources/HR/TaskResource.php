@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -189,12 +188,12 @@ class TaskResource extends Resource
 
                     Notification::make()->title('Task completed')->success()->send();
                 }),
-            // shortcut: Assign stays on its route while Oriel's call route gives a relationship() select in a closure's modal no model (reported); a closure as the demo's once it does.
             Action::make('Assign')->key('assign')->icon('user-plus')
-                ->action('/tasks/{key}/assign')
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Assign')
-                ->schema([self::assigneeField()]),
+                ->schema([self::assigneeField()])
+                ->before($authorize)
+                ->action(fn (Task $record, array $data) => $record->update($data)),
             Action::make('Set priority')->key('set_priority')->icon('flag')
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Save')
@@ -208,17 +207,15 @@ class TaskResource extends Resource
     {
         return ReplicateAction::make()
             ->requiresConfirmation()
-            // Oriel refuses a refused reader on call (403); v5 hides the button, so it asks the same ability to draw it.
-            ->visible(fn (?Task $record): bool => $record === null || PolicyCheck::allows('replicate', $record))
             ->excludeAttributes(['id', 'completed_at', 'actual_hours', 'sort']);
     }
 
     /**
-     * The demo's bulk Set status, a closure asking the resource's update of every task, and Assign, posting under `$base`, so a project's tasks manager resolves its selection over that project's tasks.
+     * The demo's bulk Set status and Assign, closures asking the resource's update of every task; a project's tasks manager draws them too, its selection resolved over that project's tasks.
      *
      * @return list<BulkAction>
      */
-    public static function workflowBulkActions(string $base = '/tasks'): array
+    public static function workflowBulkActions(): array
     {
         return [
             BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
@@ -232,8 +229,11 @@ class TaskResource extends Resource
                 })
                 ->deselectRecordsAfterCompletion(),
             BulkAction::make('Assign')->key('assign')->icon('user-plus')->color('info')
-                ->action("{$base}/bulk-assign")
                 ->schema([self::assigneeField()])
+                ->action(function (Collection $records, array $data): void {
+                    $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
+                    $records->each(fn (Model $record) => $record->update($data));
+                })
                 ->deselectRecordsAfterCompletion(),
         ];
     }

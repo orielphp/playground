@@ -94,14 +94,14 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     expect(($records['snapshot'])())->toBe($before);
 })->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer edit email'])));
 
-it('hides the order replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
+it('hides the order replicate preset from a reader replicate refuses, as v5 does, and refuses its call with 403, copying nothing', function () {
     $records = shopAuthorizationRecords();
     $this->actingAs(User::factory()->create());
     Gate::before(fn (User $user, string $ability): ?bool => $ability === 'replicate' ? false : null);
 
     expect(json_encode(shopProps(shopRouteUrl('/shop/orders/{order}/edit', $records))['envelope']['schema']))->not->toContain('Replicate');
 
-    $this->postJson(shopRouteUrl('/shop/orders/{order}/edit/_oriel/call/replicate', $records))->assertNotFound();
+    $this->postJson(shopRouteUrl('/shop/orders/{order}/edit/_oriel/call/replicate', $records))->assertForbidden();
 
     expect(Order::query()->count())->toBe(3);
 });

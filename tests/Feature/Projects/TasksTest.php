@@ -95,8 +95,8 @@ it('assigns, sets the priority and replicates a task, the last two as the demo\'
     $ada = Employee::factory()->create();
     $gone = Employee::factory()->create(['deleted_at' => now()]);
 
-    $this->post("/tasks/{$task->id}/assign", ['assigned_to' => $gone->id])->assertSessionHasErrors('assigned_to');
-    $this->post("/tasks/{$task->id}/assign", ['assigned_to' => $ada->id])->assertRedirect();
+    $this->post("/tasks/_oriel/call/assign/{$task->id}", ['assigned_to' => $gone->id])->assertSessionHasErrors('assigned_to');
+    $this->post("/tasks/_oriel/call/assign/{$task->id}", ['assigned_to' => $ada->id])->assertRedirect();
     $this->post("/tasks/_oriel/call/set_priority/{$task->id}", ['priority' => 'nonsense'])->assertSessionHasErrors('priority');
     $this->post("/tasks/_oriel/call/set_priority/{$task->id}", ['priority' => 'critical'])->assertRedirect();
     $this->post("/tasks/_oriel/call/replicate/{$task->id}")->assertRedirect();
@@ -112,7 +112,7 @@ it('sets the status of the selection in bulk as the demo\'s closure, its assigne
 
     $this->post('/tasks/_oriel/call/set_status?bulk=1', ['mode' => 'explicit', 'records' => [(string) $a->id], 'status' => 'in_progress'])->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Updated 1 tasks to In Progress');
-    $this->post('/tasks/bulk-assign', ['mode' => 'all', 'assigned_to' => $ada->id])->assertRedirect();
+    $this->post('/tasks/_oriel/call/assign?bulk=1', ['mode' => 'all', 'assigned_to' => $ada->id])->assertRedirect();
 
     expect([$a->fresh()->status, $b->fresh()->status])->toBe([TaskStatus::InProgress, TaskStatus::Backlog])
         ->and(Task::query()->pluck('assigned_to')->unique()->all())->toBe([$ada->id]);
@@ -130,8 +130,11 @@ it('runs a project\'s tasks manager\'s actions on its page\'s call route, over t
     $this->post("{$base}/_oriel/call/start/{$other->id}?region=tasks")->assertNotFound();
     $this->post("{$base}/_oriel/call/start/{$mine->id}?region=tasks")->assertRedirect();
     $this->post("{$base}/_oriel/call/set_status?bulk=1&region=tasks", ['mode' => 'all', 'status' => 'cancelled'])->assertRedirect();
+    $ada = Employee::factory()->create();
+    $this->post("{$base}/_oriel/call/assign?bulk=1&region=tasks", ['mode' => 'all', 'assigned_to' => $ada->id])->assertRedirect();
 
-    expect([$mine->fresh()->status, $other->fresh()->status])->toBe([TaskStatus::Cancelled, TaskStatus::Backlog]);
+    expect([$mine->fresh()->status, $other->fresh()->status])->toBe([TaskStatus::Cancelled, TaskStatus::Backlog])
+        ->and([$mine->fresh()->assigned_to, $other->fresh()->assigned_to])->toBe([$ada->id, $other->assigned_to]);
 })->with(['edit', 'view']);
 
 it('draws Completed at only while the status is Completed, live, with Backlog and Medium as the defaults', function () {
