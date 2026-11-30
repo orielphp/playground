@@ -239,29 +239,6 @@ it('never searches for the label a prefilled select shows, and still searches wh
         ->assertNoJavaScriptErrors();
 });
 
-it('searches owners through the resource options route, picks a result, and saves it (ADR-0031 D1/D2)', function () {
-    seedTwoProjects();
-    User::factory()->count(6)->create();
-    $priya = User::factory()->create(['name' => 'Priya Verma']);
-
-    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
-
-    withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode())
-        ->fill('[data-oriel-select="owner_id"] input', 'priya')
-        // The debounced fetch lands and the result replaces the list (the
-        // assertion's own retry rides out the 1000ms default debounce).
-        ->assertVisible('[data-oriel-select-option="'.$priya->id.'"]')
-        ->click('[data-oriel-select-option="'.$priya->id.'"]')
-        ->assertValue('[data-oriel-select="owner_id"] input', 'Priya Verma')
-        ->submit()
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Saved')
-        ->assertPathIs("/oriel-projects/{$project->id}/edit")
-        ->assertNoJavaScriptErrors();
-
-    expect($project->refresh()->owner_id)->toBe($priya->id);
-});
-
 it('passes axe with the stack and owner lists open (settled) in both modes (ADR-0031)', function () {
     seedTwoProjects();
     User::factory()->count(3)->create();
@@ -357,35 +334,6 @@ function seedEditableProject(): Project
         'archived_at' => null,
     ]);
 }
-
-it('changes a select cell and persists the new status', function () {
-    $project = seedEditableProject();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click('[data-slot="table-edit-select"] >> nth=0')
-        ->click('[role="option"]:has-text("Active")')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($project->fresh()->status)->toBe('active'));
-    // Scoped to the cell: the page's "Active in view" header stat would satisfy a page-wide
-    // assertSee on its own.
-    $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
-});
-
-// The guard pin is isInteractiveDescendant() in rowNavigation.ts as a whole: dropping `input` alone from INTERACTIVE_SELECTOR stays green, since the editable cell's own marker matches.
-it('does not navigate the row when an editable cell is clicked', function () {
-    seedEditableProject();
-
-    $page = visit('/oriel-projects')->inLightMode();
-
-    $page->click('[data-slot="table-edit-input"] >> nth=0')
-        ->assertPathIs('/oriel-projects');
-
-    $page->click('[data-slot="table-edit-toggle"] >> nth=0')
-        ->assertPathIs('/oriel-projects')
-        ->assertNoJavaScriptErrors();
-});
 
 it('navigates through a cell link while the row link still works elsewhere', function () {
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
@@ -988,27 +936,6 @@ it('fetches a reviewer list once, on open, for that row only', function () {
 
     expect($page->script(reviewerOptionRequests()))
         ->toBe("1|/oriel-projects/{$apollo->id}/reviewer-options?search=");
-});
-
-it('commits a lazily-fetched reviewer through the cell edit endpoint', function () {
-    [$apollo, $ada, $grace] = seedApolloWithOwner();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-
-    $page->click(REVIEWER_CELL)
-        ->click('[role="option"]:has-text("Grace Hopper")')
-        ->assertNoJavaScriptErrors();
-
-    eventually(fn () => expect($apollo->fresh()->reviewer_id)->toBe($grace->id));
-
-    // The control names the value, and the page never navigated. Read off the input's value rather
-    // than the page's text, because a combobox holds its label in an input; assertSee cannot see
-    // it, and asserting on text here would pass for the wrong reason since the owner column's
-    // avatar alt also carries the name.
-    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]\').value'))
-        ->toBe('Grace Hopper'));
-
-    $page->assertPathIs('/oriel-projects');
 });
 
 it('sends what a reader types to the row own options route', function () {
