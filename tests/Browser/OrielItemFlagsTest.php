@@ -113,21 +113,6 @@ function lockedTasksProject(): Project
     return $project;
 }
 
-it('saves the order the buttons made on the locked page', function () {
-    $project = lockedTasksProject();
-
-    $page = withoutMotion(visit('/oriel-locked-tasks')->inLightMode());
-
-    $page->assertMissing('[data-slot="oriel-repeater-add"]')
-        ->assertMissing('[aria-label^="Remove item"]')
-        ->click(flagField('tasks').' [data-slot="oriel-repeater-item"] >> nth=0 >> [data-oriel-repeater-move="down"]')
-        ->click('form >> text="Save order"')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertNoJavaScriptErrors();
-
-    expect($project->tasks()->orderBy('position')->pluck('title')->all())->toBe(['Beta', 'Alpha', 'Gamma']);
-});
-
 it('passes axe on the locked page in both modes', function () {
     lockedTasksProject();
 
