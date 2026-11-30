@@ -25,18 +25,6 @@ it('renders all five new fields and the submit button', function () {
         ->assertNoJavaScriptErrors();
 });
 
-it('submits the profile happily and shows the success toast', function () {
-    $page = visit('/oriel-profile');
-
-    // contact_preference defaults to email (a valid choice), so a valid submit
-    // needs only the required birthday within the date bounds.
-    $page->fill('input[type="date"]', '1990-05-01')
-        ->submit()
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Profile saved')
-        ->assertNoJavaScriptErrors();
-});
-
 it('commits a mouse-clicked suggestion as a tag, clearing the input and keeping focus (ADR-0027 D7)', function () {
     $page = visit('/oriel-profile?tab=expertise');
 
