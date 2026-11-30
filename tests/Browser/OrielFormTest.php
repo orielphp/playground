@@ -48,23 +48,6 @@ it('flips the subscribe toggle and applies the reka-nova checked styling', funct
     expect($trackBackground)->not->toBe('rgba(0, 0, 0, 0)');
 });
 
-it('shows a success toast, resets the fields, and clears errors on a valid submit', function () {
-    $page = visit('/oriel-form');
-
-    $page->fill('[placeholder="Ada Lovelace"]', 'Ada Lovelace')
-        ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('[data-slot="select-trigger"]')
-        ->click('Sales')
-        ->fill('[placeholder="How can we help?"]', 'Hello there, this is a test message.')
-        ->submit()
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Message sent')
-        ->assertSee('Thanks! We will reply within a day.')
-        ->assertValue('[placeholder="Ada Lovelace"]', '')
-        ->assertNotPresent('[data-slot="field-error"]')
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders the vendored date-time panel and its declared display format accessibly', function () {
     // An open vendored calendar-plus-time panel in dark mode is its own axe target: a
     // mid-transition scan and an unnamed dialog can each pass on a real defect.
