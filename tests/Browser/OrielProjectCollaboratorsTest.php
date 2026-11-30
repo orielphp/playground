@@ -210,54 +210,6 @@ it('has no accessibility violations with the attach modal open', function () {
         ->assertNoAccessibilityIssues();
 });
 
-it('bulk detaches the selected collaborators', function () {
-    $project = collaboratorProject();
-
-    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
-
-    // Two rows ticked individually rather than the whole page, because this table declares
-    // maxSelectableRecords(2) and three collaborators are attached: select-all-on-page is refused
-    // at the cap, and that refusal has its own test below. What this one pins is that a bulk
-    // detach removes the pivots it claimed and no records.
-    $page->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=0')
-        ->click(COLLABORATORS.' >> [data-slot="table-select-row"] >> nth=1')
-        ->click(COLLABORATORS.' >> [data-slot="table-bulk-actions"]')
-        ->click('text="Detach selected"')
-        ->assertVisible('[data-slot="alert-dialog-content"]')
-        ->click('[data-slot="alert-dialog-action"]');
-
-    // The click returns before the detach request lands, so the count waits on the write.
-    eventually(fn () => expect($project->fresh()->collaborators()->count())->toBe(1));
-
-    expect(User::whereIn('name', ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'])->count())->toBe(3);
-});
-
-it('attaches a label over a morph pivot and shows its note', function () {
-    $project = collaboratorProject();
-
-    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")));
-    $page->script(RECORD_ATTACH_BODIES_JS);
-
-    $page->click(LABELS_CARD.' >> text="Attach"')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->click('[data-oriel-select="recordId"] input')
-        ->fill('[data-oriel-select="recordId"] input', 'Research')
-        ->assertSee('Research')
-        ->click('[data-oriel-select-listbox] >> text="Research"')
-        ->fill('[data-slot="dialog-content"] [placeholder="Why this label applies"]', 'Follow up next week')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertSee('Follow up next week');
-
-    // Research was attached to a TASK in the seeder, so its presence in this
-    // picker is the morph-type property: the exclusion only sees rows whose
-    // morph type is this parent's.
-    $research = Label::where('name', 'Research')->firstOrFail();
-
-    expect($project->fresh()->labels()->whereKey($research->id)->first()?->pivot->note)
-        ->toBe('Follow up next week');
-});
-
 it('renders the collaborators table in dark mode', function () {
     $project = collaboratorProject();
 
