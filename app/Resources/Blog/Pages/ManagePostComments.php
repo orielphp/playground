@@ -2,7 +2,6 @@
 
 namespace App\Resources\Blog\Pages;
 
-use App\Models\Comment;
 use App\Resources\Blog\PostResource;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
@@ -64,11 +63,10 @@ class ManagePostComments extends ManageRelatedRecords
             // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest())
             ->headerActions([CreateAction::make()])
-            // v5 heads each by the table's record title; Oriel's bare presets name the model, so the title is given.
             ->recordActions([
-                ViewAction::make()->modalWidth(Width::FourExtraLarge)->modalHeading(fn (Comment $record): string => "View {$record->title}"),
-                EditAction::make()->modalHeading(fn (Comment $record): string => "Edit {$record->title}"),
-                DeleteAction::make()->modalHeading(fn (Comment $record): string => "Delete {$record->title}"),
+                ViewAction::make()->modalWidth(Width::FourExtraLarge),
+                EditAction::make(),
+                DeleteAction::make(),
             ])
             ->toolbarActions([DeleteBulkAction::make()]);
     }

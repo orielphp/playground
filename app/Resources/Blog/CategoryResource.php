@@ -11,7 +11,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
@@ -19,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Components\ViewAction;
@@ -76,13 +76,16 @@ class CategoryResource extends Resource
         ])];
     }
 
-    /** The demo's CreateAction in the manage page's header, a modal with create another. */
-    public static function createAction(): CreateAction
+    /** The demo's CategoryInfolist, drawn by the row's View modal. */
+    public static function infolist(Infolist $infolist): Infolist
     {
-        return CreateAction::make()
-            ->model(PostCategory::class)
-            ->modalWidth(Width::FourExtraLarge)
-            ->schema(static::fields());
+        return $infolist->schema([
+            TextEntry::make('name')->label('Name')->inlineLabel(),
+            TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),
+            TextEntry::make('description')->label('Description')->html()->placeholder('No description')->inlineLabel(),
+            IconEntry::make('is_visible')->label('Visibility')->inlineLabel(),
+            TextEntry::make('updated_at')->label('Last modified at')->dateTime()->inlineLabel(),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -105,18 +108,9 @@ class CategoryResource extends Resource
                         ->color('gray')
                         ->before(fn (PostCategory $record) => static::authorizeMutation('update', $record))
                         ->action(fn (PostCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
-                    ViewAction::make()->modalHeading(static::recordConfirmationHeading('resources.view_title'))->schema([
-                        TextEntry::make('name')->label('Name')->inlineLabel(),
-                        TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),
-                        TextEntry::make('description')->label('Description')->html()->placeholder('No description')->inlineLabel(),
-                        IconEntry::make('is_visible')->label('Visibility')->inlineLabel(),
-                        TextEntry::make('updated_at')->label('Last modified at')->dateTime()->inlineLabel(),
-                    ]),
-                    EditAction::make()
-                        ->schema(static::fields())
-                        ->modalHeading(static::recordConfirmationHeading('resources.edit_title'))
-                        ->modalWidth(Width::FourExtraLarge),
-                    DeleteAction::make()->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                    ViewAction::make(),
+                    EditAction::make()->modalWidth(Width::FourExtraLarge),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

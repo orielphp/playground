@@ -2,28 +2,19 @@
 
 namespace App\Resources\HR\Pages;
 
-use App\Resources\HR\DepartmentResource;
-use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ManageRecords;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\CreateAction;
+use Oriel\Oriel\Schema\Enums\Width;
 
 /** The demo's ManageDepartments: the list with "New department" opening the create modal. */
-class ManageDepartments extends ListRecords
+class ManageDepartments extends ManageRecords
 {
     /**
      * @return array<Action>
      */
     protected function getHeaderActions(): array
     {
-        return [DepartmentResource::createAction()];
-    }
-
-    /**
-     * v5's ManageRecords draws no breadcrumbs (no resource crumb, no "List").
-     *
-     * @return array<int|string, string>
-     */
-    public function getBreadcrumbs(): array
-    {
-        return [];
+        return [CreateAction::make()->modalWidth(Width::FourExtraLarge)];
     }
 }

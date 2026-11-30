@@ -12,7 +12,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
@@ -86,15 +85,6 @@ class DepartmentResource extends Resource
         ])];
     }
 
-    /** The demo's CreateAction in ManageDepartments' header, a modal with create another. */
-    public static function createAction(): CreateAction
-    {
-        return CreateAction::make()
-            ->model(Department::class)
-            ->modalWidth(Width::FourExtraLarge)
-            ->schema(static::fields());
-    }
-
     public static function table(Table $table): Table
     {
         return $table
@@ -115,10 +105,7 @@ class DepartmentResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    EditAction::make()
-                        ->schema(static::fields())
-                        ->modalHeading(fn (Department $record): string => "Edit {$record->name}")
-                        ->modalWidth(Width::FourExtraLarge),
+                    EditAction::make()->modalWidth(Width::FourExtraLarge),
                     Action::make('Adjust budget')
                         ->key('adjust_budget')
                         ->icon('banknote')

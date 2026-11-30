@@ -11,7 +11,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
@@ -68,15 +67,6 @@ class AuthorResource extends Resource
         ])];
     }
 
-    /** The demo's CreateAction in the manage page's header, a modal with create another. */
-    public static function createAction(): CreateAction
-    {
-        return CreateAction::make()
-            ->model(Author::class)
-            ->modalWidth(Width::FourExtraLarge)
-            ->schema(static::fields());
-    }
-
     public static function table(Table $table): Table
     {
         return $table
@@ -109,11 +99,8 @@ class AuthorResource extends Resource
                         ->url(fn (Author $record): string => 'https://x.com/'.rawurlencode((string) $record->twitter_handle))
                         ->openUrlInNewTab()
                         ->hidden(fn (?Author $record): bool => blank($record?->twitter_handle)),
-                    EditAction::make()
-                        ->schema(static::fields())
-                        ->modalHeading(static::recordConfirmationHeading('resources.edit_title'))
-                        ->modalWidth(Width::FourExtraLarge),
-                    DeleteAction::make()->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                    EditAction::make()->modalWidth(Width::FourExtraLarge),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

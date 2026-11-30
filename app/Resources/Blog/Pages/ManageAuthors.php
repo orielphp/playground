@@ -3,13 +3,14 @@
 namespace App\Resources\Blog\Pages;
 
 use App\Exports\Blog\AuthorExporter;
-use App\Resources\Blog\AuthorResource;
-use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ManageRecords;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Enums\Width;
 
 /** The demo's ManageAuthors: Export, then "New author" opening the create modal. */
-class ManageAuthors extends ListRecords
+class ManageAuthors extends ManageRecords
 {
     /**
      * @return array<Action>
@@ -18,17 +19,7 @@ class ManageAuthors extends ListRecords
     {
         return [
             ExportAction::make()->exporter(AuthorExporter::class),
-            AuthorResource::createAction(),
+            CreateAction::make()->modalWidth(Width::FourExtraLarge),
         ];
-    }
-
-    /**
-     * v5's ManageRecords draws no breadcrumbs.
-     *
-     * @return array<int|string, string>
-     */
-    public function getBreadcrumbs(): array
-    {
-        return [];
     }
 }
