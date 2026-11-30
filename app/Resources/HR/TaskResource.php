@@ -9,7 +9,10 @@ use App\Models\HR\Task;
 use App\Resources\HR\Pages\EditTask;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -141,48 +144,76 @@ class TaskResource extends Resource
     }
 
     /**
-     * Start, Send to review, Complete, Assign and Set priority, each drawn only on the statuses the demo draws it on, posting to the tasks' own routes, so a project's tasks manager draws them too.
+     * The demo's Start, Send to review, Complete, Assign and Set priority, each drawn only on the statuses the demo draws it on and asking the resource's update first; a project's tasks manager draws them too, posting to its page.
      *
      * @return list<Action>
      */
     public static function workflowActions(): array
     {
         $in = fn (TaskStatus ...$statuses): Closure => fn (?Task $record): bool => $record !== null && in_array($record->status, $statuses, true);
+        $authorize = fn (Task $record) => static::authorizeMutation('update', $record);
 
         return [
             Action::make('Start')->key('start')->icon('play')->color('success')
-                ->action('/tasks/{key}/start')
-                ->visible($in(TaskStatus::Backlog, TaskStatus::Todo)),
+                ->visible($in(TaskStatus::Backlog, TaskStatus::Todo))
+                ->before($authorize)
+                ->action(function (Task $record): void {
+                    $record->update(['status' => TaskStatus::InProgress]);
+
+                    Notification::make()->title('Task started')->success()->send();
+                }),
             Action::make('Send to review')->key('send_to_review')->icon('eye')->color('info')
-                ->action('/tasks/{key}/review')
-                ->visible($in(TaskStatus::InProgress)),
+                ->visible($in(TaskStatus::InProgress))
+                ->before($authorize)
+                ->action(function (Task $record): void {
+                    $record->update(['status' => TaskStatus::InReview]);
+
+                    Notification::make()->title('Task sent to review')->success()->send();
+                }),
             Action::make('Complete')->key('complete')->icon('circle-check')->color('success')
-                ->action('/tasks/{key}/complete')
-                ->prefill()
-                ->visible($in(TaskStatus::InProgress, TaskStatus::InReview))
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Complete')
-                ->schema([self::actualHoursField()]),
+                ->visible($in(TaskStatus::InProgress, TaskStatus::InReview))
+                ->fillForm(fn (Task $record): array => [
+                    'actual_hours' => $record->actual_hours,
+                ])
+                ->schema([self::actualHoursField()])
+                ->before($authorize)
+                ->action(function (Task $record, array $data): void {
+                    $record->update([
+                        'status' => TaskStatus::Completed,
+                        'completed_at' => now(),
+                        'actual_hours' => $data['actual_hours'],
+                    ]);
+
+                    Notification::make()->title('Task completed')->success()->send();
+                }),
+            // shortcut: Assign stays on its route while Oriel's call route gives a relationship() select in a closure's modal no model (reported); a closure as the demo's once it does.
             Action::make('Assign')->key('assign')->icon('user-plus')
                 ->action('/tasks/{key}/assign')
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Assign')
                 ->schema([self::assigneeField()]),
             Action::make('Set priority')->key('set_priority')->icon('flag')
-                ->action('/tasks/{key}/priority')
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Save')
-                ->schema([self::priorityField()]),
+                ->schema([self::priorityField()])
+                ->before($authorize)
+                ->action(fn (Task $record, array $data) => $record->update($data)),
         ];
     }
 
     public static function replicateAction(): ReplicateAction
     {
-        return ReplicateAction::make()->action('/tasks/{key}/replicate')->requiresConfirmation();
+        return ReplicateAction::make()
+            ->requiresConfirmation()
+            // Oriel refuses a refused reader on call (403); v5 hides the button, so it asks the same ability to draw it.
+            ->visible(fn (?Task $record): bool => $record === null || PolicyCheck::allows('replicate', $record))
+            ->excludeAttributes(['id', 'completed_at', 'actual_hours', 'sort']);
     }
 
     /**
-     * The bulk pair posts under `$base`, so a project's tasks manager resolves its selection over that project's tasks.
+     * The demo's bulk Set status, a closure asking the resource's update of every task, and Assign, posting under `$base`, so a project's tasks manager resolves its selection over that project's tasks.
      *
      * @return list<BulkAction>
      */
@@ -190,8 +221,14 @@ class TaskResource extends Resource
     {
         return [
             BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
-                ->action("{$base}/bulk-status")
                 ->schema([self::statusField()])
+                ->action(function (Collection $records, array $data): void {
+                    $records->each(fn (Task $record) => static::authorizeMutation('update', $record));
+                    $records->each(fn (Task $record) => $record->update($data));
+                    $status = $data['status'] instanceof TaskStatus ? $data['status'] : TaskStatus::from($data['status']);
+
+                    Notification::make()->title("Updated {$records->count()} tasks to {$status->getLabel()}")->success()->send();
+                })
                 ->deselectRecordsAfterCompletion(),
             BulkAction::make('Assign')->key('assign')->icon('user-plus')->color('info')
                 ->action("{$base}/bulk-assign")
@@ -200,7 +237,6 @@ class TaskResource extends Resource
         ];
     }
 
-    /** The modal fields below are shared with the routes, so each validates what its modal draws. */
     public static function statusField(): ToggleButtons
     {
         return ToggleButtons::make('status')->label('Status')->options(TaskStatus::class)->inline()->required();

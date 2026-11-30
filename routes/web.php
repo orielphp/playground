@@ -753,23 +753,15 @@ Route::prefix('projects')->name('hr.projects.')->middleware(AuthorizeResourceAcc
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrProjectResource::class);
 });
 Route::prefix('projects/{project}/tasks')->name('hr.projects.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
-    Route::post('bulk-status', 'bulkStatus')->name('bulk-status')->defaults('resource', HrTaskResource::class);
     Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
 });
 HrProjectResource::routes('projects');
 ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 Route::prefix('tasks')->name('hr.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
-    Route::post('bulk-status', 'bulkStatus')->name('bulk-status')->defaults('resource', HrTaskResource::class);
     Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/start', 'start')->name('start')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/review', 'review')->name('review')->defaults('resource', HrTaskResource::class);
-    Route::get('{task}/complete', 'completion')->name('complete.prefill')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/complete', 'complete')->name('complete')->defaults('resource', HrTaskResource::class);
     Route::post('{task}/assign', 'assign')->name('assign')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/priority', 'priority')->name('priority')->defaults('resource', HrTaskResource::class);
-    Route::post('{task}/replicate', 'replicate')->name('replicate')->defaults('resource', HrTaskResource::class);
 });
 HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
 

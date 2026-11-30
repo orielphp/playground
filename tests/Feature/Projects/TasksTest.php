@@ -70,45 +70,47 @@ it('draws the row menu each status draws', function () {
         ]);
 });
 
-it('moves a task along its workflow, refusing a forged request for a task in the wrong status', function () {
+it('moves a task along its workflow as the demo\'s closures, answering a task in the wrong status as a missing action', function () {
     $tasks = tasksByStatus();
+    $toast = fn (string $title): Closure => fn (array $toasts): bool => end($toasts)['title'] === $title;
 
-    $this->post("/tasks/{$tasks['completed']->id}/start")->assertStatus(409);
-    $this->post("/tasks/{$tasks['backlog']->id}/review")->assertStatus(409);
-    $this->post("/tasks/{$tasks['backlog']->id}/complete")->assertStatus(409);
-    $this->getJson("/tasks/{$tasks['backlog']->id}/complete")->assertStatus(409);
+    $this->post("/tasks/_oriel/call/start/{$tasks['completed']->id}")->assertNotFound();
+    $this->post("/tasks/_oriel/call/send_to_review/{$tasks['backlog']->id}")->assertNotFound();
+    $this->post("/tasks/_oriel/call/complete/{$tasks['backlog']->id}")->assertNotFound();
 
-    $this->post("/tasks/{$tasks['backlog']->id}/start")->assertRedirect()->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Task started');
-    $this->post("/tasks/{$tasks['backlog']->id}/review")->assertRedirect();
+    $this->post("/tasks/_oriel/call/start/{$tasks['backlog']->id}")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Task started'));
+    $this->post("/tasks/_oriel/call/send_to_review/{$tasks['backlog']->id}")->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Task sent to review'));
     $tasks['in_review']->update(['actual_hours' => 3]);
-    $this->getJson("/tasks/{$tasks['in_review']->id}/complete")->assertOk()->assertExactJson(['actual_hours' => '3.0']);
-    $this->post("/tasks/{$tasks['in_review']->id}/complete", ['actual_hours' => '4.5'])->assertRedirect();
+    expect(actionModalFill('/tasks', 'complete', $tasks['in_review']))->toBe(['actual_hours' => '3.0']);
+    $this->post("/tasks/_oriel/call/complete/{$tasks['in_review']->id}", ['actual_hours' => '-1'])->assertSessionHasErrors('actual_hours');
+    $this->post("/tasks/_oriel/call/complete/{$tasks['in_review']->id}", ['actual_hours' => '4.5'])->assertRedirect()->assertSessionHas('oriel::notifications', $toast('Task completed'));
 
     expect($tasks['backlog']->fresh()->status)->toBe(TaskStatus::InReview)
         ->and($tasks['in_review']->fresh()->only(['status', 'actual_hours']))->toEqual(['status' => TaskStatus::Completed, 'actual_hours' => '4.5'])
         ->and($tasks['in_review']->fresh()->completed_at)->not->toBeNull();
 });
 
-it('assigns, sets the priority and replicates a task, and refuses a deleted employee', function () {
+it('assigns, sets the priority and replicates a task, the last two as the demo\'s closures, and refuses a deleted employee', function () {
     $task = Task::factory()->create(['title' => 'Write docs', 'status' => TaskStatus::Completed, 'completed_at' => now(), 'actual_hours' => 2, 'priority' => TaskPriority::Low]);
     $ada = Employee::factory()->create();
     $gone = Employee::factory()->create(['deleted_at' => now()]);
 
     $this->post("/tasks/{$task->id}/assign", ['assigned_to' => $gone->id])->assertSessionHasErrors('assigned_to');
     $this->post("/tasks/{$task->id}/assign", ['assigned_to' => $ada->id])->assertRedirect();
-    $this->post("/tasks/{$task->id}/priority", ['priority' => 'critical'])->assertRedirect();
-    $this->post("/tasks/{$task->id}/replicate")->assertRedirect();
+    $this->post("/tasks/_oriel/call/set_priority/{$task->id}", ['priority' => 'nonsense'])->assertSessionHasErrors('priority');
+    $this->post("/tasks/_oriel/call/set_priority/{$task->id}", ['priority' => 'critical'])->assertRedirect();
+    $this->post("/tasks/_oriel/call/replicate/{$task->id}")->assertRedirect();
 
     $copy = Task::query()->whereKeyNot($task->id)->sole();
     expect($task->fresh()->only(['assigned_to', 'priority']))->toEqual(['assigned_to' => $ada->id, 'priority' => TaskPriority::Critical])
         ->and($copy->only(['title', 'status', 'completed_at', 'actual_hours']))->toEqual(['title' => 'Write docs', 'status' => TaskStatus::Completed, 'completed_at' => null, 'actual_hours' => '0.0']);
 });
 
-it('sets the status and the assignee of the selection in bulk, and deletes it', function () {
+it('sets the status of the selection in bulk as the demo\'s closure, its assignee, and deletes it', function () {
     [$a, $b] = Task::factory()->count(2)->create(['status' => TaskStatus::Backlog]);
     $ada = Employee::factory()->create();
 
-    $this->post('/tasks/bulk-status', ['mode' => 'explicit', 'records' => [(string) $a->id], 'status' => 'in_progress'])->assertRedirect()
+    $this->post('/tasks/_oriel/call/set_status?bulk=1', ['mode' => 'explicit', 'records' => [(string) $a->id], 'status' => 'in_progress'])->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Updated 1 tasks to In Progress');
     $this->post('/tasks/bulk-assign', ['mode' => 'all', 'assigned_to' => $ada->id])->assertRedirect();
 
@@ -118,6 +120,19 @@ it('sets the status and the assignee of the selection in bulk, and deletes it', 
     $this->delete('/tasks/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
     expect(Task::query()->pluck('id')->all())->toBe([$a->id]);
 });
+
+it('runs a project\'s tasks manager\'s actions on its page\'s call route, over that project\'s tasks only', function (string $page) {
+    $project = Project::factory()->create();
+    $mine = Task::factory()->create(['project_id' => $project->id, 'status' => TaskStatus::Backlog]);
+    $other = Task::factory()->create(['status' => TaskStatus::Backlog]);
+    $base = $page === 'edit' ? "/projects/{$project->id}/edit" : "/projects/{$project->id}";
+
+    $this->post("{$base}/_oriel/call/start/{$other->id}?region=tasks")->assertNotFound();
+    $this->post("{$base}/_oriel/call/start/{$mine->id}?region=tasks")->assertRedirect();
+    $this->post("{$base}/_oriel/call/set_status?bulk=1&region=tasks", ['mode' => 'all', 'status' => 'cancelled'])->assertRedirect();
+
+    expect([$mine->fresh()->status, $other->fresh()->status])->toBe([TaskStatus::Cancelled, TaskStatus::Backlog]);
+})->with(['edit', 'view']);
 
 it('draws Completed at only while the status is Completed, live, with Backlog and Medium as the defaults', function () {
     $schema = shopProps('/tasks/create')['envelope']['schema'];
