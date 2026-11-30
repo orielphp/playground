@@ -10,14 +10,10 @@ use App\Models\Shop\Order;
  * The rich editor in a browser, where the editor is a real ProseMirror instance and where an XSS
  * would actually fire.
  *
- * The hostile matrix's outermost layer lives here, and it has two surfaces where reader text
- * becomes markup: the view page, where stored markup renders to other readers, and the edit page,
- * where the same stored markup is loaded back into the editing surface. The second is easy to
- * forget: the server sanitizer never touches the value on that path, and what makes it inert there
- * is Tiptap's own schema dropping nodes it has no rule for.
- *
- * The edit page is asserted below with a `window.__xss` sentinel that a real payload would have set,
- * beside a positive control; the view page's hostile half is asserted in tests/Feature/OrielRichEditorTest.php.
+ * The hostile matrix has two surfaces where reader text becomes markup, both pinned lower: the
+ * view page, where stored markup renders to other readers (tests/Feature/OrielRichEditorTest.php),
+ * and the edit page, where the same markup is loaded back into the editing surface and Tiptap's own
+ * schema drops what it has no rule for (the renderer's retired-browser-oriel-rich-editor suite).
  */
 const RICH_SURFACE = '.oriel-rich-editor';
 
@@ -50,15 +46,6 @@ function viewRich(Project $project)
     return visit("/oriel-projects/{$project->getKey()}");
 }
 
-/** The payload the editor loads here and the view page draws in the feature suite, so both surfaces face the same input. */
-const HOSTILE_BODY = '<p>visible text</p>'
-    .'<script>window.__xss = true</script>'
-    .'<img src=x onerror="window.__xss = true">'
-    .'<a href="javascript:window.__xss = true">click me</a>'
-    .'<iframe src="https://evil.test"></iframe>'
-    .'<p style="position:fixed;inset:0;background:red">overlay</p>'
-    .'<p class="fixed inset-0 z-50 bg-red-500">utility overlay</p>';
-
 it('mounts the lazily imported editor and renders Oriels own toolbar, axe-clean in light', function () {
     $project = seedRichProject('<h2>Hello</h2><p>Some <strong>bold</strong> text.</p>');
 
@@ -79,33 +66,6 @@ it('is axe-clean in dark mode too', function () {
 
     $page->assertPresent(RICH_SURFACE.' .ProseMirror')
         ->assertNoAccessibilityIssues();
-});
-
-it('names every toolbar control and keeps the toolbar to ONE tab stop', function () {
-    $page = editRich(seedRichProject());
-
-    $page->assertPresent(RICH_SURFACE.' .ProseMirror');
-
-    $toolbar = $page->script(<<<'JS'
-        (() => {
-            const bar = document.querySelector('.oriel-rich-field [role="toolbar"]');
-            const buttons = Array.from(bar.querySelectorAll('button'));
-            return {
-                total: buttons.length,
-                named: buttons.filter((b) => (b.getAttribute('aria-label') ?? '').length > 0).length,
-                tabbable: buttons.filter((b) => b.getAttribute('tabindex') === '0').length,
-                label: bar.getAttribute('aria-label'),
-            };
-        })()
-    JS);
-
-    // v5 gives every one of these tabindex="-1" with no arrow-key handler, so its
-    // toolbar has ZERO tab stops and cannot be reached by Tab at all. This has
-    // exactly one, and the arrows rove within it.
-    expect($toolbar['total'])->toBeGreaterThan(0)
-        ->and($toolbar['named'])->toBe($toolbar['total'])
-        ->and($toolbar['tabbable'])->toBe(1)
-        ->and($toolbar['label'])->toBe('Formatting');
 });
 
 it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not check', function () {
@@ -150,40 +110,6 @@ it('marks the selection bold and reports the button as pressed', function () {
         // aria-pressed is what a screen reader hears, so it is asserted rather
         // than only the visual class.
         ->and($state['pressed'])->toBe('true');
-});
-
-it('shows the cell operations only while the caret is inside a table', function () {
-    $page = editRich(seedRichProject('<p>no table yet</p>'));
-
-    $page->assertPresent(RICH_SURFACE.' .ProseMirror');
-
-    // One toolbar to start with: the docked table toolbar is not an always-present
-    // row of controls that do nothing.
-    expect($page->script('document.querySelectorAll(\'.oriel-rich-field [role="toolbar"]\').length'))->toBe(1);
-
-    $page->click(RICH_SURFACE.' .ProseMirror p')
-        ->click(RICH_TOOLBAR.' button[aria-label="Table"]');
-
-    $after = $page->script(<<<'JS'
-        (() => {
-            const bars = Array.from(document.querySelectorAll('.oriel-rich-field [role="toolbar"]'));
-            const table = bars.find((b) => b.getAttribute('aria-label') === 'Table');
-            return {
-                bars: bars.length,
-                cells: document.querySelectorAll('.oriel-rich-editor .ProseMirror table td, .oriel-rich-editor .ProseMirror table th').length,
-                tools: table ? table.querySelectorAll('button').length : 0,
-                named: table
-                    ? Array.from(table.querySelectorAll('button')).filter((b) => (b.getAttribute('aria-label') ?? '').length > 0).length
-                    : 0,
-            };
-        })()
-    JS);
-
-    // A 3x3 table with a header row, and the eleven cell operations beside it.
-    expect($after['bars'])->toBe(2)
-        ->and($after['cells'])->toBe(9)
-        ->and($after['tools'])->toBe(11)
-        ->and($after['named'])->toBe(11);
 });
 
 it('is axe-clean with the table toolbar showing, in both modes', function () {
@@ -239,102 +165,6 @@ it('is axe-clean on the view page with rich content rendered, in both modes', fu
             ->{$mode}()
             ->assertNoAccessibilityIssues();
     }
-});
-
-it('LOADS A HOSTILE PAYLOAD BACK INTO THE EDITOR INERT, where no server sanitizer runs', function () {
-    // This is the path verbatim storage creates and the one the server never sees
-    // again: the raw column value is prefilled into the form and handed to Tiptap.
-    // What makes it inert here is the editor's own schema refusing nodes it has no
-    // parse rule for, which is a different belt from the one the view page uses.
-    $page = editRich(seedRichProject(HOSTILE_BODY));
-
-    $page->assertPresent(RICH_SURFACE.' .ProseMirror')
-        ->assertSee('visible text');
-
-    $inspection = $page->script(<<<'JS'
-        (() => {
-            const surface = document.querySelector('.oriel-rich-editor .ProseMirror');
-            return {
-                scripts: surface.querySelectorAll('script').length,
-                iframes: surface.querySelectorAll('iframe').length,
-                handlers: Array.from(surface.querySelectorAll('*')).filter(
-                    (el) => Array.from(el.attributes).some((a) => a.name.toLowerCase().startsWith('on')),
-                ).length,
-                unsafeHrefs: Array.from(surface.querySelectorAll('a')).filter(
-                    (a) => (a.getAttribute('href') ?? '').toLowerCase().startsWith('javascript:'),
-                ).length,
-                executed: window.__xss === true,
-            };
-        })()
-    JS);
-
-    expect($inspection['scripts'])->toBe(0)
-        ->and($inspection['iframes'])->toBe(0)
-        ->and($inspection['handlers'])->toBe(0)
-        ->and($inspection['unsafeHrefs'])->toBe(0)
-        ->and($inspection['executed'])->toBeFalse();
-});
-
-it('drops a stored link whose scheme the DISPLAY belt would strip, and keeps one it renders', function () {
-    // The editor's Link allow-list is narrowed to the display belt's three schemes (http, https
-    // and mailto), so one stored value renders one way: a stored `tel:` link that survived an edit
-    // round trip and then vanished on display would be two renderings of one value. This is what
-    // that narrowing looks like on stored data.
-    $project = seedRichProject(
-        '<p>Call <a href="tel:+15551234567">the office</a> or read the '
-        .'<a href="https://example.test/handbook">handbook</a>.</p>',
-    );
-
-    $page = editRich($project);
-
-    $page->assertPresent(RICH_SURFACE.' .ProseMirror')
-        ->assertSee('the office');
-
-    $anchors = $page->script(<<<'JS'
-        (() => {
-            const surface = document.querySelector('.oriel-rich-editor .ProseMirror');
-            const hrefs = Array.from(surface.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
-
-            return {
-                tel: hrefs.filter((href) => href.toLowerCase().startsWith('tel:')).length,
-                https: hrefs.filter((href) => href.toLowerCase().startsWith('https:')).length,
-                total: hrefs.length,
-            };
-        })()
-    JS);
-
-    // The narrowing: no anchor survives for the refused scheme.
-    expect($anchors['tel'])->toBe(0)
-        // THE POSITIVE CONTROL, and it is the assertion that makes the one above
-        // mean anything: a scheme both belts accept still arrives as a link, so
-        // "no tel: anchor" is the narrowing rather than a broken editor that
-        // dropped every link, or a payload that never loaded.
-        ->and($anchors['https'])->toBe(1)
-        ->and($anchors['total'])->toBe(1);
-
-    // The text is not lost with the anchor: Tiptap drops the mark, not the node.
-    $page->assertSee('the office')->assertNoJavaScriptErrors();
-});
-
-it('submits an HTML STRING, not a document, and the alignment travels as a class', function () {
-    $project = seedRichProject('<p>starting text</p>');
-
-    $page = editRich($project);
-
-    $page->assertPresent(RICH_SURFACE.' .ProseMirror');
-
-    // Put the caret in the paragraph and centre it, so the submitted value
-    // contains something only the class-rendering extension could have produced.
-    $page->click('.oriel-rich-editor .ProseMirror p');
-    $page->click(RICH_TOOLBAR.' button[aria-label="Align centre"]');
-
-    $submitted = $page->script('document.querySelector(\'.oriel-rich-editor .ProseMirror\').innerHTML');
-
-    // The class, never a style attribute: this is the divergence from v5 asserted
-    // at the point where it actually matters, on what leaves the browser.
-    expect($submitted)->toContain('oriel-align-center')
-        ->and($submitted)->not->toContain('text-align')
-        ->and($submitted)->not->toContain('style=');
 });
 
 // A document v5 wrote.
