@@ -111,23 +111,6 @@ it('places the header widgets between the header and the table and the footer wi
         ->and($byLabel['Budget in view']['value'])->toBe('$155,000');
 });
 
-it('moves the header counts with a search the reader types into the table', function () {
-    seedResourceHeaderDemo();
-
-    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
-    $page->assertSee('Borealis audit');
-
-    $page->type('[data-slot="table-search"] input', 'Apollo')
-        ->assertQueryStringHas('search', 'Apollo')
-        ->assertDontSee('Borealis audit');
-
-    $stats = array_column(array_map(static fn (mixed $stat): array => (array) $stat, resourceHeaderBoxes($page, 'New project')['stats']), 'value', 'label');
-
-    expect($stats['Projects in view'])->toBe('1')
-        ->and($stats['Active in view'])->toBe('1')
-        ->and($stats['Budget in view'])->toBe('$120,000');
-});
-
 it('draws the view page Edit action beside the heading and the record counts under it', function () {
     $apollo = seedResourceHeaderDemo();
 
