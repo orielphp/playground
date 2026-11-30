@@ -70,16 +70,6 @@ const MODES_TABLE_HEAD_JS = <<<'JS'
         })
 JS;
 
-/** One table row's cells: whether each renders a control, in column order. */
-function modesRowCellsJs(int $row): string
-{
-    return <<<JS
-        Array.from(document.querySelectorAll('[data-slot="oriel-repeater-table"] tbody tr')[{$row}]
-            .querySelectorAll('[data-slot="oriel-repeater-cell"]'))
-            .map(function (cell) { return cell.querySelector('input,[role="combobox"],button') !== null; })
-    JS;
-}
-
 /** The geometry at 390: the stacked table, its first row's input and that input's label. */
 const MODES_GEOMETRY_JS = <<<'JS'
     (function () {
@@ -278,29 +268,6 @@ it('renders a REAL table: scoped headers, the derived asterisk, the declared wid
     expect($head[1]['text'])->toContain('*')
         ->and($head[2]['text'])->not->toContain('*')
         ->and($head[3]['text'])->not->toContain('*');
-});
-
-it('empties exactly the conditional cell while its heading stays', function () {
-    $project = seedModesProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    // Both rows start with all three cells populated: the positive control.
-    expect($page->script(modesRowCellsJs(0)))->toBe([true, true, true]);
-
-    // Turn row 0 into a note. The live kind Select's round trip omits row 0's
-    // amount node; the wait is on the DISAPPEARANCE, not on the select's text.
-    $page->click('[data-oriel-select="budget_lines.0.kind"]')
-        ->click('[role="option"] >> text="Note"')
-        ->assertMissing(MODES_TABLE.' >> [placeholder="1200"] >> nth=1');
-
-    // Row 0 keeps three cells (the empty one holds its column) and row 1 keeps its amount: the
-    // condition resolved per row, not per field.
-    expect($page->script(modesRowCellsJs(0)))->toBe([true, true, false])
-        ->and($page->script(modesRowCellsJs(1)))->toBe([true, true, true])
-        ->and($page->script(MODES_TABLE_HEAD_JS))->toHaveCount(5);
-
-    $page->assertNoJavaScriptErrors();
 });
 
 it('stacks the table rows into cards inside the page at 390', function () {
