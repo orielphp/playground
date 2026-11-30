@@ -50,3 +50,15 @@ it('searches, sorts and filters through the closure', function () {
     expect(array_column($fantasy['rows'], 'title'))->toContain('Piranesi')->not->toContain('Dune')
         ->and($fantasy['pagination']['total'])->toBe(3);
 });
+
+it('reserves titles ticked on two pages together, the resolver finding the one the closure no longer returns', function () {
+    $first = customDataTable('catalogue')['rows'][1]['_key'];
+    $second = customDataTable('catalogue', '?page=2')['rows'][1]['_key'];
+
+    expect($first)->not->toBe($second);
+
+    // Posted from page two, as the bulk menu posts it there: the closure returns that page alone.
+    $this->from('/oriel-custom-data?page=2')->post('/oriel-custom-data/reserve?page=2', ['mode' => 'explicit', 'records' => [$first, $second]])
+        ->assertRedirect('/oriel-custom-data?page=2')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Reserved 2 titles' && $n[0]['status'] === 'success');
+});
