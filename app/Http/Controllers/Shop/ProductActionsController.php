@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The products' own routes: the image upload and the Shop editors' attachments. The bulk route asks the resource's `deleteAny` and
- * resolves the selection through the table the page drew. The visibility toggles and the price and stock adjustments are closures on the resource.
+ * The products' own routes: the image upload and the Shop editors' attachments. The visibility toggles and the price and stock adjustments are closures on
+ * the resource, and the deletes are presets that run themselves.
  */
 class ProductActionsController extends Controller
 {

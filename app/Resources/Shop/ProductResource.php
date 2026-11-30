@@ -223,12 +223,11 @@ class ProductResource extends Resource
         ])];
     }
 
-    /** v5's default toolbar, Attach files in it, storing on the public disk through the products' attachments route. */
+    /** v5's default toolbar, Attach files in it, storing through the products' attachments route (a public attachment leaves the private `local` disk for `public`, as in v5). */
     public static function richEditor(string $name): RichEditor
     {
         return RichEditor::make($name)
             ->fileAttachmentsUsing('/shop/products/attachments')
-            ->fileAttachmentsDisk('public')
             ->fileAttachmentsDirectory('shop/attachments');
     }
 
