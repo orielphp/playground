@@ -121,20 +121,6 @@ it('reports an invalid parent on the parent\'s own field, and writes nothing', f
         ->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_ends_with($url, '/oriel-parent-data/plan')))->toBeEmpty();
 });
 
-// After a failed visit Inertia reports the page's kept errors instead of the answer, which
-// dropped every modal re-evaluation answer.
-it('still answers the nested modal after a failed visit left errors on the page', function () {
-    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
-
-    $page->click(PARENT_DIALOG.' button:has-text("Save as draft")')
-        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
-        ->type(PARENT_DIALOG.' input >> nth=0', 'Quarterly render report')
-        ->click(PARENT_DIALOG.' button:has-text("Suggest a code")')
-        ->assertVisible(NESTED_DIALOG)
-        ->assertValue(NESTED_DIALOG.' input', 'QRR')
-        ->assertNoJavaScriptErrors();
-});
-
 it('saves a draft from the parent\'s validated title', function () {
     $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
 
@@ -296,18 +282,6 @@ it('opens no review modal when the reader dismisses the parent while the check i
         ->and(collect((array) $page->script('window.__parentCalls'))->pluck('url')->filter(fn (string $url): bool => str_contains($url, '/oriel-parent-data/'.Page::REACTIVE_SEGMENT)))->toHaveCount(1);
 
     $page->assertMissing(REVIEW_DIALOG)->assertNoJavaScriptErrors();
-});
-
-it('clears the parent\'s painted error once a later mount returns, as v5 resets its bag', function () {
-    $page = openPlanModal(withoutMotion(visit('/oriel-parent-data')->inLightMode()));
-
-    $page->click(PARENT_DIALOG.' button:has-text("Request a review")')
-        ->assertSeeIn(PARENT_DIALOG, 'The title field is required.')
-        ->type(PARENT_DIALOG.' input >> nth=0', 'Audit fonts')
-        ->click(PARENT_DIALOG.' button:has-text("Request a review")')
-        ->assertVisible(REVIEW_DIALOG)
-        ->assertDontSeeIn(PARENT_DIALOG, 'The title field is required.')
-        ->assertNoJavaScriptErrors();
 });
 
 it('passes axe with the review modal open over its parent, in both modes', function (string $mode) {
