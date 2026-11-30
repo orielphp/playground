@@ -13,7 +13,6 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -45,7 +44,7 @@ class ProductCommentsRelationManager extends RelationManager
                 ->searchable()
                 ->required(),
             Toggle::make('is_visible')->label('Public visibility')->default(true),
-            RichEditor::make('content')->label('Content')->required(),
+            ProductResource::richEditor('content')->label('Content')->required(),
         ]);
     }
 
@@ -69,6 +68,7 @@ class ProductCommentsRelationManager extends RelationManager
                 IconColumn::make('is_visible')->label('Public visibility')->sortable(),
             ])
             ->stackedOnMobile()
+            ->paginationPageOptions([5, 10, 25, 50])
             // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
     }

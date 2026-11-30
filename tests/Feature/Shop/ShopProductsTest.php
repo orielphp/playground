@@ -256,7 +256,9 @@ it('lists a product\'s comments on its edit page, a row opening View, and create
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['recordActions']))->toBe(['View', 'Edit', 'Delete'])
         ->and($table['rows'][0]['_recordAction'])->toBe('view')
         ->and(array_map(fn (array $action): string => $action['props']['label'], $table['headerActions']))->toBe(['New comment'])
-        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected']);
+        ->and(array_map(fn (array $action): string => $action['props']['label'], $table['toolbarActions']))->toBe(['Delete selected'])
+        ->and($table['pagination']['pageOptions'])->toBe([5, 10, 25, 50])
+        ->and(findFirstNodeNamed($table['headerActions'][0], 'rich-editor', 'content')['props']['fileAttachmentsUrl'])->toBe('/shop/products/attachments');
 
     $optionsUrl = findFirstNodeNamed($table['headerActions'][0], 'select', 'customer_id')['props']['optionsUrl'];
     expect(json_encode($this->getJson($optionsUrl.'?search=Grace')->assertOk()->json()))->toContain('Grace Hopper');
