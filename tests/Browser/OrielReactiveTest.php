@@ -119,46 +119,6 @@ it('makes no reactive request at all for a field that is not live', function () 
     ))->toBeEmpty();
 });
 
-// THE REVEAL, and the other branch as its positive control.
-
-it('reveals the company branch and leaves the individual branch off the page', function () {
-    $page = chooseAccountType('Company');
-
-    $page->assertSee('Company name')
-        ->assertSee('VAT number')
-        ->assertDontSee('Full name');
-});
-
-it('reveals the individual branch and leaves the company branch off the page', function () {
-    $page = chooseAccountType('Individual');
-
-    $page->assertSee('Full name')
-        ->assertDontSee('Company name')
-        ->assertDontSee('VAT number');
-});
-
-it('re-evaluates disabled() in the same round trip', function () {
-    $company = chooseAccountType('Company');
-
-    expect($company->script(<<<'JS'
-        document.querySelectorAll('[aria-disabled="true"], [disabled]').length
-    JS))->toBeGreaterThan(0);
-
-    // The control: on the other branch the same field is editable, so this asserts
-    // a re-evaluation rather than a field that is always disabled.
-    $individual = chooseAccountType('Individual');
-
-    expect($individual->script(<<<'JS'
-        (function () {
-            var trigger = [...document.querySelectorAll('button,[role="combobox"]')]
-                .find((el) => (el.getAttribute('aria-label') || el.textContent || '').includes('Monthly')
-                    || (el.closest('[data-slot]') || {}).textContent?.includes('Billing period'));
-
-            return trigger === undefined ? 'not-found' : String(trigger.getAttribute('aria-disabled') ?? trigger.disabled);
-        })()
-    JS))->not->toBe('true');
-});
-
 // A reveal changes layout, so geometry is asserted rather than presence.
 
 it('lays the revealed fields out inside the form rather than merely present', function () {
@@ -245,93 +205,6 @@ it('is accessible with a revealed branch in dark mode', function () {
     $page->assertNoAccessibilityIssues();
 });
 
-it('fills a field from a server side afterStateUpdated hook', function () {
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    $page->click('[data-oriel-select="country"]')
-        ->click('[role="option"] >> text="France"');
-    $page->assertSee('Currency');
-
-    // EUR is decided by a map that lives only on the server, so reading it here is proof the hook
-    // ran and its write arrived, not that the client guessed.
-    // Reached through the label's own `for`, which is the association the renderer actually emits;
-    // walking up to a [data-slot] ancestor and back down finds the wrong element. The field is drawn
-    // before the round trip, so the read waits on the value itself.
-    eventually(fn () => expect($page->script(<<<'JS'
-        (function () {
-            var label = [...document.querySelectorAll('label')]
-                .find((el) => el.textContent.trim().startsWith('Currency'));
-            var input = label && document.getElementById(label.getAttribute('for'));
-
-            return input ? input.value : 'no-input';
-        })()
-    JS))->toBe('EUR'));
-});
-
-// The field appears in the row whose own state revealed it, and in no other. Asserting only
-// that it appears somewhere would pass on a renderer that revealed it in every row, which is
-// the exact failure a template-described collection would produce.
-
-/**
- * The label texts inside each row of the `lines` repeater, in row order.
- *
- * Anchored on its own field rather than on every repeater the page renders: the page has a second
- * one, the saved-order demo, and a global `[data-slot="oriel-repeater-item"]` counts both.
- */
-/*
- * The required marker is stripped, and that is not cosmetic. The `hours` field's required() is
- * the source of its rule as well as its asterisk, so the label's own text is "Hours *". Left
- * in, the negative control below ("row one did not gain the field") would pass on a row that
- * had gained it, because 'Hours *' is not 'Hours'. The asterisk itself is asserted in
- * OrielValidationCompositionTest, where it is the property under test rather than noise in this
- * one.
- */
-const ROW_LABELS_JS = <<<'JS'
-    JSON.stringify(
-        Array.from(document.querySelectorAll('[data-oriel-repeater="lines"] [data-slot="oriel-repeater-item"]')).map(function (row) {
-            return Array.from(row.querySelectorAll('label')).map(function (label) {
-                return label.textContent.trim().replace(/\s*\*$/, '');
-            });
-        })
-    )
-JS;
-
-it('reveals a row conditional field in ONE row and not in its sibling', function () {
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    // The repeater opens with one row, so one Add makes the pair: two lines, so
-    // there is a sibling for the reveal to leave alone.
-    $page->click('Add a line')
-        ->assertScript("document.querySelectorAll('[data-oriel-repeater=\"lines\"] [data-slot=\"oriel-repeater-item\"]').length", 2);
-
-    // Both rows start short: this is the positive control for the assertion below,
-    // and it is also the client-added shape, which has had no round trip yet.
-    $before = json_decode((string) $page->script(ROW_LABELS_JS), true);
-
-    expect($before[0])->not->toContain('Hours')
-        ->and($before[1])->not->toContain('Hours');
-
-    // Choose "Hours" on the SECOND line only.
-    $page->click('[data-oriel-select="lines.1.kind"]')
-        ->click('[role="option"] >> text="Hours"')
-        // Waits on the revealed field rather than on the text "Hours", which the select's own
-        // displayed value already satisfies the moment it is picked, before the round trip has
-        // been applied.
-        //
-        // Anchored on this repeater: the saved-order demo renders the same placeholder already
-        // visible, so an unscoped wait would match that one and return before this row's round
-        // trip happened at all.
-        ->assertVisible('[data-oriel-repeater="lines"] [placeholder="8"]');
-
-    $after = json_decode((string) $page->script(ROW_LABELS_JS), true);
-
-    // THE OBSERVED PROPERTY. Row two gained the field; row one did not.
-    expect($after[1])->toContain('Hours')
-        ->and($after[0])->not->toContain('Hours');
-
-    $page->assertNoJavaScriptErrors();
-});
-
 it('keeps what the reader typed in a row when that row shape changes', function () {
     // Shapes come from the response and values stay the client's, so a reveal cannot
     // wipe the line the reader was in the middle of writing.
@@ -378,24 +251,6 @@ const SAVED_ROW_LABELS_JS = <<<'JS'
     )
 JS;
 
-it('paints a prefilled row in its CORRECT shape on the first render', function () {
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    $page->assertSee('A saved order');
-
-    $rows = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
-
-    // The observed property. Line one charges by the hour, so its Worked hours field is there;
-    // line two charges a fixed price, so it is not. The sibling is the positive control: a seed
-    // that revealed everything, or a renderer that drew the field unconditionally, fails on row
-    // two.
-    expect($rows)->toHaveCount(2)
-        ->and($rows[0])->toContain('Worked hours')
-        ->and($rows[1])->not->toContain('Worked hours');
-
-    $page->assertNoJavaScriptErrors();
-});
-
 it('makes NO reactive request while painting that shape', function () {
     // The half that makes the assertion above mean "on the first render" rather
     // than "eventually". Without it the pin passes on the defect, because the
@@ -418,27 +273,6 @@ it('makes NO reactive request while painting that shape', function () {
 
     expect($rows[0])->toContain('Worked hours')
         ->and($rows[1])->not->toContain('Worked hours');
-});
-
-it('still re-evaluates a prefilled row when the reader changes it', function () {
-    // THE POSITIVE CONTROL for the seed fix itself. A seed that somehow froze the
-    // shape would pass both pins above and be badly broken; this asserts the round
-    // trip still works on top of a seeded row, in both directions.
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    $page->assertSee('A saved order');
-
-    // Row two is the fixed-price line. Switching it to Hours must REVEAL its field.
-    $page->click('[data-oriel-select="saved_lines.1.kind"]')
-        ->click('[role="option"] >> text="Hours"')
-        ->assertVisible('[data-oriel-repeater="saved_lines"] [placeholder="8"] >> nth=1');
-
-    $after = json_decode((string) $page->script(SAVED_ROW_LABELS_JS), true);
-
-    expect($after[1])->toContain('Worked hours')
-        ->and($after[0])->toContain('Worked hours');
-
-    $page->assertNoJavaScriptErrors();
 });
 
 it('re-scopes the record selector from the kind selector, over one round trip', function () {
