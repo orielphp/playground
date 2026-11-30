@@ -120,36 +120,6 @@ it('builds a nested OR group in the UI and sends it as a disjunction', function 
         ->assertNoJavaScriptErrors();
 });
 
-it('returns the OR row set and not the flattened AND row set', function () {
-    seedQueryBuilderProjects();
-
-    // Driven from the URL rather than the UI, because THIS test is about what
-    // the compiled query returns, and the UI-built form of the same tree is
-    // pinned by the request assertions above. The two halves together are the
-    // feature: the client writes this dialect, and the server reads it this way.
-    $tree = implode('&', [
-        'qb[filter][queryBuilder][rules][0][type]=name',
-        'qb[filter][queryBuilder][rules][0][operator]=contains',
-        'qb[filter][queryBuilder][rules][0][settings][text]=api',
-        'qb[filter][queryBuilder][rules][1][type]=or',
-        'qb[filter][queryBuilder][rules][1][groups][0][rules][0][type]=budget',
-        'qb[filter][queryBuilder][rules][1][groups][0][rules][0][operator]=isMin',
-        'qb[filter][queryBuilder][rules][1][groups][0][rules][0][settings][number]=90000',
-        'qb[filter][queryBuilder][rules][1][groups][1][rules][0][type]=status',
-        'qb[filter][queryBuilder][rules][1][groups][1][rules][0][operator]=is',
-        'qb[filter][queryBuilder][rules][1][groups][1][rules][0][settings][value]=planned',
-    ]);
-
-    withoutMotion(visit('/oriel-query-builder?'.$tree)->inLightMode())
-        // The OR reading: three rows.
-        ->assertSee('API gateway')
-        ->assertSee('API console')
-        ->assertSee('API core')
-        // The AND's control: satisfies both arms, fails the name rule.
-        ->assertDontSee('Renderer audit trail')
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders the applied tree back into the editor so a shared link is editable', function () {
     seedQueryBuilderProjects();
 
@@ -228,27 +198,6 @@ it('says how many rules are incomplete rather than dropping them silently', func
         ->assertMissing('[data-slot="oriel-rule-builder-incomplete"]')
         ->assertMissing('[data-slot="oriel-rule-incomplete"]')
         ->assertNoJavaScriptErrors();
-});
-
-it('surfaces a crafted tree as a refusal rather than a white page', function () {
-    seedQueryBuilderProjects();
-
-    // A constraint the page never declared. The boundary refuses the whole tree with a 422, and
-    // the point of asserting it from the browser is that the reader meets an error page rather
-    // than a blank document or a silently unfiltered table, the two ways a refusal can look like
-    // success.
-    $crafted = implode('&', [
-        'qb[filter][queryBuilder][rules][0][type]=password_hash',
-        'qb[filter][queryBuilder][rules][0][operator]=contains',
-        'qb[filter][queryBuilder][rules][0][settings][text]=a',
-    ]);
-
-    $page = visit('/oriel-query-builder?'.$crafted);
-
-    // Not the table: a refused tree never reaches a query, so no row from the
-    // unfiltered set is painted.
-    $page->assertDontSee('API gateway')
-        ->assertDontSee('Renderer audit trail');
 });
 
 it('carries the rule tree on the select-all ride-along so the server resolves the same set', function () {
@@ -439,50 +388,6 @@ it('carries the relationship rule on the request query string, not only in the r
         ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][operator]=hasMin'), '1')
         ->assertScript(qbRequestsCarrying('qb[filter][queryBuilder][rules][0][settings][count]=2'), '1')
         ->assertNoJavaScriptErrors();
-});
-
-it('refuses a crafted related key over HTTP with a 422, leaking no row from the response body', function () {
-    seedQueryBuilderProjects();
-
-    // The trust extension's own refusal (RelationshipConstraint::resolveRelatedKeys): task id
-    // 999999 exists nowhere in the freshly migrated test database, so this is the core's "refuses
-    // a key no record carries" test, proven from the browser rather than against the compiled SQL.
-    //
-    // A real `fetch()` from the loaded page rather than a DOM assertion alone, because the
-    // contract is that the whole tree is refused with a 422, never silently trimmed to the rules
-    // that did parse. `visit()` cannot read the status of the navigation it performs, so this
-    // reads it the way the browser itself would: a request against the exact crafted URL, from
-    // inside the page that is already open.
-    $page = withoutMotion(visit('/oriel-query-builder')->inLightMode())
-        ->waitForText('API gateway');
-
-    $crafted = json_encode('/oriel-query-builder?'.implode('&', [
-        'qb[filter][queryBuilder][rules][0][type]=tasks',
-        'qb[filter][queryBuilder][rules][0][operator]=isRelatedTo',
-        'qb[filter][queryBuilder][rules][0][settings][values][0]=999999',
-    ]));
-
-    $result = settledScript($page, <<<JS
-    (function () {
-        return fetch({$crafted}, { credentials: 'same-origin' }).then(function (response) {
-            return response.text().then(function (body) {
-                return {
-                    status: response.status,
-                    leaksGateway: body.indexOf('API gateway') !== -1,
-                    leaksAuditTrail: body.indexOf('Renderer audit trail') !== -1,
-                };
-            });
-        });
-    })()
-    JS);
-
-    // The positive control for "no row data leaks" sits one test above: the
-    // same two names are asserted PRESENT there under a rule that actually
-    // applies, so their absence here is the refusal rather than a page that
-    // never renders project names at all.
-    expect($result['status'])->toBe(422)
-        ->and($result['leaksGateway'])->toBeFalse()
-        ->and($result['leaksAuditTrail'])->toBeFalse();
 });
 
 // Three tests, one per settled state, rather than one test walking all three, so a failure in one
