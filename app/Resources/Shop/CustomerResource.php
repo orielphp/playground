@@ -14,7 +14,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -100,7 +99,7 @@ class CustomerResource extends Resource
             ->schema([
                 TextInput::make('to')->label('To')->email()->disabled()->dehydrated(),
                 TextInput::make('subject')->label('Subject')->required(),
-                RichEditor::make('body')->label('Body')->required()->columnSpanFull(),
+                ProductResource::richEditor('body')->label('Body')->required()->columnSpanFull(),
             ])
             ->before(fn (Customer $record) => static::authorizeMutation('update', $record))
             ->action(function (Customer $record): void {

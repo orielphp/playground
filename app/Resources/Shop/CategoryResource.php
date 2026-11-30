@@ -15,7 +15,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -76,7 +75,7 @@ class CategoryResource extends Resource
                     Toggle::make('is_visible')->label('Visibility')->default(true),
                     // Not in the demo's form: the seeded colour that tints this category's product images.
                     ColorPicker::make('color')->label('Colour'),
-                    RichEditor::make('description')->label('Description'),
+                    ProductResource::richEditor('description')->label('Description'),
                 ]),
             Section::make()
                 ->columnSpan(['lg' => 1])

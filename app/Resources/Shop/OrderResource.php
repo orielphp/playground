@@ -29,7 +29,6 @@ use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -188,7 +187,7 @@ class OrderResource extends Resource
                         TextInput::make('zip')->label('Zip / Postal code')->maxLength(255),
                     ]),
                 ]),
-            RichEditor::make('notes')->label('Notes')->columnSpanFull(),
+            ProductResource::richEditor('notes')->label('Notes')->columnSpanFull(),
         ];
     }
 

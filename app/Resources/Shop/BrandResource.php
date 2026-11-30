@@ -14,7 +14,6 @@ use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
@@ -68,7 +67,7 @@ class BrandResource extends Resource
                     ]),
                     TextInput::make('website')->label('Website')->required()->maxLength(255)->url(),
                     Toggle::make('is_visible')->label('Visibility')->default(true),
-                    RichEditor::make('description')->label('Description'),
+                    ProductResource::richEditor('description')->label('Description'),
                 ]),
             Section::make()
                 ->columnSpan(['lg' => 1])
