@@ -186,3 +186,13 @@ it('links a department search result to the list addressing its view action, whi
         ->and(hrDepartmentsTable("?tableAction=view&tableActionRecord={$department->id}"))->not->toHaveKey('mountedRecordAction')
         ->and(hrDepartmentsTable("?tableAction=edit&tableActionRecord={$department->id}")['mountedRecordAction']['action'])->toBe('edit');
 });
+
+it('deactivates a department through the row toggle at once, writing only that row', function () {
+    $design = Department::factory()->create(['name' => 'Design', 'is_active' => true]);
+    $research = Department::factory()->create(['name' => 'Research', 'is_active' => true]);
+
+    $this->post("/hr/departments/_oriel/call/toggle_active/{$design->id}")->assertRedirect();
+
+    expect($design->fresh()->is_active)->toBeFalse()
+        ->and($research->fresh()->is_active)->toBeTrue();
+});
