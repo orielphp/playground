@@ -76,7 +76,16 @@ const GALLERY_JS = <<<'JS'
                 }
                 var file = body.get('file');
                 var record = { url: xhr.__url, field: body.get('field'), name: file.name, type: file.type, size: file.size };
-                createImageBitmap(file).then(function (bitmap) { record.width = bitmap.width; record.height = bitmap.height; }).catch(function () {}).then(function () {
+                createImageBitmap(file).then(function (bitmap) {
+                    record.width = bitmap.width; record.height = bitmap.height;
+                    var canvas = document.createElement('canvas');
+                    canvas.width = bitmap.width; canvas.height = bitmap.height;
+                    var context = canvas.getContext('2d');
+                    context.drawImage(bitmap, 0, 0);
+                    /** The RGBA of the pixel at a fraction of the width and height. */
+                    record.pixel = function (fx, fy) { return Array.from(context.getImageData(Math.floor(fx * (bitmap.width - 1)), Math.floor(fy * (bitmap.height - 1)), 1, 1).data); };
+                    record.pixels = { corner: record.pixel(0, 0), top: record.pixel(0.5, 0.15), bottom: record.pixel(0.5, 0.85) };
+                }).catch(function () {}).then(function () {
                     return new Promise(function (resolve) { setTimeout(resolve, delay || 0); });
                 }).then(function () {
                     self.sent.push(record);
@@ -305,3 +314,41 @@ it('passes axe in both modes in every state, at both widths', function (string $
     $page->script("document.querySelector('[data-slot=oriel-file-edit]').click(); true");
     awaitDialogOpen(galleryEditorReady($page))->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark'])->with([1400, 390]);
+
+it('crops, rotates and saves from the keyboard alone, keeping focus in the dialog, and sends a circle of the rotated pixels', function (string $mode) {
+    $page = galleryPage(mode: $mode);
+
+    // Red on the left half, blue on the right: a quarter turn clockwise puts red on top.
+    galleryPick($page, 'avatar', "(async function () { const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 300; const context = canvas.getContext('2d'); context.fillStyle = '#ff0000'; context.fillRect(0, 0, 150, 300); context.fillStyle = '#0000ff'; context.fillRect(150, 0, 150, 300); const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png')); return new File([blob], 'halves.png', { type: 'image/png' }); })()");
+
+    $page->keys('[data-slot=oriel-file-panel] [data-slot=oriel-file-edit]', 'Enter');
+    galleryEditorReady($page);
+
+    $page->keys('[data-slot=oriel-image-editor] [data-action=rotate-right]', 'Enter')
+        ->assertValue('[data-slot=oriel-image-editor] input[data-field=rotate]', '90');
+
+    // Tab past the last control and Shift+Tab before the first: focus stays inside the dialog.
+    $inside = "document.activeElement !== null && document.activeElement.closest('[role=dialog]') !== null";
+    $page->keys('[data-slot=oriel-editor-save]', 'Tab')->assertScript($inside, true)
+        ->keys('[data-slot=oriel-image-editor] [data-action=drag-move]', 'Shift+Tab')->assertScript($inside, true);
+
+    $page->keys('[data-slot=oriel-editor-save]', 'Enter');
+
+    eventually(function () use ($page): void {
+        $sent = gallerySent($page);
+
+        expect($sent)->toHaveCount(2)
+            ->and($sent[1]['name'])->toEndWith('-v1.png')
+            ->and($sent[1]['type'])->toBe('image/png')
+            ->and($sent[1]['width'])->toBe($sent[1]['height'])
+            // The circle cropper's mask leaves the corner transparent.
+            ->and($sent[1]['pixels']['corner'][3])->toBe(0)
+            // Rotated clockwise: red above the middle, blue below, both opaque.
+            ->and(array_slice($sent[1]['pixels']['top'], 0, 4))->toBe([255, 0, 0, 255])
+            ->and(array_slice($sent[1]['pixels']['bottom'], 0, 4))->toBe([0, 0, 255, 255])
+            ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') === null"))->toBeTrue();
+    });
+
+    // POSITIVE CONTROL: the first upload, cropped on pick with no turn and no mask, keeps red on the left.
+    expect(array_slice(gallerySent($page)[0]['pixels']['corner'], 0, 4))->toBe([255, 0, 0, 255]);
+})->with(['light', 'dark']);
