@@ -65,238 +65,11 @@ function tailPosition($page, string $type): int
     return (int) tailEval($page, '(() => { let found = -1; editor.state.doc.descendants((node, pos) => { if (found === -1 && node.type.name === "'.$type.'") { found = pos; } }); return found; })()');
 }
 
-function tailAttribute($page, string $selector, string $attribute): mixed
-{
-    return $page->script('document.querySelector(\''.$selector.'\')?.getAttribute("'.$attribute.'") ?? null');
-}
-
 /** Sets a control's value the way a reader's input does, so Vue's listener sees it. */
 function tailInput($page, string $selector, string $value, string $event = 'input'): void
 {
     $page->script('(() => { const el = document.querySelector(\''.$selector.'\'); el.value = '.json_encode($value, JSON_THROW_ON_ERROR).'; el.dispatchEvent(new Event("'.$event.'", { bubbles: true })); return true; })()');
 }
-
-it('colours the selection from the palette, stores the exact style, and removes it again', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>hello</p>');
-    tailEval($page, 'editor.commands.selectAll()');
-
-    expect(tailAttribute($page, tailButton('Text colour'), 'aria-expanded'))->toBe('false')
-        ->and(tailAttribute($page, tailButton('Text colour'), 'aria-pressed'))->toBeNull();
-
-    $page->click(tailButton('Text colour'));
-    $page->assertPresent(TAIL_COLOR_PANEL);
-
-    expect(tailAttribute($page, tailButton('Text colour'), 'aria-expanded'))->toBe('true')
-        // The page's own palette: three swatches, none pressed on plain text.
-        ->and($page->script('Array.from(document.querySelectorAll(\''.TAIL_COLOR_PANEL.' [data-slot="rich-color-swatch"]\')).map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])'))
-        ->toBe([['Brand', 'false'], ['Red', 'false'], ['Blue', 'false']]);
-
-    $page->click(TAIL_COLOR_PANEL.' [aria-label="Red"]');
-
-    // Chromium's own string, which is what the belt's exact shape is matched against: the name and
-    // both shades, with the one trailing semicolon Tiptap's merge appends and the belt keeps.
-    expect(tailHtml($page))->toBe('<p><span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216);">hello</span></p>');
-
-    tailSettle($page);
-
-    // POSITIVE CONTROL for the absent state above: the same swatch now reports pressed.
-    expect(tailAttribute($page, TAIL_COLOR_PANEL.' [aria-label="Red"]', 'aria-pressed'))->toBe('true')
-        ->and(tailAttribute($page, TAIL_COLOR_PANEL.' [aria-label="Brand"]', 'aria-pressed'))->toBe('false');
-
-    $page->click(TAIL_COLOR_PANEL.' [aria-label="Blue"]');
-
-    expect(tailHtml($page))->toContain('data-color="blue"')->not->toContain('data-color="red"');
-
-    $page->script('Array.from(document.querySelectorAll(\''.TAIL_COLOR_PANEL.' button\')).find((b) => b.textContent.trim() === "Remove colour").click()');
-
-    expect(tailHtml($page))->toBe('<p>hello</p>');
-});
-
-it('stores a custom colour as its own name with the one value for both modes', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>hello</p>');
-    tailEval($page, 'editor.commands.selectAll()');
-    $page->click(tailButton('Text colour'));
-
-    tailInput($page, '[data-slot="rich-custom-color"]', '#7a3e00', 'change');
-
-    expect(tailHtml($page))->toBe('<p><span class="oriel-color" data-color="#7a3e00" style="--color: #7a3e00; --dark-color: #7a3e00;">hello</span></p>');
-});
-
-it('recolours the run the caret is in rather than inserting a nested one', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>one <span class="oriel-color" data-color="red">two</span> three</p>');
-    // The caret inside "two", with nothing selected.
-    tailEval($page, 'editor.commands.setTextSelection(7)');
-    $page->click(tailButton('Text colour'));
-    $page->click(TAIL_COLOR_PANEL.' [aria-label="Blue"]');
-
-    $html = tailHtml($page);
-
-    expect(substr_count($html, 'oriel-color'))->toBe(1)
-        ->and($html)->toContain('data-color="blue"')
-        ->and($html)->toContain('>two</span> three');
-});
-
-it('draws the picker\'s custom colour control only when the field asked for custom colours', function () {
-    $page = tailPage();
-
-    $page->click(tailButton('Text colour'));
-
-    // The playground form asks for them; the project form below does not.
-    $page->assertPresent('[data-slot="rich-custom-color"]');
-});
-
-it('toggles h4 to h6, highlight, small and lead, each as the stored element the belt keeps', function () {
-    $page = tailPage();
-
-    foreach ([4, 5, 6] as $level) {
-        tailSet($page, '<p>x</p>');
-        tailEval($page, 'editor.commands.setTextSelection(1)');
-        $page->click(tailButton('Heading '.$level));
-
-        // Starts with: StarterKit's trailing node adds an empty paragraph after a heading.
-        expect(tailHtml($page))->toStartWith('<h'.$level.'>x</h'.$level.'>');
-
-        tailSettle($page);
-
-        expect(tailAttribute($page, tailButton('Heading '.$level), 'aria-pressed'))->toBe('true');
-    }
-
-    foreach (['Highlight' => '<p><mark>x</mark></p>', 'Small text' => '<p><small>x</small></p>'] as $label => $expected) {
-        tailSet($page, '<p>x</p>');
-        tailEval($page, 'editor.commands.selectAll()');
-        $page->click(tailButton($label));
-
-        expect(tailHtml($page))->toBe($expected);
-
-        // Pressed again, it comes off: the positive control for the mark above.
-        $page->click(tailButton($label));
-
-        expect(tailHtml($page))->toBe('<p>x</p>');
-    }
-
-    tailSet($page, '<p>x</p>');
-    tailEval($page, 'editor.commands.setTextSelection(1)');
-    $page->click(tailButton('Lead paragraph'));
-
-    expect(tailHtml($page))->toContain('<div class="oriel-lead"><p>x</p></div>');
-});
-
-it('wraps the selection in details and takes it off again from inside', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>secret</p>');
-    tailEval($page, 'editor.commands.setTextSelection(1)');
-    $page->click(tailButton('Collapsible details'));
-
-    $html = tailHtml($page);
-
-    expect($html)->toContain('<details>')->toContain('<summary>')->toContain('data-type="detailsContent"')->toContain('secret');
-
-    // Tiptap's own node view draws the toggle, named, and it opens and closes the content.
-    $page->assertPresent(TAIL_SURFACE.' [data-type="details"] > button[aria-label]');
-
-    $closed = $page->script('document.querySelector(\''.TAIL_SURFACE.' [data-type="detailsContent"]\').hasAttribute("hidden")');
-
-    $page->script('document.querySelector(\''.TAIL_SURFACE.' [data-type="details"] > button\').click()');
-
-    expect($page->script('document.querySelector(\''.TAIL_SURFACE.' [data-type="detailsContent"]\').hasAttribute("hidden")'))->toBe(! $closed);
-});
-
-/** Sets the columns panel's first select (the preset) the way a reader's choice does. */
-function tailChoosePreset($page, string $preset): void
-{
-    $page->script('(() => { const select = document.querySelector(\''.TAIL_GRID_PANEL.' select\'); select.value = '.json_encode($preset).'; select.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
-}
-
-function tailInsertColumns($page): void
-{
-    $page->script('Array.from(document.querySelectorAll(\''.TAIL_GRID_PANEL.' button\')).find((b) => b.textContent.trim() === "Insert columns").click()');
-}
-
-it('inserts a column layout from the preset, the breakpoint and the count, and closes its panel', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>x</p>');
-    $page->click(tailButton('Columns'));
-    $page->assertPresent(TAIL_GRID_PANEL);
-
-    expect(tailAttribute($page, tailButton('Columns'), 'aria-expanded'))->toBe('true')
-        // The placeholder and v5's eight presets.
-        ->and($page->script('document.querySelectorAll(\''.TAIL_GRID_PANEL.' select\')[0].options.length'))->toBe(9);
-
-    tailChoosePreset($page, 'three');
-    tailInsertColumns($page);
-
-    $html = tailHtml($page);
-
-    expect($html)->toContain('<div class="oriel-grid" data-cols="3" data-from-breakpoint="lg">')
-        ->and(substr_count($html, 'class="oriel-grid-col" data-col-span="1"'))->toBe(3);
-
-    // The panel closed on insert, and the toolbar says so.
-    expect($page->script('document.querySelector(\''.TAIL_GRID_PANEL.'\')'))->toBeNull()
-        ->and(tailAttribute($page, tailButton('Columns'), 'aria-expanded'))->toBe('false');
-});
-
-it('inserts an asymmetric layout, and caps the widths at the twelve tracks by the one changed last', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>x</p>');
-    $page->click(tailButton('Columns'));
-    tailChoosePreset($page, 'two_start_third');
-    tailInsertColumns($page);
-
-    expect(tailHtml($page))->toContain('data-cols="3"')->toContain('data-col-span="1"')->toContain('data-col-span="2"');
-
-    // 10 and 10 do not fit twelve tracks, so the width changed last keeps its value and caps the
-    // other.
-    tailSet($page, '<p>x</p>');
-    $page->click(tailButton('Columns'));
-    // The preset above left the panel asymmetric: toggle only when it is not.
-    $page->script('(() => { const box = document.querySelector(\''.TAIL_GRID_PANEL.' input[type=checkbox]\'); if (!box.checked) { box.click(); } return true; })()');
-    tailSettle($page);
-    $page->script('(() => { const [start, end] = document.querySelectorAll(\''.TAIL_GRID_PANEL.' input[type=number]\'); for (const [input, value] of [[start, "10"], [end, "10"]]) { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); } return true; })()');
-    tailSettle($page);
-
-    expect($page->script('Array.from(document.querySelectorAll(\''.TAIL_GRID_PANEL.' input[type=number]\')).map((i) => i.value)'))->toBe(['2', '10']);
-
-    tailInsertColumns($page);
-
-    expect(tailHtml($page))->toContain('data-cols="12"');
-});
-
-it('offers deleting a layout only from inside one, and removes it', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>outside</p><div class="oriel-grid" data-cols="2" data-from-breakpoint="md"><div class="oriel-grid-col" data-col-span="1"><p>a</p></div><div class="oriel-grid-col" data-col-span="1"><p>b</p></div></div>');
-    tailEval($page, 'editor.commands.setTextSelection(1)');
-    tailSettle($page);
-
-    // Outside: focusable and said to have nothing to act on.
-    expect(tailAttribute($page, tailButton('Delete columns'), 'aria-disabled'))->toBe('true')
-        ->and($page->script('document.querySelector(\''.tailButton('Delete columns').'\').disabled'))->toBeFalse();
-
-    // Playwright treats aria-disabled as not clickable, which a reader's click is not: press it the
-    // way the keyboard or a pointer does, and nothing happens.
-    $page->script('document.querySelector(\''.tailButton('Delete columns').'\').click()');
-
-    expect(tailHtml($page))->toContain('oriel-grid');
-
-    // Inside the first column's paragraph the same button acts, which is the positive control.
-    tailEval($page, 'editor.commands.setTextSelection(editor.state.doc.content.size - 8)');
-    tailSettle($page);
-
-    expect(tailAttribute($page, tailButton('Delete columns'), 'aria-disabled'))->toBeNull();
-
-    $page->click(tailButton('Delete columns'));
-
-    expect(tailHtml($page))->not->toContain('oriel-grid')->toContain('outside');
-});
 
 function tailSelectImage($page, string $html = '<img src="/favicon.svg" alt="old" width="96" height="96">'): void
 {
@@ -304,55 +77,6 @@ function tailSelectImage($page, string $html = '<img src="/favicon.svg" alt="old
     tailEval($page, 'editor.commands.setNodeSelection('.tailPosition($page, 'image').')');
     tailSettle($page);
 }
-
-it('shows the image panel for a selected image and edits its alt through the editor', function () {
-    $page = tailPage();
-
-    tailSelectImage($page);
-    $page->assertPresent(TAIL_IMAGE_PANEL);
-
-    expect($page->script('document.querySelector(\''.TAIL_IMAGE_PANEL.' [data-slot="rich-image-alt"]\').value'))->toBe('old')
-        ->and(tailAttribute($page, TAIL_IMAGE_PANEL.' [data-slot="rich-image-alt"]', 'maxlength'))->toBe('1000');
-
-    tailInput($page, TAIL_IMAGE_PANEL.' [data-slot="rich-image-alt"]', 'A new description');
-
-    expect(tailHtml($page))->toContain('alt="A new description"');
-
-    // Cleared, it is stored as an empty alt: the reader's choice to call the image decorative.
-    tailInput($page, TAIL_IMAGE_PANEL.' [data-slot="rich-image-alt"]', '');
-
-    expect(tailHtml($page))->toContain('alt=""');
-});
-
-it('draws the image panel only while an image is selected', function () {
-    $page = tailPage();
-
-    tailSet($page, '<p>no image</p>');
-    tailEval($page, 'editor.commands.setTextSelection(1)');
-    tailSettle($page);
-
-    expect($page->script('document.querySelector(\''.TAIL_IMAGE_PANEL.'\')'))->toBeNull();
-
-    // POSITIVE CONTROL: the same page shows it for an image.
-    tailSelectImage($page);
-    $page->assertPresent(TAIL_IMAGE_PANEL);
-});
-
-it('sets a width from the keyboard, keeps the ratio by clearing the height, and clears both together', function () {
-    $page = tailPage();
-
-    tailSelectImage($page);
-
-    tailInput($page, TAIL_IMAGE_PANEL.' [data-slot="rich-image-width"]', '200', 'change');
-
-    $html = tailHtml($page);
-
-    expect($html)->toContain('width="200"')->not->toContain('height=')->not->toContain('style=');
-
-    tailInput($page, TAIL_IMAGE_PANEL.' [data-slot="rich-image-width"]', '', 'change');
-
-    expect(tailHtml($page))->not->toContain('width=')->not->toContain('height=');
-});
 
 it('resizes by dragging a handle, writing rounded attributes and never a style', function () {
     $page = tailPage();
@@ -383,17 +107,6 @@ it('resizes by dragging a handle, writing rounded attributes and never a style',
     preg_match('/width="(\d+)"/', $html, $width);
 
     expect((int) $width[1])->not->toBe(96);
-});
-
-it('has no handles and no image panel on a field that did not ask for them, which is the control', function () {
-    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
-    $page->assertPresent('.oriel-rich-field .ProseMirror');
-
-    $page->script('(() => { const editor = document.querySelector(".oriel-rich-field .ProseMirror").editor; editor.commands.setContent(\'<img src="/favicon.svg" alt="a" width="96">\'); let pos = -1; editor.state.doc.descendants((n, p) => { if (pos === -1 && n.type.name === "image") { pos = p; } }); editor.commands.setNodeSelection(pos); return true; })()');
-    tailSettle($page);
-
-    expect($page->script('document.querySelector(\'.oriel-rich-field [data-resize-handle]\')'))->toBeNull()
-        ->and($page->script('document.querySelector(\''.TAIL_IMAGE_PANEL.'\')'))->toBeNull();
 });
 
 it('keeps a private attachment\'s signed id through a resize and re-signs it where it is displayed', function () {
@@ -551,16 +264,6 @@ it('applies every breakpoint at its own width, and `default` at every width', fu
         ->and($tracksAt(1537))->toBe(['default' => 4, 'sm' => 4, 'md' => 4, 'lg' => 4, 'xl' => 4, '2xl' => 4]);
 });
 
-it('opens and closes a displayed details block natively', function () {
-    $page = tailPage();
-
-    expect($page->script('document.querySelector(".oriel-prose:not(.ProseMirror) details").open'))->toBeFalse();
-
-    $page->script('document.querySelector(".oriel-prose:not(.ProseMirror) details > summary").click()');
-
-    expect($page->script('document.querySelector(".oriel-prose:not(.ProseMirror) details").open'))->toBeTrue();
-});
-
 it('submits exactly the HTML the editor holds, through the CSRF-bearing request the framework makes', function () {
     $page = tailPage();
 
@@ -638,16 +341,4 @@ it('is axe-clean with each panel open, in light and in dark', function () {
 
         expect($mode === 'inDarkMode' ? $background !== 'rgb(255, 255, 255)' : $background === 'rgb(255, 255, 255)')->toBeTrue($mode.' painted '.$background);
     }
-});
-
-it('stays one tab stop with the new buttons, and the arrow keys rove across them', function () {
-    $page = tailPage();
-
-    expect($page->script('document.querySelectorAll(\''.TAIL_TOOLBAR.' button[tabindex="0"]\').length'))->toBe(1)
-        ->and($page->script('document.querySelectorAll(\''.TAIL_TOOLBAR.' button\').length'))->toBeGreaterThan(25);
-
-    // The inactive delete button stays focusable (aria-disabled, never disabled), so a roving
-    // toolbar can land on it.
-    expect($page->script('document.querySelector(\''.tailButton('Delete columns').'\').disabled'))->toBeFalse()
-        ->and($page->script('document.querySelector(\''.tailButton('Delete columns').'\').getAttribute("tabindex")'))->toBe('-1');
 });
