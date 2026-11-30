@@ -685,6 +685,7 @@ Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 // `viewAny` first, as every route `routes()` registers does (ADR-0155).
 Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class)->controller(ProductActionsController::class)->group(function (): void {
     Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
+    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', ProductResource::class);
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);

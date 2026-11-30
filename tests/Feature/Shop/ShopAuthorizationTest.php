@@ -9,6 +9,7 @@ use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
 use App\Models\Shop\ProductCategory;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 
 // The Shop's own table routes answer the refusals ADR-0155 gives the routes `routes()` registers:
@@ -23,6 +24,7 @@ function shopTableRoutes(): array
         'product stock' => ['post', '/shop/products/_oriel/call/adjust_stock/{product}', fn (): array => ['qty' => 1]],
         'product bulk visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility?bulk=1', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
         'product delete' => ['post', '/shop/products/_oriel/call/delete/{product}', fn (): array => []],
+        'product editor attachment' => ['post', '/shop/products/attachments', fn (): array => ['file' => UploadedFile::fake()->image('inline.png')]],
         'product bulk delete' => ['post', '/shop/products/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
         'brand reorder' => ['post', '/shop/brands/reorder', fn (): array => ['keys' => []]],

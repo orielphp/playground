@@ -58,7 +58,7 @@ class ProductResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationIcon = 'package';
+    protected static ?string $navigationIcon = 'zap';
 
     protected static ?string $navigationGroup = 'Shop';
 
@@ -143,7 +143,7 @@ class ProductResource extends Resource
                                 ->required()
                                 ->maxLength(255)
                                 ->unique(Product::class, 'slug', ignoreRecord: true),
-                            RichEditor::make('description')->label('Description')->columnSpanFull(),
+                            static::richEditor('description')->label('Description')->columnSpanFull(),
                         ]),
                     Section::make('Images')
                         ->collapsible()
@@ -221,6 +221,15 @@ class ProductResource extends Resource
                     ]),
                 ]),
         ])];
+    }
+
+    /** v5's default toolbar, Attach files in it, storing on the public disk through the products' attachments route. */
+    public static function richEditor(string $name): RichEditor
+    {
+        return RichEditor::make($name)
+            ->fileAttachmentsUsing('/shop/products/attachments')
+            ->fileAttachmentsDisk('public')
+            ->fileAttachmentsDirectory('shop/attachments');
     }
 
     /** Shared with the upload route, so the endpoint validates what the field declares. */
@@ -323,6 +332,7 @@ class ProductResource extends Resource
             ])
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->defaultSort('name')
+            ->paginationPageOptions([5, 10, 25, 50])
             ->stackedOnMobile()
             ->aboveContent([
                 Callout::make()

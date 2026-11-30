@@ -17,7 +17,7 @@ it('places the Shop group after the ungrouped items and before HR, with the low 
 
     expect(array_map(fn (array $group): ?string => $group['label'] ?? null, $groups))->toBe([null, 'Shop', 'HR', 'Projects', 'Blog', 'Components'])
         ->and($groups[1]['items'])->toBe([
-            ['label' => 'Products', 'url' => '/shop/products', 'icon' => 'package', 'badge' => ['value' => '7', 'tooltip' => 'Below safety stock']],
+            ['label' => 'Products', 'url' => '/shop/products', 'icon' => 'zap', 'badge' => ['value' => '7', 'tooltip' => 'Below safety stock']],
             ['label' => 'Orders', 'url' => '/shop/orders', 'icon' => 'shopping-bag', 'badge' => ['value' => '27']],
             ['label' => 'Customers', 'url' => '/shop/customers', 'icon' => 'users'],
             ['label' => 'Brands', 'url' => '/shop/brands', 'icon' => 'bookmark'],

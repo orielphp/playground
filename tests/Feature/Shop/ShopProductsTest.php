@@ -9,6 +9,7 @@ use App\Models\Shop\ProductCategory;
 use App\Models\User;
 use App\Resources\Shop\ProductResource;
 use App\Support\DemoNotifiable;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +66,36 @@ it('lists the demo\'s columns, query builder constraints and collapsible filter 
             'name', 'slug', 'sku', 'barcode', 'description', 'old_price', 'price', 'cost', 'qty', 'security_stock',
             'is_visible', 'featured', 'backorder', 'requires_shipping', 'published_at',
         ])
-        ->and($table['sort'])->toMatchArray(['column' => 'name']);
+        ->and($table['sort'])->toMatchArray(['column' => 'name'])
+        ->and($table['pagination']['pageOptions'])->toBe([5, 10, 25, 50]);
+});
+
+it('gives the description v5\'s Attach files, storing an image on the public disk and refusing a file that is not one', function () {
+    $editor = findFirstNodeNamed(shopProps('/shop/products/create')['envelope']['schema'], 'rich-editor', 'description');
+
+    expect($editor['props'])->not->toHaveKey('toolbarButtons')
+        ->and($editor['props']['fileAttachmentsUrl'])->toBe('/shop/products/attachments');
+
+    $answer = $this->post('/shop/products/attachments', ['file' => UploadedFile::fake()->image('diagram.png')])->assertOk()->json();
+
+    expect($answer['url'])->toContain('/storage/shop/attachments/');
+    Storage::disk('public')->assertExists('shop/attachments/'.basename((string) parse_url($answer['url'], PHP_URL_PATH)));
+
+    $this->post('/shop/products/attachments', ['file' => UploadedFile::fake()->create('notes.txt', 1, 'text/plain')])->assertSessionHasErrors('file');
+});
+
+it('refuses a description attachment without a CSRF token once the middleware is really running', function () {
+    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+
+    $this->post('/shop/products/attachments', ['file' => UploadedFile::fake()->image('diagram.png')])->assertStatus(419);
+
+    expect(Storage::disk('public')->allFiles())->toBe([]);
 });
 
 it('draws the row menu with one visibility toggle per record and the bulk actions', function () {
