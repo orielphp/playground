@@ -233,3 +233,14 @@ it('sets the status and assignee of all matching rows in a project\'s tasks mana
     expect($mine->fresh()->only(['status', 'assigned_to']))->toBe(['status' => TaskStatus::Cancelled, 'assigned_to' => $ada->id])
         ->and($foreign->fresh()->only(['status', 'assigned_to']))->toBe(['status' => TaskStatus::Backlog, 'assigned_to' => null]);
 })->with(['edit page' => '/edit', 'view page' => '']);
+
+it('answers a status call for a trashed project the table does not list as a missing action, and lists it under the trashed filter', function () {
+    $project = projectsByStatus()['active'];
+    $project->delete();
+
+    $this->post("/projects/_oriel/call/put_on_hold/{$project->id}")->assertNotFound();
+    expect($project->fresh()->status)->toBe(ProjectStatus::Active);
+
+    $this->post("/projects/_oriel/call/put_on_hold/{$project->id}?filter[trashed][value]=1")->assertRedirect();
+    expect($project->fresh()->status)->toBe(ProjectStatus::OnHold);
+});
