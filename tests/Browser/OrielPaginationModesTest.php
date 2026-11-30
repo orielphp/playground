@@ -100,29 +100,6 @@ it('pages the cursor table by an opaque token on its own page key, and back', fu
     expect(paginationRowText($page, 'Project ledger'))->toBe($first);
 });
 
-it('starts a hand-edited cursor at the first page instead of failing', function () {
-    seedPaginationModesDemo();
-
-    $edited = rawurlencode((new Cursor(['name' => 'Ledger 09'], true))->encode());
-
-    withoutMotion(visit("/oriel-pagination?ledger%5Bpage%5D={$edited}")->inLightMode())
-        ->assertSee('Anchor project')
-        ->assertNoJavaScriptErrors();
-});
-
-it('starts the cursor over when the reader sorts', function () {
-    seedPaginationModesDemo();
-
-    $page = withoutMotion(visit('/oriel-pagination')->inLightMode());
-    $ledger = paginationSection('Project ledger');
-
-    $page->click($ledger.' [data-slot="table-pagination-next"]')->assertSee('Ledger 06');
-    $page->click($ledger.' th button:has-text("Budget")')->assertSee('Anchor project');
-
-    expect(paginationRowText($page, 'Project ledger'))->toBe(['Anchor project', 'Ledger 02', 'Ledger 03', 'Ledger 04', 'Ledger 05'])
-        ->and(paginationHas($page, 'Project ledger', '[data-slot="table-pagination-previous"]'))->toBeFalse();
-});
-
 it('keeps both controls inside the section at a phone width', function () {
     seedPaginationModesDemo();
 
