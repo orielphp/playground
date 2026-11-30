@@ -202,12 +202,16 @@ it('lists only the post\'s comments on its Comments page, editing and deleting o
     $page = withoutMotion(visit("/blog/posts/{$post->id}/comments"))
         ->assertSee('Manage Writing CSS That Lasts Comments')
         ->assertSee('Nice read')
-        ->assertDontSee('On another post');
+        ->assertDontSee('On another post')
+        ->assertNoAccessibilityIssues();
     $page->script(BLOG_RECORD_REQUESTS);
 
     $page->click('[data-slot="table-body"] tr:has-text("Nice read") button:has-text("Edit")');
     awaitDialogOpen($page);
-    $page->assertValue(blogField('Title'), 'Nice read')
+    // The bare EditAction, headed by the table's record title as v5's is.
+    $page->assertSeeIn('[data-slot="dialog-title"]', 'Edit Nice read')
+        ->assertNoAccessibilityIssues()
+        ->assertValue(blogField('Title'), 'Nice read')
         ->fill(blogField('Title'), 'Nicer read')
         ->click('[role="dialog"] >> text="Save changes"');
     awaitDialogClosed($page)->assertSee('Nicer read');
