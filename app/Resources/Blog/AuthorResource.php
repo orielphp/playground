@@ -11,8 +11,10 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -59,27 +61,20 @@ class AuthorResource extends Resource
     {
         return [Grid::make(2)->schema([
             TextInput::make('name')->label('Name')->required()->maxLength(255),
-            TextInput::make('email')->label('Email address')->required()->maxLength(255)->email(),
+            TextInput::make('email')->label('Email address')->required()->maxLength(255)->email()->unique(Author::class, 'email', ignoreRecord: true),
             PostResource::richEditor('bio')->label('Bio')->columnSpanFull(),
             TextInput::make('github_handle')->label('GitHub handle')->maxLength(255),
             TextInput::make('twitter_handle')->label('Twitter handle')->maxLength(255),
         ])];
     }
 
-    /** The demo's CreateAction in ManageAuthors' header. */
-    public static function createAction(): Action
+    /** The demo's CreateAction in the manage page's header, a modal with create another. */
+    public static function createAction(): CreateAction
     {
-        $action = Action::make('New author')
-            ->key('create')
-            ->action('/blog/authors')
-            ->modalHeading(static::chrome('resources.create_title', ['label' => static::getTitleCaseModelLabel()]))
+        return CreateAction::make()
+            ->model(Author::class)
             ->modalWidth(Width::FourExtraLarge)
-            ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
-
-        return $action->extraModalFooterActions([
-            $action->makeModalSubmitAction('createAnother', ['another' => true])->label('Create & create another')->keepOpen(),
-        ]);
     }
 
     public static function table(Table $table): Table
@@ -114,17 +109,11 @@ class AuthorResource extends Resource
                         ->url(fn (Author $record): string => 'https://x.com/'.rawurlencode((string) $record->twitter_handle))
                         ->openUrlInNewTab()
                         ->hidden(fn (?Author $record): bool => blank($record?->twitter_handle)),
-                    Action::make('Edit')
-                        ->key('edit')
-                        ->icon('pencil')
-                        ->action('/blog/authors/{key}')
-                        ->method('put')
-                        ->prefill()
+                    EditAction::make()
+                        ->schema(static::fields())
                         ->modalHeading(static::recordConfirmationHeading('resources.edit_title'))
-                        ->modalWidth(Width::FourExtraLarge)
-                        ->modalSubmitActionLabel('Save changes')
-                        ->schema(static::fields()),
-                    DeleteAction::make()->action('/blog/authors/{key}')->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
+                        ->modalWidth(Width::FourExtraLarge),
+                    DeleteAction::make()->modalHeading(static::recordConfirmationHeading('resources.delete_title')),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

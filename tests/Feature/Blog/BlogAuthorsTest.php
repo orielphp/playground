@@ -40,7 +40,7 @@ it('opens each handle on its site in a new tab and hides the action for a blank 
     $menu = $table['recordActions'][0]['children'];
 
     expect(array_column($menu, 'key'))->toBe(['view_github', 'view_twitter', 'edit', 'delete'])
-        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, $menu))->toBe(['github', 'twitter', 'pencil', 'trash-2'])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, $menu))->toBe(['github', 'twitter', 'square-pen', 'trash-2'])
         ->and($menu[0]['props'])->toMatchArray(['label' => 'View GitHub', 'urlInNewTab' => true, 'color' => 'gray'])
         ->and($table['rows'][0]['_actionUrls'])->toBe(['view_github' => 'https://github.com/ada', 'view_twitter' => 'https://x.com/ada_writes'])
         ->and($table['rows'][0]['_hiddenActions'] ?? [])->toBe([])
@@ -58,17 +58,17 @@ it('creates and edits an author in the demo\'s modals, refusing a taken or inval
     expect(shopFieldNames($create))->toBe(['name', 'email', 'bio', 'github_handle', 'twitter_handle'])
         ->and($create['props']['modal'])->toMatchArray(['heading' => 'Create Author', 'width' => '4xl']);
 
-    $this->post('/blog/authors', [...$valid, 'email' => 'taken@example.com'])->assertSessionHasErrors('email');
-    $this->post('/blog/authors', [...$valid, 'email' => 'nope'])->assertSessionHasErrors('email');
-    $this->post('/blog/authors', [...$valid, 'name' => ''])->assertSessionHasErrors('name');
-    $this->post('/blog/authors', $valid)->assertSessionHasNoErrors()->assertRedirect();
+    $this->post('/blog/authors/_oriel/call/create', [...$valid, 'email' => 'taken@example.com'])->assertSessionHasErrors('email');
+    $this->post('/blog/authors/_oriel/call/create', [...$valid, 'email' => 'nope'])->assertSessionHasErrors('email');
+    $this->post('/blog/authors/_oriel/call/create', [...$valid, 'name' => ''])->assertSessionHasErrors('name');
+    $this->post('/blog/authors/_oriel/call/create', $valid)->assertSessionHasNoErrors()->assertRedirect();
     $grace = Author::query()->where('email', 'grace@example.com')->sole();
 
-    $this->getJson("/blog/authors/{$grace->id}")->assertOk()->assertJson(['name' => 'Grace', 'github_handle' => 'grace']);
-    $this->put("/blog/authors/{$grace->id}", [...$valid, 'name' => 'Grace Hopper'])->assertSessionHasNoErrors();
+    expect(actionModalFill('/blog/authors', 'edit', $grace))->toMatchArray(['name' => 'Grace', 'github_handle' => 'grace']);
+    $this->post("/blog/authors/_oriel/call/edit/{$grace->id}", [...$valid, 'name' => 'Grace Hopper'])->assertSessionHasNoErrors();
     expect($grace->fresh()->name)->toBe('Grace Hopper');
 
-    $this->delete("/blog/authors/{$grace->id}")->assertRedirect();
+    $this->post("/blog/authors/_oriel/call/delete/{$grace->id}")->assertRedirect();
     $this->post('/blog/authors/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
     expect(Author::query()->count())->toBe(0);
 });

@@ -18,7 +18,7 @@ class ManageAuthors extends ListRecords
     {
         return [
             ExportAction::make()->exporter(AuthorExporter::class),
-            ...(AuthorResource::canWrite('create') ? [AuthorResource::createAction()] : []),
+            AuthorResource::createAction(),
         ];
     }
 

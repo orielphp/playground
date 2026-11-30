@@ -16,13 +16,12 @@ use Illuminate\Support\Facades\Gate;
 function hrTableRoutes(): array
 {
     return [
-        'department create' => ['post', '/hr/departments', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
-        'department prefill' => ['get', '/hr/departments/{department}', fn (): array => []],
-        'department update' => ['put', '/hr/departments/{department}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
+        'department create' => ['post', '/hr/departments/_oriel/call/create', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
+        'department update' => ['post', '/hr/departments/_oriel/call/edit/{department}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'budget' => '1', 'headcount_limit' => 1]],
         'department budget' => ['post', '/hr/departments/_oriel/call/adjust_budget/{department}', fn (): array => ['budget' => '1']],
         'department toggle active' => ['post', '/hr/departments/_oriel/call/toggle_active/{department}', fn (): array => []],
         'department replicate' => ['post', '/hr/departments/_oriel/call/replicate/{department}', fn (): array => []],
-        'department delete' => ['delete', '/hr/departments/{department}', fn (): array => []],
+        'department delete' => ['post', '/hr/departments/_oriel/call/delete/{department}', fn (): array => []],
         'department bulk delete' => ['post', '/hr/departments/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'employee toggle active' => ['post', '/hr/employees/_oriel/call/toggle_active/{employee}', fn (): array => []],
         'employee department' => ['post', '/hr/employees/_oriel/call/change_department/{employee}', fn (): array => ['department_id' => '{inactive}']],
@@ -169,13 +168,18 @@ it('answers 403 on the employee resource routes for the ability each asks, and w
     'expense delete' => ['delete', 'delete', '/hr/expenses/{draft}'],
 ]);
 
-it('hides the department Replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
+it('hides the department Replicate preset from a reader replicate refuses, as v5 does, and refuses its call with 403, copying nothing', function () {
     $records = hrAuthorizationRecords();
     $before = ($records['snapshot'])();
     $this->actingAs(User::factory()->create());
     Gate::before(fn (User $user, string $asked): ?bool => $asked === 'replicate' ? false : null);
 
-    $this->json('post', hrRouteUrl('/hr/departments/_oriel/call/replicate/{department}', $records))->assertNotFound();
+    $rows = findFirstNodeOfType(shopProps('/hr/departments')['envelope']['schema'], 'table')['props']['rows'];
+
+    // The positive control: only Replicate is hidden.
+    expect(array_unique(array_merge(...array_map(fn (array $row): array => $row['_hiddenActions'] ?? [], $rows))))->toBe(['replicate']);
+
+    $this->json('post', hrRouteUrl('/hr/departments/_oriel/call/replicate/{department}', $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
 });

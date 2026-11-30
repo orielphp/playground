@@ -40,7 +40,7 @@ it('draws the row menu with Show or Hide category following the record, View, Ed
     $menu = $table['recordActions'][0]['children'];
 
     expect(array_column($menu, 'key'))->toBe(['toggle_visibility', 'view', 'edit', 'delete'])
-        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($menu, 1)))->toBe(['eye', 'pencil', 'trash-2'])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($menu, 1)))->toBe(['eye', 'square-pen', 'trash-2'])
         ->and(array_map(fn (array $row): array => $row['_actionProps']['toggle_visibility'], $table['rows']))->toBe([
             ['label' => 'Show category', 'icon' => 'eye'],
             ['label' => 'Hide category', 'icon' => 'eye-off'],
@@ -91,19 +91,19 @@ it('creates, edits, toggles and deletes a category, refusing a taken slug', func
     $taken = PostCategory::factory()->create(['slug' => 'taken']);
     $valid = ['name' => 'Testing', 'slug' => 'testing', 'description' => '<p>Tests.</p>', 'is_visible' => true];
 
-    $this->post('/blog/categories', [...$valid, 'slug' => 'taken'])->assertSessionHasErrors('slug');
-    $this->post('/blog/categories', [...$valid, 'slug' => ''])->assertSessionHasErrors('slug');
-    $this->post('/blog/categories', $valid)->assertSessionHasNoErrors()->assertRedirect();
+    $this->post('/blog/categories/_oriel/call/create', [...$valid, 'slug' => 'taken'])->assertSessionHasErrors('slug');
+    $this->post('/blog/categories/_oriel/call/create', [...$valid, 'slug' => ''])->assertSessionHasErrors('slug');
+    $this->post('/blog/categories/_oriel/call/create', $valid)->assertSessionHasNoErrors()->assertRedirect();
     $category = PostCategory::query()->where('slug', 'testing')->sole();
 
-    $this->getJson("/blog/categories/{$category->id}")->assertOk()->assertExactJson(['name' => 'Testing', 'slug' => 'testing', 'description' => '<p>Tests.</p>', 'is_visible' => true]);
-    $this->put("/blog/categories/{$category->id}", [...$valid, 'name' => 'QA'])->assertSessionHasNoErrors()->assertSessionHas('oriel::notifications');
+    expect(actionModalFill('/blog/categories', 'edit', $category))->toMatchArray(['name' => 'Testing', 'slug' => 'testing', 'description' => '<p>Tests.</p>', 'is_visible' => 1]);
+    $this->post("/blog/categories/_oriel/call/edit/{$category->id}", [...$valid, 'name' => 'QA'])->assertSessionHasNoErrors()->assertSessionHas('oriel::notifications');
     // The demo's toggle sends no notification, where the edit beside it says Saved.
     $this->post("/blog/categories/_oriel/call/toggle_visibility/{$category->id}")->assertRedirect()->assertSessionMissing('oriel::notifications');
 
     expect($category->fresh()->only(['name', 'slug', 'is_visible']))->toBe(['name' => 'QA', 'slug' => 'testing', 'is_visible' => false]);
 
-    $this->delete("/blog/categories/{$category->id}")->assertRedirect();
+    $this->post("/blog/categories/_oriel/call/delete/{$category->id}")->assertRedirect();
     $this->post('/blog/categories/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
 
     expect(PostCategory::query()->count())->toBe(0)

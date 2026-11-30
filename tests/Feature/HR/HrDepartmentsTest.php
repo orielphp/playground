@@ -115,12 +115,12 @@ it('creates a department, refusing a taken slug and a parent that is not top lev
     $child = Department::factory()->create(['parent_id' => $top->id]);
     $valid = ['name' => 'Research', 'slug' => 'research', 'budget' => '1000', 'headcount_limit' => 3, 'is_active' => true];
 
-    $this->post('/hr/departments', [...$valid, 'slug' => 'engineering'])->assertSessionHasErrors('slug');
-    $this->post('/hr/departments', [...$valid, 'parent_id' => $child->id])->assertSessionHasErrors('parent_id');
-    $this->post('/hr/departments', [...$valid, 'budget' => '-1'])->assertSessionHasErrors('budget');
-    $this->post('/hr/departments', [...$valid, 'slug' => 'research-two', 'parent_id' => null])->assertSessionHasNoErrors();
-    $this->put("/hr/departments/{$top->id}", ['name' => 'Engineering', 'slug' => 'engineering', 'budget' => '1', 'headcount_limit' => 1, 'parent_id' => $top->id])->assertSessionHasErrors('parent_id');
-    $this->post('/hr/departments', [...$valid, 'parent_id' => $top->id])->assertSessionHasNoErrors()->assertRedirect();
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'slug' => 'engineering'])->assertSessionHasErrors('slug');
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'parent_id' => $child->id])->assertSessionHasErrors('parent_id');
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'budget' => '-1'])->assertSessionHasErrors('budget');
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'slug' => 'research-two', 'parent_id' => null])->assertSessionHasNoErrors();
+    $this->post("/hr/departments/_oriel/call/edit/{$top->id}", ['name' => 'Engineering', 'slug' => 'engineering', 'budget' => '1', 'headcount_limit' => 1, 'parent_id' => $top->id])->assertSessionHasErrors('parent_id');
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'parent_id' => $top->id])->assertSessionHasNoErrors()->assertRedirect();
 
     expect(Department::query()->where('slug', 'research')->sole()->only(['name', 'parent_id', 'headcount_limit']))->toBe(['name' => 'Research', 'parent_id' => $top->id, 'headcount_limit' => 3]);
 });
@@ -129,10 +129,10 @@ it('keeps the slug field\'s own required and length rules beside its uniqueness,
     $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design']);
     $valid = ['name' => 'Research', 'slug' => 'research', 'budget' => '1000', 'headcount_limit' => 3, 'is_active' => true];
 
-    $this->post('/hr/departments', [...$valid, 'slug' => null])->assertSessionHasErrors(['slug' => 'The slug field is required.']);
-    $this->post('/hr/departments', [...$valid, 'slug' => str_repeat('a', 256)])->assertSessionHasErrors(['slug' => 'The slug field must not be greater than 255 characters.']);
-    $this->post('/hr/departments', [...$valid, 'slug' => 'design'])->assertSessionHasErrors(['slug' => 'The slug has already been taken.']);
-    $this->put("/hr/departments/{$department->id}", [...$valid, 'name' => 'Design', 'slug' => 'design'])->assertSessionHasNoErrors();
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'slug' => null])->assertSessionHasErrors(['slug' => 'The slug field is required.']);
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'slug' => str_repeat('a', 256)])->assertSessionHasErrors(['slug' => 'The slug field must not be greater than 255 characters.']);
+    $this->post('/hr/departments/_oriel/call/create', [...$valid, 'slug' => 'design'])->assertSessionHasErrors(['slug' => 'The slug has already been taken.']);
+    $this->post("/hr/departments/_oriel/call/edit/{$department->id}", [...$valid, 'name' => 'Design', 'slug' => 'design'])->assertSessionHasNoErrors();
 
     expect(Department::query()->count())->toBe(1);
 });
@@ -140,10 +140,10 @@ it('keeps the slug field\'s own required and length rules beside its uniqueness,
 it('opens Edit and Adjust budget with the row\'s values and writes them, Adjust budget through the demo\'s fillForm() and closure', function () {
     $department = Department::factory()->create(['name' => 'Design', 'slug' => 'design', 'budget' => 500, 'headcount_limit' => 4]);
 
-    $this->getJson("/hr/departments/{$department->id}")->assertOk()->assertJson(['name' => 'Design', 'slug' => 'design', 'headcount_limit' => 4]);
+    expect(actionModalFill('/hr/departments', 'edit', $department))->toMatchArray(['name' => 'Design', 'slug' => 'design', 'headcount_limit' => 4]);
     expect(actionModalFill('/hr/departments', 'adjust_budget', $department))->toBe(['budget' => '500.00']);
 
-    $this->put("/hr/departments/{$department->id}", ['name' => 'Product design', 'slug' => 'design', 'budget' => '600', 'headcount_limit' => 5, 'is_active' => true])->assertSessionHasNoErrors();
+    $this->post("/hr/departments/_oriel/call/edit/{$department->id}", ['name' => 'Product design', 'slug' => 'design', 'budget' => '600', 'headcount_limit' => 5, 'is_active' => true])->assertSessionHasNoErrors();
     $this->post("/hr/departments/_oriel/call/adjust_budget/{$department->id}", ['budget' => '750.50'])->assertSessionHasNoErrors()
         // The demo's Adjust budget sends no toast.
         ->assertSessionMissing('oriel::notifications');
@@ -171,7 +171,7 @@ it('replicates a department under a fresh slug, and deletes one and a selection'
     $copy = Department::query()->where('name', 'Design')->whereKeyNot($department->id)->sole();
     expect($copy->slug)->toMatch('/^design-[a-z0-9]{5}$/')->and($copy->budget)->toBe('900.00');
 
-    $this->delete("/hr/departments/{$department->id}")->assertRedirect();
+    $this->post("/hr/departments/_oriel/call/delete/{$department->id}")->assertRedirect();
     $this->post('/hr/departments/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $other->id]])->assertRedirect();
 
     expect(Department::query()->pluck('id')->all())->toBe([$copy->id]);

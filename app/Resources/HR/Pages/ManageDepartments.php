@@ -14,7 +14,7 @@ class ManageDepartments extends ListRecords
      */
     protected function getHeaderActions(): array
     {
-        return DepartmentResource::canWrite('create') ? [DepartmentResource::createAction()] : [];
+        return [DepartmentResource::createAction()];
     }
 
     /**

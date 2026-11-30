@@ -5,7 +5,6 @@ namespace App\Resources\HR;
 use App\Models\HR\Department;
 use App\Resources\HR\Pages\ManageDepartments;
 use Illuminate\Support\Str;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -13,8 +12,10 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -74,7 +75,7 @@ class DepartmentResource extends Resource
             Select::make('parent_id')
                 ->label('Parent department')
                 // The demo's relationship('parent', 'name', top level only) with preload(): a page header action's modal has no model for relationship(), so the same options are listed whole.
-                ->options(fn (): array => Department::query()->whereNull('parent_id')->orderBy('name')->pluck('name', 'id')->all())
+                ->options(fn (?Department $record): array => Department::query()->whereNull('parent_id')->when($record, fn ($query, Department $record) => $query->whereKeyNot($record->getKey()))->orderBy('name')->pluck('name', 'id')->all())
                 ->searchable()
                 ->columnSpanFull(),
             Textarea::make('description')->label('Description')->rows(3)->maxLength(65535)->columnSpanFull(),
@@ -86,19 +87,12 @@ class DepartmentResource extends Resource
     }
 
     /** The demo's CreateAction in ManageDepartments' header, a modal with create another. */
-    public static function createAction(): Action
+    public static function createAction(): CreateAction
     {
-        $action = Action::make('New department')
-            ->key('create')
-            ->action('/hr/departments')
-            ->modalHeading('Create Department')
+        return CreateAction::make()
+            ->model(Department::class)
             ->modalWidth(Width::FourExtraLarge)
-            ->modalSubmitActionLabel('Create')
             ->schema(static::fields());
-
-        return $action->extraModalFooterActions([
-            $action->makeModalSubmitAction('createAnother', ['another' => true])->label('Create & create another')->keepOpen(),
-        ]);
     }
 
     public static function table(Table $table): Table
@@ -121,16 +115,10 @@ class DepartmentResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    Action::make('Edit')
-                        ->key('edit')
-                        ->icon('pencil')
-                        ->action('/hr/departments/{key}')
-                        ->method('put')
-                        ->prefill()
+                    EditAction::make()
+                        ->schema(static::fields())
                         ->modalHeading(fn (Department $record): string => "Edit {$record->name}")
-                        ->modalWidth(Width::FourExtraLarge)
-                        ->modalSubmitActionLabel('Save changes')
-                        ->schema(static::fields()),
+                        ->modalWidth(Width::FourExtraLarge),
                     Action::make('Adjust budget')
                         ->key('adjust_budget')
                         ->icon('banknote')
@@ -155,8 +143,6 @@ class DepartmentResource extends Resource
                         ->action(fn (Department $record) => $record->update(['is_active' => ! $record->is_active])),
                     ReplicateAction::make()
                         ->requiresConfirmation()
-                        // Oriel refuses a refused reader on call (403); v5 hides the button, so it asks the same ability to draw it.
-                        ->visible(fn (?Department $record): bool => $record === null || PolicyCheck::allows('replicate', $record))
                         ->excludeAttributes(['id', 'employees_count'])
                         ->beforeReplicaSaved(function (Department $replica): void {
                             $replica->slug = Str::slug($replica->name).'-'.Str::lower(Str::random(5));
@@ -165,7 +151,6 @@ class DepartmentResource extends Resource
                         ->modalHeading(fn (Department $record): string => "Replicate {$record->name}")
                         ->modalSubmitActionLabel('Replicate'),
                     DeleteAction::make()
-                        ->action('/hr/departments/{key}')
                         ->modalHeading(fn (Department $record): string => "Delete {$record->name}"),
                 ])->key('row-actions'),
             ])

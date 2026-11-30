@@ -18,7 +18,7 @@ class ManageCategories extends ListRecords
     {
         return [
             ImportAction::make()->importer(CategoryImporter::class),
-            ...(CategoryResource::canWrite('create') ? [CategoryResource::createAction()] : []),
+            CategoryResource::createAction(),
         ];
     }
 
