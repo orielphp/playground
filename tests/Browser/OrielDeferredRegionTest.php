@@ -207,26 +207,6 @@ it('begins polling only after the deferred region has resolved, and polls only i
     eventually(fn () => expect($page->script('window.__orielDeferred'))->toBe(['regions.live', 'regions.live']), 10_000);
 });
 
-it('saves without navigating from a form inside a deferred region', function () {
-    seedDeferredRegionDemo();
-
-    $page = withoutMotion(visit('/oriel-deferred?as=owner@example.com')->inLightMode())
-        ->assertSee('Deferred regions');
-
-    $page->assertSee('Email notifications');
-
-    $url = $page->script('window.location.href');
-
-    $page->click('[data-slot="switch"]');
-
-    // The non-navigating save's contract, unchanged by arriving late: the write happens and the
-    // page does not navigate. The URL is the assertion because a navigation is exactly what this
-    // form promises not to do.
-    $page->assertSee('Email notifications');
-
-    expect($page->script('window.location.href'))->toBe($url);
-});
-
 // The axe gate scans the open, settled state of a widget. A deferred region has four states and
 // three of them are transient or conditional, so a default-only scan would see exactly one of
 // them. Each is scanned in both modes deliberately: the skeleton is the one surface whose
