@@ -120,35 +120,36 @@ it('hands the demo\'s category cards to the application\'s own component, each w
         ]);
 });
 
-it('greets the guest with Sign in, and a signed in reader with the initials avatar, the name and Sign out', function () {
-    $actions = fn (): array => collect(welcomeNodes(welcomeNode('account')))->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url'] ?? $action['props']['action']])->values()->all();
-    $avatars = fn (): array => collect(welcomeNodes(welcomeNode('account')))->where('type', 'playground:avatar')->pluck('props.name')->all();
+it('greets the guest with Sign in, and a signed in reader with Oriel\'s account widget, its name and Sign out', function () {
+    $keys = fn (): array => collect(welcomeNodes(test()->get('/')->assertOk()->viewData('page')['props']['envelope']['schema']))->pluck('key')->filter()->values()->all();
+    $guestActions = collect(welcomeNodes(welcomeNode('account-guest')))->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url']])->values()->all();
 
-    expect($actions())->toBe([['Sign in', '/login']])
-        ->and($avatars())->toBe([]);
+    expect($guestActions)->toBe([['Sign in', '/login']])
+        ->and($keys())->not->toContain('account');
 
     $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
 
-    expect(collect(welcomeNodes(welcomeNode('account')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Ada Lovelace'])
-        ->and(collect(welcomeNodes(welcomeNode('account')))->where('type', 'heading')->pluck('props.content')->all())->toBe(['Welcome'])
-        ->and($avatars())->toBe(['Ada Lovelace'])
-        ->and($actions())->toBe([['Sign out', '/logout']]);
+    $widget = welcomeNode('account');
+    expect($widget['type'])->toBe('account-widget')
+        ->and($widget['props']['name'])->toBe('Ada Lovelace')
+        ->and($widget['props']['logoutUrl'])->toBe('/logout')
+        ->and($keys())->not->toContain('account-guest');
 
     $this->post('/logout')->assertRedirect();
     $this->assertGuest();
 });
 
-it('draws the welcome heading with no breadcrumb, a card for the guest and one for Oriel with its version and links', function () {
+it('draws the welcome heading with no breadcrumb, a card for the guest and Oriel\'s info widget with its version and links', function () {
     $page = $this->get('/')->assertOk()->viewData('page');
-    $information = welcomeNodes(welcomeNode('information'));
+    $information = welcomeNodes(welcomeNode('oriel-info'));
 
     expect($page['props']['title'])->toBe('Welcome')
         ->and($page['props']['orielBreadcrumbs'])->toBe([])
         ->and(collect(welcomeNodes($page['props']['envelope']['schema']))->firstWhere('type', 'heading')['props']['content'])->toBe('Welcome to the Oriel Playground!')
-        ->and(collect(welcomeNodes(welcomeNode('account')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Guest'])
+        ->and(collect(welcomeNodes(welcomeNode('account-guest')))->where('type', 'text')->pluck('props.content')->all())->toBe(['Guest'])
         ->and(collect($information)->where('type', 'text')->pluck('props.content')->all())->toBe([InstalledVersions::getPrettyVersion('oriel/oriel')])
         ->and(collect($information)->where('type', 'action')->map(fn (array $action): array => [$action['props']['label'], $action['props']['url'], $action['props']['icon']])->values()->all())->toBe([
-            ['Documentation', 'https://github.com/orielphp/oriel/blob/main/docs/README.md', 'book-open'],
+            ['Documentation', 'https://github.com/orielphp/oriel/tree/main/docs', 'book-open'],
             ['GitHub', 'https://github.com/orielphp/oriel', 'github'],
         ]);
 });

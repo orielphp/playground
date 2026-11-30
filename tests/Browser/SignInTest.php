@@ -28,7 +28,7 @@ const SIGN_IN_POSTS = <<<'JS'
     })()
 JS;
 
-it('signs the demo account in from a page\'s Sign in row and back to that page, draws its menu and welcome card, and signs out to a guest', function () {
+it('signs the demo account in from a page\'s Sign in row and back to that page, draws its menu and account widget, and signs out to a guest from the widget and from the menu', function () {
     $this->seed(DemoUserSeeder::class);
 
     $page = awaitMounted(visit('/blog/categories'));
@@ -37,42 +37,55 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
     $page->click('[data-testid="user-login"]');
     eventually(fn () => expect($page->script('location.pathname + location.search'))->toBe('/login?redirect=%2Fblog%2Fcategories'));
 
-    $page->assertSee('Sign in')
-        ->assertValue('#email', 'admin@filamentphp.com')
-        ->assertValue('#password', 'demo.Filament@2021!')
-        ->assertAttribute('#password', 'type', 'password')
-        ->assertAttribute('#remember', 'data-state', 'checked')
+    $page->assertSeeIn('[data-slot="simple-main"] h1', 'Sign in')
+        ->assertValue('input[type="email"]', 'admin@filamentphp.com')
+        ->assertValue('input[autocomplete="current-password"]', 'demo.Filament@2021!')
+        ->assertAttribute('input[autocomplete="current-password"]', 'type', 'password')
+        ->assertAttribute('[role="checkbox"]', 'data-state', 'checked')
         ->assertNoAccessibilityIssues();
 
     $page->click('button[aria-label="Show password"]');
-    eventually(fn () => expect($page->script('document.querySelector("#password").type'))->toBe('text'));
+    eventually(fn () => expect($page->script('document.querySelector(\'input[autocomplete="current-password"]\').type'))->toBe('text'));
     $page->click('button[aria-label="Hide password"]');
-    eventually(fn () => expect($page->script('document.querySelector("#password").type'))->toBe('password'));
+    eventually(fn () => expect($page->script('document.querySelector(\'input[autocomplete="current-password"]\').type'))->toBe('password'));
 
-    $page->click('[data-test="login-button"]');
+    $page->click('[data-slot="simple-main"] button[type="submit"]');
     eventually(fn () => expect($page->script('location.pathname'))->toBe('/blog/categories'));
     $page->assertAttribute('[data-slot="shell-user-menu-trigger"]', 'aria-label', 'User menu: Demo User')
         ->assertMissing('[data-testid="user-login"]');
 
     expect($page->script('window.__signInPosts'))->toBe([
-        ['path' => '/login', 'xsrf' => true, 'body' => ['email' => 'admin@filamentphp.com', 'password' => 'demo.Filament@2021!', 'remember' => 'on']],
+        ['path' => '/login', 'xsrf' => true, 'body' => ['email' => 'admin@filamentphp.com', 'password' => 'demo.Filament@2021!', 'remember' => true]],
     ]);
 
     $page->navigate('/');
     $page = awaitMounted($page);
-    $page->assertSeeIn('[data-slot="playground-avatar"]', 'DU')
-        ->assertAttribute('[data-slot="playground-avatar"]', 'aria-label', 'Demo User')
-        ->assertSee('Demo User')
+    $page->assertSeeIn('[data-slot="account-widget-initials"]', 'DU')
+        ->assertSeeIn('[data-slot="account-widget-name"]', 'Demo User')
         ->assertNoAccessibilityIssues();
     $page->script(SIGN_IN_POSTS);
+
+    $page->click('[data-slot="account-widget-logout"]');
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-testid="user-login"]\') !== null'))->toBeTrue());
+
+    expect($page->script('location.pathname'))->toBe('/')
+        ->and($page->script('window.__signInPosts'))->toBe([['path' => '/logout', 'xsrf' => true, 'body' => []]]);
+    $page->assertMissing('[data-slot="account-widget"]')
+        ->assertMissing('[data-slot="shell-user-menu-trigger"]');
+
+    // The shell's user menu signs out too: sign in again from the welcome page's guest card and leave through the menu.
+    $page->click('[data-testid="user-login"]');
+    eventually(fn () => expect($page->script('location.pathname'))->toBe('/login'));
+    $page->click('[data-slot="simple-main"] button[type="submit"]');
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="account-widget"]\') !== null'))->toBeTrue());
+    // The recorder is still installed (no full page load since), so only its list is emptied.
+    $page->script('window.__signInPosts = []');
 
     $page->click('[data-slot="shell-user-menu-trigger"]');
     $page->click('[data-slot="shell-sign-out"]');
     eventually(fn () => expect($page->script('document.querySelector(\'[data-testid="user-login"]\') !== null'))->toBeTrue());
 
-    expect($page->script('location.pathname'))->toBe('/')
-        ->and($page->script('window.__signInPosts'))->toBe([['path' => '/logout', 'xsrf' => true, 'body' => []]]);
-    $page->assertMissing('[data-slot="playground-avatar"]')
-        ->assertMissing('[data-slot="shell-user-menu-trigger"]')
+    expect($page->script('window.__signInPosts'))->toBe([['path' => '/logout', 'xsrf' => true, 'body' => []]]);
+    $page->assertMissing('[data-slot="account-widget"]')
         ->assertNoJavaScriptErrors();
 });

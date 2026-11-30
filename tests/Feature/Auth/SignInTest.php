@@ -42,12 +42,18 @@ it('seeds the demo\'s one account once, however often the seeder runs', function
         ->and($user->email_verified_at)->not->toBeNull();
 });
 
-it('serves the Sign in page with the demo\'s credentials filled in and Remember me on', function () {
-    $this->get('/login')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('auth/Login')
-        ->where('email', 'admin@filamentphp.com')
-        ->where('password', 'demo.Filament@2021!')
-        ->missing('canResetPassword'));
+it('serves the Sign in page as Oriel\'s simple page with the demo\'s credentials filled in, Show password and Remember me on', function () {
+    $page = $this->get('/login')->assertOk()->viewData('page');
+    $schema = $page['props']['envelope']['schema'];
+    $form = findFirstNodeOfType($schema, 'form');
+
+    expect($page['component'])->toBe('OrielSimplePage')
+        ->and($page['props']['title'])->toBe('Login')
+        ->and($page['props']['heading'])->toBe('Sign in')
+        ->and($form['props']['action'])->toBe('/login')
+        ->and(findFirstNodeNamed($schema, 'text-input', 'email')['props'])->toMatchArray(['default' => 'admin@filamentphp.com', 'required' => true])
+        ->and(findFirstNodeNamed($schema, 'text-input', 'password')['props'])->toMatchArray(['default' => 'demo.Filament@2021!', 'inputType' => 'password', 'revealable' => true])
+        ->and(findFirstNodeNamed($schema, 'checkbox', 'remember')['props']['default'])->toBeTrue();
 });
 
 it('signs the demo account in with a new session id, to the welcome page', function () {

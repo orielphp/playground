@@ -4,7 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
-use Database\Seeders\DemoUserSeeder;
+use App\Pages\LoginPage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,12 +55,7 @@ class FortifyServiceProvider extends ServiceProvider
                 redirect()->setIntendedUrl(url($return));
             }
 
-            // The demo's Login page fills its form with the demo account (filamentphp/demo app/Filament/Pages/Auth/Login.php).
-            return Inertia::render('auth/Login', [
-                'email' => DemoUserSeeder::EMAIL,
-                'password' => DemoUserSeeder::PASSWORD,
-                'status' => $request->session()->get('status'),
-            ]);
+            return app(LoginPage::class)($request);
         });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [

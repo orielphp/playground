@@ -16,13 +16,13 @@ use App\Models\Shop\Brand;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
-use Composer\InstalledVersions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\AccountWidget;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Custom;
@@ -30,6 +30,7 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Icon;
+use Oriel\Oriel\Schema\Components\OrielInfoWidget;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
@@ -62,7 +63,7 @@ class WelcomePage extends Page
         $features = array_sum(array_map(fn (array $category): int => count($category['features']), $categories));
 
         return $this->withHeader([
-            Grid::make(['md' => 2])->schema([self::account(), self::information()]),
+            Grid::make(['md' => 2])->schema([...self::account(), OrielInfoWidget::make()]),
             Section::make('Features Overview')
                 ->key('features-overview')
                 ->description('Click any feature to see it in action across the playground')
@@ -74,49 +75,28 @@ class WelcomePage extends Page
     }
 
     /**
-     * The demo's account widget (v5's `widgets/account-widget.blade.php`): the reader's initials avatar, "Welcome", the name
-     * and Sign out; as signing in is optional here, a guest gets the shell's guest and Sign in. Core has no account widget or
-     * avatar node, so the avatar is the application's own component.
+     * The demo's account widget for a signed in reader (core's AccountWidget, hidden from a guest as v5's canView()); as
+     * signing in is optional here, a guest gets the shell's guest and Sign in in its place.
+     *
+     * @return list<Component>
      */
-    private static function account(): Section
+    private static function account(): array
     {
-        $user = auth()->user();
-
-        return Section::make()->key('account')->schema([
-            Flex::make([
-                $user === null
-                    ? Icon::make('circle-user')->size('2xl')->color('gray')->grow(false)
-                    : Stack::make()->schema([Custom::make('playground:avatar')->key('avatar')->prop('name', $user->name)])->grow(false),
-                Stack::make()->gap(1)->schema([
-                    Heading::make('Welcome')->level(2),
-                    Text::make($user === null ? 'Guest' : $user->name)->color('gray')->size('sm'),
-                ]),
-                Stack::make()->schema([
-                    $user === null
-                    ? Action::make('Sign in')->key('sign-in')->url(route('login', absolute: false))->icon('log-in')->color('gray')
-                    : Action::make('Sign out')->key('sign-out')->action(route('logout', absolute: false))->icon('log-out')->color('gray'),
-                ])->grow(false),
-            ])->verticalAlignment('center'),
-        ]);
-    }
-
-    /** The demo's FilamentInfoWidget for this framework: its name, the installed core's version, its documentation and its source. */
-    private static function information(): Section
-    {
-        $source = 'https://github.com/orielphp/oriel';
-
-        return Section::make()->key('information')->schema([
-            Flex::make([
-                Stack::make()->gap(1)->schema([
-                    Heading::make('Oriel')->level(2),
-                    Text::make(InstalledVersions::getPrettyVersion('oriel/oriel') ?? 'unknown')->color('gray')->size('sm'),
-                ]),
-                Stack::make()->gap(1)->schema([
-                    Action::make('Documentation')->key('documentation')->url("{$source}/blob/main/docs/README.md")->openUrlInNewTab()->icon('book-open')->color('gray')->link(),
-                    Action::make('GitHub')->key('github')->url($source)->openUrlInNewTab()->icon('github')->color('gray')->link(),
-                ])->grow(false),
-            ])->verticalAlignment('center'),
-        ]);
+        return [
+            AccountWidget::make()->key('account')->logoutUrl(route('logout', absolute: false)),
+            Section::make()->key('account-guest')->visible(fn (): bool => auth()->guest())->schema([
+                Flex::make([
+                    Icon::make('circle-user')->size('2xl')->color('gray')->grow(false),
+                    Stack::make()->gap(1)->schema([
+                        Heading::make('Welcome')->level(2),
+                        Text::make('Guest')->color('gray')->size('sm'),
+                    ]),
+                    Stack::make()->schema([
+                        Action::make('Sign in')->key('sign-in')->url(route('login', absolute: false))->icon('log-in')->color('gray'),
+                    ])->grow(false),
+                ])->verticalAlignment('center'),
+            ]),
+        ];
     }
 
     /**
