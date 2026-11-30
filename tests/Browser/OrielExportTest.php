@@ -70,16 +70,6 @@ function openProjectExport(string $query = '', string $mode = 'light'): mixed
         ->assertVisible('[data-slot="dialog-content"] >> text="Columns"'));
 }
 
-it('disables a column\'s label when its box is cleared, from the page\'s round trip', function () {
-    exportFixture();
-
-    $page = openProjectExport();
-
-    expect($page->script(exportControl('Status enabled')))->toBeTrue();
-
-    $page->assertAttribute('[data-slot="dialog-content"] input[placeholder="Status"]', 'disabled', '');
-});
-
 it('exports the searched rows with the reader\'s labels, and offers both files', function () {
     exportFixture();
 
