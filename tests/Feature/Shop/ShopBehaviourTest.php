@@ -29,7 +29,7 @@ it('deletes every category the search matches under select all, and keeps the re
     ProductCategory::factory()->count(2)->sequence(['name' => 'Boots'], ['name' => 'Snow boots'])->create();
     ProductCategory::factory()->create(['name' => 'Socks']);
 
-    $this->delete('/shop/categories/bulk-delete?search=boot', ['mode' => 'all'])->assertRedirect();
+    $this->post('/shop/categories/_oriel/call/deleteBulk?bulk=1&search=boot', ['mode' => 'all'])->assertRedirect();
 
     expect(ProductCategory::query()->pluck('name')->all())->toBe(['Socks']);
 });

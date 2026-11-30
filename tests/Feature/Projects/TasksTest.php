@@ -117,7 +117,7 @@ it('sets the status of the selection in bulk as the demo\'s closure, its assigne
     expect([$a->fresh()->status, $b->fresh()->status])->toBe([TaskStatus::InProgress, TaskStatus::Backlog])
         ->and(Task::query()->pluck('assigned_to')->unique()->all())->toBe([$ada->id]);
 
-    $this->delete('/tasks/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
+    $this->post('/tasks/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
     expect(Task::query()->pluck('id')->all())->toBe([$a->id]);
 });
 

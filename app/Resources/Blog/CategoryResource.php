@@ -132,7 +132,7 @@ class CategoryResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/blog/categories/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 }

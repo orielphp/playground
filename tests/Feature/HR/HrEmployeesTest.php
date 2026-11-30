@@ -249,7 +249,7 @@ it('changes a selection\'s department from the bulk menu, and toggles a selectio
         ['department_id' => $from->id, 'is_active' => false],
     ]);
 
-    $this->delete('/hr/employees/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $c->id]])->assertRedirect();
+    $this->post('/hr/employees/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $c->id]])->assertRedirect();
     expect($c->fresh()->trashed())->toBeTrue();
 });
 

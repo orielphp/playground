@@ -172,7 +172,7 @@ it('replicates a department under a fresh slug, and deletes one and a selection'
     expect($copy->slug)->toMatch('/^design-[a-z0-9]{5}$/')->and($copy->budget)->toBe('900.00');
 
     $this->delete("/hr/departments/{$department->id}")->assertRedirect();
-    $this->delete('/hr/departments/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $other->id]])->assertRedirect();
+    $this->post('/hr/departments/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $other->id]])->assertRedirect();
 
     expect(Department::query()->pluck('id')->all())->toBe([$copy->id]);
 });

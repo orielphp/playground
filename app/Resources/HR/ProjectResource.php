@@ -203,7 +203,7 @@ class ProjectResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/projects/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

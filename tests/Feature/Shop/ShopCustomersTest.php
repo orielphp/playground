@@ -141,8 +141,8 @@ it('soft deletes a customer, offers restore and force delete on the trashed one,
 it('bulk deletes the selected customers, softly', function () {
     [$a, $b, $c] = Customer::factory()->count(3)->create();
 
-    $this->delete('/shop/customers/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id]])->assertRedirect()
-        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === '2 customers deleted');
+    $this->post('/shop/customers/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $a->id, (string) $b->id]])->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Deleted');
 
     expect(Customer::query()->pluck('id')->all())->toBe([$c->id])
         ->and(Customer::onlyTrashed()->count())->toBe(2);

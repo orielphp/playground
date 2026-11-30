@@ -110,7 +110,7 @@ class CategoryResource extends Resource
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action(route('shop.categories.bulk-delete', absolute: false)),
+                DeleteBulkAction::make(),
             ]);
     }
 }

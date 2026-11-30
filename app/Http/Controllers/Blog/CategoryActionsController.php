@@ -8,7 +8,6 @@ use App\Models\Blog\PostCategory;
 use App\Resources\Blog\CategoryResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /** The blog categories list's modal writes: create, edit, Delete and the bulk delete, with the read that prefills the edit modal. The visibility toggle is a closure on the resource. */
@@ -52,25 +51,6 @@ class CategoryActionsController extends Controller
         $category->delete();
 
         Notification::make()->title('Deleted')->success()->send();
-
-        return back();
-    }
-
-    public function bulkDelete(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'mode' => ['required', 'in:explicit,all'],
-            'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
-            'records.*' => ['string'],
-            'deselected' => ['array'],
-            'deselected.*' => ['string'],
-        ]);
-
-        CategoryResource::authorizeMutation('deleteAny');
-
-        $count = PostCategory::query()->whereKey(CategoryResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
-
-        Notification::make()->title(trans_choice('1 post category deleted|:count post categories deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
     }

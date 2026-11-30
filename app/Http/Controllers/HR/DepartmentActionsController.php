@@ -8,7 +8,6 @@ use App\Models\HR\Department;
 use App\Resources\HR\DepartmentResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
@@ -55,25 +54,6 @@ class DepartmentActionsController extends Controller
         $department->delete();
 
         Notification::make()->title('Deleted')->success()->send();
-
-        return back();
-    }
-
-    public function bulkDelete(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'mode' => ['required', 'in:explicit,all'],
-            'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
-            'records.*' => ['string'],
-            'deselected' => ['array'],
-            'deselected.*' => ['string'],
-        ]);
-
-        DepartmentResource::authorizeMutation('deleteAny');
-
-        $count = Department::query()->whereKey(DepartmentResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
-
-        Notification::make()->title(trans_choice('1 department deleted|:count departments deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
     }

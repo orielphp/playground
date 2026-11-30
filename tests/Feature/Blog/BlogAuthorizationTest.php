@@ -22,18 +22,18 @@ function blogTableRoutes(): array
         'post toggle publish' => ['post', '/blog/posts/_oriel/call/toggle_publish/{draft}', fn (): array => []],
         'post publish' => ['post', '/blog/posts/{draft}/_oriel/call/quick_publish', fn (): array => []],
         'post unpublish' => ['post', '/blog/posts/{post}/_oriel/call/unpublish', fn (): array => []],
-        'post bulk delete' => ['delete', '/blog/posts/bulk-delete', fn (): array => ['mode' => 'all']],
+        'post bulk delete' => ['post', '/blog/posts/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'category create' => ['post', '/blog/categories', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'is_visible' => true]],
         'category prefill' => ['get', '/blog/categories/{category}', fn (): array => []],
         'category update' => ['put', '/blog/categories/{category}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'is_visible' => true]],
         'category visibility' => ['post', '/blog/categories/_oriel/call/toggle_visibility/{category}', fn (): array => []],
         'category delete' => ['delete', '/blog/categories/{category}', fn (): array => []],
-        'category bulk delete' => ['delete', '/blog/categories/bulk-delete', fn (): array => ['mode' => 'all']],
+        'category bulk delete' => ['post', '/blog/categories/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'author create' => ['post', '/blog/authors', fn (): array => ['name' => 'Refused', 'email' => 'refused@example.com']],
         'author prefill' => ['get', '/blog/authors/{author}', fn (): array => []],
         'author update' => ['put', '/blog/authors/{author}', fn (): array => ['name' => 'Refused', 'email' => 'refused@example.com']],
         'author delete' => ['delete', '/blog/authors/{author}', fn (): array => []],
-        'author bulk delete' => ['delete', '/blog/authors/bulk-delete', fn (): array => ['mode' => 'all']],
+        'author bulk delete' => ['post', '/blog/authors/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
     ];
 }
 

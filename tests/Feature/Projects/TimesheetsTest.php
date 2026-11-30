@@ -86,7 +86,7 @@ it('toggles billable on a recent entry, answers one more than a week old as a mi
     $this->post('/timesheets/_oriel/call/mark_billable?bulk=1', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();
     expect([$recent->fresh()->is_billable, $old->fresh()->is_billable])->toBe([false, true]);
 
-    $this->delete('/timesheets/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();
+    $this->post('/timesheets/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();
     expect(Timesheet::query()->pluck('id')->all())->toBe([$recent->id]);
 });
 

@@ -229,7 +229,7 @@ class EmployeeResource extends Resource
                         ToggleButtons::make('is_active')->label('Is active')->options(['1' => 'Active', '0' => 'Inactive'])->inline()->required(),
                     ])
                     ->deselectRecordsAfterCompletion(),
-                DeleteBulkAction::make()->action('/hr/employees/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

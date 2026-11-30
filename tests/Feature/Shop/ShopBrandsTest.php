@@ -109,7 +109,7 @@ it('toggles a brand\'s visibility and deletes a selection', function () {
     [$a, $b] = Brand::factory()->count(2)->create(['is_visible' => true]);
 
     $this->post("/shop/brands/_oriel/call/toggle_visibility/{$a->id}")->assertRedirect();
-    $this->delete('/shop/brands/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
+    $this->post('/shop/brands/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
 
     expect(Brand::query()->pluck('is_visible', 'id')->all())->toBe([$a->id => false]);
 });

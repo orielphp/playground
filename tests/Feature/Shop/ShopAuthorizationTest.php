@@ -22,22 +22,22 @@ function shopTableRoutes(): array
         'product price' => ['post', '/shop/products/_oriel/call/adjust_price/{product}', fn (): array => ['price' => '1.00']],
         'product stock' => ['post', '/shop/products/_oriel/call/adjust_stock/{product}', fn (): array => ['qty' => 1]],
         'product bulk visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility?bulk=1', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
-        'product bulk delete' => ['delete', '/shop/products/bulk-delete', fn (): array => ['mode' => 'all']],
+        'product bulk delete' => ['post', '/shop/products/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
         'brand reorder' => ['post', '/shop/brands/reorder', fn (): array => ['keys' => []]],
-        'brand bulk delete' => ['delete', '/shop/brands/bulk-delete', fn (): array => ['mode' => 'all']],
+        'brand bulk delete' => ['post', '/shop/brands/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'category visibility' => ['post', '/shop/categories/_oriel/call/toggle_visibility/{category}', fn (): array => []],
-        'category bulk delete' => ['delete', '/shop/categories/bulk-delete', fn (): array => ['mode' => 'all']],
+        'category bulk delete' => ['post', '/shop/categories/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'order process' => ['post', '/shop/orders/_oriel/call/process/{order}', fn (): array => []],
         'order ship' => ['post', '/shop/orders/_oriel/call/ship/{processing}', fn (): array => ['notes' => 'Refused']],
         'order deliver' => ['post', '/shop/orders/_oriel/call/deliver/{shipped}', fn (): array => []],
         'order cancel' => ['post', '/shop/orders/_oriel/call/cancel/{order}', fn (): array => []],
         'order replicate' => ['post', '/shop/orders/{order}/edit/_oriel/call/replicate', fn (): array => []],
         'order tab badges' => ['get', '/shop/orders/_oriel/tab-badges/orders', fn (): array => []],
-        'order bulk delete' => ['delete', '/shop/orders/bulk-delete', fn (): array => ['mode' => 'all']],
+        'order bulk delete' => ['post', '/shop/orders/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'customer email' => ['post', '/shop/customers/_oriel/call/send_email/{customer}', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
         'customer edit email' => ['post', '/shop/customers/{customer}/edit/_oriel/call/send_email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
-        'customer bulk delete' => ['delete', '/shop/customers/bulk-delete', fn (): array => ['mode' => 'all']],
+        'customer bulk delete' => ['post', '/shop/customers/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
     ];
 }
 
@@ -255,8 +255,8 @@ it('lets an allowed reader through every order and customer table route', functi
     expect([$records['order']->fresh()->status, $records['processing']->fresh()->status, $records['shipped']->fresh()->status, Order::query()->count()])
         ->toBe([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered, 4]);
 
-    $this->delete('/shop/orders/bulk-delete', ['mode' => 'all'])->assertRedirect();
-    $this->delete('/shop/customers/bulk-delete', ['mode' => 'all'])->assertRedirect();
+    $this->post('/shop/orders/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
+    $this->post('/shop/customers/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
 
     expect([Order::query()->count(), Customer::query()->count()])->toBe([0, 0]);
 });

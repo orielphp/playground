@@ -373,7 +373,7 @@ class OrderResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action(route('shop.orders.bulk-delete', absolute: false)),
+                DeleteBulkAction::make(),
             ])
             ->groups([
                 Group::make('created_at')->label('Order date')->date('M j, Y')->collapsible(),

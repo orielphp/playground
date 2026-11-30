@@ -174,7 +174,7 @@ class TimesheetResource extends Resource
                     ->requiresConfirmation()
                     ->action(fn (Collection $records) => self::setBillable($records, false))
                     ->deselectRecordsAfterCompletion(),
-                DeleteBulkAction::make()->action('/timesheets/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

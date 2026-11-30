@@ -104,7 +104,7 @@ it('creates, edits, toggles and deletes a category, refusing a taken slug', func
     expect($category->fresh()->only(['name', 'slug', 'is_visible']))->toBe(['name' => 'QA', 'slug' => 'testing', 'is_visible' => false]);
 
     $this->delete("/blog/categories/{$category->id}")->assertRedirect();
-    $this->delete('/blog/categories/bulk-delete', ['mode' => 'all'])->assertRedirect();
+    $this->post('/blog/categories/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
 
     expect(PostCategory::query()->count())->toBe(0)
         ->and($taken->exists)->toBeTrue();

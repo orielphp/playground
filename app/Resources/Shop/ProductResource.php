@@ -393,7 +393,7 @@ class ProductResource extends Resource
                             ->required(),
                     ])
                     ->deselectRecordsAfterCompletion(),
-                DeleteBulkAction::make()->action(route('shop.products.bulk-delete', absolute: false)),
+                DeleteBulkAction::make(),
             ]);
     }
 }

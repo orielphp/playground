@@ -112,7 +112,7 @@ class BrandResource extends Resource
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action(route('shop.brands.bulk-delete', absolute: false)),
+                DeleteBulkAction::make(),
             ]);
     }
 }

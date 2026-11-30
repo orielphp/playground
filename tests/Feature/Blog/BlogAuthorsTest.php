@@ -69,7 +69,7 @@ it('creates and edits an author in the demo\'s modals, refusing a taken or inval
     expect($grace->fresh()->name)->toBe('Grace Hopper');
 
     $this->delete("/blog/authors/{$grace->id}")->assertRedirect();
-    $this->delete('/blog/authors/bulk-delete', ['mode' => 'all'])->assertRedirect();
+    $this->post('/blog/authors/_oriel/call/deleteBulk?bulk=1', ['mode' => 'all'])->assertRedirect();
     expect(Author::query()->count())->toBe(0);
 });
 

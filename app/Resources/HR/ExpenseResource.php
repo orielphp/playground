@@ -257,7 +257,7 @@ class ExpenseResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/hr/expenses/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

@@ -109,7 +109,7 @@ it('approves or rejects only the pending requests of a selection, and deletes a 
     expect([$pending->fresh()->status, $other->fresh()->status, $taken->fresh()->status])->toBe([LeaveStatus::Approved, LeaveStatus::Rejected, LeaveStatus::Taken])
         ->and($other->fresh()->reviewer_notes)->toBe('Freeze');
 
-    $this->delete('/hr/leave-requests/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $taken->id]])->assertRedirect();
+    $this->post('/hr/leave-requests/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $taken->id]])->assertRedirect();
     expect(LeaveRequest::query()->count())->toBe(2);
 });
 

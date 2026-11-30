@@ -128,7 +128,7 @@ class AuthorResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/blog/authors/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 }

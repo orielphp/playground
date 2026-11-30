@@ -226,7 +226,7 @@ it('titles the edit page by the post with View and Delete, and deletes a post an
         ->and(array_column(shopProps("/blog/posts/{$one->id}/edit")['orielBreadcrumbs'], 'label'))->toBe(['Posts', $one->title, 'Edit']);
 
     $this->delete("/blog/posts/{$one->id}")->assertRedirect('/blog/posts');
-    $this->delete('/blog/posts/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $two->id]])->assertRedirect();
+    $this->post('/blog/posts/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $two->id]])->assertRedirect();
 
     expect(Post::query()->pluck('id')->all())->toBe([$three->id]);
 });

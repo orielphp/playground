@@ -262,9 +262,9 @@ it('selects every cancelled order across pages and deletes them, sending the tab
         ->click('[data-slot="table-bulk-actions"]')
         ->click('Delete selected')
         ->click('[data-slot="alert-dialog-action"]')
-        ->assertSee('7 orders deleted');
+        ->assertSeeIn('[data-sonner-toast][data-type="success"]', 'Deleted');
 
-    $bulk = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains($request['url'], '/shop/orders/bulk-delete')));
+    $bulk = array_values(array_filter(shopOrderTabsRequests($page), fn (array $request): bool => str_contains($request['url'], '/shop/orders/_oriel/call/deleteBulk')));
 
     expect($bulk)->toHaveCount(1)
         ->and($bulk[0]['url'])->toContain('tab=cancelled')

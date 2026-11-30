@@ -97,7 +97,7 @@ class TaskResource extends Resource
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])
-            ->toolbarActions([...static::workflowBulkActions(), DeleteBulkAction::make()->action('/tasks/bulk-delete')]);
+            ->toolbarActions([...static::workflowBulkActions(), DeleteBulkAction::make()]);
     }
 
     /** The demo's TasksTable::configure(), shared with a project's tasks manager, which leaves the project out. */

@@ -21,7 +21,7 @@ function projectsTableRoutes(): array
         'project complete' => ['post', '/projects/_oriel/call/complete/{active}', fn (): array => []],
         'project view status' => ['post', '/projects/{active}/_oriel/call/change_status', fn (): array => ['status' => 'cancelled']],
         'project view hold' => ['post', '/projects/{active}/_oriel/call/put_on_hold', fn (): array => []],
-        'project bulk delete' => ['delete', '/projects/bulk-delete', fn (): array => ['mode' => 'all']],
+        'project bulk delete' => ['post', '/projects/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'task start' => ['post', '/tasks/_oriel/call/start/{backlog}', fn (): array => []],
         'task review' => ['post', '/tasks/_oriel/call/send_to_review/{started}', fn (): array => []],
         'task complete' => ['post', '/tasks/_oriel/call/complete/{started}', fn (): array => ['actual_hours' => '1']],
@@ -37,8 +37,8 @@ function projectsTableRoutes(): array
         'timesheet bulk billable' => ['post', '/timesheets/_oriel/call/mark_billable?bulk=1', fn (): array => ['mode' => 'all']],
         'timesheet bulk non billable' => ['post', '/timesheets/_oriel/call/mark_non_billable?bulk=1', fn (): array => ['mode' => 'all']],
         'task replicate' => ['post', '/tasks/_oriel/call/replicate/{backlog}', fn (): array => []],
-        'task bulk delete' => ['delete', '/tasks/bulk-delete', fn (): array => ['mode' => 'all']],
-        'timesheet bulk delete' => ['delete', '/timesheets/bulk-delete', fn (): array => ['mode' => 'all']],
+        'task bulk delete' => ['post', '/tasks/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
+        'timesheet bulk delete' => ['post', '/timesheets/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
     ];
 }
 

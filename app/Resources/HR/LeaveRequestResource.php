@@ -160,7 +160,7 @@ class LeaveRequestResource extends Resource
                     ->action(fn (Collection $records, array $data) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]))
                     ->schema([self::reasonField()])
                     ->deselectRecordsAfterCompletion(),
-                DeleteBulkAction::make()->action('/hr/leave-requests/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

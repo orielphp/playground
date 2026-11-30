@@ -8,7 +8,6 @@ use App\Models\Blog\Author;
 use App\Resources\Blog\AuthorResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
 /** The blog authors list's modal writes: create, edit, Delete and the bulk delete, with the read that prefills the edit modal. */
@@ -51,25 +50,6 @@ class AuthorActionsController extends Controller
         $author->delete();
 
         Notification::make()->title('Deleted')->success()->send();
-
-        return back();
-    }
-
-    public function bulkDelete(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'mode' => ['required', 'in:explicit,all'],
-            'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
-            'records.*' => ['string'],
-            'deselected' => ['array'],
-            'deselected.*' => ['string'],
-        ]);
-
-        AuthorResource::authorizeMutation('deleteAny');
-
-        $count = Author::query()->whereKey(AuthorResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
-
-        Notification::make()->title(trans_choice('1 author deleted|:count authors deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
     }

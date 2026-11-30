@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\HR\LeaveRequest;
 use App\Resources\HR\LeaveRequestResource;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Notifications\Notification;
@@ -40,25 +39,4 @@ class LeaveRequestActionsController extends Controller
 
         return response()->json(['cell' => $table->findColumn($column)?->serializeCell($leaveRequest->getAttribute($column), $leaveRequest)]);
     }
-
-    public function bulkDelete(Request $request): RedirectResponse
-    {
-        $request->validate(self::SELECTION);
-
-        LeaveRequestResource::authorizeMutation('deleteAny');
-
-        $count = LeaveRequest::query()->whereKey(LeaveRequestResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
-
-        Notification::make()->title(trans_choice('1 leave request deleted|:count leave requests deleted', $count, ['count' => $count]))->success()->send();
-
-        return back();
-    }
-
-    private const array SELECTION = [
-        'mode' => ['required', 'in:explicit,all'],
-        'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
-        'records.*' => ['string'],
-        'deselected' => ['array'],
-        'deselected.*' => ['string'],
-    ];
 }

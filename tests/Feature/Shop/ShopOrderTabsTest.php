@@ -107,8 +107,8 @@ it('draws a monthly sparkline over the last year under each stat', function () {
 it('deletes only the cancelled orders when every matching order is selected on the cancelled tab', function () {
     shopTabbedOrders();
 
-    $this->delete('/shop/orders/bulk-delete?tab=cancelled', ['mode' => 'all'])->assertRedirect()
-        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === '3 orders deleted');
+    $this->post('/shop/orders/_oriel/call/deleteBulk?bulk=1&tab=cancelled', ['mode' => 'all'])->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Deleted');
 
     expect(Order::query()->pluck('status')->unique()->values()->all())->toBe([OrderStatus::New, OrderStatus::Processing])
         ->and(Order::onlyTrashed()->count())->toBe(3);
@@ -118,7 +118,7 @@ it('keeps an explicit selection inside the tab it was made on', function () {
     shopTabbedOrders();
     $new = Order::query()->where('status', 'new')->value('id');
 
-    $this->delete('/shop/orders/bulk-delete?tab=cancelled', ['mode' => 'explicit', 'records' => [(string) $new]])->assertRedirect();
+    $this->post('/shop/orders/_oriel/call/deleteBulk?bulk=1&tab=cancelled', ['mode' => 'explicit', 'records' => [(string) $new]])->assertRedirect();
 
     expect(Order::query()->find($new))->not->toBeNull();
 });

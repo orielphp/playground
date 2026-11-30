@@ -49,7 +49,7 @@ it('updates, toggles and deletes categories', function () {
     $this->put("/shop/categories/{$a->id}", ['name' => 'Renamed', 'slug' => $a->slug])->assertSessionHasNoErrors();
     $this->put("/shop/categories/{$a->id}", ['name' => 'Renamed', 'slug' => $b->slug])->assertSessionHasErrors('slug');
     $this->post("/shop/categories/_oriel/call/toggle_visibility/{$a->id}")->assertRedirect();
-    $this->delete('/shop/categories/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
+    $this->post('/shop/categories/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $b->id]])->assertRedirect();
 
     expect(ProductCategory::query()->get(['id', 'name', 'is_visible'])->toArray())->toBe([['id' => $a->id, 'name' => 'Renamed', 'is_visible' => false]]);
 

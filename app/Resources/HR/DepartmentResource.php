@@ -170,7 +170,7 @@ class DepartmentResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/hr/departments/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 }

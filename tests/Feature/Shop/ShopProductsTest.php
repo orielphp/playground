@@ -191,7 +191,7 @@ it('sets the visibility of a selection and deletes a selection', function () {
 
     expect(Product::query()->where('is_visible', false)->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
 
-    $this->delete('/shop/products/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $c->id]])->assertRedirect();
+    $this->post('/shop/products/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $c->id]])->assertRedirect();
 
     expect(Product::query()->orderBy('id')->pluck('id')->all())->toBe([$a->id, $b->id]);
 });

@@ -8,12 +8,9 @@ use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\HR\DepartmentActionsController;
-use App\Http\Controllers\HR\EmployeeActionsController;
 use App\Http\Controllers\HR\ExpenseActionsController;
 use App\Http\Controllers\HR\LeaveRequestActionsController;
-use App\Http\Controllers\HR\ProjectActionsController;
 use App\Http\Controllers\HR\TaskActionsController;
-use App\Http\Controllers\HR\TimesheetActionsController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\OrielActionsController;
 use App\Http\Controllers\OrielFormController;
@@ -47,9 +44,6 @@ use App\Http\Controllers\QueryBuilderBulkController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SelectCellsController;
 use App\Http\Controllers\Shop\BrandActionsController;
-use App\Http\Controllers\Shop\CategoryActionsController;
-use App\Http\Controllers\Shop\CustomerActionsController;
-use App\Http\Controllers\Shop\OrderActionsController;
 use App\Http\Controllers\Shop\ProductActionsController;
 use App\Http\Controllers\StackOptionsController;
 use App\Http\Controllers\TaskCellController;
@@ -685,35 +679,24 @@ Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 // `viewAny` first, as every route `routes()` registers does (ADR-0155).
 Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class)->controller(ProductActionsController::class)->group(function (): void {
     Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ProductResource::class);
 });
 ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
-Route::prefix('shop/orders')->name('shop.orders.')->middleware(AuthorizeResourceAccess::class)->controller(OrderActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', OrderResource::class);
-});
 OrderResource::routes('shop/orders');
 OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
-Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeResourceAccess::class)->controller(CustomerActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CustomerResource::class);
-});
 CustomerResource::routes('shop/customers');
 CustomerAddressesRelationManager::routes(CustomerResource::class);
 CustomerPaymentsRelationManager::routes(CustomerResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
     Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', BrandResource::class);
 });
 BrandResource::routes('shop/brands', except: ['restore', 'forceDelete']);
 BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
 BrandAddressesRelationManager::routes(BrandResource::class);
 
-Route::prefix('shop/categories')->name('shop.categories.')->middleware(AuthorizeResourceAccess::class)->controller(CategoryActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CategoryResource::class);
-});
 CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
 CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);
 
@@ -724,34 +707,25 @@ Page::route('hr', HrDashboardPage::class, 'hr.dashboard');
 // the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
 Route::prefix('hr/departments')->name('hr.departments.')->middleware(AuthorizeResourceAccess::class)->controller(DepartmentActionsController::class)->group(function (): void {
     Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', DepartmentResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', DepartmentResource::class);
     Route::get('{department}', 'show')->name('show')->defaults('resource', DepartmentResource::class);
     Route::put('{department}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', DepartmentResource::class);
     Route::delete('{department}', 'destroy')->name('destroy')->defaults('resource', DepartmentResource::class);
 });
 DepartmentResource::routes('hr/departments');
 
-Route::prefix('hr/employees')->name('hr.employees.')->middleware(AuthorizeResourceAccess::class)->controller(EmployeeActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', EmployeeResource::class);
-});
 EmployeeResource::routes('hr/employees');
 
 Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', LeaveRequestResource::class);
     Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
 });
 LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDelete']);
 
 Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class)->controller(ExpenseActionsController::class)->group(function (): void {
     Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts')->defaults('resource', ExpenseResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', ExpenseResource::class);
 });
 ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
 
 // Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
-Route::prefix('projects')->name('hr.projects.')->middleware(AuthorizeResourceAccess::class)->controller(ProjectActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrProjectResource::class);
-});
 Route::prefix('projects/{project}/tasks')->name('hr.projects.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
     Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
 });
@@ -760,28 +734,22 @@ ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associat
 
 Route::prefix('tasks')->name('hr.tasks.')->middleware(AuthorizeResourceAccess::class)->controller(TaskActionsController::class)->group(function (): void {
     Route::post('bulk-assign', 'bulkAssign')->name('bulk-assign')->defaults('resource', HrTaskResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', HrTaskResource::class);
     Route::post('{task}/assign', 'assign')->name('assign')->defaults('resource', HrTaskResource::class);
 });
 HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
 
-Route::prefix('timesheets')->name('hr.timesheets.')->middleware(AuthorizeResourceAccess::class)->controller(TimesheetActionsController::class)->group(function (): void {
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', TimesheetResource::class);
-});
 TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);
 
 // The Blog, after the Filament demo's Blog, at the demo's `/blog/...` urls. Categories and Authors are manage records resources: their modals post to the list's own routes, each asking the resource's `viewAny` first (ADR-0155).
 Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class)->controller(PostActionsController::class)->group(function (): void {
     Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
     Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', PostResource::class);
 });
 PostResource::routes('blog/posts', except: ['restore', 'forceDelete']);
 PostCommentsRelationManager::routes(PostResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 Route::prefix('blog/categories')->name('blog.categories.')->middleware(AuthorizeResourceAccess::class)->controller(BlogCategoryActionsController::class)->group(function (): void {
     Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', BlogCategoryResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', BlogCategoryResource::class);
     Route::get('{category}', 'show')->name('show')->defaults('resource', BlogCategoryResource::class);
     Route::put('{category}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', BlogCategoryResource::class);
     Route::delete('{category}', 'destroy')->name('destroy')->defaults('resource', BlogCategoryResource::class);
@@ -790,7 +758,6 @@ BlogCategoryResource::routes('blog/categories');
 
 Route::prefix('blog/authors')->name('blog.authors.')->middleware(AuthorizeResourceAccess::class)->controller(AuthorActionsController::class)->group(function (): void {
     Route::post('/', 'store')->middleware(HandlePrecognitiveRequests::class)->name('store')->defaults('resource', AuthorResource::class);
-    Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', AuthorResource::class);
     Route::get('{author}', 'show')->name('show')->defaults('resource', AuthorResource::class);
     Route::put('{author}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', AuthorResource::class);
     Route::delete('{author}', 'destroy')->name('destroy')->defaults('resource', AuthorResource::class);

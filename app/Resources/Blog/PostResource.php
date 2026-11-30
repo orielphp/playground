@@ -252,7 +252,7 @@ class PostResource extends Resource
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()->action('/blog/posts/bulk-delete'),
+                DeleteBulkAction::make(),
             ]);
     }
 

@@ -339,7 +339,7 @@ it('shows the expense in the demo\'s two sections with its line items, and the h
 it('deletes a selection of expenses with their lines', function () {
     $expenses = hrExpensesByStatus();
 
-    $this->delete('/hr/expenses/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $expenses['draft']->id, (string) $expenses['rejected']->id]])->assertRedirect();
+    $this->post('/hr/expenses/_oriel/call/deleteBulk?bulk=1', ['mode' => 'explicit', 'records' => [(string) $expenses['draft']->id, (string) $expenses['rejected']->id]])->assertRedirect();
 
     expect(Expense::query()->orderBy('id')->pluck('expense_number')->all())->toBe(['EXP-000002', 'EXP-000003', 'EXP-000005'])
         ->and(ExpenseLine::query()->count())->toBe(3);

@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Oriel\Oriel\Notifications\Notification;
 
 /**
  * The tasks' own routes, drawn by the tasks list and by a project's tasks manager: Assign, the bulk Assign and the bulk delete, each asking the resource's `update` (or `deleteAny`). Start, Send to review, Complete, Set priority, Replicate and the bulk Set status are closures on the resource.
@@ -33,19 +32,6 @@ class TaskActionsController extends Controller
         $data = $request->validate([...self::SELECTION, ...self::assignee()]);
 
         $this->selected($request, $project)->each->update(['assigned_to' => $data['assigned_to']]);
-
-        return back();
-    }
-
-    public function bulkDelete(Request $request): RedirectResponse
-    {
-        $request->validate(self::SELECTION);
-
-        TaskResource::authorizeMutation('deleteAny');
-
-        $count = Task::query()->whereKey(TaskResource::getTable()->selectedKeys($request))->get()->each->delete()->count();
-
-        Notification::make()->title(trans_choice('1 task deleted|:count tasks deleted', $count, ['count' => $count]))->success()->send();
 
         return back();
     }
