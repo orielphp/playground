@@ -71,7 +71,7 @@ it('draws Approve and Reject only on a pending row, then View, Edit and Delete, 
     $menu = $table['recordActions'][0]['children'];
 
     expect(hrLabels($menu))->toBe(['Approve', 'Reject', 'View', 'Edit', 'Delete'])
-        ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $menu))->toBe(['success', 'danger', 'gray', null, 'danger'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $menu))->toBe(['success', 'danger', 'gray', 'primary', 'danger'])
         ->and($menu[0]['props']['confirm'])->toBeTrue()
         ->and($menu[1]['props']['modal'])->toMatchArray(['width' => 'md', 'submitLabel' => 'Reject'])
         ->and(array_map(fn (array $row): ?array => $row['_hiddenActions'] ?? null, $table['rows']))->toBe([null, ['approve', 'reject']])

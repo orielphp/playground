@@ -224,3 +224,18 @@ it('lists only the post\'s comments on its Comments page, editing and deleting o
         ['method' => 'POST', 'path' => "/blog/posts/{$post->id}/comments/_oriel/call/delete/{$comment->id}"],
     ])->and(Comment::query()->pluck('title')->all())->toBe(['On another post']);
 });
+
+it('opens a post\'s view and edit pages from the bare ViewAction and EditAction in its row menu, as the demo\'s presets do', function () {
+    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
+    $page = withoutMotion(visit('/blog/posts'))->assertSee('Writing CSS That Lasts');
+
+    $page->click('[data-slot="table-body"] tr:has-text("Writing CSS That Lasts") [data-slot="dropdown-menu-trigger"]')
+        ->click('[role="menuitem"] >> text=View');
+    eventually(fn () => expect($page->script('location.pathname'))->toBe("/blog/posts/{$post->id}"));
+
+    $page = withoutMotion(visit('/blog/posts'))->assertSee('Writing CSS That Lasts');
+    $page->click('[data-slot="table-body"] tr:has-text("Writing CSS That Lasts") [data-slot="dropdown-menu-trigger"]')
+        ->click('[role="menuitem"] >> text=Edit');
+    eventually(fn () => expect($page->script('location.pathname'))->toBe("/blog/posts/{$post->id}/edit"));
+    $page->assertNoJavaScriptErrors();
+});

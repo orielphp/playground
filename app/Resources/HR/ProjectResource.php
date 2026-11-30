@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as BuilderField;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -38,6 +39,7 @@ use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Width;
@@ -196,8 +198,8 @@ class ProjectResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
-                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    ViewAction::make(),
+                    EditAction::make(),
                     ...array_values(static::statusActions()),
                     static::deleteAction(),
                 ])->key('row-actions'),

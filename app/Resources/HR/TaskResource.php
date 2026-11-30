@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -90,7 +91,7 @@ class TaskResource extends Resource
         return static::tasksTable($table)
             ->recordActions([
                 ActionGroup::make([
-                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    EditAction::make(),
                     ...static::workflowActions(),
                     static::replicateAction(),
                     static::deleteAction(),

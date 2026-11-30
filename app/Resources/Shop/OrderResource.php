@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -355,7 +356,7 @@ class OrderResource extends Resource
 
                             Notification::make()->title('Order marked as delivered')->success()->send();
                         }),
-                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    EditAction::make(),
                     Action::make('Cancel')
                         ->key('cancel')
                         ->icon('circle-x')

@@ -93,7 +93,7 @@ it('draws the row menu each status draws, Flag on every one, and Delete selected
             'EXP-000004' => ['approve', 'reject', 'submit', 'reimburse'],
             'EXP-000005' => ['approve', 'reject', 'submit', 'reimburse'],
         ])
-        ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $table['recordActions'][0]['children']))->toBe(['gray', null, 'success', 'danger', 'info', 'success', 'warning', 'danger'])
+        ->and(array_map(fn (array $action): ?string => $action['props']['color'] ?? null, $table['recordActions'][0]['children']))->toBe(['gray', 'primary', 'success', 'danger', 'info', 'success', 'warning', 'danger'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected']);
 });
 

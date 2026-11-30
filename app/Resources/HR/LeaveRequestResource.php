@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -35,6 +36,7 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Enums\Width;
@@ -139,8 +141,8 @@ class LeaveRequestResource extends Resource
                 ActionGroup::make([
                     static::approveAction(),
                     static::rejectAction(),
-                    Action::make('View')->key('view')->icon('eye')->color('gray')->url(static::rowRouteUrl('view')),
-                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    ViewAction::make(),
+                    EditAction::make(),
                     static::deleteAction(),
                 ])->key('row-actions'),
             ])

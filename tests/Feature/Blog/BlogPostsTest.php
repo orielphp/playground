@@ -87,7 +87,7 @@ it('draws the row menu with Publish or Unpublish following the record, then View
             ['label' => 'Publish', 'color' => 'success', 'icon' => 'rocket'],
             ['label' => 'Unpublish', 'color' => 'warning', 'icon' => 'circle-x'],
         ])
-        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($table['recordActions'][0]['children'], 1)))->toBe(['eye', 'pencil', 'trash-2'])
+        ->and(array_map(fn (array $item): ?string => $item['props']['icon'] ?? null, array_slice($table['recordActions'][0]['children'], 1)))->toBe(['eye', 'square-pen', 'trash-2'])
         ->and(hrLabels($table['toolbarActions']))->toBe(['Delete selected']);
 });
 

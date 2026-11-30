@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -163,7 +164,7 @@ class TimesheetResource extends Resource
                     ->disabled(fn (?Timesheet $record): bool => $record !== null && self::isLocked($record))
                     ->before(fn (Timesheet $record) => static::authorizeMutation('update', $record))
                     ->action(fn (Timesheet $record) => $record->update(['is_billable' => ! $record->is_billable])),
-                Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                EditAction::make(),
             ])
             ->toolbarActions([
                 BulkAction::make('Mark billable')->key('mark_billable')->icon('dollar-sign')->color('success')

@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -182,7 +183,7 @@ class EmployeeResource extends Resource
                             TextEntry::make('hire_date')->label('Hire date')->date(),
                             IconEntry::make('is_active')->label('Is active'),
                         ]),
-                    Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    EditAction::make(),
                     // The demo's toggle_active: one action whose label, icon, colour and heading follow the record.
                     Action::make('Toggle active')
                         ->key('toggle_active')
