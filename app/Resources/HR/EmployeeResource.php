@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -210,7 +211,7 @@ class EmployeeResource extends Resource
                         ->schema([self::departmentSelect()])
                         ->before(fn (Employee $record) => static::authorizeMutation('update', $record))
                         ->action(fn (Employee $record, array $data) => $record->update($data)),
-                    static::deleteAction(),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

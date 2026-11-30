@@ -22,6 +22,7 @@ function shopTableRoutes(): array
         'product price' => ['post', '/shop/products/_oriel/call/adjust_price/{product}', fn (): array => ['price' => '1.00']],
         'product stock' => ['post', '/shop/products/_oriel/call/adjust_stock/{product}', fn (): array => ['qty' => 1]],
         'product bulk visibility' => ['post', '/shop/products/_oriel/call/toggle_visibility?bulk=1', fn (): array => ['mode' => 'all', 'is_visible' => '0']],
+        'product delete' => ['post', '/shop/products/_oriel/call/delete/{product}', fn (): array => []],
         'product bulk delete' => ['post', '/shop/products/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'brand visibility' => ['post', '/shop/brands/_oriel/call/toggle_visibility/{brand}', fn (): array => []],
         'brand reorder' => ['post', '/shop/brands/reorder', fn (): array => ['keys' => []]],
@@ -34,6 +35,7 @@ function shopTableRoutes(): array
         'order cancel' => ['post', '/shop/orders/_oriel/call/cancel/{order}', fn (): array => []],
         'order replicate' => ['post', '/shop/orders/{order}/edit/_oriel/call/replicate', fn (): array => []],
         'order tab badges' => ['get', '/shop/orders/_oriel/tab-badges/orders', fn (): array => []],
+        'order delete' => ['post', '/shop/orders/_oriel/call/delete/{order}', fn (): array => []],
         'order bulk delete' => ['post', '/shop/orders/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'customer email' => ['post', '/shop/customers/_oriel/call/send_email/{customer}', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
         'customer edit email' => ['post', '/shop/customers/{customer}/edit/_oriel/call/send_email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
@@ -105,6 +107,17 @@ it('hides the order replicate preset from a reader replicate refuses, as v5 does
 
     expect(Order::query()->count())->toBe(3);
 });
+
+it('answers 403 on each row delete for a reader delete refuses, and deletes nothing', function (string $method, string $url, Closure $body) {
+    $records = shopAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'delete' ? false : null);
+
+    $this->json($method, shopRouteUrl($url, $records), $body())->assertForbidden();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product delete', 'order delete'])));
 
 it('answers 403 on each bulk delete for a reader deleteAny refuses, and deletes nothing', function (string $method, string $url, Closure $body) {
     $records = shopAuthorizationRecords();

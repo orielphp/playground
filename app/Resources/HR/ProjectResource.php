@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as BuilderField;
@@ -201,7 +202,7 @@ class ProjectResource extends Resource
                     ViewAction::make(),
                     EditAction::make(),
                     ...array_values(static::statusActions()),
-                    static::deleteAction(),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

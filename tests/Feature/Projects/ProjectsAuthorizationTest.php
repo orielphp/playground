@@ -21,6 +21,7 @@ function projectsTableRoutes(): array
         'project complete' => ['post', '/projects/_oriel/call/complete/{active}', fn (): array => []],
         'project view status' => ['post', '/projects/{active}/_oriel/call/change_status', fn (): array => ['status' => 'cancelled']],
         'project view hold' => ['post', '/projects/{active}/_oriel/call/put_on_hold', fn (): array => []],
+        'project delete' => ['post', '/projects/_oriel/call/delete/{active}', fn (): array => []],
         'project bulk delete' => ['post', '/projects/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'task start' => ['post', '/tasks/_oriel/call/start/{backlog}', fn (): array => []],
         'task review' => ['post', '/tasks/_oriel/call/send_to_review/{started}', fn (): array => []],
@@ -37,6 +38,7 @@ function projectsTableRoutes(): array
         'timesheet bulk billable' => ['post', '/timesheets/_oriel/call/mark_billable?bulk=1', fn (): array => ['mode' => 'all']],
         'timesheet bulk non billable' => ['post', '/timesheets/_oriel/call/mark_non_billable?bulk=1', fn (): array => ['mode' => 'all']],
         'task replicate' => ['post', '/tasks/_oriel/call/replicate/{backlog}', fn (): array => []],
+        'task delete' => ['post', '/tasks/_oriel/call/delete/{backlog}', fn (): array => []],
         'task bulk delete' => ['post', '/tasks/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
         'timesheet bulk delete' => ['post', '/timesheets/_oriel/call/deleteBulk?bulk=1', fn (): array => ['mode' => 'all']],
     ];
@@ -106,7 +108,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_diff_key(projectsTableRoutes(), array_flip(['project bulk delete', 'task replicate', 'task bulk delete', 'timesheet bulk delete'])));
+})->with(array_diff_key(projectsTableRoutes(), array_flip(['project delete', 'project bulk delete', 'task replicate', 'task delete', 'task bulk delete', 'timesheet bulk delete'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = projectsAuthorizationRecords();
@@ -119,7 +121,9 @@ it('answers 403 on the write each other ability guards, and writes nothing', fun
 
     expect(($records['snapshot'])())->toBe($before);
 })->with([
+    'project delete' => ['delete', 'project delete'],
     'project bulk delete' => ['deleteAny', 'project bulk delete'],
+    'task delete' => ['delete', 'task delete'],
     'task bulk delete' => ['deleteAny', 'task bulk delete'],
     'timesheet bulk delete' => ['deleteAny', 'timesheet bulk delete'],
 ]);

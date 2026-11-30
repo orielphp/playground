@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -373,7 +374,7 @@ class ProductResource extends Resource
                         ])
                         ->before(fn (Product $record) => static::authorizeMutation('update', $record))
                         ->action(fn (Product $record, array $data) => $record->update($data)),
-                    static::deleteAction(),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([
