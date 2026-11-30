@@ -109,7 +109,8 @@ class CategoryResource extends Resource
                         ->label(fn (PostCategory $record): string => $record->is_visible ? 'Hide category' : 'Show category')
                         ->icon(fn (PostCategory $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->color('gray')
-                        ->action('/blog/categories/{key}/visibility'),
+                        ->before(fn (PostCategory $record) => static::authorizeMutation('update', $record))
+                        ->action(fn (PostCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
                     ViewAction::make()->modalHeading(static::recordConfirmationHeading('resources.view_title'))->schema([
                         TextEntry::make('name')->label('Name')->inlineLabel(),
                         TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),

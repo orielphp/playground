@@ -11,7 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 
-/** The blog categories list's modal writes: create, edit, the visibility toggle, Delete and the bulk delete, with the read that prefills the edit modal. */
+/** The blog categories list's modal writes: create, edit, Delete and the bulk delete, with the read that prefills the edit modal. The visibility toggle is a closure on the resource. */
 class CategoryActionsController extends Controller
 {
     public function store(CategoryRequest $request): RedirectResponse
@@ -45,15 +45,6 @@ class CategoryActionsController extends Controller
     }
 
     /** The demo's toggle_visibility: runs at once with no notification, the label following the state. */
-    public function toggleVisibility(PostCategory $category): RedirectResponse
-    {
-        CategoryResource::authorizeMutation('update', $category);
-
-        $category->update(['is_visible' => ! $category->is_visible]);
-
-        return back();
-    }
-
     public function destroy(PostCategory $category): RedirectResponse
     {
         CategoryResource::authorizeMutation('delete', $category);

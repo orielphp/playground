@@ -785,7 +785,6 @@ Route::prefix('blog/categories')->name('blog.categories.')->middleware(Authorize
     Route::get('{category}', 'show')->name('show')->defaults('resource', BlogCategoryResource::class);
     Route::put('{category}', 'update')->middleware(HandlePrecognitiveRequests::class)->name('update')->defaults('resource', BlogCategoryResource::class);
     Route::delete('{category}', 'destroy')->name('destroy')->defaults('resource', BlogCategoryResource::class);
-    Route::post('{category}/visibility', 'toggleVisibility')->name('visibility')->defaults('resource', BlogCategoryResource::class);
 });
 BlogCategoryResource::routes('blog/categories');
 

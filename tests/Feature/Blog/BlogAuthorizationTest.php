@@ -26,7 +26,7 @@ function blogTableRoutes(): array
         'category create' => ['post', '/blog/categories', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'is_visible' => true]],
         'category prefill' => ['get', '/blog/categories/{category}', fn (): array => []],
         'category update' => ['put', '/blog/categories/{category}', fn (): array => ['name' => 'Refused', 'slug' => 'refused', 'is_visible' => true]],
-        'category visibility' => ['post', '/blog/categories/{category}/visibility', fn (): array => []],
+        'category visibility' => ['post', '/blog/categories/_oriel/call/toggle_visibility/{category}', fn (): array => []],
         'category delete' => ['delete', '/blog/categories/{category}', fn (): array => []],
         'category bulk delete' => ['delete', '/blog/categories/bulk-delete', fn (): array => ['mode' => 'all']],
         'author create' => ['post', '/blog/authors', fn (): array => ['name' => 'Refused', 'email' => 'refused@example.com']],
