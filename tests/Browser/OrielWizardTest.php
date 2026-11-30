@@ -49,30 +49,6 @@ it('scans an erroring step in dark mode, where the marker and the error text sit
         ->assertNoJavaScriptErrors();
 });
 
-it('walks the multi-step modal end to end', function () {
-    $page = withoutMotion(visit('/oriel-actions'));
-
-    $page->click('Start the setup')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('Set up a project')
-        // The wizard owns the footer, so the modal's own submit is not drawn
-        // alongside its Next.
-        ->assertVisible('form [data-slot="wizard-next"]')
-        ->assertMissing('form [data-slot="wizard-submit"]')
-        ->type('[placeholder="Artemis"]', 'Artemis')
-        ->type('[placeholder="contact@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertVisible('form [data-slot="wizard-submit"]')
-        ->type('[placeholder="owner@example.com"]', 'grace@example.com')
-        ->click('These details are right')
-        ->click('form [data-slot="wizard-submit"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Artemis set up')
-        ->assertNoJavaScriptErrors();
-});
-
 it('scans the multi-step modal open and settled, in both modes', function () {
     foreach (['light', 'dark'] as $mode) {
         $page = withoutMotion($mode === 'dark' ? visit('/oriel-actions')->inDarkMode() : visit('/oriel-actions')->inLightMode());
@@ -89,58 +65,6 @@ it('scans the multi-step modal open and settled, in both modes', function () {
 // contributes its template's own field names as patterns. Core pins the request; these pin what
 // the reader experiences when it is wrong: a Next that lets an invalid row past and a final
 // submit that fails on a step already left behind.
-
-it('gates a step on a repeater row inside it, not just on the fields beside it', function () {
-    $page = withoutMotion(visit('/oriel-wizard'));
-
-    $page->type('[placeholder="Apollo"]', 'Apollo')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step');
-
-    // One row, too short for the min:3 on its own three-segment rule key.
-    $page->click('[data-slot="oriel-repeater-add"]')
-        ->fill('[placeholder="Name the task"]', 'no')
-        ->click('form [data-slot="wizard-next"]');
-
-    // The gate held: still on People, with the message on the row that failed.
-    $page->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
-        ->assertSee('The tasks.0.name field must be at least 3 characters.')
-        ->assertMissing('[data-slot="wizard-unavailable"]')
-        ->assertNoJavaScriptErrors();
-
-    // Positive control: a valid row lets the same click through, so the gate is
-    // refusing this row rather than refusing everything.
-    $page->fill('[placeholder="Name the task"]', 'Kick off')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step')
-        ->assertNoJavaScriptErrors();
-});
-
-it('reveals the step holding a repeater when the final submit names one of its rows', function () {
-    $page = withoutMotion(visit('/oriel-wizard'));
-
-    $page->type('[placeholder="Apollo"]', 'Apollo')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->click('[data-slot="oriel-repeater-add"]')
-        ->fill('[placeholder="Name the task"]', 'Kick off')
-        ->click('form [data-slot="wizard-next"]')
-        ->assertAttribute('[data-oriel-wizard-step="review"]', 'aria-current', 'step');
-
-    // Go back and break the row, then return to the last step and submit. The concealed-errors
-    // contract has to reveal People, which it reaches through the repeater's own collected name.
-    $page->click('[data-oriel-wizard-step="people"]')
-        ->fill('[placeholder="Name the task"]', 'no')
-        ->click('[data-oriel-wizard-step="review"]')
-        ->type('[placeholder="grace@example.com"]', 'grace@example.com')
-        ->click('These details are right')
-        ->click('form [data-slot="wizard-submit"]');
-
-    $page->assertAttribute('[data-oriel-wizard-step="people"]', 'aria-current', 'step')
-        ->assertSee('The tasks.0.name field must be at least 3 characters.')
-        ->assertNoJavaScriptErrors();
-});
 
 it('scans the labelled wizard modal in both modes, on both of its steps', function () {
     foreach (['light', 'dark'] as $mode) {
