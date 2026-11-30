@@ -373,7 +373,7 @@ it('changes a select cell and persists the new status', function () {
     $page->assertSeeIn('[data-slot="table-edit-select"] >> nth=0', 'Active');
 });
 
-// The guard pin: drop `input` from INTERACTIVE_SELECTOR in rowNavigation.ts and this must go red.
+// The guard pin is isInteractiveDescendant() in rowNavigation.ts as a whole: dropping `input` alone from INTERACTIVE_SELECTOR stays green, since the editable cell's own marker matches.
 it('does not navigate the row when an editable cell is clicked', function () {
     seedEditableProject();
 
