@@ -75,9 +75,13 @@ it('gates the first step, sends the picked product for pricing, and creates the 
     expect($reactive['updated'])->toBe('items.0.product_id')
         ->and($reactive['state']['items'][0]['product_id'])->toBe($boot->id);
 
-    $page->assertNoAccessibilityIssues()
-        ->click('[data-slot="wizard-submit"]')
+    $page->assertNoAccessibilityIssues();
+    $page->script(SHOP_WIZARD_RECORDER);
+    $page->click('[data-slot="wizard-submit"]')
         ->assertPathEndsWith('/edit');
+
+    // The last step submits once: one POST to the store route, no step validation or second write before or after it.
+    expect($page->script('window.__wiz.filter((request) => request.method === "POST").map((request) => new URL(request.url, location.href).pathname)'))->toBe(['/shop/orders']);
 
     $order = Order::query()->sole();
 
