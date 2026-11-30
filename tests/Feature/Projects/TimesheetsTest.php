@@ -69,7 +69,7 @@ it('narrows to a date range and names each bound in an indicator', function () {
         ->and(json_encode($table))->toContain('From Sep 1, 2026')->toContain('Until Oct 31, 2026');
 });
 
-it('toggles billable on a recent entry, refuses one more than a week old as the row draws it disabled, and marks the selection in bulk', function () {
+it('toggles billable on a recent entry, answers one more than a week old as a missing action as the row draws it disabled, and marks the selection in bulk, all as the demo\'s closures', function () {
     $recent = Timesheet::factory()->create(['date' => now()->toDateString(), 'is_billable' => true]);
     $old = Timesheet::factory()->create(['date' => now()->subDays(8)->toDateString(), 'is_billable' => true]);
 
@@ -77,13 +77,13 @@ it('toggles billable on a recent entry, refuses one more than a week old as the 
     expect($rows[(string) $old->id]['_actionProps']['toggle_billable']['disabled'] ?? false)->toBeTrue()
         ->and($rows[(string) $recent->id]['_actionProps']['toggle_billable']['disabled'] ?? false)->toBeFalse();
 
-    $this->post("/timesheets/{$recent->id}/billable")->assertRedirect();
-    $this->post("/timesheets/{$old->id}/billable")->assertStatus(409);
+    $this->post("/timesheets/_oriel/call/toggle_billable/{$recent->id}")->assertRedirect();
+    $this->post("/timesheets/_oriel/call/toggle_billable/{$old->id}")->assertNotFound();
     expect([$recent->fresh()->is_billable, $old->fresh()->is_billable])->toBe([false, true]);
 
-    $this->post('/timesheets/bulk-non-billable', ['mode' => 'all'])->assertRedirect();
+    $this->post('/timesheets/_oriel/call/mark_non_billable?bulk=1', ['mode' => 'all'])->assertRedirect();
     expect(Timesheet::query()->where('is_billable', true)->count())->toBe(0);
-    $this->post('/timesheets/bulk-billable', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();
+    $this->post('/timesheets/_oriel/call/mark_billable?bulk=1', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();
     expect([$recent->fresh()->is_billable, $old->fresh()->is_billable])->toBe([false, true]);
 
     $this->delete('/timesheets/bulk-delete', ['mode' => 'explicit', 'records' => [(string) $old->id]])->assertRedirect();

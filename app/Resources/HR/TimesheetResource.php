@@ -11,6 +11,7 @@ use App\Resources\HR\Pages\EditTimesheet;
 use App\Resources\HR\Pages\ListTimesheets;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -160,20 +161,28 @@ class TimesheetResource extends Resource
                     ->icon(fn (?Timesheet $record): string => $record?->is_billable ? 'dollar-sign' : 'ban')
                     ->color(fn (?Timesheet $record): string => $record?->is_billable ? 'success' : 'gray')
                     ->disabled(fn (?Timesheet $record): bool => $record !== null && self::isLocked($record))
-                    ->action('/timesheets/{key}/billable'),
+                    ->before(fn (Timesheet $record) => static::authorizeMutation('update', $record))
+                    ->action(fn (Timesheet $record) => $record->update(['is_billable' => ! $record->is_billable])),
                 Action::make('Edit')->key('edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])
             ->toolbarActions([
                 BulkAction::make('Mark billable')->key('mark_billable')->icon('dollar-sign')->color('success')
-                    ->action('/timesheets/bulk-billable')
                     ->requiresConfirmation()
+                    ->action(fn (Collection $records) => static::setBillable($records, true))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Mark non billable')->key('mark_non_billable')->icon('ban')->color('gray')
-                    ->action('/timesheets/bulk-non-billable')
                     ->requiresConfirmation()
+                    ->action(fn (Collection $records) => static::setBillable($records, false))
                     ->deselectRecordsAfterCompletion(),
                 DeleteBulkAction::make()->action('/timesheets/bulk-delete'),
             ]);
+    }
+
+    /** @param  Collection<int, Timesheet>  $records */
+    private static function setBillable(Collection $records, bool $billable): void
+    {
+        $records->each(fn (Timesheet $record) => static::authorizeMutation('update', $record));
+        $records->each(fn (Timesheet $record) => $record->update(['is_billable' => $billable]));
     }
 
     /** The demo disables Toggle billable on an entry more than a week old. */

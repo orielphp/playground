@@ -766,10 +766,7 @@ Route::prefix('tasks')->name('hr.tasks.')->middleware(AuthorizeResourceAccess::c
 HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
 
 Route::prefix('timesheets')->name('hr.timesheets.')->middleware(AuthorizeResourceAccess::class)->controller(TimesheetActionsController::class)->group(function (): void {
-    Route::post('bulk-billable', 'bulkBillable')->name('bulk-billable')->defaults('resource', TimesheetResource::class);
-    Route::post('bulk-non-billable', 'bulkNonBillable')->name('bulk-non-billable')->defaults('resource', TimesheetResource::class);
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', TimesheetResource::class);
-    Route::post('{timesheet}/billable', 'toggleBillable')->name('billable')->defaults('resource', TimesheetResource::class);
 });
 TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);
 
