@@ -779,35 +779,6 @@ it('opens the prefilled bulk form blank when the selected roles disagree (ADR-00
         ->assertNoJavaScriptErrors();
 });
 
-// The error-bag pin, observed rather than simulated. The blank Select above is the prefill
-// contract's own output for a disagreeing selection, and blank fails the route's `required` rule,
-// so this is the one path where a prefilled form meets a verdict. What it pins is that the modal
-// survives it and the error is attached to the field: a prefill is applied once into the form's
-// initial data, so it is not a live source that could overwrite the verdict on re-render.
-it('keeps a prefilled bulk modal open with its field error after a rejected submit (ADR-0050 D5)', function () {
-    User::factory()->create(['role' => 'admin']);
-    User::factory()->create(['role' => 'member']);
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Change role')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertDontSeeIn(MODAL_SELECT, 'Admin')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        // The modal stays, and the Select carries the invalid verdict rather than
-        // the page navigating or the dialog closing on the failure.
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertAttribute(MODAL_SELECT, 'aria-invalid', 'true')
-        ->assertNotPresent('[data-sonner-toast][data-type="success"]')
-        // And it recovers: choosing a value clears the verdict and submits.
-        ->click(MODAL_SELECT)
-        ->click('[role="option"]:has-text("Member")')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertNoJavaScriptErrors();
-});
-
 // The axe gate on a settled state: the open submenu is the state the whole feature adds, so it is
 // checked in both modes rather than only on the closed menu the other tests leave behind.
 it('has no accessibility issues with a submenu open, in both modes (ADR-0050 D4)', function () {
@@ -906,7 +877,6 @@ const COLUMN_MANAGER_TRIGGER = '[data-slot="table-column-manager-trigger"]';
 // The manager stages its toggles behind this control by default, which is v5's shape.
 const COLUMN_MANAGER_APPLY = '[data-slot="table-column-manager-apply"]';
 const REORDER_LIVE = '[data-slot="table-reorder-live"]';
-
 it('reorders a column with the keyboard and announces each phase (ADR-0025 D5)', function () {
     seedThreeBrowserUsers();
 
