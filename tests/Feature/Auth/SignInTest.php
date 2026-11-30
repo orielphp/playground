@@ -37,6 +37,7 @@ it('seeds the demo\'s one account once, however often the seeder runs', function
     $user = User::query()->where('email', 'admin@filamentphp.com')->sole();
 
     expect($user->name)->toBe('Demo User')
+        ->and($user->role)->toBe('admin')
         ->and(Hash::check('demo.Filament@2021!', $user->password))->toBeTrue()
         ->and($user->email_verified_at)->not->toBeNull();
 });
@@ -157,3 +158,13 @@ it('keeps every showcase page open to a guest after the sign in arrived', functi
     $this->get($url)->assertOk();
     $this->assertGuest();
 })->with(['/', '/shop', '/hr', '/shop/products', '/shop/orders/create', '/hr/employees', '/projects', '/blog/posts', '/oriel-users']);
+
+it('fills in the demo\'s password on the guest\'s Sign in page only, never for a signed in reader or on another page', function () {
+    $this->get('/')->assertOk()->assertDontSee(DemoUserSeeder::PASSWORD, escape: false);
+
+    $this->post('/login', demoCredentials());
+
+    $this->get('/login')->assertRedirect()->assertDontSee(DemoUserSeeder::PASSWORD, escape: false);
+    $this->get('/')->assertOk()->assertDontSee(DemoUserSeeder::PASSWORD, escape: false);
+    $this->get('/shop/products')->assertOk()->assertDontSee(DemoUserSeeder::PASSWORD, escape: false);
+});
