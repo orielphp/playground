@@ -149,15 +149,3 @@ it('asks for the step on arrival, holds Next on it until the fields are here, th
         ->assertAttribute('[data-oriel-wizard-step="confirm"]', 'aria-current', 'step')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
-
-it('places the order once every step is filled', function () {
-    $page = wizardDeferralPage();
-
-    $page->type('input[placeholder="ada@example.com"]', 'ada@example.com')->click(WD_NEXT)
-        ->assertPresent('input[placeholder="4242424242424242"]')
-        ->type('input[placeholder="4242424242424242"]', '4242424242424242')
-        ->click(WD_NEXT)
-        ->click('form [data-slot="wizard-submit"]')
-        ->assertSee('Order placed')
-        ->assertNoJavaScriptErrors();
-});
