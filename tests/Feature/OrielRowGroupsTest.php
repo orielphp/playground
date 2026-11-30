@@ -59,3 +59,13 @@ it('answers the note action for a row that keeps the menu and refuses it for a r
     expect(rowGroupsMount($live)['key'] ?? null)->toBe('quick-note')
         ->and(rowGroupsMount($done))->toBeNull();
 });
+
+it('resolves the group member\'s url from the record of its own row', function (): void {
+    $alpha = Project::factory()->create(['name' => 'Alpha live', 'status' => 'active']);
+    $bravo = Project::factory()->create(['name' => 'Bravo live', 'status' => 'active']);
+
+    $rows = collect(findFirstNodeOfType(test()->get('/oriel-row-groups', rowGroupsHeaders('envelope'))->assertOk()->json('props.envelope.schema'), 'table')['props']['rows'])->keyBy('_key');
+
+    expect($rows[(string) $alpha->getKey()]['_actionUrls']['highlight'])->toBe('/oriel-row-groups?highlight=alpha-live')
+        ->and($rows[(string) $bravo->getKey()]['_actionUrls']['highlight'])->toBe('/oriel-row-groups?highlight=bravo-live');
+});

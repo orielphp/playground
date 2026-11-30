@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\Team;
+use App\Models\User;
 use App\Pages\OrielReactivePage;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
@@ -226,4 +230,74 @@ it('re-evaluates disabled() in the same round trip: the company branch disables 
 
 it('fills the currency the server side hook chose from its map, not one the client could guess', function () {
     expect(reactiveField(['country' => 'fr', 'currency' => ''], 'country', 'currency')['props']['default'] ?? null)->toBe('EUR');
+});
+
+/**
+ * Each item of the named repeater in one reactive answer for the named form, as the field names it carries.
+ *
+ * @return list<list<string>>
+ */
+function reactiveRowShapes(string $form, array $state, ?string $updated, string $repeater): array
+{
+    $schema = test()->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+    ])->postJson('/oriel-reactive/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => $state, 'updated' => $updated, Page::REACTIVE_FORM_KEY => $form]])
+        ->assertOk()
+        ->json('props.envelope.schema');
+
+    return array_map(reactiveFieldNames(...), findFirstNodeNamed($schema, 'repeater', $repeater)['children']);
+}
+
+it('reveals a row conditional field in the one row whose kind asks for it, and not in its sibling', function () {
+    $line = ['description' => '', 'kind' => null, 'hours' => '', 'rate' => ''];
+    $rows = reactiveRowShapes('/oriel-reactive/submit', ['lines' => [$line, [...$line, 'kind' => 'hours']]], 'lines.1.kind', 'lines');
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[1])->toContain('lines.1.hours')
+        ->and($rows[0])->not->toContain('lines.0.hours');
+});
+
+it('serves a prefilled row in its shape on the first render: the hourly line with its hours, the fixed one without', function () {
+    $rows = array_map(reactiveFieldNames(...), findFirstNodeNamed(shopProps('/oriel-reactive')['envelope']['schema'], 'repeater', 'saved_lines')['children']);
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[0])->toContain('saved_lines.0.worked_hours')
+        ->and($rows[1])->not->toContain('saved_lines.1.worked_hours');
+});
+
+it('still re-evaluates a prefilled row when the reader changes its kind', function () {
+    $rows = reactiveRowShapes('/oriel-reactive/order', ['reference' => 'ORD-1024', 'saved_lines' => [
+        ['description' => 'Advisory retainer', 'kind' => 'hours', 'worked_hours' => ''],
+        ['description' => 'Fixed audit', 'kind' => 'hours'],
+    ]], 'saved_lines.1.kind', 'saved_lines');
+
+    expect($rows[1])->toContain('saved_lines.1.worked_hours')
+        ->and($rows[0])->toContain('saved_lines.0.worked_hours');
+});
+
+it('re-scopes the record selector from the kind selector over one round trip, from disabled to that kind\'s records', function () {
+    User::factory()->create(['name' => 'Ada Lovelace']);
+    Team::factory()->create(['name' => 'Platform']);
+    Task::factory()->create(['project_id' => Project::factory()->create()->id]);
+
+    $before = findFirstNodeNamed(shopProps('/oriel-reactive')['envelope']['schema'], 'select', 'assignable_id');
+
+    $after = findFirstNodeNamed(test()->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => config('oriel.inertia.page_component'),
+    ])->postJson('/oriel-reactive/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [
+        'state' => ['assignable_type' => User::class, 'assignable_id' => null],
+        'updated' => 'assignable_type',
+        Page::REACTIVE_FORM_KEY => '/oriel-reactive/assign',
+    ]])->assertOk()->json('props.envelope.schema'), 'select', 'assignable_id');
+
+    expect($before['props']['disabled'] ?? false)->toBeTrue()
+        ->and($before['props']['options'])->toBe([])
+        ->and($after['props'])->not->toHaveKey('disabled')
+        ->and(array_column($after['props']['options'], 'label'))->toBe(['Ada Lovelace']);
 });

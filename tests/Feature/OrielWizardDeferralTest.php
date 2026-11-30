@@ -84,3 +84,11 @@ it('gates Next on the step with a validate-only request scoped to its fields', f
 
     $this->withHeaders($scoped)->postJson('/oriel-wizard-deferral', ['card' => '4242424242424242'])->assertNoContent();
 });
+
+it('places the order once every step is filled, and says so', function (): void {
+    $this->from('/oriel-wizard-deferral')
+        ->post('/oriel-wizard-deferral', ['email' => 'ada@example.com', 'card' => '4242424242424242'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/oriel-wizard-deferral')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Order placed' && $n[0]['status'] === 'success');
+});

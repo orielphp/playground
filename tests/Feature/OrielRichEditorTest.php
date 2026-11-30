@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Project;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 
@@ -248,4 +249,31 @@ it('refuses an attachment over the declared ceiling, re-checked on the server', 
 
 it('refuses a request carrying no file at all', function () {
     $this->post('/oriel-projects/rich/attachments', [])->assertStatus(302);
+});
+
+it('renders the whole demo payload inert on the view page, its benign text and its image kept', function () {
+    $project = Project::factory()->create(['body' => '<p>visible text</p>'
+        .'<script>window.__xss = true</script>'
+        .'<img src=x onerror="window.__xss = true">'
+        .'<a href="javascript:window.__xss = true">click me</a>'
+        .'<iframe src="https://evil.test"></iframe>'
+        .'<p style="position:fixed;inset:0;background:red">overlay</p>'
+        .'<p class="fixed inset-0 z-50 bg-red-500">utility overlay</p>']);
+
+    $html = collect(Arr::flatten(shopProps("/oriel-projects/{$project->getKey()}")['envelope']))
+        ->first(fn (mixed $value): bool => is_string($value) && str_contains($value, 'visible text'));
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>');
+    $xpath = new DOMXPath($dom);
+    $count = static fn (string $query): int => $xpath->query($query)->length;
+
+    expect($html)->toBeString()
+        ->and($count('//script'))->toBe(0)
+        ->and($count('//iframe'))->toBe(0)
+        ->and($count('//img'))->toBe(1)
+        ->and($count('//@*[starts-with(translate(name(), "ON", "on"), "on")]'))->toBe(0)
+        ->and($count('//a[starts-with(translate(@href, "JAVSCRIPT", "javscript"), "javascript:")]'))->toBe(0)
+        ->and($count('//*[@style]'))->toBe(0)
+        ->and($count('//*[@class and not(starts-with(@class, "oriel-align-"))]'))->toBe(0);
 });

@@ -233,3 +233,25 @@ it('lets the chain compute its own second step, which a wizard cannot', function
     ['team', 'Who is joining?', 'members'],
     ['solo', 'Name your workspace', 'workspace'],
 ]);
+
+it('persists the wizard as it is served with only the typed fields filled, and says the project was created', function () {
+    $defaults = [];
+    $collect = function (array $node) use (&$collect, &$defaults): void {
+        $name = $node['props']['name'] ?? null;
+
+        if (is_string($name) && ! str_contains($name, '.') && array_key_exists('default', $node['props'])) {
+            $defaults[$name] = $node['props']['default'];
+        }
+
+        foreach ([...($node['children'] ?? []), ...array_merge(...array_values($node['slots'] ?? []))] as $child) {
+            $collect($child);
+        }
+    };
+    $collect(findFirstNodeOfType(shopProps('/oriel-wizard')['envelope']['schema'], 'form'));
+
+    $this->from('/oriel-wizard')
+        ->post(route('oriel-wizard.store'), [...$defaults, 'project' => 'Apollo', 'contact_email' => 'ada@example.com', 'owner_email' => 'grace@example.com', 'confirm' => true])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Apollo created' && $n[0]['status'] === 'success');
+});

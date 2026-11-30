@@ -1288,3 +1288,15 @@ it('archives through the cell action and says Project archived', function (): vo
 
     expect($project->fresh()->archived_at)->not->toBeNull();
 });
+
+it('moves the header counts with the table search, drawn in the envelope the search visit reloads', function (): void {
+    Project::factory()->create(['name' => 'Apollo relaunch', 'status' => 'active', 'budget' => 120000]);
+    Project::factory()->create(['name' => 'Borealis audit', 'status' => 'active', 'budget' => 30000]);
+    Project::factory()->create(['name' => 'Cobalt sweep', 'status' => 'planned', 'budget' => 5000]);
+    Project::factory()->create(['name' => 'Dormant idea', 'status' => 'planned'])->delete();
+
+    $stats = static fn (string $url): array => array_column(array_column(shopHeaderWidgetsAfterTableVisit($url), 'props'), 'value', 'label');
+
+    expect($stats('/oriel-projects'))->toBe(['Projects in view' => 3, 'Active in view' => 2, 'Budget in view' => '$155,000'])
+        ->and($stats('/oriel-projects?search=Apollo'))->toBe(['Projects in view' => 1, 'Active in view' => 1, 'Budget in view' => '$120,000']);
+});
