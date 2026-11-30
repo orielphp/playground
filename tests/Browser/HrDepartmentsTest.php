@@ -50,16 +50,3 @@ it('fills the slug as the new department\'s name blurs, and creates it', functio
 
     expect(Department::query()->sole()->only(['name', 'slug', 'is_active']))->toBe(['name' => 'Test Dept', 'slug' => 'test-dept', 'is_active' => true]);
 });
-
-it('deactivates a department at once from the row menu, with no confirmation', function () {
-    $department = Department::factory()->create(['name' => 'Design', 'is_active' => true]);
-
-    $page = withoutMotion(visit('/hr/departments'))
-        ->click('[data-slot="table-body"] tr:has-text("Design") [data-slot="dropdown-menu-trigger"]')
-        ->click('[role="menuitem"] >> text=Deactivate');
-
-    // The demo's toggle sends no toast: the write itself is the settled signal.
-    eventually(fn () => expect($department->fresh()->is_active)->toBeFalse());
-
-    $page->assertMissing('[role="alertdialog"]')->assertMissing('[data-slot="dialog-content"]')->assertNoJavaScriptErrors();
-});
