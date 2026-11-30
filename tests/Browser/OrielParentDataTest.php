@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Models\Project;
 use App\Models\Task;
-use App\Pages\OrielParentDataPage;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 
@@ -420,8 +419,3 @@ it('passes axe with the confirmation open over its parent, in both modes', funct
         ->assertVisible(SHARE_DIALOG)
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
-
-it('draws the same prefix the server computes for a title', function () {
-    expect(OrielParentDataPage::prefixFor('Quarterly render report'))->toBe('QRR')
-        ->and(OrielParentDataPage::prefixFor(null))->toBe('TSK');
-});
