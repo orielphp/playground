@@ -72,7 +72,8 @@ it('restores a project through its row action and returns it to the live list', 
     withoutMotion(visit('/oriel-projects?filter[trashed][value]=0')->inLightMode())
         ->assertSee('Mothballed project')
         ->click(SOFT_DELETE_ROW.':has-text("Mothballed project") >> text=Restore')
-        ->assertSee('Restore project')
+        // Headed by the record's title, as v5's RestoreAction is.
+        ->assertSee('Restore Mothballed project')
         ->assertSee('Are you sure you would like to do this?')
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
