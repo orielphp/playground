@@ -37,7 +37,9 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
     $page->click('[data-testid="user-login"]');
     eventually(fn () => expect($page->script('location.pathname + location.search'))->toBe('/login?redirect=%2Fblog%2Fcategories'));
 
-    $page->assertSeeIn('[data-slot="simple-main"] h1', 'Sign in')
+    // The playground's logo above the heading, as v5's simple page draws the brand (hasLogo() true).
+    $page->assertPresent('[data-slot="simple-brand"] a[href="/"] svg')
+        ->assertSeeIn('[data-slot="simple-main"] h1', 'Sign in')
         ->assertValue('input[type="email"]', 'admin@filamentphp.com')
         ->assertValue('input[autocomplete="current-password"]', 'demo.Filament@2021!')
         ->assertAttribute('input[autocomplete="current-password"]', 'type', 'password')

@@ -7,13 +7,17 @@ import { registry } from '@/lib/orielRegistry';
 import { home } from '@/routes';
 
 // Core's SimplePage (the Sign in page): Oriel's centred card with the playground's logo as the brand, and no shell.
-defineProps<{
-    envelope: OrielEnvelope;
-    title?: string;
-    heading?: string;
-    subheading?: string;
-    hasLogo?: boolean;
-}>();
+// hasLogo defaults to true, as core sends it only when false; a bare optional boolean would read false.
+withDefaults(
+    defineProps<{
+        envelope: OrielEnvelope;
+        title?: string;
+        heading?: string;
+        subheading?: string;
+        hasLogo?: boolean;
+    }>(),
+    { hasLogo: true },
+);
 </script>
 
 <template>
