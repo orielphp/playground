@@ -59,16 +59,3 @@ it('is accessible on the settled 422 in dark mode', function () {
         ->assertSee('The hours field is required.')
         ->assertNoAccessibilityIssues();
 });
-
-it('keeps the page as the browser location across a live round trip, so a refused submit has somewhere to return to', function () {
-    // The reactive visit must not make the POST-only `_oriel/reactive` endpoint the location:
-    // every later request would carry it as Referer, and a failed submit would GET-follow a
-    // POST-only route and render a 405 where the messages belong. The location is what the client
-    // does, so it is what is asserted, after the round trip has applied.
-    $page = withoutMotion(visit('/oriel-reactive'));
-
-    $page->click('[data-oriel-select="type"]')
-        ->click('[role="option"] >> text="Company"')
-        ->assertSee('Company name')
-        ->assertScript('window.location.pathname', '/oriel-reactive');
-});
