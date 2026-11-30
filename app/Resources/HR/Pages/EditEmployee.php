@@ -26,7 +26,7 @@ class EditEmployee extends EditRecord
         $record = ['record' => $this->employee()];
 
         return [
-            DeleteAction::make()->modalHeading("Delete {$this->employee()->name}"),
+            DeleteAction::make(),
             RestoreAction::make(),
             ForceDeleteAction::make(),
         ];

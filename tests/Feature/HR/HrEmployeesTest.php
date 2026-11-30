@@ -197,6 +197,7 @@ it('draws the edit page with Delete and the two read only managers as tabs, Rest
     $leave = shopManager("/hr/employees/{$employee->id}/edit", 'leave-requests')[0]['props'];
 
     expect(hrLabels(shopHeaderActions("/hr/employees/{$employee->id}/edit")))->toBe(['Delete'])
+        ->and(shopHeaderActions("/hr/employees/{$employee->id}/edit")[0]['props']['modal']['heading'])->toBe('Delete Ada')
         ->and(array_column($timesheets['columns'], 'key'))->toBe(['project.name', 'date', 'hours', 'is_billable', 'total_cost'])
         ->and($timesheets['rows'][0])->toMatchArray(['project.name' => 'Apollo', 'hours' => '7.5', 'total_cost' => '$600.00'])
         ->and(array_column($leave['columns'], 'key'))->toBe(['type', 'status', 'start_date', 'end_date', 'days_requested'])

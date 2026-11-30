@@ -27,8 +27,6 @@ class EditOrder extends EditRecord
             ReplicateAction::make()
                 ->color('gray')
                 ->requiresConfirmation()
-                ->modalHeading("Replicate {$this->order()->number}")
-                ->modalSubmitActionLabel('Replicate')
                 ->excludeAttributes(['id', 'number', 'status', 'created_at', 'updated_at', 'deleted_at'])
                 ->mutateRecordDataUsing(function (array $data): array {
                     $data['number'] = 'OR-'.now()->format('Ymd').'-'.strtoupper(substr(uniqid(), -5));
@@ -36,7 +34,7 @@ class EditOrder extends EditRecord
 
                     return $data;
                 }),
-            DeleteAction::make()->modalHeading("Delete {$this->order()->number}"),
+            DeleteAction::make(),
             RestoreAction::make(),
             ForceDeleteAction::make(),
         ];

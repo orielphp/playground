@@ -134,11 +134,8 @@ class DepartmentResource extends Resource
                         ->beforeReplicaSaved(function (Department $replica): void {
                             $replica->slug = Str::slug($replica->name).'-'.Str::lower(Str::random(5));
                         })
-                        ->modalIcon('copy')
-                        ->modalHeading(fn (Department $record): string => "Replicate {$record->name}")
-                        ->modalSubmitActionLabel('Replicate'),
-                    DeleteAction::make()
-                        ->modalHeading(fn (Department $record): string => "Delete {$record->name}"),
+                        ->modalIcon('copy'),
+                    DeleteAction::make(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([

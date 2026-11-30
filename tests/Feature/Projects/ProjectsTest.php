@@ -166,6 +166,7 @@ it('draws the edit page with View and Delete, the writable tasks manager grouped
     $tasks = $props['regions']['tasks'][0]['props'];
 
     expect(hrLabels(shopHeaderActions("/projects/{$project->id}/edit")))->toBe(['View', 'Delete'])
+        ->and(shopHeaderActions("/projects/{$project->id}/edit")[1]['props']['modal']['heading'])->toBe('Delete Apollo')
         ->and(array_column($tasks['columns'], 'key'))->not->toContain('project.name')
         ->and(array_column($tasks['groupOptions'], 'label'))->toBe(['Status', 'Priority', 'Assignee'])
         ->and(array_column($tasks['filters'], 'name'))->toBe(['status', 'priority', 'assignee'])
