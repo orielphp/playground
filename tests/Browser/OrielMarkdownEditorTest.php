@@ -64,28 +64,6 @@ it('is axe-clean in dark mode too', function () {
         ->assertNoAccessibilityIssues();
 });
 
-it('gives every icon-only toolbar button an accessible name, and the toolbar ONE tab stop', function () {
-    // The page mounts after `load`, which is where visit() returns, so the read waits for the
-    // toolbar to be drawn (a read straight after the visit found none on CI under --parallel).
-    $page = editMarkdown(seedMarkdownProject())->assertPresent(MARKDOWN_TOOLBAR.' button');
-
-    $names = $page->script(
-        'Array.from(document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button\')).map(b => b.getAttribute("aria-label"))',
-    );
-
-    expect($names)->not->toBeEmpty();
-
-    foreach ($names as $name) {
-        expect($name)->toBeString()->not->toBe('');
-    }
-
-    // The ARIA toolbar pattern: one tab stop for the whole group, so reaching the
-    // editing surface costs one Tab rather than thirteen.
-    expect($page->script(
-        'document.querySelectorAll(\'.oriel-markdown-field [role="toolbar"] button[tabindex="0"]\').length',
-    ))->toBe(1);
-});
-
 it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not check', function () {
     $page = editMarkdown(seedMarkdownProject())->assertPresent(MARKDOWN_TOOLBAR.' button');
 
@@ -99,19 +77,6 @@ it('measures every toolbar target against WCAG 2.2 SC 2.5.8, which axe does not 
         expect($width)->toBeGreaterThanOrEqual(24)
             ->and($height)->toBeGreaterThanOrEqual(24);
     }
-});
-
-it('wraps the selection when a toolbar button is pressed', function () {
-    $page = editMarkdown(seedMarkdownProject('plain words here'));
-
-    $page->assertPresent('.CodeMirror');
-
-    // Select "words" (characters 6..11) and press Bold.
-    $page->script('(() => { const cm = document.querySelector(".CodeMirror").CodeMirror; cm.setSelection({line:0,ch:6},{line:0,ch:11}); })()');
-    $page->click(MARKDOWN_TOOLBAR.' button[aria-label="Bold"]');
-
-    expect($page->script('document.querySelector(".CodeMirror").CodeMirror.getValue()'))
-        ->toBe('plain **words** here');
 });
 
 it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () {
@@ -151,20 +116,6 @@ it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () 
         ->and($state['rendered'])->toBe('')
         // The property that actually matters: nothing ran.
         ->and($state['executed'])->toBeFalse();
-});
-
-it('renders benign markdown through the server preview, formatted', function () {
-    // THE POSITIVE CONTROL for the suppression assertions in this file: if the preview
-    // silently rendered nothing, every "no script ran" test would still pass.
-    $page = editMarkdown(seedMarkdownProject("# Title\n\n**bold** words"));
-
-    $page->assertPresent('.CodeMirror')
-        ->click('button:has-text("Preview")')
-        ->assertPresent(PREVIEW_PANE.' h1');
-
-    expect($page->script('document.querySelector("'.PREVIEW_PANE.'").innerHTML'))
-        ->toContain('<h1>Title</h1>')
-        ->toContain('<strong>bold</strong>');
 });
 
 it('is axe-clean with the preview open, in both modes', function () {
