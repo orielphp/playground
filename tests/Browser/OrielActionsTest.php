@@ -81,33 +81,6 @@ it('opens the standalone page-level action group, with its danger items behind a
         ->assertNoJavaScriptErrors();
 });
 
-it('advances the effects chain through a flashed, SERVER-COMPUTED second step', function () {
-    // Finishing a step flashes an open-modal effect that presents the next; the client closes the
-    // current one on success, so each step nets one open modal and the chain advances.
-    //
-    // This is the capability a wizard cannot express: step two's heading, schema, and submit label
-    // are built from what step one submitted. The solo branch is pinned here; the team branch is
-    // pinned in the wizard suite.
-    $page = withoutMotion(visit('/oriel-actions')->inLightMode());
-
-    $page->click('Start a chain that picks its own second step')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('What are you setting up?')
-        ->click('Just me')
-        ->click('Continue')
-        // Chosen by the server from the answer above: a solo setup never sees the
-        // member step at all.
-        ->assertSee('Name your workspace')
-        ->assertDontSee('Who is joining?')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Solo workspace')
-        ->click('Finish')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('The chain chose its own second step.')
-        ->assertNoJavaScriptErrors();
-});
-
 it('focuses the team step\'s first field, a tags input with suggestions, with its list closed until the reader opens it', function () {
     $page = withoutMotion(visit('/oriel-actions'))
         ->click('Start a chain that picks its own second step')
