@@ -352,3 +352,54 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
     // POSITIVE CONTROL: the first upload, cropped on pick with no turn and no mask, keeps red on the left.
     expect(array_slice(gallerySent($page)[0]['pixels']['corner'], 0, 4))->toBe([255, 0, 0, 255]);
 })->with(['light', 'dark']);
+
+it('draws the circle cropper round, puts zoom, turn and move back with Reset, and refits the image to a resized window on the same pixels', function (string $mode) {
+    $page = galleryPage(mode: $mode);
+    galleryPick($page, 'avatar', "window.__gallery.image(600, 400, 'wide.png')");
+    $page->keys('[data-slot=oriel-file-panel] [data-slot=oriel-file-edit]', 'Enter');
+    galleryEditorReady($page);
+
+    // v5 rounds a circle cropper's selection; the saved file's mask is pinned by the keyboard test above.
+    expect($page->script("getComputedStyle(document.querySelector('[data-slot=oriel-image-editor] cropper-selection')).borderTopLeftRadius"))->toBe('50%');
+
+    $state = <<<'JS'
+        (() => {
+            const editor = document.querySelector('[data-slot=oriel-image-editor]');
+            const selection = editor.querySelector('cropper-selection');
+            const field = (key) => Number(editor.querySelector('input[data-field=' + key + ']').value);
+            return {
+                transform: Array.from(editor.querySelector('cropper-image').$getTransform()).map((value) => Math.round(value * 1000) / 1000),
+                selection: ((rect) => [rect.x, rect.y, rect.width, rect.height].map(Math.round))(selection.getBoundingClientRect()),
+                fields: ['x', 'y', 'width', 'height', 'rotate'].map(field),
+                share: editor.querySelector('cropper-image').getBoundingClientRect().width / editor.querySelector('cropper-canvas').getBoundingClientRect().width,
+                canvas: Math.round(editor.querySelector('cropper-canvas').getBoundingClientRect().width),
+            };
+        })()
+        JS;
+    $opened = $page->script($state);
+
+    foreach (['zoom-in', 'rotate-right', 'move-left'] as $action) {
+        $page->click("[data-slot=oriel-image-editor] [data-action={$action}]");
+    }
+    $page->script("(() => { const input = document.querySelector('[data-slot=oriel-image-editor] input[data-field=width]'); input.value = '120'; input.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    eventually(fn () => expect($page->script($state))->fields->{4}->toBe(90)->fields->{2}->toBe(120)->fields->{3}->toBe(120));
+    $moved = $page->script($state);
+    expect($moved['transform'])->not->toBe($opened['transform'])
+        ->and($moved['selection'])->not->toBe($opened['selection']);
+
+    $page->click('[data-slot=oriel-editor-reset]');
+    eventually(fn () => expect($page->script($state))
+        ->transform->toBe($opened['transform'])
+        ->selection->toBe($opened['selection'])
+        ->fields->toBe($opened['fields']));
+
+    // cropperjs 1's refit: the image keeps its share of the narrower canvas and the selection the same image pixels.
+    resizeAndSettle($page, 700, 1000);
+    eventually(fn () => expect($page->script($state)['canvas'])->toBeLessThan($opened['canvas']));
+    $resized = $page->script($state);
+    expect($resized['share'])->toEqualWithDelta($opened['share'], 0.02);
+    foreach ([0, 1, 2, 3] as $index) {
+        expect($resized['fields'][$index])->toEqualWithDelta($opened['fields'][$index], 1);
+    }
+    $page->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
