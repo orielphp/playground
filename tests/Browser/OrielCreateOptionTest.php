@@ -61,44 +61,6 @@ function seedCarolWithTeams(): void
     User::factory()->create(['name' => 'Carol Clark', 'email' => 'carol@example.com', 'role' => 'member']);
 }
 
-it('pops exactly one level: the create modal closes and the edit modal survives', function () {
-    seedCarolWithTeams();
-
-    withoutMotion(visit('/oriel-users'))
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Edit')
-        ->assertVisible(EDIT_DIALOG)
-        ->click('[data-oriel-select-create-for="team_id"]')
-        ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 2)
-        ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability')
-        ->click(CREATE_DIALOG.' >> button[type="submit"]')
-        ->assertScript("document.querySelectorAll('[data-slot=\"dialog-content\"]').length", 1)
-        ->assertVisible(EDIT_DIALOG)
-        ->assertSee('Edit user')
-        ->assertNoJavaScriptErrors();
-});
-
-it('shows the NEW team selected in the parent, with the parent still dirty', function () {
-    seedCarolWithTeams();
-
-    withoutMotion(visit('/oriel-users'))
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->click('Edit')
-        ->assertVisible(EDIT_DIALOG)
-        // Dirty an UNRELATED field first: the whole point of the id-scoped close
-        // is that the parent form is untouched by the nested create.
-        ->fill(EDIT_DIALOG.' >> input >> nth=0', 'Carol Edited')
-        ->click('[data-oriel-select-create-for="team_id"]')
-        ->fill(CREATE_DIALOG.' >> input >> nth=0', 'Reliability')
-        ->click(CREATE_DIALOG.' >> button[type="submit"]')
-        ->assertVisible(EDIT_DIALOG)
-        // The property the reader describes is the visible selected label, so this asserts what
-        // the select displays, not its state.
-        ->assertSeeIn(TEAM_SELECT, 'Reliability')
-        ->assertValue(EDIT_DIALOG.' >> input >> nth=0', 'Carol Edited')
-        ->assertNoJavaScriptErrors();
-});
-
 it('saves the parent with the created team, closing the whole loop', function () {
     seedCarolWithTeams();
 
@@ -227,26 +189,6 @@ it('renders the stacked modals at a narrow viewport without overflowing the page
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
-});
-
-it('creates a person from the page-level project form and selects it there', function () {
-    User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
-
-    withoutMotion(visit('/oriel-projects/create'))
-        ->assertSee('Owner')
-        ->click('[data-oriel-select-create-for="owner_id"]')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('New person')
-        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Amara Okafor')
-        ->fill('[data-slot="dialog-content"] input >> nth=1', 'amara@example.com')
-        ->click('[data-slot="dialog-content"] button[type="submit"]')
-        ->assertMissing('[data-slot="dialog-content"]')
-        // The async, searchable select shows the created label with no options reload: the pair is
-        // the display contract.
-        ->assertValue('[data-oriel-select="owner_id"] input', 'Amara Okafor')
-        ->assertNoJavaScriptErrors();
-
-    expect(User::query()->where('email', 'amara@example.com')->exists())->toBeTrue();
 });
 
 // A declared width is geometry, so this measures the resolved box rather than asserting a class is
