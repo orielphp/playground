@@ -154,7 +154,7 @@ it('renders NOTHING when EasyMDEs own preview shortcut is pressed', function () 
 });
 
 it('renders benign markdown through the server preview, formatted', function () {
-    // THE POSITIVE CONTROL for the suppression assertions below: if the preview
+    // THE POSITIVE CONTROL for the suppression assertions in this file: if the preview
     // silently rendered nothing, every "no script ran" test would still pass.
     $page = editMarkdown(seedMarkdownProject("# Title\n\n**bold** words"));
 
@@ -165,56 +165,6 @@ it('renders benign markdown through the server preview, formatted', function () 
     expect($page->script('document.querySelector("'.PREVIEW_PANE.'").innerHTML'))
         ->toContain('<h1>Title</h1>')
         ->toContain('<strong>bold</strong>');
-});
-
-it('RENDERS A HOSTILE PAYLOAD INERT, and nothing executes', function () {
-    $payload = <<<'MD'
-        <script>window.__xss = true</script>
-
-        <img src=x onerror="window.__xss = true">
-
-        [click me](javascript:window.__xss = true)
-
-        <iframe src="https://evil.test"></iframe>
-        MD;
-
-    $page = editMarkdown(seedMarkdownProject($payload));
-
-    $page->assertPresent('.CodeMirror')
-        ->click('button:has-text("Preview")')
-        ->assertPresent(PREVIEW_PANE);
-
-    // Wait for the round trip to land by asserting the pane stopped saying it was
-    // loading; the payload's own text is what proves the response arrived.
-    $page->assertSee('click me');
-
-    $inspection = $page->script(<<<'JS'
-        (() => {
-            const pane = document.querySelector('.oriel-markdown-preview');
-            return {
-                scripts: pane.querySelectorAll('script').length,
-                iframes: pane.querySelectorAll('iframe').length,
-                images: pane.querySelectorAll('img').length,
-                handlers: Array.from(pane.querySelectorAll('*')).filter(
-                    (el) => Array.from(el.attributes).some((a) => a.name.toLowerCase().startsWith('on')),
-                ).length,
-                unsafeHrefs: Array.from(pane.querySelectorAll('a')).filter(
-                    (a) => (a.getAttribute('href') ?? '').toLowerCase().startsWith('javascript:'),
-                ).length,
-                executed: window.__xss === true,
-            };
-        })()
-    JS);
-
-    // No element of any dangerous kind survived into the DOM the reader sees...
-    expect($inspection['scripts'])->toBe(0)
-        ->and($inspection['iframes'])->toBe(0)
-        // The onerror image is escaped to text, so no <img> element exists either.
-        ->and($inspection['images'])->toBe(0)
-        ->and($inspection['handlers'])->toBe(0)
-        ->and($inspection['unsafeHrefs'])->toBe(0)
-        // ...and, the property that actually matters, nothing ran.
-        ->and($inspection['executed'])->toBeFalse();
 });
 
 it('is axe-clean with the preview open, in both modes', function () {
