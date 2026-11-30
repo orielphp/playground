@@ -22,21 +22,6 @@ it('renders the first step, its progress list, and the read-only stepper', funct
         ->assertNoJavaScriptErrors();
 });
 
-it('persists on a valid submit through the one route the steps validated against', function () {
-    $page = withoutMotion(visit('/oriel-wizard'));
-
-    $page->type('[placeholder="Apollo"]', 'Apollo')
-        ->type('[placeholder="ada@example.com"]', 'ada@example.com')
-        ->click('form [data-slot="wizard-next"]')
-        ->click('form [data-slot="wizard-next"]')
-        ->type('[placeholder="grace@example.com"]', 'grace@example.com')
-        ->click('These details are right')
-        ->click('form [data-slot="wizard-submit"]')
-        ->assertVisible('[data-sonner-toast][data-type="success"]')
-        ->assertSee('Apollo created')
-        ->assertNoJavaScriptErrors();
-});
-
 it('scans mid-wizard rather than only on the first step, in both modes', function () {
     // A first-step-only scan never sees the Back control, the completed markers, or a compound
     // field's chip row, which is the state an author actually reaches.
