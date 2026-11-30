@@ -223,7 +223,7 @@ it('draws a failed flag\'s errors in its modal when the lazy stats\' read lands 
     expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
 });
 
-it('tints the row menu\'s success and warning items in their text colours, and scans the open menu', function (string $mode) {
+it('tints the row menu\'s success and warning items in their text colours and the EditAction preset\'s item in primary, as v5 does, and scans the open menu', function (string $mode) {
     $expense = Expense::factory()->create(['status' => ExpenseStatus::Submitted]);
 
     $page = withoutMotion($mode === 'dark' ? visit('/hr/expenses')->inDarkMode() : visit('/hr/expenses')->inLightMode())
@@ -235,7 +235,7 @@ it('tints the row menu\'s success and warning items in their text colours, and s
         (() => {
             const token = (name) => { const probe = document.createElement('span'); probe.style.color = `var(${name})`; document.body.appendChild(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; };
             const item = (label) => getComputedStyle([...document.querySelectorAll('[role="menuitem"]')].find((element) => element.textContent.trim() === label)).color;
-            return { approve: item('Approve') === token('--success'), flag: item('Flag') === token('--warning-text'), edit: item('Edit') === token('--popover-foreground') };
+            return { approve: item('Approve') === token('--success'), flag: item('Flag') === token('--warning-text'), edit: item('Edit') === token('--primary') };
         })()
     JS);
 
