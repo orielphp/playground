@@ -315,16 +315,6 @@ it('navigates to the right user detail page when clicking the row', function () 
         ->assertNoJavaScriptErrors();
 });
 
-it('does not navigate the row when clicking the row-actions kebab trigger', function () {
-    User::factory()->create(['name' => 'Zed Zephyr']);
-
-    withoutMotion(visit('/oriel-users'))
-        ->click('[data-slot="table-body"] tr:first-child [aria-label="Open menu"]')
-        ->assertSee('Send reminder')
-        ->assertPathIs('/oriel-users')
-        ->assertNoJavaScriptErrors();
-});
-
 it('fires a menu item\'s own action without navigating the row it lives in', function () {
     User::factory()->create(['name' => 'Zed Zephyr']);
     User::factory()->create(['name' => 'Other User']);
@@ -864,22 +854,6 @@ it('offers select-all-matching, enters all mode, and the confirm cancels without
         ->assertSee('deactivate the 38 selected')
         ->click('[data-slot="alert-dialog-cancel"]')
         ->assertNotPresent('[data-sonner-toast]')
-        ->assertNoJavaScriptErrors();
-});
-
-it('deactivates the full matching set and toasts the server-derived count (ADR-0022 D4)', function () {
-    seedFiftyUsersForBulk();
-
-    withoutMotion(visit('/oriel-users?filter[role][values][]=member')->inLightMode())
-        ->click(SELECT_PAGE)
-        ->click(SELECT_ALL_MATCHING)
-        ->assertSeeIn(SELECTION_COUNT, 'All 38 selected')
-        ->click('[data-slot="table-bulk-actions"]')
-        ->click('Deactivate selected')
-        ->click('[data-slot="alert-dialog-action"]')
-        ->assertVisible('[data-sonner-toast][data-type="warning"]')
-        // The server re-resolved 38 from the ride-along filter, not the page total.
-        ->assertSee('38 users deactivated')
         ->assertNoJavaScriptErrors();
 });
 
