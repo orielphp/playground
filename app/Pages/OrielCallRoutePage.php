@@ -105,7 +105,9 @@ class OrielCallRoutePage extends Page
                                 }
                             })
                             ->action(fn (Project $record) => $record->update(['status' => 'archived'])),
-                        Action::make('Tag')->key('tag')->icon('tag')->requiresConfirmation()->arguments(['label' => 'none'])
+                        Action::make('Tag')->key('tag')->icon('tag')->requiresConfirmation()->arguments(['label' => 'none', 'tone' => 'plain'])
+                            // Read by the modal's closures: a link's arguments merged over these.
+                            ->modalHeading(fn (Project $record, array $arguments): string => sprintf('Tag %s as %s (%s)', $record->name, $arguments['label'] ?? '', $arguments['tone'] ?? ''))
                             ->action(fn (Project $record, array $arguments) => $record->update(['description' => 'Tagged '.(is_string($arguments['label'] ?? null) ? $arguments['label'] : 'none')])),
                     ])->key('row-actions'),
                 ])

@@ -190,7 +190,9 @@ it('opens a link\'s action with its tableActionArguments and posts them sealed o
     $page = withoutMotion(visit("/oriel-call-route?tableAction=tag&tableActionRecord={$project->id}&tableActionArguments%5Blabel%5D=urgent")->inLightMode());
     $page->script(CALL_ROUTE_POSTS);
 
-    awaitDialogOpen($page)->click('[role="alertdialog"] button:has-text("Confirm")');
+    // The link's label merged over the action's own arguments, its tone kept: the heading reads both.
+    awaitDialogOpen($page)->assertSeeIn('[role="alertdialog"]', 'Tag Apollo as urgent (plain)')
+        ->click('[role="alertdialog"] button:has-text("Confirm")');
     awaitDialogClosed($page);
 
     eventually(fn () => expect($project->fresh()->description)->toBe('Tagged urgent'));
