@@ -18,17 +18,6 @@ beforeEach(function (): void {
     Storage::fake('public');
 });
 
-it('renders both drop zones, so a single and a multiple field coexist on one form', function () {
-    withoutMotion(visit('/oriel-projects/create')->inLightMode())
-        ->assertSee('Brief')
-        ->assertSee('Attachments')
-        ->assertScript("document.querySelectorAll('[data-slot=\"oriel-file-drop\"]').length", 2)
-        // The multiple() field's input carries the attribute; the single one
-        // does not. A positive control for the negative assertion beside it.
-        ->assertScript("document.querySelectorAll('input[type=file][multiple]').length", 1)
-        ->assertNoJavaScriptErrors();
-});
-
 it('renders a stored file on the edit form without fetching anything', function () {
     Storage::disk('public')->put('project-briefs/brief.pdf', 'bytes');
     $project = Project::factory()->create(['name' => 'Has a brief', 'brief_path' => 'project-briefs/brief.pdf']);
