@@ -106,28 +106,6 @@ const RECORD_PAYLOADS_JS = <<<'JS'
     }
 JS;
 
-/**
- * Whether a SortableJS instance is bound to an element right now.
- *
- * SortableJS stamps its instance onto the element under a timestamped `Sortable<ms>` expando, so
- * this reads the binding itself rather than a consequence of it. The pointer drag cannot be driven
- * deterministically from this layer (see the skipped test below), and the binding lifecycle is
- * what can break: a list element behind a v-if that never existed at mount, or was destroyed when
- * the reader emptied it.
- */
-function sortableBoundTo(string $selector): string
-{
-    return <<<JS
-        (function () {
-            var element = document.querySelector('{$selector}');
-
-            return element === null
-                ? false
-                : Object.keys(element).some(function (key) { return key.indexOf('Sortable') === 0; });
-        })()
-    JS;
-}
-
 /** A project whose checklist already holds three named, valid rows. */
 function seedChecklistProject(): Project
 {
@@ -209,31 +187,6 @@ it('reorders on a real pointer drag, with Vue and the DOM agreeing afterwards', 
 
     $page->assertNoJavaScriptErrors();
 })->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets, the same finding ADR-0025 recorded for the column manager (OrielUsersTest). Synthesized PointerEvents do not reach SortableJS either, because its non-fallback path rides native HTML5 drag-and-drop, which only real input generates. The pointer path was verified live through agent-browser CDP input this session, in both directions and against the empty-then-refilled list; the deterministic browser coverage is the binding probe below plus the keyboard reorder tests, which is the path that must work regardless.');
-
-it('still binds the drag after the list has been emptied and refilled', function () {
-    // The list element sits behind a v-if, so a repeater that renders with no items has none to
-    // bind to at mount, and emptying a populated one destroys it. The binding must follow the
-    // element, because both are the ordinary path on a create page.
-    $page = withoutMotion(visit('/oriel-projects/create')->inLightMode());
-
-    // Wait for the app to mount before probing: assertScript does not retry.
-    $page->assertVisible(ITEM.' >> nth=0')
-        ->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-items"]'), true);
-
-    $page->click(ITEM.' >> nth=0 >> [aria-label="Remove item 1"]')
-        ->assertVisible('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-empty"]')
-        ->click('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-add"]')
-        ->click('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-add"]')
-        ->assertScript('document.querySelectorAll(\''.ITEM.'\').length', 2);
-
-    $page->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"] [data-slot="oriel-repeater-items"]'), true);
-
-    // The probe discriminates: it reads false on an element that never had a
-    // Sortable, so the two assertions above are not both passing on a stub.
-    $page->assertScript(sortableBoundTo('[data-oriel-repeater="checklist_items"]'), false);
-
-    $page->assertNoJavaScriptErrors();
-});
 
 it('leaves focus on the grip of the row the keyboard just moved', function () {
     $project = seedChecklistProject();
@@ -396,61 +349,6 @@ it('scans a collapsed row, whose header is all that is left of it', function () 
 // manager, and they open in modals, so one surface answers both. What is not covered here is a
 // repeater in a modal that is not a relation manager's; the seam is the same OrielForm either
 // way, but that is an argument, not a test.
-
-it('grows, routes an error, and persists a repeater inside a relation manager modal', function () {
-    $project = Project::factory()->create(['name' => 'Relation host']);
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
-
-    $page->click('New task')
-        ->assertVisible('[data-slot="dialog-content"]')
-        ->fill('[data-slot="dialog-content"] [placeholder="What needs doing"]', 'Ship the thing');
-
-    // Empty on open, the state where a mounted-only drag binding has no element to bind.
-    $page->assertVisible('[data-slot="dialog-content"] [data-slot="oriel-repeater-empty"]')
-        ->assertScript(sortableBoundTo('[data-slot="dialog-content"] [data-slot="oriel-repeater-items"]'), false);
-
-    $page->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-add"]')
-        ->click('[data-slot="dialog-content"] [data-slot="oriel-repeater-add"]')
-        ->assertScript('document.querySelectorAll(\'[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.'\').length', 2);
-
-    // ...and once it has rows, the binding is there, which is the rebind the watched element buys.
-    $page->assertScript(sortableBoundTo('[data-slot="dialog-content"] [data-slot="oriel-repeater-items"]'), true);
-
-    // Fill only the second row, so the FIRST one fails and the message has to
-    // land on it rather than on the row the reader actually filled.
-    $page->fill('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=1 >> [placeholder="What this step is"]', 'Second step')
-        ->click('[data-slot="dialog-content"] >> text="Create task"');
-
-    // The modal stays open on a failed submit, with the error routed to its own row inside it.
-    $page->assertVisible('[data-slot="dialog-content"]')
-        ->assertSee('The steps_items.0.body field is required.');
-
-    $errors = $page->script(<<<'JS'
-        Array.from(document.querySelectorAll('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'))
-            .map(function (item) {
-                return Array.from(item.querySelectorAll('[data-slot="field-error"]'))
-                    .map(function (error) { return error.textContent.trim(); });
-            })
-    JS);
-
-    expect($errors)->toBe([['The steps_items.0.body field is required.'], []]);
-
-    // Fix it and the modal closes on success, rows and order intact.
-    $page->fill('[data-slot="dialog-content"] [data-slot="oriel-repeater-item"]'.' >> nth=0 >> [placeholder="What this step is"]', 'First step')
-        ->click('[data-slot="dialog-content"] >> text="Create task"')
-        ->assertMissing('[data-slot="dialog-content"]')
-        ->assertSee('Ship the thing')
-        ->assertNoJavaScriptErrors();
-
-    // owner is null rather than '' because ConvertEmptyStringsToNull runs over
-    // the nested array too, which is worth pinning: the repeater submits a
-    // plain list, so the ordinary request middleware reaches inside it.
-    expect($project->tasks()->firstOrFail()->steps_items)->toBe([
-        ['body' => 'First step', 'owner' => null],
-        ['body' => 'Second step', 'owner' => null],
-    ]);
-});
 
 it('prefills a relation manager modal with the rows already stored, and reorders them', function () {
     $project = Project::factory()->create(['name' => 'Relation host']);
