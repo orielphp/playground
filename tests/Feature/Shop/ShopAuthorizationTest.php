@@ -35,8 +35,8 @@ function shopTableRoutes(): array
         'order replicate' => ['post', '/shop/orders/{order}/edit/_oriel/call/replicate', fn (): array => []],
         'order tab badges' => ['get', '/shop/orders/_oriel/tab-badges/orders', fn (): array => []],
         'order bulk delete' => ['delete', '/shop/orders/bulk-delete', fn (): array => ['mode' => 'all']],
-        'customer email' => ['post', '/shop/customers/{customer}/email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
-        'customer email prefill' => ['get', '/shop/customers/{customer}/email', fn (): array => []],
+        'customer email' => ['post', '/shop/customers/_oriel/call/send_email/{customer}', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
+        'customer edit email' => ['post', '/shop/customers/{customer}/edit/_oriel/call/send_email', fn (): array => ['subject' => 'Hi', 'body' => '<p>Hi</p>']],
         'customer bulk delete' => ['delete', '/shop/customers/bulk-delete', fn (): array => ['mode' => 'all']],
     ];
 }
@@ -92,7 +92,7 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, shopRouteUrl($url, $records), $body())->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer email prefill'])));
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer edit email'])));
 
 it('hides the order replicate from a reader replicate refuses, as v5 does, so its call answers as a missing action and copies nothing', function () {
     $records = shopAuthorizationRecords();
@@ -248,7 +248,8 @@ it('lets an allowed reader through every order and customer table route', functi
     $this->post(shopRouteUrl('/shop/orders/_oriel/call/deliver/{shipped}', $records))->assertRedirect();
     $this->post(shopRouteUrl('/shop/orders/_oriel/call/cancel/{processing}', $records))->assertNotFound();
     $this->post(shopRouteUrl('/shop/orders/{order}/edit/_oriel/call/replicate', $records))->assertRedirect();
-    $this->post(shopRouteUrl('/shop/customers/{customer}/email', $records), ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+    $this->post(shopRouteUrl('/shop/customers/_oriel/call/send_email/{customer}', $records), ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+    $this->post(shopRouteUrl('/shop/customers/{customer}/edit/_oriel/call/send_email', $records), ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
     $this->getJson('/shop/orders/_oriel/tab-badges/orders')->assertOk();
 
     expect([$records['order']->fresh()->status, $records['processing']->fresh()->status, $records['shipped']->fresh()->status, Order::query()->count()])
@@ -288,7 +289,9 @@ it('runs the status actions and send email on a trashed record, as the trashed f
     expect(json_encode(shopProps('/shop/orders?filter[trashed][value]=0')['envelope']['schema'], JSON_UNESCAPED_SLASHES))->toContain('"action":"'.$drawn.'"');
     $this->post("/shop/orders/_oriel/call/process/{$order->id}")->assertNotFound();
     $this->post(str_replace('{key}', (string) $order->id, $drawn))->assertRedirect();
-    $this->post("/shop/customers/{$customer->id}/email", ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+    $this->post("/shop/customers/_oriel/call/send_email/{$customer->id}", ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertNotFound();
+    $this->post("/shop/customers/_oriel/call/send_email/{$customer->id}?filter%5Btrashed%5D%5Bvalue%5D=0", ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
+    $this->post("/shop/customers/{$customer->id}/edit/_oriel/call/send_email", ['subject' => 'Hi', 'body' => '<p>Hi</p>'])->assertRedirect();
 
     expect(Order::withTrashed()->find($order->id)->status)->toBe(OrderStatus::Processing);
 });

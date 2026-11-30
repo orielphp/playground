@@ -698,8 +698,6 @@ OrderPaymentsRelationManager::routes(OrderResource::class, except: ['associate',
 
 Route::prefix('shop/customers')->name('shop.customers.')->middleware(AuthorizeResourceAccess::class)->controller(CustomerActionsController::class)->group(function (): void {
     Route::delete('bulk-delete', 'bulkDelete')->name('bulk-delete')->defaults('resource', CustomerResource::class);
-    Route::get('{customer}/email', 'emailRecipient')->name('email.prefill')->defaults('resource', CustomerResource::class)->withTrashed();
-    Route::post('{customer}/email', 'sendEmail')->name('email')->defaults('resource', CustomerResource::class)->withTrashed();
 });
 CustomerResource::routes('shop/customers');
 CustomerAddressesRelationManager::routes(CustomerResource::class);

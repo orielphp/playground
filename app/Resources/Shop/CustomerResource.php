@@ -8,6 +8,7 @@ use App\Resources\Shop\Pages\EditCustomer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -91,16 +92,23 @@ class CustomerResource extends Resource
             ->key('send_email')
             ->icon('mail')
             ->color('info')
-            ->action('/shop/customers/{key}/email')
             ->modalWidth(Width::Large)
             ->modalSubmitActionLabel('Send')
-            // From a GET to the action's own url: on the row, the table describes the action once for every row.
-            ->prefill()
+            ->fillForm(fn (Customer $record): array => [
+                'to' => $record->email,
+            ])
             ->schema([
                 TextInput::make('to')->label('To')->email()->disabled()->dehydrated(),
                 TextInput::make('subject')->label('Subject')->required(),
                 RichEditor::make('body')->label('Body')->required()->columnSpanFull(),
-            ]);
+            ])
+            ->before(fn (Customer $record) => static::authorizeMutation('update', $record))
+            ->action(function (Customer $record): void {
+                Notification::make()
+                    ->title("Email sent to {$record->name}")
+                    ->success()
+                    ->send();
+            });
     }
 
     public static function table(Table $table): Table

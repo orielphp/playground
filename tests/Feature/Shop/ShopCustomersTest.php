@@ -40,22 +40,31 @@ it('lists the demo\'s columns by name, the country from the first address, with 
         ->and(shopCustomersTable('?search=zed@')['rows'] ?? [])->toBe([]);
 });
 
-it('sends the demo\'s email toast once the subject and body are given', function () {
+it('sends the demo\'s email toast once the subject and body are given, from the row and the edit page\'s header', function (string $call) {
     $customer = Customer::factory()->create(['name' => 'Ada Lovelace']);
+    $url = str_replace('{customer}', (string) $customer->id, $call);
 
-    $this->postJson("/shop/customers/{$customer->id}/email", ['to' => $customer->email])->assertJsonValidationErrors(['subject', 'body']);
-    $this->post("/shop/customers/{$customer->id}/email", ['to' => $customer->email, 'subject' => 'Hello', 'body' => '<p>Hi</p>'])
+    $this->postJson($url, ['to' => $customer->email])->assertJsonValidationErrors(['subject', 'body']);
+    $this->post($url, ['to' => $customer->email, 'subject' => 'Hello', 'body' => '<p>Hi</p>'])
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $toasts): bool => end($toasts)['title'] === 'Email sent to Ada Lovelace');
-});
+})->with([
+    'row' => '/shop/customers/_oriel/call/send_email/{customer}',
+    'edit header' => '/shop/customers/{customer}/edit/_oriel/call/send_email',
+]);
 
-it('opens Send email on a row addressed to that row\'s customer, fetched from the action\'s url', function () {
+it('opens Send email addressed to the customer, read by the demo\'s fillForm() on the row\'s mount and on the edit page', function () {
     Customer::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
     $zed = Customer::factory()->create(['name' => 'Zed Shaw', 'email' => 'zed@example.com']);
 
-    expect(shopCustomersTable()['recordActions'][0]['props']['modal']['prefill'])->toBeTrue();
+    $action = shopCustomersTable()['recordActions'][0];
+    $header = collect(shopHeaderActions("/shop/customers/{$zed->id}/edit"))->firstWhere('key', 'send_email');
 
-    $this->getJson("/shop/customers/{$zed->id}/email")->assertOk()->assertExactJson(['to' => 'zed@example.com']);
+    expect($action['props']['modal'])->not->toHaveKey('prefill')
+        ->and($action['props']['action'])->toBe('/shop/customers/_oriel/call/send_email/{key}')
+        ->and(actionModalFill('/shop/customers', 'send_email', $zed))->toBe(['to' => 'zed@example.com'])
+        ->and($header['props']['action'])->toBe("/shop/customers/{$zed->id}/edit/_oriel/call/send_email")
+        ->and($header['props']['modal']['prefill'])->toBe(['to' => 'zed@example.com']);
 });
 
 it('creates a customer, refusing a taken email and a birthday in the future', function () {
