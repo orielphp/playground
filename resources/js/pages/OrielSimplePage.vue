@@ -14,6 +14,9 @@ withDefaults(
         heading?: string;
         subheading?: string;
         hasLogo?: boolean;
+        maxWidth?: string;
+        fullWidthFormActions?: boolean;
+        formActionsAlignment?: string;
     }>(),
     { hasLogo: true },
 );
@@ -26,6 +29,9 @@ withDefaults(
         :heading="heading"
         :subheading="subheading"
         :has-logo="hasLogo"
+        :max-width="maxWidth"
+        :full-width-form-actions="fullWidthFormActions"
+        :form-actions-alignment="formActionsAlignment"
         :registry="registry"
     >
         <template #brand>

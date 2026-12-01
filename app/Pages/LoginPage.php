@@ -24,6 +24,12 @@ class LoginPage extends SimplePage
         return 'Sign in';
     }
 
+    /** v5's Login draws its Sign in button across the card. */
+    protected function hasFullWidthFormActions(): bool
+    {
+        return true;
+    }
+
     /** @return array<Component> */
     protected function content(): array
     {
@@ -32,11 +38,8 @@ class LoginPage extends SimplePage
         return [
             ...(is_string($status) ? [Text::make($status)->key('status')->color('success')->size('sm')] : []),
             Form::make(route('login.store', absolute: false))->key('login')->submitLabel('Sign in')->schema([
-                // v5's autocomplete() and autofocus() are not in Oriel's TextInput, so the attributes ride extraInputAttributes().
-                TextInput::make('email')->label('Email address')->email()->required()->default(DemoUserSeeder::EMAIL)
-                    ->extraInputAttributes(['autocomplete' => 'email', 'autofocus' => true]),
-                TextInput::make('password')->label('Password')->password()->revealable()->required()->default(DemoUserSeeder::PASSWORD)
-                    ->extraInputAttributes(['autocomplete' => 'current-password']),
+                TextInput::make('email')->label('Email address')->email()->required()->autocomplete()->autofocus()->default(DemoUserSeeder::EMAIL),
+                TextInput::make('password')->label('Password')->password()->revealable()->required()->autocomplete('current-password')->default(DemoUserSeeder::PASSWORD),
                 Checkbox::make('remember')->label('Remember me')->default(true),
             ]),
         ];

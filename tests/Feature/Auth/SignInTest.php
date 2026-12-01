@@ -68,8 +68,12 @@ it('serves the Sign in page as Oriel\'s simple page with the demo\'s credentials
         ->and($page['props']['title'])->toBe('Login')
         ->and($page['props']['heading'])->toBe('Sign in')
         ->and($form['props']['action'])->toBe('/login')
-        ->and(findFirstNodeNamed($schema, 'text-input', 'email')['props'])->toMatchArray(['default' => 'admin@filamentphp.com', 'required' => true])
-        ->and(findFirstNodeNamed($schema, 'text-input', 'password')['props'])->toMatchArray(['default' => 'demo.Filament@2021!', 'inputType' => 'password', 'revealable' => true])
+        // v5's Login: full width form actions, the email autocompleted and autofocused, the password autocompleted as current-password.
+        ->and($page['props']['fullWidthFormActions'] ?? null)->toBeTrue()
+        ->and(findFirstNodeNamed($schema, 'text-input', 'email')['props'])->toMatchArray(['default' => 'admin@filamentphp.com', 'required' => true, 'autocomplete' => 'on', 'autofocus' => true])
+        ->and(findFirstNodeNamed($schema, 'text-input', 'email')['props'])->not->toHaveKey('extraInputAttributes')
+        ->and(findFirstNodeNamed($schema, 'text-input', 'password')['props'])->toMatchArray(['default' => 'demo.Filament@2021!', 'inputType' => 'password', 'revealable' => true, 'autocomplete' => 'current-password'])
+        ->and(findFirstNodeNamed($schema, 'text-input', 'password')['props'])->not->toHaveKey('extraInputAttributes')
         ->and(findFirstNodeNamed($schema, 'checkbox', 'remember')['props']['default'])->toBeTrue();
 });
 

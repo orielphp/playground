@@ -36,6 +36,8 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
 
     $page->click('[data-testid="user-login"]');
     eventually(fn () => expect($page->script('location.pathname + location.search'))->toBe('/login?redirect=%2Fblog%2Fcategories'));
+    // autofocus(): the email field takes focus as the page mounts after an Inertia visit.
+    eventually(fn () => expect($page->script("document.activeElement === document.querySelector('input[type=email]')"))->toBeTrue());
 
     // The playground's brand (the sidebar header's mark and name) above the heading, as v5's simple page draws it (hasLogo() true).
     $page->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Oriel')
@@ -110,3 +112,26 @@ it('keeps the playground\'s brand above the Sign in heading after a refused sign
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+it('draws the Sign in button across the card and focuses the email field on arrival', function (string $mode, int $width) {
+    $page = resizeAndSettle(awaitMounted(visit('/login')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()), $width);
+
+    $boxes = $page->script(<<<'JS'
+        (() => {
+            const box = (element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.left), Math.round(rect.width)]; };
+            return {
+                button: box(document.querySelector('[data-slot="simple-main"] button[type="submit"]')),
+                field: box(document.querySelector('[data-slot="simple-main"] input[type="email"]')),
+                focused: document.activeElement === document.querySelector('[data-slot="simple-main"] input[type="email"]'),
+                page: document.documentElement.scrollWidth <= window.innerWidth,
+            };
+        })()
+        JS);
+
+    // v5's Login has full width form actions: the button spans the fields' width, not its label's.
+    expect($boxes['button'][0])->toEqualWithDelta($boxes['field'][0], 1)
+        ->and($boxes['button'][1])->toEqualWithDelta($boxes['field'][1], 1)
+        ->and($boxes['focused'])->toBeTrue()
+        ->and($boxes['page'])->toBeTrue();
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light', 'dark'])->with([1280, 390]);
