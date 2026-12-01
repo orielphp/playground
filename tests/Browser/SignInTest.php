@@ -37,8 +37,9 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
     $page->click('[data-testid="user-login"]');
     eventually(fn () => expect($page->script('location.pathname + location.search'))->toBe('/login?redirect=%2Fblog%2Fcategories'));
 
-    // The playground's logo above the heading, as v5's simple page draws the brand (hasLogo() true).
-    $page->assertPresent('[data-slot="simple-brand"] a[href="/"] svg')
+    // The playground's brand (the sidebar header's mark and name) above the heading, as v5's simple page draws it (hasLogo() true).
+    $page->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Oriel')
+        ->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Playground')
         ->assertSeeIn('[data-slot="simple-main"] h1', 'Sign in')
         ->assertValue('input[type="email"]', 'admin@filamentphp.com')
         ->assertValue('input[autocomplete="current-password"]', 'demo.Filament@2021!')
@@ -89,5 +90,23 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
 
     expect($page->script('window.__signInPosts'))->toBe([['path' => '/logout', 'xsrf' => true, 'body' => []]]);
     $page->assertMissing('[data-slot="account-widget"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the playground\'s brand above the Sign in heading after a refused sign in', function () {
+    $this->seed(DemoUserSeeder::class);
+
+    $page = awaitMounted(visit('/login'));
+    $page->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Oriel')
+        ->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Playground');
+
+    $page->script('document.querySelector(\'input[autocomplete="current-password"]\').value = ""');
+    $page->type('input[autocomplete="current-password"]', 'not the password');
+    $page->click('[data-slot="simple-main"] button[type="submit"]');
+    eventually(fn () => expect($page->script('document.body.innerText.includes("These credentials do not match our records.")'))->toBeTrue());
+
+    $page->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Oriel')
+        ->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Playground')
+        ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
