@@ -105,6 +105,25 @@ it('serves the view envelope with every entry type resolved', function () {
         ->and(projectFindNode($schema, 'image-entry')['props']['label'])->toBe('Owner avatar');
 });
 
+// The wire half of tests/js/ownerIcon.test.ts, which draws these props.
+it('sends the owner entry with the user icon and its copy chrome', function () {
+    $project = Project::factory()->create(['owner_id' => User::factory()->create(['name' => 'Ada Lovelace'])->id]);
+
+    $entries = [];
+    $walk = function (array $node) use (&$walk, &$entries): void {
+        if (($node['type'] ?? null) === 'text-entry') {
+            $entries[$node['props']['label'] ?? ''] = $node['props'];
+        }
+
+        foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
+            array_map($walk, $children);
+        }
+    };
+    $walk(projectPageProps("/oriel-projects/{$project->id}")['envelope']['schema']);
+
+    expect($entries['Owner'])->toMatchArray(['value' => 'Ada Lovelace', 'icon' => 'user', 'copyable' => true, 'copyMessage' => 'Owner name copied']);
+});
+
 it('links list rows to the view page rather than the edit page', function () {
     $project = Project::factory()->create();
 
