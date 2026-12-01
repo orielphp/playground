@@ -104,7 +104,7 @@ class ProjectResource extends Resource
                         ->required()
                         ->maxLength(255)
                         ->unique(Project::class, 'slug', ignoreRecord: true),
-                    RichEditor::make('description')->label('Description')->columnSpanFull(),
+                    self::richEditor('description')->label('Description')->columnSpanFull(),
                     Select::make('department_id')->label('Department')->relationship('department', 'name')->searchable()->preload(),
                     ToggleButtons::make('status')->label('Status')->options(ProjectStatus::class)->inline()->required()->default(ProjectStatus::Planning->value),
                     ToggleButtons::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
@@ -269,5 +269,13 @@ class ProjectResource extends Resource
     public static function statusField(): ToggleButtons
     {
         return ToggleButtons::make('status')->label('Status')->options(ProjectStatus::class)->inline()->required();
+    }
+
+    /** v5's default toolbar, Attach files in it, storing through the Projects attachments route, as the Shop's editors do through theirs. */
+    public static function richEditor(string $name): RichEditor
+    {
+        return RichEditor::make($name)
+            ->fileAttachmentsUsing('/projects/attachments')
+            ->fileAttachmentsDirectory('hr/attachments');
     }
 }

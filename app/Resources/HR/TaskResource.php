@@ -25,7 +25,6 @@ use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
-use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -78,7 +77,7 @@ class TaskResource extends Resource
                 Radio::make('priority')->label('Priority')->options(TaskPriority::class)->inline()->required()->default(TaskPriority::Medium->value),
                 TextInput::make('estimated_hours')->label('Estimated hours')->numeric()->step(0.5)->minValue(0)->maxValue(99999.9)->suffix('hours'),
                 DatePicker::make('due_date')->label('Due date'),
-                RichEditor::make('description')->label('Description')->columnSpanFull(),
+                ProjectResource::richEditor('description')->label('Description')->columnSpanFull(),
                 CheckboxList::make('labels')->label('Labels')->options(self::LABELS)->columns(4)->columnSpanFull(),
                 DateTimePicker::make('completed_at')
                     ->label('Completed at')
