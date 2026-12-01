@@ -16,7 +16,8 @@ return new class extends Migration
         Schema::create('hr_departments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('parent_id')->nullable()->constrained('hr_departments')->cascadeOnDelete();
-            $table->string('name');
+            // NOCASE on names and titles: the demo's MySQL sorts them ignoring case, SQLite compares bytes.
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->text('description')->nullable();
             $table->decimal('budget', 12, 2)->default(0);
@@ -29,7 +30,7 @@ return new class extends Migration
         Schema::create('hr_employees', function (Blueprint $table) {
             $table->id();
             $table->foreignId('department_id')->nullable()->constrained('hr_departments')->nullOnDelete();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('email')->unique();
             $table->string('phone')->nullable();
             $table->date('date_of_birth')->nullable();
@@ -66,7 +67,7 @@ return new class extends Migration
         Schema::create('hr_projects', function (Blueprint $table) {
             $table->id();
             $table->foreignId('department_id')->nullable()->constrained('hr_departments')->nullOnDelete();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->text('description')->nullable();
             $table->string('color')->nullable();
@@ -87,7 +88,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('project_id')->constrained('hr_projects')->cascadeOnDelete();
             $table->foreignId('assigned_to')->nullable()->constrained('hr_employees')->nullOnDelete();
-            $table->string('title');
+            $table->string('title')->collation('NOCASE');
             $table->text('description')->nullable();
             $table->string('status')->default('backlog');
             $table->string('priority')->default('medium');

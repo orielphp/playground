@@ -15,7 +15,8 @@ return new class extends Migration
     {
         Schema::create('blog_authors', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            // NOCASE on names and titles: the demo's MySQL sorts them ignoring case, SQLite compares bytes.
+            $table->string('name')->collation('NOCASE');
             $table->string('email')->unique();
             $table->string('photo')->nullable();
             $table->longText('bio')->nullable();
@@ -26,7 +27,7 @@ return new class extends Migration
 
         Schema::create('blog_post_categories', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->longText('description')->nullable();
             $table->boolean('is_visible')->default(false);
@@ -39,7 +40,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('author_id')->nullable()->constrained('blog_authors')->cascadeOnDelete();
             $table->foreignId('post_category_id')->nullable()->constrained('blog_post_categories')->nullOnDelete();
-            $table->string('title');
+            $table->string('title')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->longText('content');
             $table->date('published_at')->nullable();

@@ -16,7 +16,8 @@ return new class extends Migration
     {
         Schema::create('shop_brands', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            // NOCASE on names and titles: the demo's MySQL sorts them ignoring case, SQLite compares bytes.
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->string('website')->nullable();
             $table->longText('description')->nullable();
@@ -31,7 +32,7 @@ return new class extends Migration
         Schema::create('shop_product_categories', function (Blueprint $table) {
             $table->id();
             $table->foreignId('parent_id')->nullable()->constrained('shop_product_categories')->cascadeOnDelete();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique();
             $table->longText('description')->nullable();
             $table->unsignedSmallInteger('position')->default(0);
@@ -45,7 +46,7 @@ return new class extends Migration
         Schema::create('shop_products', function (Blueprint $table) {
             $table->id();
             $table->foreignId('brand_id')->nullable()->constrained('shop_brands')->nullOnDelete();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('slug')->unique()->nullable();
             $table->string('sku')->unique()->nullable();
             $table->string('barcode')->unique()->nullable();
@@ -80,7 +81,7 @@ return new class extends Migration
 
         Schema::create('shop_customers', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->string('name')->collation('NOCASE');
             $table->string('email')->unique();
             $table->string('photo')->nullable();
             $table->string('phone')->nullable();
