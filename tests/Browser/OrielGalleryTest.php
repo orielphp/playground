@@ -184,7 +184,11 @@ it('opens the editor for a banner that is not 16:9 and sends only what the edito
     expect(gallerySent($page))->toBeEmpty()
         ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') !== null"))->toBeTrue();
 
-    galleryEditorReady($page)->script("document.querySelector('[data-slot=oriel-editor-save]').click(); true");
+    // Opened only for the aspect ratio, the editor is crop only, as v5 draws it: no tools, ratios, inputs or Reset.
+    eventually(fn () => expect($page->script("(document.querySelector('[data-slot=oriel-image-editor] cropper-selection')?.width ?? 0) > 0"))->toBeTrue());
+    expect($page->script("document.querySelectorAll('[data-slot=oriel-image-editor] :is([data-slot=oriel-editor-action], [data-slot=oriel-editor-ratio], [data-slot=oriel-editor-reset], input[data-field])').length"))->toBe(0);
+    $page->assertNoAccessibilityIssues();
+    $page->script("document.querySelector('[data-slot=oriel-editor-save]').click(); true");
 
     // The edited file went to the same route, under the same field, as a new file in the 16:9 the
     // route's dimensions rule demands (and that rule runs again there).
@@ -401,5 +405,17 @@ it('draws the circle cropper round, puts zoom, turn and move back with Reset, an
     foreach ([0, 1, 2, 3] as $index) {
         expect($resized['fields'][$index])->toEqualWithDelta($opened['fields'][$index], 1);
     }
+
+    // Reset after the resize puts the selection back on the image pixels it opened on, not on stale canvas pixels.
+    $page->click('[data-slot=oriel-image-editor] [data-action=move-left]');
+    $page->script("(() => { const input = document.querySelector('[data-slot=oriel-image-editor] input[data-field=width]'); input.value = '100'; input.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    eventually(fn () => expect($page->script($state)['fields'][2])->toBe(100));
+    $page->click('[data-slot=oriel-editor-reset]');
+    eventually(function () use ($page, $state, $opened): void {
+        $reset = $page->script($state);
+        foreach ([0, 1, 2, 3, 4] as $index) {
+            expect($reset['fields'][$index])->toEqualWithDelta($opened['fields'][$index], 1);
+        }
+    });
     $page->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
