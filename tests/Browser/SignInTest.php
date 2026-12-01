@@ -43,7 +43,7 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
     $page->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Oriel')
         ->assertSeeIn('[data-slot="simple-brand"] a[href="/"]', 'Playground')
         ->assertSeeIn('[data-slot="simple-main"] h1', 'Sign in')
-        ->assertValue('input[type="email"]', 'admin@filamentphp.com')
+        ->assertValue('input[type="email"]', 'demo@example.com')
         ->assertValue('input[autocomplete="current-password"]', 'demo.Filament@2021!')
         ->assertAttribute('input[autocomplete="current-password"]', 'type', 'password')
         ->assertAttribute('[role="checkbox"]', 'data-state', 'checked')
@@ -60,7 +60,7 @@ it('signs the demo account in from a page\'s Sign in row and back to that page, 
         ->assertMissing('[data-testid="user-login"]');
 
     expect($page->script('window.__signInPosts'))->toBe([
-        ['path' => '/login', 'xsrf' => true, 'body' => ['email' => 'admin@filamentphp.com', 'password' => 'demo.Filament@2021!', 'remember' => true]],
+        ['path' => '/login', 'xsrf' => true, 'body' => ['email' => 'demo@example.com', 'password' => 'demo.Filament@2021!', 'remember' => true]],
     ]);
 
     $page->navigate('/');

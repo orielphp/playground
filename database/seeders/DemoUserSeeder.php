@@ -6,15 +6,15 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * The demo's one account (filamentphp/demo `DatabaseSeeder`, "Creating admin user..."), whose credentials the Sign in
- * page fills in as the demo's does. The playground stays open to guests, so signing in is optional. Like the demo's
+ * The demo's one account (filamentphp/demo `DatabaseSeeder`, "Creating admin user..."), under an example.com address
+ * rather than the demo's own, whose credentials the Sign in page fills in as the demo's does. The playground stays open to guests, so signing in is optional. Like the demo's
  * admin, the account has notifications of its own: the reader's mix here, and the Shop's "New order" ones (ShopSeeder).
  */
 class DemoUserSeeder extends Seeder
 {
     public const string NAME = 'Demo User';
 
-    public const string EMAIL = 'admin@filamentphp.com';
+    public const string EMAIL = 'demo@example.com';
 
     public const string PASSWORD = 'demo.Filament@2021!';
 
