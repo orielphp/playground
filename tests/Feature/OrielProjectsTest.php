@@ -173,7 +173,8 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     $create = projectFindNode($header, 'action');
 
     expect($header['type'])->toBe('flex')
-        ->and($create['props'])->toBe(['label' => 'New project', 'url' => '/oriel-projects/create']);
+        // grow: false, as each action of the header's wrapping actions row (core ADR-0146 amendment of 2026-12-01).
+        ->and($create['props'])->toBe(['label' => 'New project', 'url' => '/oriel-projects/create', 'grow' => false]);
 
     $toolbar = $table['props']['toolbarActions'];
 
