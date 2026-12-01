@@ -111,6 +111,22 @@ it('draws each author as two stacks side by side from md and stacked below it, t
 
     expect($page->script($stacks))->toBe(['beside' => true, 'below' => false]);
 
+    // v5's TextColumn is text-sm: the medium name and the gray email read at one size, and the checkbox sits on the name's line.
+    $type = $page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('[data-slot="table-layout-row"]');
+            const leaf = (text) => [...row.querySelectorAll('*')].find((element) => element.childElementCount === 0 && element.textContent.trim() === text);
+            const middle = (element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; };
+            const name = leaf('Ada Lovelace');
+            return {
+                sizes: [getComputedStyle(name).fontSize, getComputedStyle(leaf('ada@example.com')).fontSize],
+                offset: Math.abs(middle(row.querySelector('[data-slot="table-select-row"]')) - middle(name.closest('[data-slot="table-cell-text"]'))),
+            };
+        })()
+    JS);
+    expect($type['sizes'])->toBe(['14px', '14px'])
+        ->and($type['offset'])->toBeLessThanOrEqual(1);
+
     // The host's GitHub mark draws, sized and filled, at the handle and in the menu; the blank Twitter handle draws none.
     $mark = 'svg:has(path[d^="M12 .297"])';
     expect($page->script("[...document.querySelectorAll('[data-slot=\"table-layout-row\"] {$mark}')].map((svg) => [svg.getBoundingClientRect().width > 0, getComputedStyle(svg).fill !== 'none'])"))->toBe([[true, true]])
