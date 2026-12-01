@@ -86,6 +86,7 @@ use App\Pages\OrielResponsiveCardsPage;
 use App\Pages\OrielResponsivePage;
 use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
+use App\Pages\OrielScriptUrlsPage;
 use App\Pages\OrielSelectCellsPage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielSubNavigationPage;
@@ -436,6 +437,8 @@ Page::route('oriel-reactive', OrielReactivePage::class, 'oriel-reactive');
 
 // The browser surfaces of the actions Oriel runs itself: affix and hint actions, a toast's dispatch, url actions, a primary menu item, a halt, a link's sealed arguments and a cell action.
 Page::route('oriel-call-route', OrielCallRoutePage::class, 'oriel-call-route');
+// Script urls the renderer neither follows nor draws, each beside a hash link it follows.
+Page::route('oriel-script-urls', OrielScriptUrlsPage::class, 'oriel-script-urls');
 // The fixture's per row postToUrl() target: a plain POST route, as an application's own would be.
 Route::post('oriel-call-route/pin/{project}', function (Project $project) {
     $project->update(['status' => 'pinned']);

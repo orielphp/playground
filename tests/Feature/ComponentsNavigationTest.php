@@ -15,7 +15,7 @@ it('lists every oriel page outside the showcase groups under Components, last, b
             // Forms.
             '/oriel-gallery', '/oriel-form', '/oriel-fused-group', '/oriel-inline-label', '/oriel-item-actions', '/oriel-item-flags', '/oriel-locked-tasks', '/oriel-profile', '/oriel-reactive', '/oriel-relationship', '/oriel-rich-tail', '/oriel-form-deferral', '/oriel-slider', '/oriel-table-select', '/oriel-team-membership', '/oriel-wizard', '/oriel-wizard-deferral', '/oriel-workspace-settings',
             // Actions.
-            '/oriel-actions', '/oriel-call-route', '/oriel-parent-data',
+            '/oriel-actions', '/oriel-call-route', '/oriel-parent-data', '/oriel-script-urls',
             // Layout.
             '/oriel-container-chrome', '/oriel-deferred', '/oriel-docs-gallery', '/oriel-dashboard', '/oriel-visible-regions',
             // Shell.
