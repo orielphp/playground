@@ -36,7 +36,7 @@ const SHOP_DASHBOARD_PAINT = <<<'JS'
         const stats = grid(document.querySelector('[data-slot="stat"]'));
         const charts = grid(document.querySelector('[data-slot="chart"]'));
         const root = document.scrollingElement;
-        const table = document.querySelector('[data-slot="table"]').getBoundingClientRect();
+        const table = document.querySelector('[data-slot="table-widget"]').getBoundingClientRect();
         const first = stats.getBoundingClientRect();
         return {
             tableSpansGrid: Math.abs(table.width - first.width) < 1,
@@ -66,6 +66,40 @@ it('paints every chart and lays the widgets out four stats and two charts a row 
     eventually(fn () => expect(array_intersect_key($page->script(SHOP_DASHBOARD_PAINT), array_flip(['statTracks', 'chartTracks', 'overflow'])))->toBe([
         'statTracks' => 1, 'chartTracks' => 1, 'overflow' => 0,
     ]));
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+/** The Flagged Orders card's computed frame beside a chart card's, and whether its heading, table and empty state (the seed flags no order) sit inside it. */
+const SHOP_DASHBOARD_TABLE_CARD = <<<'JS'
+    (() => {
+        const frame = (element, inner) => {
+            const style = getComputedStyle(element);
+            return [style.borderRadius, style.boxShadow, style.backgroundColor, style.paddingTop, style.paddingBottom, getComputedStyle(inner).paddingLeft];
+        };
+        const chart = document.querySelector('[data-slot="chart"]');
+        const table = document.querySelector('[data-slot="table-widget"]');
+                return {
+            matchesChart: JSON.stringify(frame(table, table)) === JSON.stringify(frame(chart, chart.querySelector('[data-slot="card-content"]'))),
+            radius: getComputedStyle(table).borderRadius,
+            transparent: getComputedStyle(table).backgroundColor === 'rgba(0, 0, 0, 0)',
+            chrome: [table.querySelector('h2')?.textContent.trim() === 'Flagged Orders', table.querySelector('[data-slot="table"]') !== null, table.querySelector('[data-slot="table-empty-state"]') !== null],
+        };
+    })()
+JS;
+
+it('draws the Flagged Orders table as a card with a chart card\'s radius, ring, surface and padding, at 1280 and at 390', function () {
+    shopDashboardSeed();
+
+    $page = withoutMotion(visit('/shop'));
+
+    foreach ([[1280, 900], [390, 844]] as [$width, $height]) {
+        resizeAndSettle($page, $width, $height)->assertSee('Flagged Orders');
+
+        eventually(fn () => expect($page->script(SHOP_DASHBOARD_TABLE_CARD))->toBe([
+            'matchesChart' => true, 'radius' => '12px', 'transparent' => false, 'chrome' => [true, true, true],
+        ]));
+    }
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 });
