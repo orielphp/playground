@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Oriel\Oriel\Page;
 
 /**
  * A table fed by a records() closure over a catalogue that stands in for a remote API. The
@@ -30,3 +31,35 @@ it('passes axe with a selection and the pager drawn, in both modes', function ()
             ->assertNoJavaScriptErrors();
     }
 });
+
+// A records() row's modal built from the row's array: the mount pass names the row's key and the modal draws that
+// row's values; Done posts to the row's call url and toasts the closure's answer (ADR-0170 amendment).
+it('draws Details\' modal with the records() row\'s own values and runs its closure for that row', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-custom-data')->{$mode}())->assertSee('Neuromancer');
+    $page->script(<<<'JS'
+        (() => {
+            window.__shelfPosts = [];
+            const open = XMLHttpRequest.prototype.open;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__shelf = { method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname }; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function (body) { if (this.__shelf?.method === 'POST') { let data = null; try { data = JSON.parse(body); } catch (e) {} window.__shelfPosts.push({ path: this.__shelf.path, body: data }); } return send.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->click('[data-slot="table-body"] tr:has-text("Neuromancer") button:has-text("Details")');
+    awaitDialogOpen($page);
+    eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[role="dialog"] input\')].map((input) => input.value)'))->toBe(['Neuromancer', 'William Gibson']));
+
+    $mounts = array_values(array_filter((array) $page->script('window.__shelfPosts'), static fn (array $post): bool => $post['path'] === '/oriel-custom-data/_oriel/reactive'));
+
+    expect($mounts)->not->toBeEmpty()
+        ->and($mounts[0]['body']['_oriel_reactive']['action'] ?? null)->toBe('details')
+        ->and($mounts[0]['body']['_oriel_reactive'][Page::REACTIVE_RECORD_KEY] ?? null)->toBe('bk-13');
+    $page->assertNoAccessibilityIssues();
+
+    $page->click('[role="dialog"] button:has-text("Done")')->assertSee('Checked Neuromancer');
+    awaitDialogClosed($page);
+
+    expect(array_column((array) $page->script('window.__shelfPosts'), 'path'))->toContain('/oriel-custom-data/_oriel/call/details/bk-13');
+    $page->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);

@@ -5,10 +5,13 @@ namespace App\Pages;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
@@ -66,7 +69,17 @@ class OrielCustomDataPage extends Page
                 TextColumn::make('author')->label('Author'),
             ])
             ->paginationPageOptions([5, 10])
-            ->defaultPaginationPageOption(5);
+            ->defaultPaginationPageOption(5)
+            // A row modal built from the row's array, as v5's custom data table hands $record to it.
+            ->recordActions([
+                Action::make('Details')->key('details')->icon('info')->color('gray')
+                    ->schema(fn (array $record): array => [
+                        TextInput::make('title')->label('Title')->default($record['title'])->disabled(),
+                        TextInput::make('author')->label('Author')->default($record['author'])->disabled(),
+                    ])
+                    ->modalSubmitActionLabel('Done')
+                    ->action(fn (array $record) => Notification::make()->title('Checked '.$record['title'])->success()->send()),
+            ]);
     }
 
     /**

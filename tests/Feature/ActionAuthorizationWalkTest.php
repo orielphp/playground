@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 // Every action a page draws on its call route, posted as a guest and as the demo account. A page's
-// getDefaultActionAuthorizationResponse() reaches every action (ADR-0170 amendment): none of the 92 calls drawn at
+// getDefaultActionAuthorizationResponse() reaches every action (ADR-0170 amendment): none of the 93 calls drawn at
 // round 20 may be hidden or refused, and only Tipped, whose own authorize() refuses everyone, answers 403.
 it('refuses no drawn action of any page to a guest or to the demo account, Tipped apart', function () {
     $this->seed(DatabaseSeeder::class);
@@ -42,7 +42,7 @@ it('refuses no drawn action of any page to a guest or to the demo account, Tippe
 
         $refused = collect($calls)->filter(fn (string $page, string $url): bool => $this->from($page)->post($url)->status() === 403)->keys()->all();
 
-        expect($calls)->toHaveCount(92)
+        expect($calls)->toHaveCount(93)
             ->and($refused)->toBe(['/oriel-call-route/_oriel/call/tipped']);
     }
 });

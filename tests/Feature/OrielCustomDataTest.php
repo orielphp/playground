@@ -1,6 +1,7 @@
 <?php
 
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Page;
 
 /** The props of the table with the given id on the custom data page, for a query string. */
 function customDataTable(string $id, string $query = ''): array
@@ -61,4 +62,27 @@ it('reserves titles ticked on two pages together, the resolver finding the one t
     $this->from('/oriel-custom-data?page=2')->post('/oriel-custom-data/reserve?page=2', ['mode' => 'explicit', 'records' => [$first, $second]])
         ->assertRedirect('/oriel-custom-data?page=2')
         ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Reserved 2 titles' && $n[0]['status'] === 'success');
+});
+
+// A row action whose schema is a closure of the records() row's array: each row's mount answers with that row's values,
+// and its call runs the closure with the row (ADR-0170 amendment).
+it('builds Details\' modal per records() row from its array, and runs its closure with the row', function () {
+    $details = customDataTable('shelf')['recordActions'][0]['props'];
+
+    $mount = fn (string $key): string => (string) json_encode(test()->post('/oriel-custom-data/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'details', Page::REACTIVE_RECORD_KEY => $key, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP));
+
+    expect($details['action'])->toBe('/oriel-custom-data/_oriel/call/details/{key}')
+        ->and($mount('bk-08'))->toContain('"Hyperion"')->toContain('"Dan Simmons"')->not->toContain('Neuromancer')
+        ->and($mount('bk-13'))->toContain('"Neuromancer"')->toContain('"William Gibson"')->not->toContain('Hyperion');
+
+    $this->from('/oriel-custom-data')->post('/oriel-custom-data/_oriel/call/details/bk-13')
+        ->assertRedirect('/oriel-custom-data')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Checked Neuromancer');
 });
