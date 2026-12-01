@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Project;
+use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 
 // The fixture page app/Pages/OrielCallRoutePage.php, as the server draws and answers it. What the
@@ -54,4 +55,84 @@ it('keeps the purge from running on a selection holding the halted project', fun
     $this->from('/oriel-call-route')->post('/oriel-call-route/'.Page::CALL_SEGMENT.'/purge?bulk=1', ['mode' => 'explicit', 'records' => [(string) $other->id]])->assertRedirect();
 
     expect($other->fresh()->status)->toBe('purged');
+});
+
+/** Check reference's call: the page form's state rides it, as every routed action of a page form posts it (ADR-0172). */
+function checkReferenceCall(string $reference): TestResponse
+{
+    return test()->from('/oriel-call-route')->post('/oriel-call-route/'.Page::CALL_SEGMENT.'/check-reference', ['_oriel_reactive' => [
+        'form' => '/oriel-call-route',
+        'state' => ['code' => '', 'note' => '', 'reference' => $reference],
+    ]]);
+}
+
+it('draws Check reference in its section\'s header on the page\'s call route, posting the form\'s state', function () {
+    $sections = [];
+    $walk = function (array $node) use (&$walk, &$sections): void {
+        if (($node['type'] ?? null) === 'section') {
+            $sections[$node['props']['heading'] ?? ''] = $node;
+        }
+
+        foreach ([...($node['children'] ?? []), ...array_merge(...array_values($node['slots'] ?? []))] as $child) {
+            $walk($child);
+        }
+    };
+    $walk(shopProps('/oriel-call-route')['envelope']['schema']);
+
+    expect($sections['Reference']['slots']['after-header'][0]['props'] ?? null)->toMatchArray(['label' => 'Check reference', 'action' => '/oriel-call-route/_oriel/call/check-reference', 'postsState' => true]);
+});
+
+it('runs Check reference\'s closure with the reference it reads through $get', function () {
+    checkReferenceCall('ORI-42')
+        ->assertRedirect('/oriel-call-route')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Reference ORI-42 is free');
+});
+
+it('answers 404 and runs nothing when $get hides Check reference for a blank reference', function () {
+    checkReferenceCall('')->assertNotFound()->assertSessionMissing('oriel::notifications');
+});
+
+it('draws Name report\'s modal with its first field asking for the focus, and names the report from what was typed', function () {
+    $schema = json_decode((string) json_encode(shopProps('/oriel-call-route')['envelope']['schema']), true);
+    $find = function (array $node) use (&$find): ?array {
+        if (($node['key'] ?? null) === 'name-report') {
+            return $node;
+        }
+
+        foreach ([...($node['children'] ?? []), ...array_merge(...array_values($node['slots'] ?? []))] as $child) {
+            if (($found = $find($child)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    };
+    $report = $find($schema);
+
+    expect($report['props']['action'])->toBe('/oriel-call-route/_oriel/call/name-report')
+        ->and(array_column($report['children'], 'props'))->toBe([
+            ['name' => 'title', 'label' => 'Title', 'required' => true, 'autofocus' => true],
+            ['name' => 'owner', 'label' => 'Owner'],
+        ]);
+
+    $this->from('/oriel-call-route')->post('/oriel-call-route/'.Page::CALL_SEGMENT.'/name-report', ['title' => 'Q3 review', 'owner' => 'Ada'])
+        ->assertRedirect('/oriel-call-route')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Report named Q3 review');
+});
+
+it('builds Details\' modal per row from its record, each row showing its own name and status', function () {
+    $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'active']);
+    $borealis = Project::factory()->create(['name' => 'Borealis', 'status' => 'paused']);
+
+    $mount = fn (Project $project): array => collect(test()->post('/oriel-call-route/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'details', Page::REACTIVE_RECORD_KEY => (string) $project->id, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP))->toArray();
+
+    expect(json_encode($mount($apollo)))->toContain('"Apollo"')->toContain('"active"')->not->toContain('Borealis')
+        ->and(json_encode($mount($borealis)))->toContain('"Borealis"')->toContain('"paused"')->not->toContain('Apollo');
 });

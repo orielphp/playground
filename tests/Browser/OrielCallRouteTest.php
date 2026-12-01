@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\DemoNotifiable;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Page;
 
 // The fixture page app/Pages/OrielCallRoutePage.php: what only a browser proves about the actions
 // Oriel runs itself (ADR-0170) and the v5 action features the showcase draws nowhere. What the
@@ -379,3 +380,62 @@ it('draws a confirmation at v5\'s md width, and at its own modalWidth() when it 
         awaitDialogClosed($page);
     }
 });
+
+// A page form section's header action whose closure reads the typed reference through $get: the click posts the
+// form's state, the unsaved typing included, to the page's call route with the CSRF header (a blank reference's
+// call answering 404 is the feature test's).
+it('runs Check reference\'s closure with the reference typed, read through $get from the posted state', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Check reference');
+    $page->script(<<<'JS'
+        (() => {
+            window.__referencePosts = [];
+            const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__ref = { method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname, xsrf: false }; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) { if (this.__ref && String(name).toLowerCase() === 'x-xsrf-token' && value !== '') this.__ref.xsrf = true; return header.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function (body) { if (this.__ref && this.__ref.method === 'POST') { let data = null; try { data = JSON.parse(body); } catch (e) {} window.__referencePosts.push({ ...this.__ref, body: data }); } return send.apply(this, arguments); };
+        })()
+    JS);
+
+    $page->fill('[data-slot="field"]:has(label:text-is("Reference")) input', 'ORI-99')->click('button:has-text("Check reference")')->assertSee('Reference ORI-99 is free');
+
+    $calls = array_values(array_filter((array) $page->script('window.__referencePosts'), static fn (array $post): bool => $post['path'] === '/oriel-call-route/_oriel/call/check-reference'));
+
+    expect($calls)->toHaveCount(1)
+        ->and($calls[0]['xsrf'])->toBeTrue()
+        ->and($calls[0]['body']['_oriel_reactive']['state']['reference'])->toBe('ORI-99');
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+// A modal whose first field is autofocus(): the field holds the focus once the modal has opened. The dialog focuses its
+// first field without autofocus() too, so this pins the drawn outcome, not autofocus() alone (a later autofocus() field
+// is not focused: reported to the framework lane).
+it('focuses Name report\'s Title field when its modal opens', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Name report');
+
+    $page->click('button:has-text("Name report")');
+    awaitDialogOpen($page);
+    eventually(fn () => expect($page->script('(() => { const field = document.activeElement?.closest(\'[data-slot="field"]\'); return document.activeElement?.tagName === "INPUT" && field?.querySelector("label")?.textContent.trim().startsWith("Title") && document.querySelector(\'[role="dialog"]\').contains(document.activeElement); })()'))->toBeTrue());
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+// A row action whose schema is a closure of the row's record: the modal mounts on the reactive route for that row's key
+// and draws that row's name and status.
+it('draws Details\' modal with the clicked row\'s own values', function (string $mode) {
+    Project::factory()->create(['name' => 'Apollo', 'status' => 'active']);
+    $borealis = Project::factory()->create(['name' => 'Borealis', 'status' => 'paused']);
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Borealis');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click('[data-slot="table-body"] tr:has-text("Borealis") button:has-text("Details")');
+    awaitDialogOpen($page);
+    eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[role="dialog"] input\')].map((input) => input.value)'))->toBe(['Borealis', 'paused']));
+
+    $mounts = array_values(array_filter((array) $page->script('window.__callPosts'), static fn (array $post): bool => $post['path'] === '/oriel-call-route/_oriel/reactive'));
+
+    expect($mounts)->not->toBeEmpty()
+        ->and($mounts[0]['body']['_oriel_reactive']['action'] ?? null)->toBe('details')
+        ->and((string) ($mounts[0]['body']['_oriel_reactive'][Page::REACTIVE_RECORD_KEY] ?? ''))->toBe((string) $borealis->id);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);

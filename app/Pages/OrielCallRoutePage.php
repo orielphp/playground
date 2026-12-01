@@ -6,6 +6,7 @@ use App\Models\Project;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Request;
+use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -19,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Enums\Width;
 
@@ -59,7 +61,15 @@ class OrielCallRoutePage extends Page
                     Section::make('Note tools')
                         ->headerActions([Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped'))])
                         ->schema([TextInput::make('note')->label('Note')]),
-                ]),
+                    // A closure reading the form's state through $get, which also hides it: a blank reference posted to its call answers 404.
+                    Section::make('Reference')
+                        ->headerActions([
+                            Action::make('Check reference')->key('check-reference')->color('gray')
+                                ->hidden(fn (Get $get): bool => ! $get->filled('reference'))
+                                ->action(fn (Get $get) => Notification::make()->title('Reference '.$get->string('reference').' is free')->success()->send()),
+                        ])
+                        ->schema([TextInput::make('reference')->label('Reference')]),
+                ])->fill(['reference' => 'ORI-7']),
             ]),
             Section::make('Guarded actions')->schema([
                 Actions::make([
@@ -76,6 +86,10 @@ class OrielCallRoutePage extends Page
                     ])->send()),
                     Action::make('Download example')->key('download')->color('gray')->url('/blog/categories/import/import/example'),
                     Action::make('Other origin')->key('other-origin')->color('gray')->url($other.'/oriel-check'),
+                    // The modal's first field asks for the focus as the modal opens.
+                    Action::make('Name report')->key('name-report')->color('gray')
+                        ->schema([TextInput::make('title')->label('Title')->required()->autofocus(), TextInput::make('owner')->label('Owner')])
+                        ->action(fn (array $data) => Notification::make()->title('Report named '.Str::of($data['title'])->toString())->success()->send()),
                 ]),
             ]),
             Table::make('projects')
@@ -92,6 +106,14 @@ class OrielCallRoutePage extends Page
                         ->authorize(fn (Project $record): Response => $record->name === 'Locked' ? Response::deny('A locked project stays as it is') : Response::allow())
                         ->authorizationTooltip()
                         ->action(fn (Project $record) => $record->update(['status' => 'locked'])),
+                    // A schema built per row from its record: the modal shows that row's values.
+                    Action::make('Details')->key('details')->icon('info')->color('gray')
+                        ->schema(fn (Project $record): array => [
+                            TextInput::make('name')->label('Name')->default($record->name)->disabled(),
+                            TextInput::make('status')->label('Status')->default($record->status)->disabled(),
+                        ])
+                        ->modalSubmitActionLabel('Done')
+                        ->action(fn (Project $record) => Notification::make()->title("Checked {$record->name}")->success()->send()),
                     Action::make('Pin')->key('pin')->icon('pin')->color('gray')->requiresConfirmation()
                         ->url(fn (Project $record): string => "/oriel-call-route/pin/{$record->id}")
                         ->postToUrl(),
