@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Project;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 
@@ -135,4 +137,53 @@ it('builds Details\' modal per row from its record, each row showing its own nam
 
     expect(json_encode($mount($apollo)))->toContain('"Apollo"')->toContain('"active"')->not->toContain('Borealis')
         ->and(json_encode($mount($borealis)))->toContain('"Borealis"')->toContain('"paused"')->not->toContain('Apollo');
+});
+
+it('submits the field actions form to its own route, refusing a blank reference and saying which it saved', function () {
+    $this->from('/oriel-call-route')->post('/oriel-call-route', ['code' => '', 'note' => '', 'reference' => ''])
+        ->assertRedirect('/oriel-call-route')
+        ->assertInvalid('reference')
+        ->assertSessionMissing('oriel::notifications');
+
+    $this->from('/oriel-call-route')->post('/oriel-call-route', ['code' => 'A1', 'note' => 'stamped', 'reference' => 'ORI-8'])
+        ->assertRedirect('/oriel-call-route')
+        ->assertValid()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Reference ORI-8 saved');
+});
+
+it('answers the live Reference field precognitively, running nothing', function () {
+    $schema = shopProps('/oriel-call-route')['envelope']['schema'];
+
+    expect(findFirstNodeNamed($schema, 'text-input', 'reference')['props']['live'] ?? null)->toBeTrue()
+        ->and(findFirstNodeOfType($schema, 'form')['props']['action'] ?? null)->toBe('/oriel-call-route');
+
+    $this->postJson('/oriel-call-route', ['reference' => ''], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'reference'])
+        ->assertStatus(422)
+        ->assertInvalid('reference');
+
+    $this->postJson('/oriel-call-route', ['reference' => 'ORI-8'], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'reference'])
+        ->assertNoContent()
+        ->assertHeader('Precognition-Success', 'true')
+        ->assertSessionMissing('oriel::notifications');
+});
+
+it('refuses the form post without a CSRF token once the middleware is really running, and takes it with one', function () {
+    $enforce = fn () => app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+
+    $enforce();
+    $this->post('/oriel-call-route', ['reference' => 'ORI-8'])->assertStatus(419);
+
+    $enforce();
+    $this->startSession();
+    $encrypter = app('encrypter');
+    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false))
+        ->post('/oriel-call-route', ['reference' => 'ORI-8'])
+        ->assertRedirect()
+        ->assertSessionHas('oriel::notifications');
 });

@@ -49,6 +49,7 @@ use App\Http\Controllers\TaskReorderController;
 use App\Http\Controllers\TeamMembershipController;
 use App\Http\Controllers\WizardDeferralController;
 use App\Http\Controllers\WorkspaceSettingSaveController;
+use App\Http\Requests\CallRouteFormRequest;
 use App\Models\Project;
 use App\Pages\HrDashboardPage;
 use App\Pages\OrielActionsPage;
@@ -441,6 +442,12 @@ Route::post('oriel-call-route/pin/{project}', function (Project $project) {
 
     return back();
 })->name('oriel-call-route.pin');
+// The field actions form's submit, which its live Reference field also validates through Precognition.
+Route::post('oriel-call-route', function (CallRouteFormRequest $request) {
+    Notification::make()->title('Reference '.$request->string('reference').' saved')->success()->send();
+
+    return back();
+})->middleware(HandlePrecognitiveRequests::class)->name('oriel-call-route.store');
 
 // The two modals whose schemas re-evaluate. Each answers with a notification naming what it
 // received and changes nothing: the modal's round trip and the submit after it are what is under

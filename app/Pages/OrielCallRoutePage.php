@@ -53,23 +53,7 @@ class OrielCallRoutePage extends Page
 
         return [
             Section::make('Field actions')->schema([
-                Form::make('/oriel-call-route')->schema([
-                    TextInput::make('code')->label('Code')
-                        ->prefixAction(Action::make('Clear note')->key('clear-note')->icon('x')->iconButton()->action(fn (Set $set) => $set('note', 'cleared')))
-                        ->suffixAction(Action::make('Generate note')->key('generate-note')->icon('sparkles')->iconButton()->action(fn (Set $set) => $set('note', 'generated')))
-                        ->hintAction(Action::make('Suggest note')->key('suggest-note')->action(fn (Set $set) => $set('note', 'suggested'))),
-                    Section::make('Note tools')
-                        ->headerActions([Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped'))])
-                        ->schema([TextInput::make('note')->label('Note')]),
-                    // A closure reading the form's state through $get, which also hides it: a blank reference posted to its call answers 404.
-                    Section::make('Reference')
-                        ->headerActions([
-                            Action::make('Check reference')->key('check-reference')->color('gray')
-                                ->hidden(fn (Get $get): bool => ! $get->filled('reference'))
-                                ->action(fn (Get $get) => Notification::make()->title('Reference '.$get->string('reference').' is free')->success()->send()),
-                        ])
-                        ->schema([TextInput::make('reference')->label('Reference')]),
-                ])->fill(['reference' => 'ORI-7']),
+                self::fieldActionsForm(),
             ]),
             Section::make('Guarded actions')->schema([
                 Actions::make([
@@ -149,5 +133,29 @@ class OrielCallRoutePage extends Page
                     DeleteBulkAction::make()->authorizeIndividualRecords(fn (Project $record): bool => $record->name !== 'Kept'),
                 ]),
         ];
+    }
+
+    /**
+     * The field actions form, also the schema its route's request composes its rules from.
+     */
+    public static function fieldActionsForm(): Form
+    {
+        return Form::make('/oriel-call-route')->schema([
+            TextInput::make('code')->label('Code')
+                ->prefixAction(Action::make('Clear note')->key('clear-note')->icon('x')->iconButton()->action(fn (Set $set) => $set('note', 'cleared')))
+                ->suffixAction(Action::make('Generate note')->key('generate-note')->icon('sparkles')->iconButton()->action(fn (Set $set) => $set('note', 'generated')))
+                ->hintAction(Action::make('Suggest note')->key('suggest-note')->action(fn (Set $set) => $set('note', 'suggested'))),
+            Section::make('Note tools')
+                ->headerActions([Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped'))])
+                ->schema([TextInput::make('note')->label('Note')]),
+            // A closure reading the form's state through $get, which also hides it: a blank reference posted to its call answers 404.
+            Section::make('Reference')
+                ->headerActions([
+                    Action::make('Check reference')->key('check-reference')->color('gray')
+                        ->hidden(fn (Get $get): bool => ! $get->filled('reference'))
+                        ->action(fn (Get $get) => Notification::make()->title('Reference '.$get->string('reference').' is free')->success()->send()),
+                ])
+                ->schema([TextInput::make('reference')->label('Reference')->required()->live()]),
+        ])->fill(['reference' => 'ORI-7']);
     }
 }
