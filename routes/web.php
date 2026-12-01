@@ -531,9 +531,8 @@ Route::post('oriel-parent-data/share', [OrielParentDataController::class, 'share
 Route::post('oriel-item-flags', fn () => back())->name('oriel-item-flags.store');
 
 // Actions drawn in every item of a repeater and a builder. The store writes nothing.
-Route::get('oriel-item-actions', OrielItemActionsPage::class)->name('oriel-item-actions');
+Page::route('oriel-item-actions', OrielItemActionsPage::class, 'oriel-item-actions');
 Route::post('oriel-item-actions', fn () => back())->name('oriel-item-actions.store');
-Route::post('oriel-item-actions/invite', [OrielItemActionsController::class, 'invite'])->name('oriel-item-actions.invite');
 Route::post('oriel-item-actions/top', [OrielItemActionsController::class, 'top'])->name('oriel-item-actions.top');
 Route::post('oriel-item-actions/revoke', [OrielItemActionsController::class, 'revoke'])->name('oriel-item-actions.revoke');
 Route::post('oriel-item-actions/shout', [OrielItemActionsController::class, 'shout'])->name('oriel-item-actions.shout');

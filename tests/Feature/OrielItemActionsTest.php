@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Actions\MountedItem;
 
 /**
@@ -52,46 +54,53 @@ it('serves the item actions in the slot of each list', function (): void {
     ]);
 });
 
-it('invites a valid member, naming the address, and reads the sealed subject', function (): void {
-    $seal = null;
+/** Send invite's call: its closure runs on the page's call route with the form's state and the item's position (ADR-0172). */
+function inviteCall(int $item, array $rows = []): TestResponse
+{
+    return test()->from('/oriel-item-actions')->post('/oriel-item-actions/_oriel/call/send-invite?item=1', ['_oriel_reactive' => [
+        'form' => '/oriel-item-actions',
+        'state' => ['members' => $rows === [] ? memberRows() : $rows],
+        'call' => ['field' => 'members', 'item' => $item],
+    ]]);
+}
 
-    $this->get('/oriel-item-actions')->assertOk()->assertInertia(function ($page) use (&$seal): void {
-        $members = $page->toArray()['props']['envelope']['schema'];
-        $find = function (array $node) use (&$find) {
-            if (($node['props']['name'] ?? null) === 'members') {
-                return $node;
-            }
+it('draws Send invite as a closure on the page\'s call route, posting the form\'s state', function (): void {
+    $invite = findFirstNodeNamed(shopProps('/oriel-item-actions')['envelope']['schema'], 'repeater', 'members')['slots']['item-actions'][0];
 
-            foreach ([...($node['children'] ?? []), ...array_merge(...array_values($node['slots'] ?? []))] as $child) {
-                if (($found = $find($child)) !== null) {
-                    return $found;
-                }
-            }
+    expect($invite['props'])->toMatchArray(['action' => '/oriel-item-actions/_oriel/call/send-invite?item=1', 'postsState' => true]);
+});
 
-            return null;
-        };
-        $seal = $find($members)['slots']['item-actions'][0]['props']['arguments'];
-    });
-
-    $this->postJson('/oriel-item-actions/invite', [...itemBody('members', 0, memberRows()), '_oriel_arguments' => $seal])
-        ->assertOk()
-        ->assertJsonPath('oriel.notifications.0.body', 'Welcome aboard: ada@example.test')
-        ->assertJsonMissingPath('state');
+it('invites a valid member, naming the address and the action\'s own subject', function (): void {
+    inviteCall(0)
+        ->assertRedirect('/oriel-item-actions')
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Invite sent' && $n[0]['body'] === 'Welcome aboard: ada@example.test' && $n[0]['status'] === 'success');
 });
 
 it('paints an invalid member on its own item and no other', function (): void {
-    $this->postJson('/oriel-item-actions/invite', itemBody('members', 2, memberRows()))
-        ->assertUnprocessable()
-        ->assertJsonValidationErrorFor('members.2.email')
-        ->assertJsonMissingValidationErrors(['members.0.email']);
+    inviteCall(2)->assertSessionHasErrors('members.2.email')->assertSessionDoesntHaveErrors('members.0.email')->assertSessionMissing('oriel::notifications');
 
-    $this->postJson('/oriel-item-actions/invite', itemBody('members', 0, memberRows()))->assertOk();
+    inviteCall(0)->assertSessionHasNoErrors();
 });
 
-it('refuses a request that names another list, a row that is not there or no item', function (): void {
-    $this->postJson('/oriel-item-actions/invite', itemBody('tags', 0, ['a']))->assertUnprocessable()->assertJsonValidationErrorFor(MountedItem::REQUEST_KEY);
-    $this->postJson('/oriel-item-actions/invite', itemBody('members', 9, memberRows()))->assertUnprocessable()->assertJsonValidationErrorFor(MountedItem::REQUEST_KEY);
-    $this->postJson('/oriel-item-actions/invite', [])->assertStatus(409);
+it('answers 404 for an item that is not there, another list or no item, and runs nothing', function (): void {
+    inviteCall(9)->assertNotFound();
+    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1', ['_oriel_reactive' => ['form' => '/oriel-item-actions', 'state' => ['tags' => ['a']], 'call' => ['field' => 'tags', 'item' => 0]]])->assertNotFound();
+    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1')->assertNotFound();
+    $this->get('/oriel-item-actions/_oriel/call/send-invite?item=1')->assertMethodNotAllowed();
+    $this->post('/oriel-item-actions/invite')->assertNotFound();
+});
+
+it('refuses the call without a CSRF token once the middleware is really running', function (): void {
+    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+
+    inviteCall(0)->assertStatus(419)->assertSessionMissing('oriel::notifications');
 });
 
 it('answers the rows a list should hold', function (): void {

@@ -19,9 +19,15 @@ const ITEM_PROBE_JS = <<<'JS'
     var open = XMLHttpRequest.prototype.open;
     var send = XMLHttpRequest.prototype.send;
 
+    var setHeader = XMLHttpRequest.prototype.setRequestHeader;
+
     XMLHttpRequest.prototype.open = function (method, url) {
-        this.__itemCall = { method: method, url: String(url), body: null };
+        this.__itemCall = { method: method, url: String(url), body: null, xsrf: false };
         return open.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+        if (this.__itemCall && String(name).toLowerCase() === 'x-xsrf-token' && value) { this.__itemCall.xsrf = true; }
+        return setHeader.apply(this, arguments);
     };
     XMLHttpRequest.prototype.send = function (body) {
         if (this.__itemCall) {
@@ -132,4 +138,34 @@ it('refuses a roster answer that grows or shrinks the list, and paints the reaso
 
     expect(itemValues($page, 'roster'))->toBe(['Ada', 'Grace']);
     $page->assertScript('window.location.pathname', ITEM_PAGE);
+})->with(['light', 'dark']);
+
+// Send invite is an action() closure: the click posts the form's state with the field and the item's position to the
+// page's call route (ADR-0172), with the XSRF header, and the closure's toast comes back. A member that fails its rules
+// is painted on its own item and runs nothing.
+it('runs Send invite\'s closure on the page\'s call route with the form\'s state and the item, and toasts its answer', function (string $mode) {
+    $page = itemPage($mode);
+    // An unsaved edit rides the call and outlives its answer, as v5 keeps the form's state.
+    $page->type('[data-oriel-repeater="members"] [data-slot="oriel-repeater-item"]:nth-of-type(1) input[type="email"]', 'ada@example.org');
+
+    $page->click(itemAction('members', 1, 'Send invite'))->assertSee('Welcome aboard: grace@example.test');
+
+    $calls = array_values(array_filter((array) $page->script('window.__itemCalls'), static fn (array $call): bool => str_contains($call['url'], '/_oriel/call/')));
+    $body = json_decode((string) $calls[0]['body'], true);
+
+    expect($calls)->toHaveCount(1)
+        ->and(strtoupper($calls[0]['method']))->toBe('POST')
+        ->and(parse_url($calls[0]['url'], PHP_URL_PATH).'?'.parse_url($calls[0]['url'], PHP_URL_QUERY))->toBe('/oriel-item-actions/_oriel/call/send-invite?item=1')
+        ->and($calls[0]['xsrf'])->toBeTrue()
+        ->and($body['_oriel_reactive']['form'])->toBe('/oriel-item-actions')
+        ->and($body['_oriel_reactive']['call'])->toBe(['field' => 'members', 'item' => 1])
+        ->and(array_column($body['_oriel_reactive']['state']['members'], 'email'))->toBe(['ada@example.org', 'grace@example.test', 'not-an-email'])
+        ->and(itemValues($page, 'members'))->toBe(['ada@example.org', 'grace@example.test', 'not-an-email']);
+    $page->assertScript('window.location.pathname', ITEM_PAGE)->assertNoAccessibilityIssues();
+
+    $page->click(itemAction('members', 2, 'Send invite'));
+    eventually(fn () => expect($page->script(<<<'JS'
+        Array.from(document.querySelectorAll('[data-oriel-repeater="members"] [data-slot="oriel-repeater-item"]')).map(function (item) { return item.querySelector('[aria-invalid="true"]') !== null; })
+        JS))->toBe([false, false, true]));
+    $page->assertDontSee('Welcome aboard: not-an-email')->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

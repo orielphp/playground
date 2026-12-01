@@ -2,6 +2,8 @@
 
 namespace App\Pages;
 
+use Illuminate\Support\Arr;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -26,9 +28,10 @@ class OrielItemActionsPage extends Page
     protected static ?int $navigationSort = 200;
 
     /**
-     * Actions drawn in every item of a repeater and a builder. Each posts the list's rows and its
-     * own position to a handler, which reads the item it was clicked in and may hand back the rows
-     * the list should hold. Nothing is stored: the lists live in the form until it is submitted,
+     * Actions drawn in every item of a repeater and a builder. Send invite is a closure run on the
+     * page's call route with the form's state; the others post the list's rows and their own
+     * position to a handler, which reads the item it was clicked in and may hand back the rows the
+     * list should hold. Nothing is stored: the lists live in the form until it is submitted,
      * and the submit writes nothing.
      *
      * @return array<Component>
@@ -97,8 +100,13 @@ class OrielItemActionsPage extends Page
         return Action::make('Send invite')
             ->key('send-invite')
             ->color('gray')
-            ->action(route('oriel-item-actions.invite', absolute: false))
-            ->arguments(['subject' => 'Welcome aboard']);
+            ->arguments(['subject' => 'Welcome aboard'])
+            // v5's form: the closure runs on the page's call route and reads its item validated alone (ADR-0172).
+            ->action(function (array $arguments, Repeater $component): void {
+                $member = $component->getItemState($arguments['item']);
+
+                Notification::make()->title('Invite sent')->body($arguments['subject'].': '.Arr::string($member, 'email'))->success()->send();
+            });
     }
 
     public static function tags(): Repeater

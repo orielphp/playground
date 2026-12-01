@@ -5,29 +5,18 @@ namespace App\Http\Controllers;
 use App\Pages\OrielItemActionsPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Oriel\Oriel\Actions\MountedItem;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
 /**
- * The handlers of the item actions on /oriel-item-actions. Each names its field as the page
- * builds it and reads the item it was clicked in; the ones that change the list answer the rows
- * it should hold under `state`. Nothing is stored.
+ * The route handlers of the item actions on /oriel-item-actions (Send invite is a closure on the
+ * page). Each names its field as the page builds it and reads the item it was clicked in, and
+ * answers the rows the list should hold under `state`. Nothing is stored.
  */
 class OrielItemActionsController extends Controller
 {
-    /** The read half: the item validated alone, so a broken member is painted on its own item. */
-    public function invite(Request $request): JsonResponse
-    {
-        $item = $this->item($request, OrielItemActionsPage::members());
-        $email = Arr::string($this->row($item), 'email');
-        $subject = Arr::string(OrielItemActionsPage::inviteAction()->argumentsFromRequest($request), 'subject', '');
-
-        return $this->answer(Notification::make()->title('Invite sent')->body($subject.': '.$email)->success());
-    }
-
     /** The write half, moving the item first. */
     public function top(Request $request): JsonResponse
     {
