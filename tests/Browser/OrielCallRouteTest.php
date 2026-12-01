@@ -408,15 +408,14 @@ it('runs Check reference\'s closure with the reference typed, read through $get 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 
-// A modal whose first field is autofocus(): the field holds the focus once the modal has opened. The dialog focuses its
-// first field without autofocus() too, so this pins the drawn outcome, not autofocus() alone (a later autofocus() field
-// is not focused: reported to the framework lane).
-it('focuses Name report\'s Title field when its modal opens', function (string $mode) {
+// A modal whose second field is autofocus(): that field, not the first, holds the focus once the modal has opened, as
+// v5's x-trap focuses `[autofocus]` (the dialog's own default is its first field).
+it('focuses Name report\'s Owner field, which asks for it, when its modal opens', function (string $mode) {
     $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Name report');
 
     $page->click('button:has-text("Name report")');
     awaitDialogOpen($page);
-    eventually(fn () => expect($page->script('(() => { const field = document.activeElement?.closest(\'[data-slot="field"]\'); return document.activeElement?.tagName === "INPUT" && field?.querySelector("label")?.textContent.trim().startsWith("Title") && document.querySelector(\'[role="dialog"]\').contains(document.activeElement); })()'))->toBeTrue());
+    eventually(fn () => expect($page->script('(() => { const field = document.activeElement?.closest(\'[data-slot="field"]\'); return document.activeElement?.tagName === "INPUT" && document.querySelector(\'[role="dialog"]\').contains(document.activeElement) ? field?.querySelector("label")?.textContent.trim() : null; })()'))->toStartWith('Owner'));
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 

@@ -92,7 +92,7 @@ it('answers 404 and runs nothing when $get hides Check reference for a blank ref
     checkReferenceCall('')->assertNotFound()->assertSessionMissing('oriel::notifications');
 });
 
-it('draws Name report\'s modal with its first field asking for the focus, and names the report from what was typed', function () {
+it('draws Name report\'s modal with its second field asking for the focus, and names the report from what was typed', function () {
     $schema = json_decode((string) json_encode(shopProps('/oriel-call-route')['envelope']['schema']), true);
     $find = function (array $node) use (&$find): ?array {
         if (($node['key'] ?? null) === 'name-report') {
@@ -111,8 +111,8 @@ it('draws Name report\'s modal with its first field asking for the focus, and na
 
     expect($report['props']['action'])->toBe('/oriel-call-route/_oriel/call/name-report')
         ->and(array_column($report['children'], 'props'))->toBe([
-            ['name' => 'title', 'label' => 'Title', 'required' => true, 'autofocus' => true],
-            ['name' => 'owner', 'label' => 'Owner'],
+            ['name' => 'title', 'label' => 'Title', 'required' => true],
+            ['name' => 'owner', 'label' => 'Owner', 'autofocus' => true],
         ]);
 
     $this->from('/oriel-call-route')->post('/oriel-call-route/'.Page::CALL_SEGMENT.'/name-report', ['title' => 'Q3 review', 'owner' => 'Ada'])

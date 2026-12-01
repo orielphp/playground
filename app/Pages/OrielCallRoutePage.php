@@ -86,9 +86,9 @@ class OrielCallRoutePage extends Page
                     ])->send()),
                     Action::make('Download example')->key('download')->color('gray')->url('/blog/categories/import/import/example'),
                     Action::make('Other origin')->key('other-origin')->color('gray')->url($other.'/oriel-check'),
-                    // The modal's first field asks for the focus as the modal opens.
+                    // The modal's second field asks for the focus as the modal opens, ahead of the first.
                     Action::make('Name report')->key('name-report')->color('gray')
-                        ->schema([TextInput::make('title')->label('Title')->required()->autofocus(), TextInput::make('owner')->label('Owner')])
+                        ->schema([TextInput::make('title')->label('Title')->required(), TextInput::make('owner')->label('Owner')->autofocus()])
                         ->action(fn (array $data) => Notification::make()->title('Report named '.Str::of($data['title'])->toString())->success()->send()),
                 ]),
             ]),
