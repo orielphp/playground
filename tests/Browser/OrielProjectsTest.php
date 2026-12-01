@@ -1270,22 +1270,6 @@ it('shows a relationship count in its cell and its footer, for a column the read
         ->assertNoJavaScriptErrors();
 });
 
-it('draws the owner entry\'s user icon, which the playground registers', function () {
-    $project = seedViewableProject();
-
-    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->inLightMode())->assertSee('Ada Lovelace');
-
-    // The icon is the painted glyph beside the name, so the probe reads the svg's own lucide
-    // class rather than any svg in the value, which a copy affordance could also carry.
-    $icons = $page->script(
-        '[...document.querySelectorAll(\'[data-slot="entry-value"]\')]'
-        .'.filter((el) => el.textContent.includes("Ada Lovelace"))'
-        .'.flatMap((el) => [...el.querySelectorAll("svg")].map((svg) => svg.getAttribute("class") ?? ""))'
-    );
-
-    expect(implode(' ', (array) $icons))->toContain('lucide-user');
-});
-
 it('draws a refused cell edit\'s toast exactly once when the lazy stats\' read lands behind the edit', function () {
     [$apollo] = seedApolloWithOwner();
 

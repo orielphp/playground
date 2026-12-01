@@ -95,41 +95,6 @@ it('renders an application-owned node type from the application own registry', f
         ->assertNoJavaScriptErrors();
 });
 
-it('renders markup in an application prop as text, never as markup', function () {
-    $page = visit('/oriel-check')->inLightMode();
-
-    // The reader sees the characters.
-    $page->assertSeeIn('[data-slot="playground-callout"]', '<img src=x onerror="alert(1)">');
-
-    // And the DOM has no element for them. The positive control is the
-    // assertion above: the string IS on the page, so this is measuring whether
-    // it was parsed rather than whether it arrived.
-    expect($page->script('document.querySelectorAll(\'[data-slot="playground-callout"] img\').length'))
-        ->toBe(0);
-
-    // Read off the payload the client was actually given rather than off the DOM the server could
-    // have produced either way. Inertia v3 emits it as the text of a <script data-page> element, so
-    // this is the literal wire, before the renderer has touched it.
-    $callout = $page->script(<<<'JS'
-        (() => {
-            const payload = JSON.parse(document.querySelector('script[data-page]').textContent);
-            const find = (node) => node.type === 'playground:callout'
-                ? node
-                : [...Object.values(node.slots ?? {}), node.children ?? []]
-                    .flat()
-                    .map(find)
-                    .find(Boolean);
-
-            return find(payload.props.envelope.schema);
-        })()
-    JS);
-
-    expect($callout['props']['body'])
-        ->toBe('A prop is data: <img src=x onerror="alert(1)"> arrives as these characters.')
-        ->and(array_keys($callout['props']))->toBe(['tone', 'body'])
-        ->and($callout)->not->toHaveKey('html');
-});
-
 it('renders the application-owned pair legibly in dark mode', function () {
     // Both components use the host's own card and muted tokens, which are
     // tuned per mode, so a contrast regression on either is invisible to the

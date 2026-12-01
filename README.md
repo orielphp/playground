@@ -38,6 +38,8 @@ composer test:browser
 
 `composer test` clears the config, checks Pint, Prettier and PHPStan, then runs every suite but the browser one. The non browser suite alone, in parallel, is `vendor/bin/pest -p --exclude-testsuite Browser`. `npm run lint:check` and `npm run types:check` check the TypeScript and Vue files.
 
+What a playground Vue component draws from its props, and what `resources/js/app.ts` registers, is a vitest test in `tests/js`, run by `npm run test:js` (happy-dom, against the renderer's built dist, as the app's build resolves it). CI runs it in the checks lane.
+
 `composer test:browser` builds the assets, then runs the whole browser suite in parallel in light mode and again in dark mode (`ORIEL_AXE_MODE`), each followed by `bin/verify-axe-exceptions.php`. Every page test runs an axe scan at the serious level in both modes. The gate also fails on axe incomplete results at critical and serious, apart from documented exceptions, each keyed on its rule, message and node and naming the assertion that would show it wrong; an exception that matches nothing in a run fails the check. Moderate and minor incomplete results are recorded in `docs/axe-incomplete-ledger.md` by `composer axe:ledger`, from one light run beside one dark run. `composer test:browser:serial` is the same without parallel workers, for bisecting order dependent failures.
 
 A CI only browser failure can be reproduced in the two CPU Linux container that `dev/ci-repro/Dockerfile` builds; its header carries the commands. `CLAUDE.md` holds the standing rules for working here.
