@@ -13,6 +13,7 @@ The showcase rebuilds the resources and pages of the Filament demo (https://demo
 - Delete and Delete selected delete for real, where the demo stubs them with a "Now, now, don't be cheeky..." toast (recorded in round 15).
 - Under a search or a filter that matches nothing, a list keeps Oriel's empty state, "No records match" with its reset, where v5 repeats the list's own empty heading ("No products", "No orders", "No employees"); the true empty heading is v5's. Core records it in ADR-0012 D6 ("Keep Oriel's", 2026-11-30).
 - The global search field's hint reads "⌘K" where v5 5.9.0 draws "⌘+K", as core's ADR-0071 records (2026-11-30).
+- The Laravel starter kit's account pages stay as they are: register, password reset, two factor authentication, passkeys, email verification, the settings pages and `/dashboard`, none of which the demo has ("Keep all", 2026-12-01). They are not removed, closed or restyled, and later audits do not raise them.
 - The pages the showcase does not repeat stay as the Components group of the sidebar, after Shop, HR, Projects and Blog ("Keep a Components area", 2026-11-30).
 
 ## Agreed stand ins
