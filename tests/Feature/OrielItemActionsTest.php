@@ -46,7 +46,7 @@ it('serves the item actions in the slot of each list', function (): void {
     $walk($schema);
 
     expect($lists)->toBe([
-        'members' => ['Send invite', 'Move to top', 'Remove access'],
+        'members' => ['Send invite', 'Suspend', 'Move to top', 'Remove access'],
         'tags' => ['Shout'],
         'costs' => ['Double'],
         'blocks' => ['Pin to top'],
@@ -81,6 +81,37 @@ it('paints an invalid member on its own item and no other', function (): void {
     inviteCall(2)->assertSessionHasErrors('members.2.email')->assertSessionDoesntHaveErrors('members.0.email')->assertSessionMissing('oriel::notifications');
 
     inviteCall(0)->assertSessionHasNoErrors();
+});
+
+/** Suspend's call: a confirmed closure on the call route that halts for the owner. */
+function suspendCall(int $item): TestResponse
+{
+    return test()->from('/oriel-item-actions')->post('/oriel-item-actions/_oriel/call/suspend?item=1', ['_oriel_reactive' => [
+        'form' => '/oriel-item-actions',
+        'state' => ['members' => memberRows()],
+        'call' => ['field' => 'members', 'item' => $item],
+    ]]);
+}
+
+it('draws Suspend as a confirmed closure on the page\'s call route', function (): void {
+    $suspend = findFirstNodeNamed(shopProps('/oriel-item-actions')['envelope']['schema'], 'repeater', 'members')['slots']['item-actions'][1];
+
+    expect($suspend['props'])->toMatchArray(['label' => 'Suspend', 'action' => '/oriel-item-actions/_oriel/call/suspend?item=1', 'postsState' => true, 'confirm' => true])
+        ->and($suspend['props']['modal']['heading'] ?? null)->toBe('Suspend this member?');
+});
+
+it('halts Suspend for the owner, so the confirmation reopens with the reason', function (): void {
+    suspendCall(0)
+        ->assertRedirect('/oriel-item-actions')
+        ->assertSessionHas('oriel::halted', true)
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'The owner cannot be suspended' && $n[0]['status'] === 'danger');
+});
+
+it('suspends a member who is not the owner, with no halt', function (): void {
+    suspendCall(1)
+        ->assertRedirect('/oriel-item-actions')
+        ->assertSessionMissing('oriel::halted')
+        ->assertSessionHas('oriel::notifications', fn (array $n): bool => $n[0]['title'] === 'Suspended' && $n[0]['body'] === 'grace@example.test' && $n[0]['status'] === 'success');
 });
 
 it('answers 404 for an item that is not there, another list or no item, and runs nothing', function (): void {

@@ -80,6 +80,7 @@ class OrielItemActionsPage extends Page
             ])
             ->extraItemActions([
                 self::inviteAction(),
+                self::suspendAction(),
                 Action::make('Move to top')
                     ->key('move-to-top')
                     ->color('gray')
@@ -106,6 +107,28 @@ class OrielItemActionsPage extends Page
                 $member = $component->getItemState($arguments['item']);
 
                 Notification::make()->title('Invite sent')->body($arguments['subject'].': '.Arr::string($member, 'email'))->success()->send();
+            });
+    }
+
+    /** A confirmed closure that halts for the owner, so the confirmation reopens over the reason (ADR-0170 amendment). */
+    public static function suspendAction(): Action
+    {
+        return Action::make('Suspend')
+            ->key('suspend')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Suspend this member?')
+            ->modalDescription('Nothing is stored: the page only says who it would suspend.')
+            ->modalSubmitActionLabel('Suspend')
+            ->action(function (array $arguments, Repeater $component, Action $action): void {
+                $member = $component->getItemState($arguments['item']);
+
+                if (Arr::string($member, 'role') === 'Owner') {
+                    Notification::make()->title('The owner cannot be suspended')->danger()->send();
+                    $action->halt();
+                }
+
+                Notification::make()->title('Suspended')->body(Arr::string($member, 'email'))->success()->send();
             });
     }
 

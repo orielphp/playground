@@ -81,7 +81,7 @@ it('draws each list\'s actions in every item and passes axe in both modes', func
         })()
         JS);
 
-    expect($counts)->toMatchArray(['members' => 9, 'tags' => 3, 'costs' => 2, 'blocks' => 2]);
+    expect($counts)->toMatchArray(['members' => 12, 'tags' => 3, 'costs' => 2, 'blocks' => 2]);
 })->with(['light', 'dark']);
 
 it('keeps each action and the heading inside the item header, at desktop and phone width', function (int $width) {
@@ -168,4 +168,31 @@ it('runs Send invite\'s closure on the page\'s call route with the form\'s state
         Array.from(document.querySelectorAll('[data-oriel-repeater="members"] [data-slot="oriel-repeater-item"]')).map(function (item) { return item.querySelector('[aria-invalid="true"]') !== null; })
         JS))->toBe([false, false, true]));
     $page->assertDontSee('Welcome aboard: not-an-email')->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+// Suspend is a confirmed action() closure that halts for the owner: the confirm posts to the call route, the dialog
+// closes while the request is in flight and reopens on the halt with the closure's reason toasted (ADR-0170 amendment);
+// a member who is not the owner is suspended and the dialog stays closed.
+it('reopens Suspend\'s confirmation when its closure halts, and closes it when it does not', function (string $mode) {
+    $page = itemPage($mode)->click(itemAction('members', 0, 'Suspend'));
+    awaitDialogOpen($page)->assertSee('Suspend this member?')->assertNoAccessibilityIssues();
+
+    $page->click('[role="alertdialog"] button:has-text("Suspend")')->assertSee('The owner cannot be suspended');
+    awaitDialogOpen($page)->assertSee('Suspend this member?');
+
+    $calls = array_values(array_filter((array) $page->script('window.__itemCalls'), static fn (array $call): bool => str_contains($call['url'], '/_oriel/call/')));
+    $body = json_decode((string) $calls[0]['body'], true);
+
+    expect($calls)->toHaveCount(1)
+        ->and(strtoupper($calls[0]['method']))->toBe('POST')
+        ->and(parse_url($calls[0]['url'], PHP_URL_PATH).'?'.parse_url($calls[0]['url'], PHP_URL_QUERY))->toBe('/oriel-item-actions/_oriel/call/suspend?item=1')
+        ->and($calls[0]['xsrf'])->toBeTrue()
+        ->and($body['_oriel_reactive']['call'])->toBe(['field' => 'members', 'item' => 0]);
+    // The dialog reopens under the pointer that confirmed it; the scan reads the drawn state, not the hover.
+    $page->hover('[role="alertdialog"] h2')->assertNoAccessibilityIssues();
+
+    $page->click('[role="alertdialog"] button:has-text("Cancel")');
+    awaitDialogClosed($page)->click(itemAction('members', 1, 'Suspend'));
+    awaitDialogOpen($page)->click('[role="alertdialog"] button:has-text("Suspend")')->assertSee('grace@example.test');
+    awaitDialogClosed($page)->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
