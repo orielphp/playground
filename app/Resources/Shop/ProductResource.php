@@ -120,7 +120,7 @@ class ProductResource extends Resource
     public static function formSchema(bool $withBrand = true): array
     {
         return [Grid::make(3)->schema([
-            Stack::make()
+            Stack::make()->gap(4)
                 ->columnSpan(['lg' => 2])
                 ->schema([
                     Section::make()
@@ -198,7 +198,7 @@ class ProductResource extends Resource
                             self::dimension('depth', 'Depth', ['cm' => 'cm', 'm' => 'm', 'in' => 'in']),
                         ]),
                 ]),
-            Stack::make()
+            Stack::make()->gap(4)
                 ->columnSpan(['lg' => 1])
                 ->schema([
                     Section::make('Status')->schema([

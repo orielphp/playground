@@ -116,7 +116,7 @@ class OrderResource extends Resource
         }
 
         return $form->schema([Grid::make(3)->schema([
-            Stack::make()
+            Stack::make()->gap(4)
                 ->columnSpan(['lg' => 2])
                 ->schema([
                     Section::make()->columns(2)->schema(static::detailsComponents()),
