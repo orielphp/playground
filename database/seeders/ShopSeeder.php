@@ -9,6 +9,7 @@ use App\Models\Shop\Brand;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Product;
+use App\Models\User;
 use App\Resources\Shop\OrderResource;
 use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
@@ -209,13 +210,23 @@ class ShopSeeder extends Seeder
         $this->orderNotifications();
     }
 
-    /** The demo seeder's "New order" database notifications, each with its View action, for the demo reader on six of the orders. */
+    /**
+     * The demo seeder's "New order" database notifications, each with its View action, on six of the orders: for the demo
+     * reader, and for the signed in demo account (DemoUserSeeder).
+     */
     private function orderNotifications(): void
     {
         $reader = DemoNotifiable::current();
 
         if ($reader === null) {
             return;
+        }
+
+        $readers = [$reader];
+        $account = User::query()->firstWhere('email', DemoUserSeeder::EMAIL);
+
+        if ($account !== null && ! $account->is($reader)) {
+            $readers[] = $account;
         }
 
         $ids = $this->faker->randomElements(array_column(array_filter($this->rows['shop_orders'], fn (array $row): bool => $row['deleted_at'] === null), 'id'), 6);
@@ -226,7 +237,7 @@ class ShopSeeder extends Seeder
                 ->icon('shopping-bag')
                 ->body(($order->customer->name ?? 'A guest customer')." ordered {$order->order_items_count} products.")
                 ->actions([Action::make('View')->url(OrderResource::getUrl('edit', ['record' => $order]))])
-                ->sendToDatabase($reader);
+                ->sendToDatabase($readers);
         }
     }
 

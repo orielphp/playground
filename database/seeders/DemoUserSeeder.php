@@ -7,7 +7,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * The demo's one account (filamentphp/demo `DatabaseSeeder`, "Creating admin user..."), whose credentials the Sign in
- * page fills in as the demo's does. The playground stays open to guests, so signing in is optional.
+ * page fills in as the demo's does. The playground stays open to guests, so signing in is optional. Like the demo's
+ * admin, the account has notifications of its own: the reader's mix here, and the Shop's "New order" ones (ShopSeeder).
  */
 class DemoUserSeeder extends Seeder
 {
@@ -19,11 +20,16 @@ class DemoUserSeeder extends Seeder
 
     public function run(): void
     {
-        User::query()->firstOrNew(['email' => self::EMAIL])->forceFill([
+        $user = User::query()->firstOrNew(['email' => self::EMAIL])->forceFill([
             'name' => self::NAME,
             'password' => self::PASSWORD,
             'role' => 'admin',
             'email_verified_at' => now(),
-        ])->save();
+        ]);
+        $user->save();
+
+        if ($user->notifications()->where('data->title', '!=', 'New order')->doesntExist()) {
+            NotificationSeeder::seedReader($user);
+        }
     }
 }

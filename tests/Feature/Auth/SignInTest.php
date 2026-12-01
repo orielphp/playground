@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use App\Support\DemoNotifiable;
 use Database\Seeders\DemoUserSeeder;
+use Database\Seeders\ShopSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -40,6 +42,21 @@ it('seeds the demo\'s one account once, however often the seeder runs', function
         ->and($user->role)->toBe('admin')
         ->and(Hash::check('demo.Filament@2021!', $user->password))->toBeTrue()
         ->and($user->email_verified_at)->not->toBeNull();
+});
+
+it('gives the demo account its own notifications, the reader\'s mix and the Shop\'s six "New order" ones, once however often the seeders run', function () {
+    $reader = User::factory()->create(['email' => DemoNotifiable::EMAIL]);
+    $this->seed(ShopSeeder::class);
+    $this->seed(DemoUserSeeder::class);
+
+    $account = User::query()->where('email', DemoUserSeeder::EMAIL)->sole();
+    $titles = $account->notifications()->get()->pluck('data.title');
+
+    expect($titles)->toHaveCount(12)
+        ->and($titles->countBy()->all())->toBe(['New order' => 6, 'Nightly backup finished' => 1, 'Adapter drift detected' => 1, 'Deployment failed' => 1, 'New teammate joined' => 1, 'Invoice paid' => 1, 'Weekly digest' => 1])
+        ->and($account->unreadNotifications()->count())->toBe(9)
+        // The demo reader keeps exactly what it had: six orders a Shop run, nothing of the account's.
+        ->and($reader->notifications()->where('data->title', '!=', 'New order')->count())->toBe(0);
 });
 
 it('serves the Sign in page as Oriel\'s simple page with the demo\'s credentials filled in, Show password and Remember me on', function () {

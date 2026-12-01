@@ -27,8 +27,19 @@ class NotificationSeeder extends Seeder
 
     public function run(): void
     {
-        $demo = DemoNotifiable::currentOrFail();
+        self::seedReader(DemoNotifiable::currentOrFail());
 
+        // The other notifiable. Never rendered, and pinned never to be.
+        $other = User::query()->where('email', '!=', DemoNotifiable::EMAIL)->oldest('id')->first();
+
+        if ($other !== null) {
+            Notification::make()->title('Not for the demo account')->danger()->sendToDatabase($other);
+        }
+    }
+
+    /** The unread/read mix for one reader: the demo reader here, and the signed in demo account (DemoUserSeeder). */
+    public static function seedReader(User $demo): void
+    {
         foreach (self::DEMO as $entry) {
             $notification = Notification::make()->title($entry['title']);
 
@@ -60,13 +71,6 @@ class NotificationSeeder extends Seeder
                 'updated_at' => now()->subMinutes($entry['minutes']),
                 'read_at' => $entry['read'] ? now()->subMinutes($entry['minutes'] - 5) : null,
             ])->save();
-        }
-
-        // The other notifiable. Never rendered, and pinned never to be.
-        $other = User::query()->where('email', '!=', DemoNotifiable::EMAIL)->oldest('id')->first();
-
-        if ($other !== null) {
-            Notification::make()->title('Not for the demo account')->danger()->sendToDatabase($other);
         }
     }
 }
