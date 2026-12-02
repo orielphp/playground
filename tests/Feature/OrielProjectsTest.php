@@ -1320,3 +1320,17 @@ it('moves the header counts with the table search, drawn in the envelope the sea
     expect($stats('/oriel-projects'))->toBe(['Projects in view' => 3, 'Active in view' => 2, 'Budget in view' => '$155,000'])
         ->and($stats('/oriel-projects?search=Apollo'))->toBe(['Projects in view' => 1, 'Active in view' => 1, 'Budget in view' => '$120,000']);
 });
+
+it('draws the list in a constant number of queries, whatever the row count', function () {
+    $queriesFor = function (int $rows): int {
+        Project::query()->delete();
+        $reviewer = User::factory()->create();
+
+        Project::factory()->count($rows)->create(['reviewer_id' => $reviewer->id])
+            ->each(fn (Project $project) => $project->collaborators()->attach(User::factory()->create()->id, ['role' => 'member']));
+
+        return count(queriesDuring(fn () => test()->get('/oriel-projects')->assertOk()));
+    };
+
+    expect($queriesFor(10))->toBe($queriesFor(2));
+});

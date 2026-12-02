@@ -638,7 +638,7 @@ class ProjectResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->query(Project::query())
+            ->query(Project::query()->with(['collaborators', 'reviewer']))
             ->columns([
                 // name/status have no label(): the header derives from the key.
                 // name stays plain (not editable): a control inside the row's anchor <a> would be unusable.
