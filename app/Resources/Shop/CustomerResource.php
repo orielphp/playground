@@ -14,6 +14,7 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -128,7 +129,7 @@ class CustomerResource extends Resource
             ->filters([TrashedFilter::make()])
             ->recordActions([
                 static::sendEmailAction(),
-                Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                EditAction::make(),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make(),

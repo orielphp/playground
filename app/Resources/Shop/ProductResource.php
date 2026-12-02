@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Currency;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -342,7 +343,7 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                    EditAction::make(),
                     Action::make('Toggle visibility')
                         ->key('toggle_visibility')
                         ->icon(fn (Product $record): string => $record->is_visible ? 'eye-off' : 'eye')

@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -107,7 +108,7 @@ class CategoryResource extends Resource
                     ->label(fn (ProductCategory $record): string => $record->is_visible ? 'Hide' : 'Show')
                     ->authorize(fn (ProductCategory $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (ProductCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
-                Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                EditAction::make(),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make(),

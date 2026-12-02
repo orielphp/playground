@@ -6,6 +6,7 @@ use App\Resources\HR\ExpenseResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ViewAction;
 
 /** The demo's EditExpense: View and Delete in the header. */
 class EditExpense extends EditRecord
@@ -15,10 +16,8 @@ class EditExpense extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->getRecord()];
-
         return [
-            Action::make('View')->key('view')->color('gray')->url(ExpenseResource::getUrl('view', $record)),
+            ViewAction::make(),
             DeleteAction::make(),
         ];
     }

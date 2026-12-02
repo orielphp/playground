@@ -3,10 +3,10 @@
 namespace App\Resources\Blog\Pages;
 
 use App\Models\Blog\Post;
-use App\Resources\Blog\PostResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ViewAction;
 
 /** The demo's EditPost: titled by the post, View and Delete in the header. */
 class EditPost extends EditRecord
@@ -21,10 +21,8 @@ class EditPost extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->post()];
-
         return [
-            Action::make('View')->key('view')->color('gray')->url(PostResource::getUrl('view', $record)),
+            ViewAction::make(),
             DeleteAction::make(),
         ];
     }

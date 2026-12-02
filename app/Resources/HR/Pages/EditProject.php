@@ -3,7 +3,6 @@
 namespace App\Resources\HR\Pages;
 
 use App\Models\HR\Project;
-use App\Resources\HR\ProjectResource;
 use App\Resources\HR\RelationManagers\ProjectTasksRelationManager;
 use App\Resources\HR\RelationManagers\ProjectTimesheetsRelationManager;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -15,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\ViewAction;
 
 /** The demo's EditProject: View, Delete, Restore and Force delete in the header, and the Tasks and Timesheets managers as tabs below the form. */
 class EditProject extends EditRecord
@@ -24,10 +24,8 @@ class EditProject extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->project()];
-
         return [
-            Action::make('View')->key('view')->color('gray')->url(ProjectResource::getUrl('view', $record)),
+            ViewAction::make(),
             DeleteAction::make(),
             RestoreAction::make(),
             ForceDeleteAction::make(),

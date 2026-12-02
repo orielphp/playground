@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
@@ -109,7 +110,7 @@ class BrandResource extends Resource
                     ->tooltip(fn (Brand $record): string => $record->is_visible ? 'Hide brand' : 'Show brand')
                     ->authorize(fn (Brand $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Brand $record) => $record->update(['is_visible' => ! $record->is_visible])),
-                Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
+                EditAction::make(),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make(),
