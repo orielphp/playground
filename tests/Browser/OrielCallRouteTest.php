@@ -438,3 +438,134 @@ it('draws Details\' modal with the clicked row\'s own values', function (string 
         ->and((string) ($mounts[0]['body']['_oriel_reactive'][Page::REACTIVE_RECORD_KEY] ?? ''))->toBe((string) $borealis->id);
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+// The modal stack outlives the page in the persistent shell, so leaving the page must empty it: Back
+// to the page before, and a link inside the modal to another page, each land with no dialog drawn.
+it('closes an open modal when the reader goes Back to the page before, and when a link in it leads to another page', function () {
+    $page = withoutMotion(visit('/oriel-check'));
+    $page->click('[aria-label="Main"] >> text=Call route')->assertSee('Read guide');
+
+    $page->click('button:has-text("Read guide")');
+    awaitDialogOpen($page)->assertSeeIn('[role="dialog"]', 'The check page lists what each surface proves.');
+
+    $page->back();
+    eventually(fn () => expect($page->script('location.pathname'))->toBe('/oriel-check'));
+    awaitDialogClosed($page)->assertNoAccessibilityIssues();
+
+    $page->forward();
+    eventually(fn () => expect($page->script('location.pathname'))->toBe('/oriel-call-route'));
+    $page->assertSee('Read guide')->click('button:has-text("Read guide")');
+    awaitDialogOpen($page)->click('[role="dialog"] >> text=Open the check page');
+    eventually(fn () => expect($page->script('location.pathname'))->toBe('/oriel-check'));
+    awaitDialogClosed($page)->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// Row actions are drawn by their place in the row, so a bulk action that swaps Star for Unstar hands
+// Star's button to Unstar. The click must post the action the button now draws.
+it('runs the row action a button draws after a bulk action swapped the action at its place', function () {
+    $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'active']);
+    $row = '[data-slot="table-body"] tr:has-text("Apollo")';
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSeeIn($row, 'Star');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click("{$row} [data-slot=\"table-select-row\"]")
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"]:has-text("Star selected")');
+    eventually(fn () => expect($apollo->fresh()->status)->toBe('starred'));
+    $page->assertSeeIn($row, 'Unstar');
+
+    $page->click("{$row} button:has-text(\"Unstar\")");
+    eventually(fn () => expect($apollo->fresh()->status)->toBe('active'));
+
+    expect(array_column((array) $page->script('window.__callPosts'), 'path'))
+        ->toContain("/oriel-call-route/_oriel/call/unstar/{$apollo->id}")
+        ->not->toContain("/oriel-call-route/_oriel/call/star/{$apollo->id}");
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// One action factory on two fields: the call names the field whose own Clear was clicked (D6), so the
+// closure clears that field and leaves the other alone.
+it('clears the field whose own Clear was clicked when two fields carry one Clear action', function () {
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Names');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click('[data-slot="field"]:has(label:text-is("Nickname")) [data-slot="affix-suffix-actions"] button');
+    eventually(fn () => expect($page->script(callRouteValue('Nickname')))->toBe(''));
+    expect($page->script(callRouteValue('Alias')))->toBe('Ori');
+
+    $posts = (array) $page->script('window.__callPosts');
+
+    expect(array_column($posts, 'path'))->toBe(['/oriel-call-route/_oriel/reactive'])
+        ->and($posts[0]['body'][Page::REACTIVE_KEY][Page::REACTIVE_CALL_KEY])->toBe(['action' => 'clear', 'field' => 'nickname']);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// v5 refuses an action refused under authorizationNotification() at mount, with the refusal as a toast:
+// a ?tableAction= link and a state writing button each toast on the answer itself and change nothing.
+it('draws the page with the refusal as a toast and no dialog for a ?tableAction= link to a refused row action', function () {
+    $project = Project::factory()->create(['name' => 'Apollo']);
+    $page = withoutMotion(visit("/oriel-call-route?tableAction=audit&tableActionRecord={$project->id}"));
+
+    $page->assertSeeIn('[data-sonner-toast][data-type="error"]', 'Only an auditor may audit')
+        ->assertMissing('[role="alertdialog"]');
+    // The toast entered with the page, before withoutMotion() could stop its transition: scan it settled.
+    eventually(fn () => expect($page->script('document.getAnimations().length'))->toBe(0));
+    $page->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+it('toasts the refusal of a state writing action refused under authorizationNotification() and leaves the form state as it was', function () {
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Overwrite note');
+
+    $page->fill('[data-slot="field"]:has(label:text-is("Note")) input', 'mine')
+        ->click('button:has-text("Overwrite note")')
+        ->assertSeeIn('[data-sonner-toast][data-type="error"]', 'Only an editor may overwrite the note');
+    expect($page->script(callRouteValue('Note')))->toBe('mine');
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// v5 draws every visible toolbar action, a group of plain actions too: its trigger opens a menu whose
+// member runs.
+it('draws a toolbar group of plain actions, opens it and runs its member', function () {
+    Project::factory()->create(['name' => 'Apollo']);
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Apollo');
+
+    $page->assertNoAccessibilityIssues()
+        ->click('[data-slot="table-toolbar-actions"] button:has-text("Reports")')
+        ->assertVisible('[role="menuitem"]:has-text("Summarise")')
+        ->assertNoAccessibilityIssues();
+
+    $page->click('[role="menuitem"]:has-text("Summarise")')
+        ->assertSeeIn('[data-sonner-toast][data-type="success"]', 'Summary sent')
+        ->assertNoJavaScriptErrors();
+});
+
+// The bell's poll is a background read: it keeps the errors a submit drew, and says so in its header.
+it('keeps the form\'s errors on screen across the notification bell\'s poll, which it sends as a background read', function () {
+    User::factory()->create(['email' => 'reader@example.com']);
+    $page = withoutMotion(visit('/oriel-call-route?as=reader@example.com'))->assertSee('Reference');
+    $page->script(<<<'JS'
+        (() => {
+            window.__bellReads = [];
+            const open = XMLHttpRequest.prototype.open;
+            const header = XMLHttpRequest.prototype.setRequestHeader;
+            XMLHttpRequest.prototype.open = function (method, url) { const read = { method: String(method).toUpperCase(), partial: null, background: null, done: false }; this.__bell = read; this.addEventListener('loadend', () => { read.done = true; }); return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                const lower = String(name).toLowerCase();
+                if (this.__bell && lower === 'x-inertia-partial-data') { this.__bell.partial = String(value); if (value === 'orielDatabaseNotifications') window.__bellReads.push(this.__bell); }
+                if (this.__bell && lower === 'x-oriel-background') this.__bell.background = String(value);
+                return header.apply(this, arguments);
+            };
+        })()
+    JS);
+
+    $page->fill('[data-slot="field"]:has(label:text-is("Reference")) input', '')
+        ->click('form:has(label:text-is("Reference")) button[type="submit"]')
+        ->assertSee('The reference field is required.');
+
+    // The bell polls every 30 seconds, a timer, so the wait is that interval and a margin.
+    eventually(fn () => expect($page->script('window.__bellReads.some((read) => read.done)'))->toBeTrue(), 40_000);
+
+    expect(((array) $page->script('window.__bellReads'))[0]['background'])->toBe('1');
+    $page->assertSee('The reference field is required.')->assertNoJavaScriptErrors();
+});

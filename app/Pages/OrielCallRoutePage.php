@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Enums\Width;
@@ -74,6 +75,13 @@ class OrielCallRoutePage extends Page
                     Action::make('Name report')->key('name-report')->color('gray')
                         ->schema([TextInput::make('title')->label('Title')->required(), TextInput::make('owner')->label('Owner')->autofocus()])
                         ->action(fn (array $data) => Notification::make()->title('Report named '.Str::of($data['title'])->toString())->success()->send()),
+                    // A modal holding a link to another page, which the modal leaves with.
+                    Action::make('Read guide')->key('read-guide')->color('gray')
+                        ->modalContent([
+                            Text::make('The check page lists what each surface proves.'),
+                            Actions::make([Action::make('Open the check page')->key('open-check')->url('/oriel-check')]),
+                        ])
+                        ->modalSubmitAction(false),
                 ]),
             ]),
             Table::make('projects')
@@ -90,6 +98,17 @@ class OrielCallRoutePage extends Page
                         ->authorize(fn (Project $record): Response => $record->name === 'Locked' ? Response::deny('A locked project stays as it is') : Response::allow())
                         ->authorizationTooltip()
                         ->action(fn (Project $record) => $record->update(['status' => 'locked'])),
+                    // One place in the row, filled by whichever of the two the row's status shows.
+                    Action::make('Star')->key('star')->icon('star')->color('gray')
+                        ->visible(fn (Project $record): bool => $record->status !== 'starred')
+                        ->action(fn (Project $record) => $record->update(['status' => 'starred'])),
+                    Action::make('Unstar')->key('unstar')->icon('star-off')->color('gray')
+                        ->visible(fn (Project $record): bool => $record->status === 'starred')
+                        ->action(fn (Project $record) => $record->update(['status' => 'active'])),
+                    Action::make('Audit')->key('audit')->icon('shield')->color('gray')->requiresConfirmation()
+                        ->authorize(fn (): Response => Response::deny('Only an auditor may audit'))
+                        ->authorizationNotification()
+                        ->action(fn () => null),
                     // A schema built per row from its record: the modal shows that row's values.
                     Action::make('Details')->key('details')->icon('info')->color('gray')
                         ->schema(fn (Project $record): array => [
@@ -120,6 +139,12 @@ class OrielCallRoutePage extends Page
                     ])->key('row-actions'),
                 ])
                 ->toolbarActions([
+                    // A group of plain actions, drawn in place as v5 draws it.
+                    ActionGroup::make([
+                        Action::make('Summarise')->key('summarise')->action(fn () => Notification::make()->title('Summary sent')->success()->send()),
+                    ])->label('Reports'),
+                    BulkAction::make('Star selected')->key('star-selected')
+                        ->action(fn (Collection $records) => $records->each->update(['status' => 'starred'])),
                     ActionGroup::make([
                         BulkAction::make('Purge')->key('purge')->requiresConfirmation()
                             ->before(function (Collection $records, Action $action): void {
@@ -146,8 +171,19 @@ class OrielCallRoutePage extends Page
                 ->suffixAction(Action::make('Generate note')->key('generate-note')->icon('sparkles')->iconButton()->action(fn (Set $set) => $set('note', 'generated')))
                 ->hintAction(Action::make('Suggest note')->key('suggest-note')->action(fn (Set $set) => $set('note', 'suggested'))),
             Section::make('Note tools')
-                ->headerActions([Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped'))])
+                ->headerActions([
+                    Action::make('Stamp note')->key('stamp-note')->color('gray')->action(fn (Set $set) => $set('note', 'stamped')),
+                    Action::make('Overwrite note')->key('overwrite-note')->color('gray')
+                        ->authorize(fn (): Response => Response::deny('Only an editor may overwrite the note'))
+                        ->authorizationNotification()
+                        ->action(fn (Set $set) => $set('note', 'overwritten')),
+                ])
                 ->schema([TextInput::make('note')->label('Note')]),
+            // One action factory on two fields, as v5 allows: each clears its own field.
+            Section::make('Names')->schema([
+                TextInput::make('alias')->label('Alias')->suffixAction(self::clearOwnField()),
+                TextInput::make('nickname')->label('Nickname')->suffixAction(self::clearOwnField()),
+            ]),
             // A closure reading the form's state through $get, which also hides it: a blank reference posted to its call answers 404.
             Section::make('Reference')
                 ->headerActions([
@@ -156,6 +192,12 @@ class OrielCallRoutePage extends Page
                         ->action(fn (Get $get) => Notification::make()->title('Reference '.$get->string('reference').' is free')->success()->send()),
                 ])
                 ->schema([TextInput::make('reference')->label('Reference')->required()->live()]),
-        ])->fill(['reference' => 'ORI-7']);
+        ])->fill(['reference' => 'ORI-7', 'alias' => 'Ori', 'nickname' => 'Elle']);
+    }
+
+    private static function clearOwnField(): Action
+    {
+        return Action::make('Clear')->key('clear')->icon('x')->iconButton()
+            ->action(fn (Set $set, TextInput $component) => $set((string) $component->stateName(), null));
     }
 }
