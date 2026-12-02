@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
-use App\Models\Project;
 use App\Pages\OrielDeferredFormPage;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
@@ -11,11 +10,6 @@ use Oriel\Oriel\Page;
 // A layout deferred inside a page form, at the request, on the real demo page. What the renderer
 // does before the section arrives (it holds the submit) is the browser suite's; this pins what
 // each response carries and what the server does with a submit that arrives without the section.
-
-function seedDeferredFormDemo(): Project
-{
-    return Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'budget' => 120000]);
-}
 
 /**
  * @param  array<string, string>  $headers

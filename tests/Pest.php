@@ -1179,3 +1179,8 @@ function submittedBodyWithKey(mixed $page, string $key): array
 
     return ['raw' => $raw, 'decoded' => json_decode($raw, true)];
 }
+
+function seedDeferredFormDemo(): Project
+{
+    return Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'budget' => 120000]);
+}

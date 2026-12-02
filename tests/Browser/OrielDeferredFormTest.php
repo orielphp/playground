@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\Project;
-
 // The pre-arrival decision is about which requests the client makes, so the load-bearing
 // assertions are made at the request. Above all, the submit that is not sent while the budget
 // section is withheld, then the one that is, carrying the budget. The DOM is read for what the
@@ -11,11 +9,6 @@ use App\Models\Project;
 // draws, and the error beside the arrived field.
 //
 // The CSRF-bearing submit cannot be proven by either Pest layer, so it is clicked live.
-
-function seedDeferredFormBrowserDemo(): Project
-{
-    return Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'budget' => 120000]);
-}
 
 /**
  * Records every XHR the page sends (method, URL, loaded set, body) and can hold the section's
@@ -160,7 +153,7 @@ const DFF_WITHHELD_COUNT_JS = 'document.querySelectorAll("[data-oriel-withheld]"
 const DFF_SUBMIT_DISABLED_JS = 'document.querySelector(\'form button[type="submit"]\').disabled';
 
 it('holds a submit pressed before the budget section arrives, and sends it carrying the budget once it does', function () {
-    $project = seedDeferredFormBrowserDemo();
+    $project = seedDeferredFormDemo();
 
     $page = openDeferredFormDemo(hold: true);
 
@@ -203,7 +196,7 @@ it('holds a submit pressed before the budget section arrives, and sends it carry
 });
 
 it('draws the server\'s refusal beside the arrived budget field, and passes accessibility on it', function () {
-    seedDeferredFormBrowserDemo();
+    seedDeferredFormDemo();
 
     $page = openDeferredFormDemo(hold: false);
     $page->assertScript(DFF_WITHHELD_COUNT_JS, 0);
@@ -229,7 +222,7 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
 });
 
 it('paints the section\'s own chrome and a skeleton inside it while withheld, above the submit', function () {
-    seedDeferredFormBrowserDemo();
+    seedDeferredFormDemo();
 
     $page = openDeferredFormDemo(hold: true);
 
@@ -274,7 +267,7 @@ it('paints the section\'s own chrome and a skeleton inside it while withheld, ab
 });
 
 it('builds the arriving section against the status the reader chose', function () {
-    seedDeferredFormBrowserDemo();
+    seedDeferredFormDemo();
 
     $page = openDeferredFormDemo(hold: false, height: 420);
 
