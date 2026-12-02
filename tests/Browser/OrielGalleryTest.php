@@ -338,6 +338,11 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
 
     $page->keys('[data-slot=oriel-editor-save]', 'Enter');
 
+    // Save is a chain of waits (the crop's blob, the panel's ratio check and resize, the upload's own decode),
+    // so each link is waited on by what it leaves behind: the dialog closes over the saved file, then the
+    // route receives it. One wait for the whole chain asks the slowest link to fit in what is left of a window.
+    awaitDialogClosed($page);
+
     eventually(function () use ($page): void {
         $sent = gallerySent($page);
 
@@ -349,8 +354,7 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
             ->and($sent[1]['pixels']['corner'][3])->toBe(0)
             // Rotated clockwise: red above the middle, blue below, both opaque.
             ->and(array_slice($sent[1]['pixels']['top'], 0, 4))->toBe([255, 0, 0, 255])
-            ->and(array_slice($sent[1]['pixels']['bottom'], 0, 4))->toBe([0, 0, 255, 255])
-            ->and($page->script("document.querySelector('[data-slot=oriel-image-editor]') === null"))->toBeTrue();
+            ->and(array_slice($sent[1]['pixels']['bottom'], 0, 4))->toBe([0, 0, 255, 255]);
     });
 
     // POSITIVE CONTROL: the first upload, cropped on pick with no turn and no mask, keeps red on the left.
