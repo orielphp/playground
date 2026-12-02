@@ -1233,3 +1233,16 @@ function seedPaginationModesDemo(): void
         Task::factory()->create(['project_id' => $project->id, 'title' => "Step {$n}", 'done' => false]);
     }
 }
+
+/**
+ * @param  array<string, string>  $headers
+ * @return array<string, string>
+ */
+function inertiaHeaders(array $headers = []): array
+{
+    return [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
+        ...$headers,
+    ];
+}

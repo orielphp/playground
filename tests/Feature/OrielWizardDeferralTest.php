@@ -2,25 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Http\Middleware\HandleInertiaRequests;
 use Oriel\Oriel\Page;
 
 // A wizard step deferred inside a page form, at the request, on the real demo page. What the
 // renderer does while the step is withheld (holds Next) is the browser suite's; this pins what
 // each response carries and what the server does with a request that never saw the step.
-
-/**
- * @param  array<string, string>  $headers
- * @return array<string, string>
- */
-function wizardDeferralHeaders(array $headers = []): array
-{
-    return [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
-        ...$headers,
-    ];
-}
 
 /** @return array<string, mixed> */
 function wizardDeferralSteps(mixed $response): array
@@ -41,7 +27,7 @@ function wizardDeferralSteps(mixed $response): array
 }
 
 it('withholds the Billing step on the first response, keeping its place in the strip', function (): void {
-    $steps = wizardDeferralSteps($this->withHeaders(wizardDeferralHeaders())->getJson('/oriel-wizard-deferral'));
+    $steps = wizardDeferralSteps($this->withHeaders(inertiaHeaders())->getJson('/oriel-wizard-deferral'));
 
     expect(array_keys($steps))->toBe(['account', 'billing', 'confirm'])
         ->and($steps['billing']['props'])->toMatchArray(['label' => 'Billing', 'description' => 'Loaded when you reach it.', 'withheld' => 'visible'])
@@ -51,7 +37,7 @@ it('withholds the Billing step on the first response, keeping its place in the s
 });
 
 it('sends the Billing fields on the partial that names the step', function (): void {
-    $headers = wizardDeferralHeaders([
+    $headers = inertiaHeaders([
         'X-Inertia-Partial-Data' => 'envelope',
         'X-Inertia-Partial-Component' => (string) config('oriel.inertia.page_component'),
         Page::LOADED_HEADER => 'billing',

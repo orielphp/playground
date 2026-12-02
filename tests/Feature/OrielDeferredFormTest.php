@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Pages\OrielDeferredFormPage;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
@@ -10,19 +9,6 @@ use Oriel\Oriel\Page;
 // A layout deferred inside a page form, at the request, on the real demo page. What the renderer
 // does before the section arrives (it holds the submit) is the browser suite's; this pins what
 // each response carries and what the server does with a submit that arrives without the section.
-
-/**
- * @param  array<string, string>  $headers
- * @return array<string, string>
- */
-function deferredFormHeaders(array $headers = []): array
-{
-    return [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(request()),
-        ...$headers,
-    ];
-}
 
 /**
  * @return array<string, string>
@@ -68,7 +54,7 @@ function deferredFormContents(array $node): array
 it('withholds the budget section on the first response, while the note reading the budget shows', function (): void {
     seedDeferredFormDemo();
 
-    $form = deferredFormNode($this->withHeaders(deferredFormHeaders())->getJson('/oriel-form-deferral'));
+    $form = deferredFormNode($this->withHeaders(inertiaHeaders())->getJson('/oriel-form-deferral'));
     $section = $form['children'][3];
 
     expect($section['key'])->toBe(OrielDeferredFormPage::BUDGET_SECTION_KEY)
@@ -80,7 +66,7 @@ it('withholds the budget section on the first response, while the note reading t
 it('builds the arriving section against the posted status when the follow-up is the form\'s re-evaluation', function (): void {
     seedDeferredFormDemo();
 
-    $form = deferredFormNode($this->withHeaders(deferredFormHeaders(deferredFormPartial(OrielDeferredFormPage::BUDGET_SECTION_KEY)))
+    $form = deferredFormNode($this->withHeaders(inertiaHeaders(deferredFormPartial(OrielDeferredFormPage::BUDGET_SECTION_KEY)))
         ->postJson('/oriel-form-deferral/'.Page::REACTIVE_SEGMENT, [
             Page::REACTIVE_KEY => ['state' => ['name' => 'Wire protocol v2', 'status' => 'done'], 'updated' => null, Page::REACTIVE_FORM_KEY => '/oriel-form-deferral'],
         ]));
