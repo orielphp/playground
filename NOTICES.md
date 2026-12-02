@@ -26,7 +26,7 @@ The playground is a demo application for Oriel and is not published. This file l
 | `chart.js` | 4.6.2 | MIT | https://github.com/chartjs/Chart.js |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva |
 | `clsx` | 2.1.1 | MIT | https://github.com/lukeed/clsx |
-| `cropperjs` | 1.6.2 | MIT | https://github.com/fengyuanchen/cropperjs |
+| `cropperjs` | 2.3.1 | MIT | https://github.com/fengyuanchen/cropperjs |
 | `easymde` | 2.21.0 | MIT | https://github.com/Ionaru/easy-markdown-editor |
 | `eslint-plugin-import-x` | 4.17.1 | MIT | https://github.com/un-ts/eslint-plugin-import-x |
 | `laravel-vite-plugin` | 3.2.0 | MIT | https://github.com/laravel/vite-plugin |
