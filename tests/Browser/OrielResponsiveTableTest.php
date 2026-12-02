@@ -283,6 +283,40 @@ describe('the grid of cards', function (): void {
             ->and($links[0]['text'])->toBe('Alpha');
     });
 
+    // R3-06: a card grid draws the selection cap a headed table draws. Three cards and a cap of two, so the
+    // page checkbox is refused from the start and a third card's once two are ticked, each naming why.
+    it('refuses the page checkbox and a third card\'s checkbox at the cap, naming the cap on each, and scans clean', function (string $mode) {
+        $page = responsivePage(1400, '/oriel-responsive-cards', $mode);
+        $state = <<<'JS'
+            (function () {
+                var page = document.querySelector('[data-slot="table-select-page"]');
+                var cards = Array.from(document.querySelectorAll('[data-slot="table-layout-row"] [data-slot="table-select-row"]'));
+                var refused = function (box) { return box.disabled || box.getAttribute('aria-disabled') === 'true' || box.hasAttribute('data-disabled'); };
+                return {
+                    page: refused(page), pageTitle: page.getAttribute('title'),
+                    cards: cards.map(refused), titles: cards.map(function (box) { return box.getAttribute('title'); }),
+                    checked: cards.map(function (box) { return box.getAttribute('aria-checked') === 'true' || box.getAttribute('data-state') === 'checked'; }),
+                };
+            })()
+            JS;
+
+        // The positive control: below the cap every card's checkbox takes a click.
+        expect($page->script($state)['cards'])->toBe([false, false, false])
+            ->and($page->script($state)['page'])->toBeTrue()
+            ->and($page->script($state)['pageTitle'])->toContain('2');
+
+        $page->click('[data-slot="table-layout-row"]:has-text("Alpha") [data-slot="table-select-row"]')
+            ->click('[data-slot="table-layout-row"]:has-text("Bravo") [data-slot="table-select-row"]');
+        eventually(fn () => expect($page->script($state)['checked'])->toBe([true, true, false]));
+
+        $drawn = $page->script($state);
+
+        expect($drawn['cards'])->toBe([false, false, true])
+            ->and($drawn['titles'][2])->toContain('2')
+            ->and($drawn['titles'][0])->toBeNull();
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['light', 'dark']);
+
     it('passes axe at both widths in both modes', function (string $mode, int $width) {
         responsivePage($width, '/oriel-responsive-cards', $mode)
             ->assertNoAccessibilityIssues()

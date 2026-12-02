@@ -3,11 +3,13 @@
 namespace App\Pages;
 
 use App\Models\Project;
+use Illuminate\Database\Eloquent\Collection;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\Layout\Stack;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
@@ -57,7 +59,13 @@ class OrielResponsiveCardsPage extends Page
                     ])->from('sm'),
                 ])
                 ->paginationPageOptions([6, 12])
-                ->defaultPaginationPageOption(6),
+                ->defaultPaginationPageOption(6)
+                // A card's checkbox refuses a third pick and says why, as a headed table's does.
+                ->maxSelectableRecords(2)
+                ->toolbarActions([
+                    BulkAction::make('Star selected')->key('star-selected')
+                        ->action(fn (Collection $records) => $records->each->update(['status' => 'starred'])),
+                ]),
         ];
     }
 }
