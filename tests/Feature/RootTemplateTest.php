@@ -2,6 +2,7 @@
 
 use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
+use App\Support\LazyChunkPreloads;
 
 // The root template's head: what every first response carries before the renderer runs.
 
@@ -66,4 +67,16 @@ it('ships Chart.js and the colour helper its outlines darken with as one chunk, 
         ->and(array_values(array_intersect($preloads('/shop'), $chunk)))->toBe($chunk)
         ->and(array_values(array_intersect($preloads('/hr'), $chunk)))->toBe($chunk)
         ->and(array_intersect($preloads('/'), $chunk))->toBe([]);
+});
+
+// P2-17: the preload list is a hand copy of the renderer's lazy modules, keyed on build output names, so a rename drops a preload silently unless each tail is checked.
+it('names a built chunk for every on demand type the preload list holds', function () {
+    $manifest = array_keys(json_decode(file_get_contents(public_path('build/manifest.json')), true));
+    $modules = (new ReflectionClass(LazyChunkPreloads::class))->getReflectionConstant('MODULES')->getValue();
+
+    expect($modules)->not->toBe([]);
+
+    foreach ($modules as $type => $tail) {
+        expect(array_filter($manifest, fn (string $key): bool => str_ends_with($key, $tail)))->not->toBe([], "no built chunk ends with {$tail} for {$type}");
+    }
 });
