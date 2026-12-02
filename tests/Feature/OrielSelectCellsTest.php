@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 
@@ -171,27 +170,6 @@ it('refuses an edit to a column its author hid, as it refuses an undeclared one'
  * the row with its relations, and the check lives in the route's middleware, not a handler, so a
  * shared handler would leave this proof just as necessary.
  */
-function selectCellsEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function selectCellsWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false));
-}
-
 function selectCellsPatch(Project $project, bool $crossSite = false): TestResponse
 {
     $request = $crossSite ? test()->withHeader('Sec-Fetch-Site', 'cross-site') : test();
@@ -200,7 +178,7 @@ function selectCellsPatch(Project $project, bool $crossSite = false): TestRespon
 }
 
 it('refuses a select cell write that carries no CSRF token, once the middleware is really running', function (): void {
-    selectCellsEnforceCsrf();
+    enforceCsrf();
     ['funded' => $funded] = seedSelectCells();
 
     selectCellsPatch($funded)->assertStatus(419);
@@ -209,9 +187,9 @@ it('refuses a select cell write that carries no CSRF token, once the middleware 
 });
 
 it('accepts the same select cell write when it carries the token the renderer sends', function (): void {
-    selectCellsEnforceCsrf();
+    enforceCsrf();
     ['funded' => $funded] = seedSelectCells();
-    selectCellsWithToken();
+    withCsrfToken();
 
     selectCellsPatch($funded)->assertOk();
 
@@ -219,7 +197,7 @@ it('accepts the same select cell write when it carries the token the renderer se
 });
 
 it('refuses a tokenless select cell write whose origin cannot satisfy the Sec-Fetch-Site short-circuit', function (): void {
-    selectCellsEnforceCsrf();
+    enforceCsrf();
     ['funded' => $funded] = seedSelectCells();
 
     selectCellsPatch($funded, crossSite: true)->assertStatus(419);
@@ -228,9 +206,9 @@ it('refuses a tokenless select cell write whose origin cannot satisfy the Sec-Fe
 });
 
 it('accepts the token on its own merits with the Sec-Fetch-Site short-circuit out of the way', function (): void {
-    selectCellsEnforceCsrf();
+    enforceCsrf();
     ['funded' => $funded] = seedSelectCells();
-    selectCellsWithToken();
+    withCsrfToken();
 
     selectCellsPatch($funded, crossSite: true)->assertOk();
 

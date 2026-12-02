@@ -4,7 +4,6 @@ use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 
 /**
  * A relation manager on a nested child: the labels of a work item, under the project the work item
@@ -36,13 +35,7 @@ it('attaches under the owner\'s own project and 404s under another project, writ
 it('refuses an attach without a token as 419 and accepts it with one, under the nested owner', function (): void {
     [$a, , $task, $label] = wlSeed();
 
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    enforceCsrf();
 
     $url = "/oriel-projects/{$a->id}/work-items/{$task->id}/labels/attach";
 

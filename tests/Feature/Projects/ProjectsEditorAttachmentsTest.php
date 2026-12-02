@@ -2,7 +2,6 @@
 
 use App\Models\HR\Task;
 use App\Models\User;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -46,13 +45,7 @@ it('answers 403 for a reader viewAny of the projects refuses, and stores nothing
 });
 
 it('refuses an attachment without a CSRF token once the middleware is really running', function () {
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    enforceCsrf();
 
     $this->post('/projects/attachments', ['file' => UploadedFile::fake()->image('diagram.png')])->assertStatus(419);
 

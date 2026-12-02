@@ -758,31 +758,8 @@ it('keeps the inline bag out of the flash channel, so the two paths cannot doubl
     $this->assertEmpty(session('oriel::notifications', []));
 });
 
-/**
- * Laravel disables CSRF verification for the whole testing environment
- * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
- * in-process under the CLI SAPI, so both suites are inside that exemption: a renderer sending
- * no token at all would ship green and 419 on the first real click.
- *
- * These two re-enable the middleware for one request by binding a subclass that reports it is
- * not running unit tests, which is the only mechanism here that exercises the real check. They
- * prove the endpoint's requirement, not the renderer's compliance: the client half is asserted
- * in the renderer's own suite (tests/cellEdit.test.ts), and only live verification covers both
- * at once.
- */
-function projectEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
 it('refuses a cell edit that carries no CSRF token, once the middleware is really running', function (): void {
-    projectEnforceCsrf();
+    enforceCsrf();
 
     $project = Project::factory()->create(['is_featured' => false]);
 
@@ -796,7 +773,7 @@ it('refuses a cell edit that carries no CSRF token, once the middleware is reall
 });
 
 it('accepts the same edit when it carries the token the renderer sends', function (): void {
-    projectEnforceCsrf();
+    enforceCsrf();
 
     $project = Project::factory()->create(['is_featured' => false]);
 
@@ -848,7 +825,7 @@ function projectCrossSiteCellEdit(Project $project): TestResponse
 }
 
 it('refuses a tokenless cell edit whose origin cannot satisfy the Sec-Fetch-Site short-circuit', function (): void {
-    projectEnforceCsrf();
+    enforceCsrf();
 
     $project = Project::factory()->create(['is_featured' => false]);
 
@@ -858,7 +835,7 @@ it('refuses a tokenless cell edit whose origin cannot satisfy the Sec-Fetch-Site
 });
 
 it('accepts the token on its own merits, with the Sec-Fetch-Site short-circuit provably out of the way', function (): void {
-    projectEnforceCsrf();
+    enforceCsrf();
 
     $project = Project::factory()->create(['is_featured' => false]);
 

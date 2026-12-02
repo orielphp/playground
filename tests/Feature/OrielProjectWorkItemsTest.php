@@ -4,8 +4,6 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use App\Resources\ProjectWorkItemResource;
-use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
@@ -87,26 +85,6 @@ function wiProps(TestResponse $response): string
 {
     // The shared sidebar is not the page, and its labels could hold a title by chance.
     return json_encode(Arr::except(wiPropsOf($response), Page::NAVIGATION_PROP), JSON_THROW_ON_ERROR);
-}
-
-function wiEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function wiWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
 }
 
 it('lists only the parent\'s items and names the parent in the page', function (): void {
@@ -204,7 +182,7 @@ it('asks the child\'s own delete ability after the parent allows', function (): 
 });
 
 it('refuses each write that carries no CSRF token once the middleware is running, and accepts the token', function (string $route): void {
-    wiEnforceCsrf();
+    enforceCsrf();
     $s = wiSeed();
     $send = fn () => match ($route) {
         'store' => $this->postJson(wiUrl($s['a']), ['title' => 'Csrf made']),
@@ -216,7 +194,7 @@ it('refuses each write that carries no CSRF token once the middleware is running
     expect(Task::where('title', 'Csrf made')->exists())->toBeFalse()
         ->and($s['a1']->fresh()?->title)->toBe('Item a');
 
-    wiWithToken();
+    withCsrfToken();
     $send()->assertRedirect();
 
     match ($route) {

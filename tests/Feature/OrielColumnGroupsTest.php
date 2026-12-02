@@ -6,8 +6,6 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
 use App\Models\SavedView;
 use App\Models\User;
-use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 
 // The column groups demo over HTTP: the leaf columns stay flat and the groups ride beside them.
@@ -112,33 +110,6 @@ it('drops a group name and an unknown key as it drops any stale key, and stores 
     ]);
 });
 
-/**
- * Both Pest layers run inside Laravel's CSRF exemption, so each test re-enables the middleware
- * for one request; the cross-site pair sends Sec-Fetch-Site: cross-site so the token alone
- * decides. This proves the route's requirement, not the renderer's compliance, which the live
- * click covers.
- */
-function columnGroupViewsEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function columnGroupViewsWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false));
-}
-
 function columnGroupViewsSend(bool $crossSite): TestResponse
 {
     if ($crossSite) {
@@ -149,7 +120,7 @@ function columnGroupViewsSend(bool $crossSite): TestResponse
 }
 
 it('refuses a saved view write that carries no CSRF token, once the middleware is really running', function (bool $crossSite): void {
-    columnGroupViewsEnforceCsrf();
+    enforceCsrf();
 
     columnGroupViewsSend($crossSite)->assertStatus(419);
 
@@ -157,8 +128,8 @@ it('refuses a saved view write that carries no CSRF token, once the middleware i
 })->with(['no fetch metadata sent' => false, 'cross-site, so the short-circuit cannot admit it' => true]);
 
 it('accepts the same saved view write when it carries the token the renderer sends', function (bool $crossSite): void {
-    columnGroupViewsEnforceCsrf();
-    columnGroupViewsWithToken();
+    enforceCsrf();
+    withCsrfToken();
 
     columnGroupViewsSend($crossSite)->assertRedirect();
 

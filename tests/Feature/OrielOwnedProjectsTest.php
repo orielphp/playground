@@ -3,8 +3,6 @@
 use App\Models\Project;
 use App\Models\User;
 use App\Resources\RelationManagers\OwnedProjectsRelationManager;
-use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Notifications\Notification;
@@ -135,26 +133,6 @@ function ownedSend(string $route, User $owner, Project ...$projects): TestRespon
     return test()->{$verb.'Json'}($base.$projects[0]->id.'/'.$suffix);
 }
 
-function ownedEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function ownedWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
-}
-
 function ownedPolicies(): void
 {
     Gate::policy(Project::class, OwnedProjectsPolicy::class);
@@ -162,14 +140,14 @@ function ownedPolicies(): void
 }
 
 it('refuses each soft-delete write that carries no CSRF token once the middleware is really running, and accepts the token', function (string $route): void {
-    ownedEnforceCsrf();
+    enforceCsrf();
     $seed = ownedSeed();
     $landed = ownedRoutes()[$route][3];
 
     ownedSend($route, $seed['owner'], $seed['mine'])->assertStatus(419);
     expect(ownedTrashed($seed['mine']))->toBeTrue();
 
-    ownedWithToken();
+    withCsrfToken();
     ownedSend($route, $seed['owner'], $seed['mine'])->assertRedirect();
     expect($landed($seed['mine']))->toBeTrue();
 })->with(array_merge(OWNED_SINGLE, OWNED_BULK));
@@ -296,12 +274,12 @@ it('says what a bulk restore did, from the server\'s own count', function (): vo
 // that.
 
 it('never force deletes a live project, single or bulk, explicit or select all, with the real CSRF check running', function (string $mode): void {
-    ownedEnforceCsrf();
+    enforceCsrf();
     $seed = ownedSeed();
     $owner = $seed['owner'];
     $base = "/oriel-users/{$owner->id}/owned-projects/";
     $state = '?owned-projects[filter][trashed][value]=1';
-    ownedWithToken();
+    withCsrfToken();
 
     if ($mode === 'single') {
         test()->deleteJson($base.$seed['live']->id.'/force')->assertNotFound();
@@ -318,7 +296,7 @@ it('never force deletes a live project, single or bulk, explicit or select all, 
     // Positive control: the same route removes the owner's trashed project, the bulk ones in the
     // same request.
     if ($mode === 'single') {
-        ownedWithToken();
+        withCsrfToken();
         test()->deleteJson($base.$seed['mine']->id.'/force')->assertRedirect();
     }
 

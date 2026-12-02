@@ -2,7 +2,6 @@
 
 use App\Models\Project;
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 
@@ -168,13 +167,7 @@ it('answers the live Reference field precognitively, running nothing', function 
 });
 
 it('refuses the form post without a CSRF token once the middleware is really running, and takes it with one', function () {
-    $enforce = fn () => app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    $enforce = enforceCsrf(...);
 
     $enforce();
     $this->post('/oriel-call-route', ['reference' => 'ORI-8'])->assertStatus(419);

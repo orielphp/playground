@@ -1,32 +1,10 @@
 <?php
 
-use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Inertia\Testing\AssertableInertia;
 
 // FusedGroup at the server: the members stay ordinary fields keyed by their own names, so the
 // FormRequest rules, Precognition and the error bag work on `city` and `zip` as they would outside
 // a group, and the group adds nothing to the transport.
-
-function fgEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function fgWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
-}
 
 it('sends each group as a fused-group node over ordinary field nodes', function () {
     $this->get(route('oriel-fused-group'))
@@ -83,12 +61,12 @@ it('validates one failing member through Precognition and answers only that memb
 });
 
 it('refuses the form post without a CSRF token once the middleware is really running, and takes it with one', function () {
-    fgEnforceCsrf();
+    enforceCsrf();
 
     $this->post(route('oriel-fused-group.store'), ['city' => 'Kandy'])->assertStatus(419);
 
-    fgEnforceCsrf();
-    fgWithToken();
+    enforceCsrf();
+    withCsrfToken();
 
     $this->post(route('oriel-fused-group.store'), ['city' => 'Kandy'])->assertRedirect();
 });

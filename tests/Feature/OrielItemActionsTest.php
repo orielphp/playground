@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Actions\MountedItem;
 
@@ -123,13 +122,7 @@ it('answers 404 for an item that is not there, another list or no item, and runs
 });
 
 it('refuses the call without a CSRF token once the middleware is really running', function (): void {
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    enforceCsrf();
 
     inviteCall(0)->assertStatus(419)->assertSessionMissing('oriel::notifications');
 });

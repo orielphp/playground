@@ -9,7 +9,6 @@ use App\Models\Shop\ProductCategory;
 use App\Models\User;
 use App\Resources\Shop\ProductResource;
 use App\Support\DemoNotifiable;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -86,13 +85,7 @@ it('gives the description v5\'s Attach files, storing an image on the public dis
 });
 
 it('refuses a description attachment without a CSRF token once the middleware is really running', function () {
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    enforceCsrf();
 
     $this->post('/shop/products/attachments', ['file' => UploadedFile::fake()->image('diagram.png')])->assertStatus(419);
 

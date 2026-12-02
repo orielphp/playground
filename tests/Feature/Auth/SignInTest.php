@@ -4,24 +4,12 @@ use App\Models\User;
 use App\Support\DemoNotifiable;
 use Database\Seeders\DemoUserSeeder;
 use Database\Seeders\ShopSeeder;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 
 // The optional sign in, as the demo's (filamentphp/demo `app/Filament/Pages/Auth/Login.php`): the guest keeps every
 // page, the Sign in page fills in the demo's account, and a signed in reader can sign out again.
-
-function signInEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
 
 /** @return array{email: string, password: string, remember?: string} */
 function demoCredentials(array $overrides = []): array
@@ -134,7 +122,7 @@ it('refuses a return url that leaves the site', function (string $redirect) {
 })->with(['//evil.example/path', 'https://evil.example/path', '/\\evil.example/path', 'javascript:alert(1)', 'evil.example']);
 
 it('refuses a sign in and a sign out carrying no CSRF token', function () {
-    signInEnforceCsrf();
+    enforceCsrf();
 
     $this->post('/login', demoCredentials())->assertStatus(419);
     $this->assertGuest();

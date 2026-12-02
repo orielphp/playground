@@ -5,10 +5,12 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -1148,4 +1150,35 @@ function accessibleTableRows($page): array
         static fn (array $row): array => array_map(static fn (array $cell): array => ['role' => $role($cell), 'name' => trim((string) ($cell['name']['value'] ?? ''))], $children($row)),
         array_filter($children($table), static fn (array $node): bool => $role($node) === 'row'),
     ));
+}
+
+/**
+ * Makes Laravel's CSRF middleware really run in a feature test. Laravel 13 disables the check for
+ * the whole testing environment (PreventRequestForgery::runningUnitTests()), and Pest's browser
+ * server runs the kernel in-process, so both Pest layers sit inside that exemption and an endpoint
+ * could ship green while 419ing on every real click. Binding a subclass that reports it is not
+ * running unit tests re-enables the check for one request. It proves the endpoint's requirement,
+ * never the renderer's compliance, which its own suite and live verification cover. A test that
+ * must keep the Sec-Fetch-Site short-circuit out of the way sends `Sec-Fetch-Site: cross-site`, so
+ * the token alone decides.
+ */
+function enforceCsrf(): void
+{
+    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+}
+
+/** The X-XSRF-TOKEN header Inertia's client sets from its cookie: the encrypted, prefixed session token, which Laravel decrypts before comparing. */
+function withCsrfToken(): void
+{
+    test()->startSession();
+
+    $encrypter = app('encrypter');
+
+    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
 }

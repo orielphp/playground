@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Models\WorkspaceSetting;
 use App\Pages\OrielWorkspaceSettingsPage;
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Inertia\Testing\AssertableInertia;
 
 // The non-navigating save, its authorization boundary, and the CSRF posture neither Pest layer can
@@ -236,29 +235,8 @@ it('does impersonate under the testing environment, which is this gate\'s positi
         });
 });
 
-/**
- * Laravel disables CSRF verification for the whole testing environment
- * (PreventRequestForgery::runningUnitTests()), and Pest's browser server runs the kernel
- * in-process, so both suites sit inside that exemption: an endpoint can ship green while 419ing
- * on every real click.
- *
- * These two re-enable the middleware for one request. They prove the endpoint's requirement;
- * the renderer's compliance is proven in its own suite, and only live verification covers both
- * at once.
- */
-function workspaceEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
 it('refuses a save carrying no CSRF token, once the middleware is really running', function (): void {
-    workspaceEnforceCsrf();
+    enforceCsrf();
 
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 
@@ -270,7 +248,7 @@ it('refuses a save carrying no CSRF token, once the middleware is really running
 });
 
 it('accepts the same save when it carries the header the renderer sends', function (): void {
-    workspaceEnforceCsrf();
+    enforceCsrf();
 
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 

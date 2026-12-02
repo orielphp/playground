@@ -3,8 +3,6 @@
 use App\Models\Label;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -41,26 +39,6 @@ beforeEach(function (): void {
     LabelCreateProjectPolicy::$allowUpdate = true;
 });
 
-function labelcreateEnforceCsrf(): void
-{
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
-function labelcreateWithToken(): void
-{
-    test()->startSession();
-
-    $encrypter = app('encrypter');
-
-    test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
-}
-
 /** @return array<string, mixed>|null */
 function labelcreatePivot(): ?array
 {
@@ -90,13 +68,13 @@ it('creates a label with no note and leaves the pivot note null', function (): v
 });
 
 it('refuses the create without a CSRF token once the middleware is really running, and accepts it with one', function (): void {
-    labelcreateEnforceCsrf();
+    enforceCsrf();
     $project = Project::factory()->create();
 
     $this->postJson("/oriel-projects/{$project->id}/labels", ['name' => 'Tokenless', 'note' => 'n'])->assertStatus(419);
     expect(Label::count())->toBe(0)->and(DB::table('labelables')->count())->toBe(0);
 
-    labelcreateWithToken();
+    withCsrfToken();
     $this->postJson("/oriel-projects/{$project->id}/labels", ['name' => 'Tokened', 'note' => 'n'])->assertRedirect();
     expect(labelcreatePivot()['note'])->toBe('n');
 });

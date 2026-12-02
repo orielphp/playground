@@ -7,7 +7,6 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Gate;
 
 // The answers of the write routes that navigate nowhere (a cell edit, a reorder), asserted as the
@@ -102,13 +101,7 @@ it('answers a reorder with the refresh effect, and a refused one with the errors
 });
 
 it('refuses each cell edit and reorder route without a CSRF token once the middleware is really running, and accepts the token', function (string $url, array $body): void {
-    app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
+    enforceCsrf();
     $this->startSession();
     $project = Project::factory()->create(['status' => 'planned']);
     $task = Task::factory()->create(['project_id' => $project->id, 'position' => 10]);
