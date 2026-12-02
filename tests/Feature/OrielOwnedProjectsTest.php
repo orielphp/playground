@@ -2,6 +2,7 @@
 
 use App\Models\Project;
 use App\Models\User;
+use App\Resources\RelationManagers\OwnedProjectsRelationManager;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Gate;
@@ -377,4 +378,15 @@ it('force deletes the selection through the bulk action, only the selection, and
         ->and(ownedGone($seed['live']))->toBeFalse()
         ->and(Notification::flashed())->toHaveCount(1)
         ->and(Notification::flashed()[0])->toMatchArray(['title' => 'Processed 2 records', 'status' => 'success']);
+});
+
+it('draws no row action on a read only manager, and the write set on the editable one', function (): void {
+    $owner = User::factory()->create();
+    $labels = fn (bool $readOnly): array => array_map(
+        fn (array $action): string => $action['props']['label'],
+        OwnedProjectsRelationManager::getTable($owner, readOnly: $readOnly)->toNode()['props']['recordActions'] ?? [],
+    );
+
+    expect($labels(false))->toBe(['Delete', 'Restore', 'Force delete'])
+        ->and($labels(true))->toBe([]);
 });

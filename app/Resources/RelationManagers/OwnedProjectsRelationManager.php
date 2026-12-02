@@ -39,7 +39,7 @@ class OwnedProjectsRelationManager extends RelationManager
             ])
             ->filters([TrashedFilter::make()])
             ->recordActions([
-                DeleteAction::make()->action($owned->getUrl('destroy')),
+                ...static::isReadOnly() ? [] : [DeleteAction::make()->action($owned->getUrl('destroy'))],
                 $owned->restoreAction(),
                 $owned->forceDeleteAction(),
             ])
