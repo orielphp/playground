@@ -308,7 +308,9 @@ class ProjectResource extends Resource
             ->previewUsing('/oriel-projects/markdown/preview')
             ->fileAttachmentsUsing('/oriel-projects/markdown/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
-            ->fileAttachmentsMaxSize(2048);
+            ->fileAttachmentsMaxSize(2048)
+            // An archived project's description is kept as it was archived.
+            ->disabled(fn (?Project $record): bool => $record?->status === 'archived');
     }
 
     /**

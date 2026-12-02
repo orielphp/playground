@@ -193,3 +193,18 @@ it('submits the markdown as a plain string, hostile payload and all', function (
     // submit without being escaped, mangled, or executed anywhere.
     expect($project->fresh()->description)->toBe('<script>alert(1)</script> and **bold**');
 });
+
+it('takes no typing in an archived project\'s disabled description, and takes it in an active one\'s', function () {
+    $archived = Project::factory()->create(['name' => 'Archived demo', 'status' => 'archived', 'description' => 'Kept as archived.']);
+    $value = 'document.querySelector(".CodeMirror").CodeMirror.getValue()';
+
+    $page = withoutMotion(editMarkdown($archived))->assertPresent('.CodeMirror');
+    $page->click('.CodeMirror')->keys('.CodeMirror textarea', 'x');
+    expect($page->script($value))->toBe('Kept as archived.');
+    $page->assertNoAccessibilityIssues();
+
+    // The positive control: the same keys reach an active project's editor.
+    $page = withoutMotion(editMarkdown(seedMarkdownProject('Open.')))->assertPresent('.CodeMirror');
+    $page->click('.CodeMirror')->keys('.CodeMirror textarea', 'x');
+    eventually(fn () => expect($page->script($value))->toContain('x'));
+});
