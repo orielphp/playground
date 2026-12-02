@@ -13,13 +13,10 @@ use App\Models\User;
 use App\Resources\Shop\OrderResource;
 use App\Support\DemoNotifiable;
 use Carbon\CarbonImmutable;
-use Faker\Factory as FakerFactory;
-use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use LogicException;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 
@@ -40,6 +37,9 @@ use Oriel\Oriel\Schema\Components\Action;
  */
 class ShopSeeder extends Seeder
 {
+    use DrawsSeedImages;
+    use SeedsDeterministically;
+
     /** Product ids whose stock sits below `security_stock`: the Products badge reads exactly 7. */
     public const array LOW_STOCK = [2, 3, 4, 5, 6, 7, 8];
 
@@ -161,8 +161,6 @@ class ShopSeeder extends Seeder
         ['Cleansing Balm', 'Skincare', 28],
     ];
 
-    private Generator $faker;
-
     private CarbonImmutable $now;
 
     /** @var array<string, array{id: int, color: string, parent: int|null}> */
@@ -182,11 +180,7 @@ class ShopSeeder extends Seeder
 
     public function run(): void
     {
-        // Faker draws from the process wide mt_rand engine, and every Faker\Generator calls mt_srand() when
-        // destroyed: free any unreachable one now, or the collector may free it mid-seed and scramble the data.
-        gc_collect_cycles();
-        $this->faker = FakerFactory::create('en_US');
-        $this->faker->seed(1100);
+        $this->seedFaker(1100);
         $this->now = CarbonImmutable::now()->startOfSecond();
         $this->rows = [];
         Storage::disk('public')->deleteDirectory('shop/products');
@@ -660,43 +654,6 @@ class ShopSeeder extends Seeder
     }
 
     /**
-     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
-     * indexes), so the seeded rows are unchanged, but typed.
-     *
-     * @template T
-     *
-     * @param  array<T>  $items
-     * @return T
-     */
-    private function pick(array $items): mixed
-    {
-        if ($items === []) {
-            throw new LogicException('Nothing to pick from.');
-        }
-
-        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
-    }
-
-    /**
-     * @template TKey of array-key
-     *
-     * @param  array<TKey, int>  $weights
-     * @return TKey
-     */
-    private function weighted(array $weights): int|string
-    {
-        $draw = $this->faker->numberBetween(1, array_sum($weights));
-
-        foreach ($weights as $value => $weight) {
-            if (($draw -= $weight) <= 0) {
-                return $value;
-            }
-        }
-
-        throw new LogicException('No positive weight to draw from.');
-    }
-
-    /**
      * A state only for the United States: faker's are American, and a German address has none.
      *
      * @return array{0: string, 1: string, 2: string, 3: string|null, 4: string} country, street, city, state, zip
@@ -727,59 +684,5 @@ class ShopSeeder extends Seeder
             'updated_at' => $at,
         ];
         $this->rows['shop_addressables'][] = ['address_id' => $id, 'addressable_type' => $type, 'addressable_id' => $owner];
-    }
-
-    /**
-     * A JPEG, the one type the images field accepts: a gradient in the category's colour with the
-     * product's initials. GD's own encoder at a fixed quality, so a run writes the same bytes. BlogSeeder draws its post covers with it.
-     */
-    public function drawImage(string $name, string $color, int $n): string
-    {
-        $initials = Str::upper(implode('', array_map(fn (string $word): string => mb_substr($word, 0, 1), array_slice(explode(' ', $name), 0, 2))));
-        $channels = array_map(fn (string $pair): int => (int) hexdec($pair), str_split(substr($color, 1), 2));
-        $image = imagecreatetruecolor(400, 400);
-
-        // From the colour at one edge to the colour over slate at the other, turning per image.
-        foreach (range(0, 399) as $line) {
-            $mix = ($n % 2 === 0 ? $line : 400 - $line) / 400 * 0.65;
-            [$red, $green, $blue] = array_map(fn (int $channel, int $slate): int => max(0, min(255, (int) round($channel + ($slate - $channel) * $mix))), $channels, [15, 23, 42]);
-            $shade = $this->colour($image, $red, $green, $blue);
-            $n < 2 ? imageline($image, 0, $line, 400, $line, $shade) : imageline($image, $line, 0, $line, 400, $shade);
-        }
-
-        // GD's built in font, drawn small and scaled up: no font file to ship.
-        $glyphs = imagecreatetruecolor(max(1, imagefontwidth(5) * strlen($initials)), max(1, imagefontheight(5)));
-        imagecolortransparent($glyphs, $this->colour($glyphs, 0, 0, 0));
-        imagestring($glyphs, 5, 0, 0, $initials, $this->colour($glyphs, 255, 255, 255));
-        $width = 100 * strlen($initials);
-        imagecopyresized($image, $glyphs, intdiv(400 - $width, 2), 120, 0, 0, $width, 160, imagesx($glyphs), imagesy($glyphs));
-
-        ob_start();
-        imagejpeg($image, null, 85);
-
-        return (string) ob_get_clean();
-    }
-
-    /**
-     * @param  int<0, 255>  $red
-     * @param  int<0, 255>  $green
-     * @param  int<0, 255>  $blue
-     */
-    private function colour(\GdImage $image, int $red, int $green, int $blue): int
-    {
-        $colour = imagecolorallocate($image, $red, $green, $blue);
-
-        // Black is 0 on a true colour image, so only false is the failure.
-        return $colour === false ? throw new \RuntimeException('GD could not allocate a colour.') : $colour;
-    }
-
-    private function money(int $cents): string
-    {
-        return number_format($cents / 100, 2, '.', '');
-    }
-
-    private function at(CarbonImmutable $at): string
-    {
-        return $at->format('Y-m-d H:i:s');
     }
 }

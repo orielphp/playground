@@ -4,8 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Blog\Post;
 use Carbon\CarbonImmutable;
-use Faker\Factory as FakerFactory;
-use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +20,9 @@ use Illuminate\Support\Str;
  */
 class BlogSeeder extends Seeder
 {
+    use DrawsSeedImages;
+    use SeedsDeterministically;
+
     public const string IMAGES_DIRECTORY = 'blog/posts';
 
     /** The search target: "CSS" finds it, with its author and category as detail lines. */
@@ -62,8 +63,6 @@ class BlogSeeder extends Seeder
         ['A Branching Model for Small Teams', 'Tooling', 'Short lived branches and a green main beat any diagram of long running ones.'],
     ];
 
-    private Generator $faker;
-
     private CarbonImmutable $now;
 
     /** @var array<string, list<array<string, mixed>>> */
@@ -71,10 +70,7 @@ class BlogSeeder extends Seeder
 
     public function run(): void
     {
-        // As ShopSeeder: a stray Faker\Generator calls mt_srand() when freed, so free any now.
-        gc_collect_cycles();
-        $this->faker = FakerFactory::create('en_US');
-        $this->faker->seed(2027);
+        $this->seedFaker(2027);
         $this->now = CarbonImmutable::now()->startOfSecond();
         $this->rows = ['blog_post_categories' => [], 'blog_authors' => [], 'blog_posts' => [], 'comments' => []];
         Storage::disk('public')->deleteDirectory(self::IMAGES_DIRECTORY);
@@ -116,7 +112,6 @@ class BlogSeeder extends Seeder
         $post = 0;
         $comment = self::FIRST_COMMENT - 1;
         $categories = array_flip(self::CATEGORIES);
-        $draw = new ShopSeeder;
 
         foreach (range(1, 10) as $author) {
             $name = $this->faker->unique()->name();
@@ -146,7 +141,7 @@ class BlogSeeder extends Seeder
                 $categorised = $id !== self::UNCATEGORISED_POST && ($id === self::CSS_POST || $this->faker->boolean(85));
                 $created = ($published ?? $this->now->subDays($this->faker->numberBetween(1, 150)))->subDays($this->faker->numberBetween(1, 20))->setTime(9, 0);
                 $image = self::IMAGES_DIRECTORY."/{$id}.jpg";
-                Storage::disk('public')->put($image, $draw->drawImage($title, '#6366f1', $id % 4));
+                Storage::disk('public')->put($image, $this->drawImage($title, '#6366f1', $id % 4));
                 $tags = $this->faker->randomElements(self::TAGS, $this->faker->numberBetween(2, 5));
 
                 $this->rows['blog_posts'][] = [
@@ -206,10 +201,5 @@ class BlogSeeder extends Seeder
         $points = implode('', array_map(fn (string $point): string => "<li>{$point}</li>", array_map(fn (): string => rtrim($this->faker->sentence(6), '.'), range(1, 3))));
 
         return "<h2>Why it matters</h2><p>{$opening}</p><h3>In practice</h3><p>{$this->faker->paragraph(4)}</p><ul>{$points}</ul><blockquote><p>{$this->faker->sentence(10)}</p></blockquote><p>{$this->faker->paragraph(3)}</p>";
-    }
-
-    private function at(CarbonImmutable $at): string
-    {
-        return $at->format('Y-m-d H:i:s');
     }
 }

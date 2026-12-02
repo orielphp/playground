@@ -6,13 +6,10 @@ use App\Enums\HR\EmploymentType;
 use App\Enums\HR\LeaveStatus;
 use App\Enums\HR\LeaveType;
 use Carbon\CarbonImmutable;
-use Faker\Factory as FakerFactory;
-use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use LogicException;
 
 /**
  * The HR domain's demo data: 10 departments, 106 employees and 500 leave requests, as the Filament
@@ -29,6 +26,8 @@ use LogicException;
  */
 class HrSeeder extends Seeder
 {
+    use SeedsDeterministically;
+
     /** Departments whose employees outnumber their headcount limit: the red rows. */
     public const array OVER_HEADCOUNT = [3, 8];
 
@@ -56,8 +55,6 @@ class HrSeeder extends Seeder
 
     private const array SKILLS = ['PHP', 'Laravel', 'JavaScript', 'TypeScript', 'React', 'Vue.js', 'Python', 'SQL', 'Docker', 'AWS'];
 
-    private Generator $faker;
-
     private CarbonImmutable $now;
 
     private CarbonImmutable $today;
@@ -70,10 +67,7 @@ class HrSeeder extends Seeder
 
     public function run(): void
     {
-        // As ShopSeeder: a stray Faker\Generator calls mt_srand() when freed, so free any now.
-        gc_collect_cycles();
-        $this->faker = FakerFactory::create('en_US');
-        $this->faker->seed(2026);
+        $this->seedFaker(2026);
         $this->now = CarbonImmutable::now()->startOfSecond();
         $this->today = $this->now->startOfDay();
         $this->rows = [];
@@ -259,52 +253,5 @@ class HrSeeder extends Seeder
         $candidates = array_values(array_filter($active, fn (int $id): bool => $id !== $employee && $this->employees[$id]['hired']->lte($at)));
 
         return $candidates === [] ? null : $this->pick($candidates);
-    }
-
-    /**
-     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
-     * indexes), so the seeded rows are unchanged, but typed.
-     *
-     * @template T
-     *
-     * @param  array<T>  $items
-     * @return T
-     */
-    private function pick(array $items): mixed
-    {
-        if ($items === []) {
-            throw new LogicException('Nothing to pick from.');
-        }
-
-        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
-    }
-
-    /**
-     * @template TKey of array-key
-     *
-     * @param  array<TKey, int>  $weights
-     * @return TKey
-     */
-    private function weighted(array $weights): int|string
-    {
-        $draw = $this->faker->numberBetween(1, array_sum($weights));
-
-        foreach ($weights as $value => $weight) {
-            if (($draw -= $weight) <= 0) {
-                return $value;
-            }
-        }
-
-        throw new LogicException('No positive weight to draw from.');
-    }
-
-    private function money(int $cents): string
-    {
-        return number_format($cents / 100, 2, '.', '');
-    }
-
-    private function at(CarbonImmutable $at): string
-    {
-        return $at->format('Y-m-d H:i:s');
     }
 }

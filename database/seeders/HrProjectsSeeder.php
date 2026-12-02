@@ -9,12 +9,9 @@ use App\Enums\HR\ProjectStatus;
 use App\Enums\HR\TaskPriority;
 use App\Enums\HR\TaskStatus;
 use Carbon\CarbonImmutable;
-use Faker\Factory as FakerFactory;
-use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use LogicException;
 
 /**
  * The Projects domain's demo data over HrSeeder's employees: 25 projects, 200 tasks, 5000
@@ -34,6 +31,8 @@ use LogicException;
  */
 class HrProjectsSeeder extends Seeder
 {
+    use SeedsDeterministically;
+
     /** The demo's budget anomalies for the budget against spend chart: [budget, spent, status]. */
     public const array BUDGET_ANOMALIES = [
         21 => [400000, 50000, ProjectStatus::Active],
@@ -76,8 +75,6 @@ class HrProjectsSeeder extends Seeder
 
     private const array LINE_ITEMS = ['Flight ticket', 'Hotel room', 'Taxi fare', 'Team lunch', 'Office supplies', 'Software license', 'Conference ticket', 'Training materials', 'Client dinner', 'Parking fee'];
 
-    private Generator $faker;
-
     private CarbonImmutable $now;
 
     private CarbonImmutable $today;
@@ -96,9 +93,7 @@ class HrProjectsSeeder extends Seeder
 
     public function run(): void
     {
-        gc_collect_cycles();
-        $this->faker = FakerFactory::create('en_US');
-        $this->faker->seed(2027);
+        $this->seedFaker(2027);
         $this->now = CarbonImmutable::now()->startOfSecond();
         $this->today = $this->now->startOfDay();
         $this->rows = [];
@@ -385,52 +380,5 @@ class HrProjectsSeeder extends Seeder
                 'updated_at' => $this->at($approved ?? $submitted ?? $created),
             ];
         }
-    }
-
-    /**
-     * One of the items, drawn exactly as faker's randomElement() draws it (one mt_rand over the
-     * indexes), so the seeded rows are unchanged, but typed.
-     *
-     * @template T
-     *
-     * @param  array<T>  $items
-     * @return T
-     */
-    private function pick(array $items): mixed
-    {
-        if ($items === []) {
-            throw new LogicException('Nothing to pick from.');
-        }
-
-        return $items[array_keys($items)[$this->faker->numberBetween(0, count($items) - 1)]];
-    }
-
-    /**
-     * @template TKey of array-key
-     *
-     * @param  array<TKey, int>  $weights
-     * @return TKey
-     */
-    private function weighted(array $weights): int|string
-    {
-        $draw = $this->faker->numberBetween(1, array_sum($weights));
-
-        foreach ($weights as $value => $weight) {
-            if (($draw -= $weight) <= 0) {
-                return $value;
-            }
-        }
-
-        throw new LogicException('No positive weight to draw from.');
-    }
-
-    private function money(int $cents): string
-    {
-        return number_format($cents / 100, 2, '.', '');
-    }
-
-    private function at(CarbonImmutable $at): string
-    {
-        return $at->format('Y-m-d H:i:s');
     }
 }
