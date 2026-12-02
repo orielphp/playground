@@ -6,6 +6,7 @@ import laravel from 'laravel-vite-plugin';
 import { local } from 'laravel-vite-plugin/fonts';
 import path from 'node:path';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { dedupe } from './vite.dedupe.ts';
 
 export default defineConfig({
     plugins: [
@@ -67,13 +68,8 @@ export default defineConfig({
         },
     },
     resolve: {
-        // The @orielphp/vue3 symlink must not pull in second copies of vue,
-        // reka-ui, or @inertiajs/vue3: both this app's shadcn components and
-        // the linked package resolve them, and realpath resolution would
-        // otherwise load two module instances. A second Inertia instance in
-        // particular leaves OrielForm's useForm disconnected from the app's
-        // page context (submit reads an undefined page url).
-        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
+        // One copy of every package the linked renderer shares with this app (vite.dedupe.ts).
+        dedupe,
     },
     optimizeDeps: {
         exclude: ['@orielphp/vue3'],

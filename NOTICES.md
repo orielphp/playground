@@ -23,6 +23,7 @@ The playground is a demo application for Oriel and is not published. This file l
 | `@tiptap/starter-kit` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/suggestion` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@vueuse/core` | 15.0.0 | MIT | https://github.com/vueuse/vueuse |
+| `chart.js` | 4.6.2 | MIT | https://github.com/chartjs/Chart.js |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva |
 | `clsx` | 2.1.1 | MIT | https://github.com/lukeed/clsx |
 | `cropperjs` | 1.6.2 | MIT | https://github.com/fengyuanchen/cropperjs |
