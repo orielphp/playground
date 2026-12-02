@@ -436,6 +436,44 @@ function backgroundReadRequests($page): array
 }
 
 /**
+ * Holds the real write to `$urlPattern` (a regular expression over the request URL) inside the
+ * browser until `window.__releaseWrites()` is called, so a state that exists only while a request is
+ * in flight can be read at leisure (rule 12). A Precognition validate-only request is not a write
+ * and passes. Every write it saw is in `window.__writes`, in send order, `held` while it waits.
+ */
+function holdWrites(string $urlPattern): string
+{
+    return 'window.__holdWritesPattern = new RegExp('.json_encode($urlPattern).');'.<<<'JS'
+        window.__writes = [];
+        window.__heldWrites = [];
+        if (!window.__holdWritesProbe) {
+            window.__holdWritesProbe = true;
+            const open = XMLHttpRequest.prototype.open;
+            const setHeader = XMLHttpRequest.prototype.setRequestHeader;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                this.__write = { method: String(method).toUpperCase(), url: String(url), precognitive: false, held: false };
+                return open.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                if (this.__write && String(name).toLowerCase() === 'precognition') this.__write.precognitive = true;
+                return setHeader.call(this, name, value);
+            };
+            XMLHttpRequest.prototype.send = function (body) {
+                const entry = this.__write;
+                if (!entry || entry.method === 'GET' || entry.precognitive || !window.__holdWritesPattern.test(entry.url)) return send.call(this, body);
+                window.__writes.push(entry);
+                entry.held = true;
+                window.__heldWrites.push(() => { entry.held = false; send.call(this, body); });
+            };
+            window.__releaseWrites = () => window.__heldWrites.splice(0).forEach((release) => release());
+        }
+        // Not a function: Playwright calls an evaluated function, which would invoke the patched send.
+        true;
+    JS;
+}
+
+/**
  * How a list sits in the window: whether the page itself scrolls sideways, whether the table's own box
  * does, the drawn column headings, and whether the first row's last cell (the row actions) lies inside
  * the box once the box is scrolled to its end. The demo lets a wide table scroll inside its box.

@@ -179,3 +179,47 @@ it('draws the pointer over an enabled menu item and option, and the default over
 
     expect(cursorsOf($page, array_keys($expected)))->toBe($expected);
 });
+
+it('shows the submit busy for as long as the save is in flight, and a second press sends nothing', function () {
+    $page = withoutMotion(visit('/oriel-form'));
+
+    $page->fill('[placeholder="Ada Lovelace"]', 'Ada Lovelace')
+        ->fill('[placeholder="ada@example.com"]', 'ada@example.com')
+        ->click('[data-slot="select-trigger"]')
+        ->click('[role="option"] >> text="Sales"')
+        ->fill('[placeholder="How can we help?"]', 'Hello there.');
+
+    $submit = 'form button[type="submit"]:has-text("Send message")';
+
+    // Positive control: before the press the button is live and draws no spinner.
+    $page->assertScript('document.querySelector(\'form button[type="submit"]\').disabled', false)
+        ->assertMissing($submit.' svg.animate-spin');
+
+    $page->script(holdWrites('/oriel-form$'));
+    $page->click($submit);
+
+    // The one write is held inside the browser: the button is disabled and spinning for exactly that.
+    $page->assertPresent($submit.' svg.animate-spin')
+        ->assertScript('document.querySelector(\'form button[type="submit"]\').disabled', true);
+
+    // A second press and Enter in a field start no second request.
+    $page->script('document.querySelector(\'form button[type="submit"]\').click()');
+    $page->keys('[placeholder="Ada Lovelace"]', ['Enter']);
+
+    expect(eventually(function () use ($page): array {
+        $writes = (array) $page->script('window.__writes');
+        expect($writes)->toHaveCount(1);
+
+        return $writes;
+    })[0])->toMatchArray(['method' => 'POST', 'held' => true]);
+
+    $page->script('window.__releaseWrites()');
+
+    $page->assertSee('Message sent')
+        ->assertMissing($submit.' svg.animate-spin')
+        ->assertScript('document.querySelector(\'form button[type="submit"]\').disabled', false);
+
+    expect((array) $page->script('window.__writes'))->toHaveCount(1);
+
+    $page->assertNoJavaScriptErrors();
+});

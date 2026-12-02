@@ -151,3 +151,35 @@ it('takes a step label out of the picture and leaves it in the name', function (
             ->assertNoJavaScriptErrors();
     }
 });
+
+it('submits the labelled wizard modal: the last step saves, the dialog closes and the toast names the team', function () {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    $page->click('Set up a team')
+        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-cancel"]')
+        ->fill('[data-slot="dialog-content"] input >> nth=0', 'Platform crew')
+        ->click('[data-slot="dialog-content"] [data-slot="wizard-next"]')
+        ->assertVisible('[data-slot="dialog-content"] [data-slot="wizard-submit"]');
+
+    $page->script(holdWrites('/oriel-wizard/'));
+    $page->click('[data-slot="dialog-content"] [data-slot="wizard-submit"]');
+
+    // While the one request is held, the wizard's own submit is disabled and spinning.
+    $page->assertPresent('[data-slot="dialog-content"] [data-slot="wizard-submit"] svg.animate-spin')
+        ->assertScript('document.querySelector(\'[data-slot="wizard-submit"]\').disabled', true);
+
+    $write = eventually(function () use ($page): array {
+        $writes = (array) $page->script('window.__writes');
+        expect($writes)->toHaveCount(1);
+
+        return $writes;
+    })[0];
+
+    expect($write['method'])->toBe('POST')->and($write['url'])->toContain('/oriel-wizard/');
+
+    $page->script('window.__releaseWrites()');
+    awaitDialogClosed($page);
+
+    $page->assertSee('Platform crew created')
+        ->assertNoJavaScriptErrors();
+});
