@@ -6,7 +6,7 @@ use App\Models\Project;
 use App\Pages\OrielSelectCellsPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Columns\Column;
 
 /**
  * The select-cells demo's two app-owned routes. The edit is ProjectCellController's shape against
@@ -17,24 +17,15 @@ class SelectCellsController extends Controller
 {
     public function update(Request $request, Project $project): JsonResponse
     {
-        $column = $request->string('column')->toString();
-        $table = OrielSelectCellsPage::table();
-
-        try {
-            $value = $table->validateEdit($column, $request->input('value'), $project);
-        } catch (ValidationException $exception) {
-            return response()->json(['message' => $exception->getMessage(), 'errors' => $exception->errors()], 422);
-        }
-
-        $project->forceFill([$column => $value])->save();
-        $table->completeEdit($column, $value, $project);
-
-        // Re-read, so the cell carries the stored type and the relation the new key names.
-        $written = $project->fresh(['owner', 'reviewer']) ?? $project;
-
-        return response()->json([
-            'cell' => $table->findColumn($column)?->serializeCell($written->getAttribute($column), $written),
-        ]);
+        // Re-read after the write, so the cell carries the stored type and the relation the new key names.
+        return OrielSelectCellsPage::table()->respondToEdit(
+            $request,
+            $project,
+            static function (Project $record, mixed $state, Column $column): void {
+                $record->forceFill([$column->key => $state])->save();
+                $record->refresh();
+            },
+        );
     }
 
     public function ownerOptions(Request $request): JsonResponse

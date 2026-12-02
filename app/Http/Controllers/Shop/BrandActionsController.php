@@ -14,9 +14,6 @@ class BrandActionsController extends Controller
     {
         BrandResource::authorizeMutation('reorder');
 
-        $table = BrandResource::getTable();
-        $table->applyReorder($table->validateReorder($request));
-
-        return response()->json([]);
+        return BrandResource::getTable()->respondToReorder($request);
     }
 }
