@@ -569,3 +569,157 @@ it('keeps the form\'s errors on screen across the notification bell\'s poll, whi
     expect(((array) $page->script('window.__bellReads'))[0]['background'])->toBe('1');
     $page->assertSee('The reference field is required.')->assertNoJavaScriptErrors();
 });
+
+/** Whether a toast holding $text is on screen. */
+function callRouteToast(string $text): string
+{
+    return sprintf('[...document.querySelectorAll("[data-sonner-toast]")].some((toast) => toast.textContent.includes(%s))', json_encode($text));
+}
+
+/** @return list<array<string, mixed>> the mount passes the page posted, as their reactive payloads */
+function callRouteMountPasses(mixed $page): array
+{
+    return array_values(array_filter(array_map(
+        static fn (array $post): array => ['path' => $post['path']] + (array) ($post['body'][Page::REACTIVE_KEY] ?? []),
+        (array) $page->script('window.__callPosts'),
+    ), static fn (array $post): bool => ($post[Page::REACTIVE_MOUNTING_KEY] ?? false) === true));
+}
+
+// v5 refuses a modal at mount under authorizationNotification() (InteractsWithActions.php:179-185): the
+// click asks, the answer toasts, and nothing of the modal reached the page (core ADR-0170 amendment of
+// 2026-12-02).
+it('toasts a guest\'s refused header confirmation, form modal and grouped member on the click\'s mount pass, opening nothing and carrying none of the modal', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Purge drafts');
+    $page->script(CALL_ROUTE_POSTS);
+
+    // Neither the confirmation's description nor the form's fill reached the page, its props included.
+    expect($page->script('document.documentElement.outerHTML.includes("B-7")'))->toBeFalse();
+
+    $page->click('button:has-text("Purge drafts")');
+    eventually(fn () => expect($page->script(callRouteToast('Only a member may purge drafts')))->toBeTrue());
+    $page->assertMissing('[role="alertdialog"]')->assertMissing('[role="dialog"]');
+
+    $page->click('button:has-text("Rename board")');
+    eventually(fn () => expect($page->script(callRouteToast('Only a member may rename the board')))->toBeTrue());
+    $page->assertMissing('[role="alertdialog"]')->assertMissing('[role="dialog"]');
+
+    $page->click('button:has-text("Board tools")')->click('[role="menuitem"]:has-text("Wipe board")');
+    eventually(fn () => expect($page->script(callRouteToast('Only a member may wipe the board')))->toBeTrue());
+    $page->assertMissing('[role="alertdialog"]')->assertMissing('[role="dialog"]');
+
+    expect(array_map(static fn (array $pass): array => [$pass['path'], $pass['action']], callRouteMountPasses($page)))->toBe([
+        ['/oriel-call-route/_oriel/reactive', 'purge-drafts'],
+        ['/oriel-call-route/_oriel/reactive', 'rename-board'],
+        ['/oriel-call-route/_oriel/reactive', 'wipe-board'],
+    ])
+        ->and($page->script('document.documentElement.outerHTML.includes("B-7")'))->toBeFalse();
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+it('opens the same confirmation and form modal at once, filled, for a reader they allow, with no mount pass', function () {
+    User::factory()->create(['email' => 'reader@example.com']);
+    $page = withoutMotion(visit('/oriel-call-route?as=reader@example.com'))->assertSee('Purge drafts');
+    $page->script(CALL_ROUTE_POSTS);
+
+    awaitDialogOpen($page->click('button:has-text("Purge drafts")'));
+    $page->assertSeeIn('[role="alertdialog"]', 'Purges the drafts of board B-7')
+        ->click('[role="alertdialog"] button:has-text("Confirm")');
+    eventually(fn () => expect($page->script(callRouteToast('Drafts purged')))->toBeTrue());
+    awaitDialogClosed($page);
+
+    awaitDialogOpen($page->click('button:has-text("Rename board")'));
+    $page->assertValue('[role="dialog"] input', 'Board B-7')->assertNoAccessibilityIssues();
+
+    expect(callRouteMountPasses($page))->toBe([]);
+});
+
+it('toasts a row action refused for its row on that row\'s mount pass, opening nothing, while another row opens at once', function () {
+    $locked = Project::factory()->create(['name' => 'Locked']);
+    $open = Project::factory()->create(['name' => 'Open']);
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Locked');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click('[data-slot="table-body"] tr:has-text("Locked") button:has-text("Refund")');
+    eventually(fn () => expect($page->script(callRouteToast('A locked project cannot be refunded')))->toBeTrue());
+    $page->assertMissing('[role="alertdialog"]');
+
+    // Audit asks no row, so every row's click is refused the same way, on its own row's mount pass.
+    $page->click('[data-slot="table-body"] tr:has-text("Open") button:has-text("Audit")');
+    eventually(fn () => expect($page->script(callRouteToast('Only an auditor may audit')))->toBeTrue());
+    $page->assertMissing('[role="alertdialog"]');
+
+    $passes = callRouteMountPasses($page);
+
+    expect(array_map(static fn (array $pass): array => [$pass['path'], $pass['action'], $pass[Page::REACTIVE_RECORD_KEY] ?? null], $passes))->toBe([
+        ['/oriel-call-route/_oriel/reactive', 'refund', (string) $locked->id],
+        ['/oriel-call-route/_oriel/reactive', 'audit', (string) $open->id],
+    ]);
+
+    // The positive control: the open row's Refund opens its confirmation with no mount pass, and runs.
+    awaitDialogOpen($page->click('[data-slot="table-body"] tr:has-text("Open") button:has-text("Refund")'));
+    $page->assertSeeIn('[role="alertdialog"]', 'Refunds the budget of Open')->assertNoAccessibilityIssues()
+        ->click('[role="alertdialog"] button:has-text("Confirm")');
+    eventually(fn () => expect($page->script(callRouteToast('Refunded Open')))->toBeTrue());
+    expect(callRouteMountPasses($page))->toHaveCount(2);
+});
+
+// v5 hands a group's members the field the group sits on (schemas Components/Concerns/HasActions.php
+// prepareActionGroup()), so one factory on two fields writes the field whose group was used.
+it('writes only the field whose dropdown group or button group member was clicked when two fields carry one action', function () {
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Names');
+    $page->script(CALL_ROUTE_POSTS);
+
+    $page->click('button:has-text("Nickname tools")')->click('[role="menuitem"]:has-text("Shout")');
+    eventually(fn () => expect($page->script(callRouteValue('Nickname')))->toBe('ELLE'));
+    expect($page->script(callRouteValue('Alias')))->toBe('Ori');
+
+    $page->click('[data-slot="field"]:has(label:text-is("Alias")) button:has-text("Initial")');
+    eventually(fn () => expect($page->script(callRouteValue('Alias')))->toBe('O'));
+    expect($page->script(callRouteValue('Nickname')))->toBe('ELLE');
+
+    $calls = array_map(static fn (array $post): mixed => $post['body'][Page::REACTIVE_KEY][Page::REACTIVE_CALL_KEY] ?? null, (array) $page->script('window.__callPosts'));
+
+    expect($calls)->toBe([['action' => 'shout', 'field' => 'nickname'], ['action' => 'initial', 'field' => 'alias']]);
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+it('draws each refusal toast of two ?tableAction= links in a row once', function () {
+    $project = Project::factory()->create(['name' => 'Apollo']);
+    $url = "/oriel-call-route?tableAction=audit&tableActionRecord={$project->id}";
+    $count = '[...document.querySelectorAll("[data-sonner-toast]")].filter((toast) => toast.textContent.includes("Only an auditor may audit")).length';
+    $page = withoutMotion(visit($url));
+    eventually(fn () => expect($page->script($count))->toBe(1));
+
+    $page->navigate($url);
+    eventually(fn () => expect($page->script($count))->toBeGreaterThan(0));
+    // The page drew the second visit's answer whole: its toasts are all there.
+    $page->assertSee('Guarded actions');
+    expect($page->script($count))->toBe(1);
+});
+
+// R3-03: the bulk menu's confirmation draws DeleteBulkAction's trash icon in the danger colour, as a lone
+// bulk action's does.
+it('draws the bulk delete confirmation opened from the bulk menu with its trash icon in the danger colour', function (string $mode) {
+    Project::factory()->create(['name' => 'Gone']);
+    $page = withoutMotion(visit('/oriel-call-route')->{$mode}())->assertSee('Gone');
+
+    $page->click('[data-slot="table-select-page"]')
+        ->click('[data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"]:has-text("Delete selected")');
+    awaitDialogOpen($page);
+
+    $icon = (array) $page->script(<<<'JS'
+        (() => {
+            const icon = document.querySelector('[role="alertdialog"] [data-slot="modal-icon"]');
+            const probe = Object.assign(document.createElement('span'), { className: 'text-destructive' });
+            document.body.append(probe);
+            const danger = getComputedStyle(probe).color;
+            probe.remove();
+            return { trash: icon?.querySelector('svg')?.classList.contains('lucide-trash-2') ?? false, color: icon ? getComputedStyle(icon.querySelector('svg')).color : null, danger };
+        })()
+    JS);
+
+    expect($icon['trash'])->toBeTrue()
+        ->and($icon['color'])->toBe($icon['danger']);
+    $page->assertNoAccessibilityIssues();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);

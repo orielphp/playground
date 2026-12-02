@@ -61,6 +61,18 @@ class OrielCallRoutePage extends Page
                     Action::make('Tipped')->key('tipped')->color('gray')->authorize(fn (): Response => Response::deny('Only an editor may publish'))->authorizationTooltip()->action(fn () => null),
                     Action::make('Told')->key('told')->color('gray')->authorize(fn (): Response => Response::deny('Only an editor may export'))->authorizationNotification()->action(fn () => null),
                     Action::make('Limited')->key('limited')->color('gray')->rateLimit(1)->action(fn () => Notification::make()->title('Sent once')->success()->send()),
+                    // Modals a guest is refused at mount, as v5 refuses them: the click toasts and opens nothing, and the page carries nothing of the modal.
+                    Action::make('Purge drafts')->key('purge-drafts')->color('gray')->requiresConfirmation()->modalDescription('Purges the drafts of board B-7')
+                        ->authorize(fn (): Response => auth()->check() ? Response::allow() : Response::deny('Only a member may purge drafts'))->authorizationNotification()
+                        ->action(fn () => Notification::make()->title('Drafts purged')->success()->send()),
+                    Action::make('Rename board')->key('rename-board')->color('gray')->schema([TextInput::make('board')->label('Board')])->fillForm(['board' => 'Board B-7'])
+                        ->authorize(fn (): Response => auth()->check() ? Response::allow() : Response::deny('Only a member may rename the board'))->authorizationNotification()
+                        ->action(fn () => Notification::make()->title('Board renamed')->success()->send()),
+                    ActionGroup::make([
+                        Action::make('Wipe board')->key('wipe-board')->requiresConfirmation()->modalDescription('Wipes board B-7')
+                            ->authorize(fn (): Response => auth()->check() ? Response::allow() : Response::deny('Only a member may wipe the board'))->authorizationNotification()
+                            ->action(fn () => Notification::make()->title('Board wiped')->success()->send()),
+                    ])->label('Board tools')->key('board-tools'),
                 ]),
             ]),
             Section::make('Page actions')->schema([
@@ -109,6 +121,12 @@ class OrielCallRoutePage extends Page
                         ->authorize(fn (): Response => Response::deny('Only an auditor may audit'))
                         ->authorizationNotification()
                         ->action(fn () => null),
+                    // Refused for its row alone under authorizationNotification(): that row's click toasts, another row's opens.
+                    Action::make('Refund')->key('refund')->icon('dollar-sign')->color('gray')->requiresConfirmation()
+                        ->modalDescription(fn (Project $record): string => "Refunds the budget of {$record->name}")
+                        ->authorize(fn (Project $record): Response => $record->name === 'Locked' ? Response::deny('A locked project cannot be refunded') : Response::allow())
+                        ->authorizationNotification()
+                        ->action(fn (Project $record) => Notification::make()->title("Refunded {$record->name}")->success()->send()),
                     // A schema built per row from its record: the modal shows that row's values.
                     Action::make('Details')->key('details')->icon('info')->color('gray')
                         ->schema(fn (Project $record): array => [
@@ -181,8 +199,12 @@ class OrielCallRoutePage extends Page
                 ->schema([TextInput::make('note')->label('Note')]),
             // One action factory on two fields, as v5 allows: each clears its own field.
             Section::make('Names')->schema([
-                TextInput::make('alias')->label('Alias')->suffixAction(self::clearOwnField()),
-                TextInput::make('nickname')->label('Nickname')->suffixAction(self::clearOwnField()),
+                TextInput::make('alias')->label('Alias')->suffixAction(self::clearOwnField())
+                    ->hintActions([ActionGroup::make([self::shoutOwnField()])->label('Alias tools')])
+                    ->prefixActions([ActionGroup::make([self::trimOwnField()])->buttonGroup()]),
+                TextInput::make('nickname')->label('Nickname')->suffixAction(self::clearOwnField())
+                    ->hintActions([ActionGroup::make([self::shoutOwnField()])->label('Nickname tools')])
+                    ->prefixActions([ActionGroup::make([self::trimOwnField()])->buttonGroup()]),
             ]),
             // A closure reading the form's state through $get, which also hides it: a blank reference posted to its call answers 404.
             Section::make('Reference')
@@ -199,5 +221,19 @@ class OrielCallRoutePage extends Page
     {
         return Action::make('Clear')->key('clear')->icon('x')->iconButton()
             ->action(fn (Set $set, TextInput $component) => $set((string) $component->stateName(), null));
+    }
+
+    /** One factory in a dropdown group on two fields: each member upper cases its own field. */
+    private static function shoutOwnField(): Action
+    {
+        return Action::make('Shout')->key('shout')
+            ->action(fn (Get $get, Set $set, TextInput $component) => $set((string) $component->stateName(), Str::upper($get->string((string) $component->stateName()))));
+    }
+
+    /** One factory in a button group on two fields: each member cuts its own field to its first letter. */
+    private static function trimOwnField(): Action
+    {
+        return Action::make('Initial')->key('initial')
+            ->action(fn (Get $get, Set $set, TextInput $component) => $set((string) $component->stateName(), Str::substr($get->string((string) $component->stateName()), 0, 1)));
     }
 }
