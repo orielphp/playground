@@ -168,17 +168,13 @@ it('passes axe with the sticky notice open, in both modes', function (string $mo
  */
 function settledToaster(object $page): void
 {
-    for ($attempt = 0; $attempt < 50; $attempt++) {
+    eventually(function () use ($page): void {
         $height = (string) $page->script(
             "getComputedStyle(document.querySelector('[data-sonner-toaster]')).getPropertyValue('--front-toast-height')",
         );
 
-        if ($height !== '' && $height !== '0px') {
-            return;
-        }
-
-        usleep(20_000);
-    }
+        expect($height)->not->toBeIn(['', '0px']);
+    });
 }
 
 function toasterBox(object $page): array

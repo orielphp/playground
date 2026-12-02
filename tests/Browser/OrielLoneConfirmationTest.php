@@ -66,6 +66,7 @@ JS;
     n.focus();
     await new Promise((r) => setTimeout(r, 0));
     const tick = d.contains(document.activeElement);
+    // The 100ms is the behaviour under test: a deferred focus reclaim that fires after the tick.
     await new Promise((r) => setTimeout(r, 100));
     out.push({ aria, tick, later: d.contains(document.activeElement) });
   }
@@ -84,6 +85,7 @@ JS);
 (async () => {
   const n = document.querySelector('[data-slot="shell-theme-switcher"]');
   n.focus();
+  // Same deferred window as the probe above, so the control waits as long as the reclaim could.
   await new Promise((r) => setTimeout(r, 100));
   return document.activeElement === n;
 })()
