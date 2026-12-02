@@ -83,6 +83,21 @@ it('draws no search box and no filter trigger on the records() array shelf, whic
         ->assertNoAccessibilityIssues();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 
+// Decision D11 (core ADR-0011 amendment of 2026-12-02, round 27): a records() array never reads perPage or
+// sort, so its Rows per page select and its sortable headers would do nothing and are not drawn.
+it('draws no Rows per page select and no sortable header on the records() array shelf, which the closure fed catalogue draws', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-custom-data')->{$mode}())->assertSee('Shelf in hand');
+
+    // The positive control first: the catalogue, fed by a closure, draws both.
+    $page->assertPresent(CATALOGUE_CARD.' [data-slot="table-per-page"]')
+        ->assertPresent(CATALOGUE_CARD.' th[aria-sort]')
+        ->assertPresent(SHELF_CARD.' [data-slot="table-body"] tr')
+        ->assertMissing(SHELF_CARD.' [data-slot="table-per-page"]')
+        ->assertMissing(SHELF_CARD.' th[aria-sort]')
+        ->assertMissing(SHELF_CARD.' [data-slot="table-sort-column"]')
+        ->assertNoAccessibilityIssues();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
 it('runs the shelf\'s bulk action on all six selected rows while the address carries a search', function () {
     $page = withoutMotion(visit('/oriel-custom-data?shelf[search]=Dune'))->assertSee('Shelf in hand');
     $page->script(<<<'JS'
