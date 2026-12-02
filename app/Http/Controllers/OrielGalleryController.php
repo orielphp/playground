@@ -9,7 +9,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Uploads\Rules\SignedUpload;
@@ -22,29 +21,16 @@ use Oriel\Oriel\Uploads\Upload;
  */
 class OrielGalleryController extends Controller
 {
-    /** The disk each field is claimed onto, and the rules its file must pass first. */
-    private const FIELDS = [
-        'avatar' => ['disk' => 'public', 'rules' => ['image', 'mimes:png,jpg,jpeg,webp', 'max:2048']],
-        'photos' => ['disk' => 'public', 'rules' => ['image', 'mimes:png,jpg,jpeg,webp,gif', 'max:4096']],
-        'banner' => ['disk' => 'public', 'rules' => ['image', 'mimes:png,jpg,jpeg,webp', 'max:4096', 'dimensions:ratio=16/9']],
-        'contract' => ['disk' => 'local', 'rules' => ['mimes:pdf', 'mimetypes:application/pdf', 'max:2048']],
-    ];
-
     public function upload(Request $request): JsonResponse
     {
-        $field = $request->validate([
-            'field' => ['required', 'string', Rule::in(array_keys(self::FIELDS))],
-        ])['field'];
+        // The rules are the matching field's own declaration, chosen from the gallery's fields and
+        // never from a key the request supplied.
+        $field = $request->string('field')->toString();
+        $declared = OrielGalleryPage::field($field);
 
-        $request->validate([
-            'file' => ['required', 'file', ...self::FIELDS[$field]['rules']],
-        ]);
+        abort_if($declared === null, 422);
 
-        $file = $request->file('file');
-
-        abort_unless($file !== null && ! is_array($file), 422);
-
-        return response()->json(Upload::receive($file, $field)->toArray());
+        return response()->json(Upload::receive($declared->validateUpload($request), $field)->toArray());
     }
 
     public function store(Request $request): RedirectResponse
@@ -61,18 +47,18 @@ class OrielGalleryController extends Controller
 
         $claimed = [];
 
-        foreach (self::FIELDS as $field => $definition) {
+        foreach (OrielGalleryPage::DISKS as $field => $diskName) {
             $tokens = array_filter(Arr::wrap($data[$field] ?? null), is_string(...));
 
             // A single field's directory holds its one file, so the old one goes when it is
             // replaced. A retained token claims to its own path, so an untouched field writes
             // nothing.
             $paths = array_values(array_map(
-                static fn (string $token): string => Upload::claim($token, $field, $definition['disk'], OrielGalleryPage::DIRECTORY.'/'.$field),
+                static fn (string $token): string => Upload::claim($token, $field, $diskName, OrielGalleryPage::DIRECTORY.'/'.$field),
                 $tokens,
             ));
 
-            $disk = Storage::disk($definition['disk']);
+            $disk = Storage::disk($diskName);
             $paths = $this->inOrder($disk, OrielGalleryPage::DIRECTORY.'/'.$field, $paths, $field);
 
             foreach ($disk->files(OrielGalleryPage::DIRECTORY.'/'.$field) as $existing) {
@@ -101,7 +87,7 @@ class OrielGalleryController extends Controller
      */
     private function assertFilesPresent(array $data): void
     {
-        foreach (self::FIELDS as $field => $definition) {
+        foreach (OrielGalleryPage::DISKS as $field => $diskName) {
             $tokens = array_filter(Arr::wrap($data[$field] ?? null), is_string(...));
 
             foreach ($tokens as $token) {

@@ -260,3 +260,13 @@ it('refuses the same pending token twice in one list instead of failing on the s
 
     expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
+
+it('declares the types each image field accepts, never image/*, and the route validates what the field declares', function (): void {
+    $declared = galleryFind(test()->get('/oriel-gallery', galleryInertiaHeaders())->assertOk()->json(), 'acceptedFileTypes');
+
+    expect($declared)->toContain(['image/png', 'image/jpeg', 'image/webp'], ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], ['application/pdf'])
+        ->and(json_encode($declared))->not->toContain('image/*', 'svg');
+
+    galleryUpload('photos', UploadedFile::fake()->image('moving.gif', 10, 10))->assertOk();
+    galleryUpload('avatar', UploadedFile::fake()->image('moving.gif', 10, 10))->assertStatus(422)->assertJsonValidationErrors('file');
+});

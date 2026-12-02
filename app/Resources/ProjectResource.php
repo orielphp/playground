@@ -413,21 +413,8 @@ class ProjectResource extends Resource
                             ->searchDebounce(300)
                             ->optionsUrl(fn (): string => route('oriel-projects.stack-options', absolute: false)),
                         // disk() only affects how the edit form resolves the existing value for display; final storage is decided in the mutate hooks below.
-                        FileUpload::make('brief_path')
-                            ->label('Brief')
-                            ->helperText('PDF, PNG or JPEG, up to 2 MB.')
-                            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
-                            ->acceptedFileTypes(['application/pdf', 'image/png', 'image/jpeg'])
-                            ->maxSize(2048)
-                            ->disk('public'),
-                        FileUpload::make('attachments')
-                            ->label('Attachments')
-                            ->helperText('Up to three files, 5 MB each.')
-                            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
-                            ->multiple()
-                            ->maxFiles(3)
-                            ->maxSize(5120)
-                            ->disk('public'),
+                        self::briefField(),
+                        self::attachmentsField(),
                     ]),
             ]),
             Section::make('Checklist')
@@ -558,6 +545,41 @@ class ProjectResource extends Resource
                         ->maxItems(6),
                 ]),
         ]);
+    }
+
+    /** The project form's upload fields, shared with the upload endpoint, which validates what each declares. */
+    public static function uploadField(string $name): ?FileUpload
+    {
+        return match ($name) {
+            'brief_path' => self::briefField(),
+            'attachments' => self::attachmentsField(),
+            default => null,
+        };
+    }
+
+    private static function briefField(): FileUpload
+    {
+        // disk() only affects how the edit form resolves the existing value for display; the claim handlers below decide where a file lands.
+        return FileUpload::make('brief_path')
+            ->label('Brief')
+            ->helperText('PDF, PNG or JPEG, up to 2 MB.')
+            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
+            ->acceptedFileTypes(['application/pdf', 'image/png', 'image/jpeg'])
+            ->maxSize(2048)
+            ->disk('public');
+    }
+
+    private static function attachmentsField(): FileUpload
+    {
+        return FileUpload::make('attachments')
+            ->label('Attachments')
+            ->helperText('Up to three PDF, PNG, JPEG or text files, 5 MB each.')
+            ->uploadUrl(fn (): string => route('oriel-projects.upload', absolute: false))
+            ->multiple()
+            ->maxFiles(3)
+            ->acceptedFileTypes(['application/pdf', 'image/png', 'image/jpeg', 'text/plain'])
+            ->maxSize(5120)
+            ->disk('public');
     }
 
     /**

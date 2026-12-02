@@ -30,6 +30,9 @@ class OrielGalleryPage extends Page
 
     public const DIRECTORY = 'gallery';
 
+    /** The disk each field is claimed onto and read back from. */
+    public const array DISKS = ['avatar' => 'public', 'photos' => 'public', 'banner' => 'public', 'contract' => 'local'];
+
     /**
      * @return array<Component>
      */
@@ -44,59 +47,80 @@ class OrielGalleryPage extends Page
 
     public static function form(): Form
     {
-        $upload = fn (): string => route('oriel-gallery.upload', absolute: false);
-
         return Form::make(route('oriel-gallery.store', absolute: false))
             ->submitLabel('Save gallery')
-            ->schema([
-                FileUpload::make('avatar')
-                    ->label('Avatar')
-                    ->uploadUrl($upload)
-                    ->disk('public')
-                    ->avatar()
-                    ->imageEditor()
-                    ->circleCropper()
-                    ->imageEditorAspectRatioOptions(['1:1', '16:9', null])
-                    ->maxSize(2048),
-                FileUpload::make('photos')
-                    ->label('Photos')
-                    ->helperText('Drag a photo by its grip, or use the arrows. Up to six, 4 MB each.')
-                    ->uploadUrl($upload)
-                    ->disk('public')
-                    ->image()
-                    ->multiple()
-                    ->maxFiles(6)
-                    ->maxSize(4096)
-                    ->reorderable()
-                    ->openable()
-                    ->downloadable()
-                    ->imageEditor()
-                    ->panelLayout('grid')
-                    ->maxParallelUploads(2),
-                FileUpload::make('banner')
-                    ->label('Banner')
-                    ->helperText('16:9. A picture of another shape opens the editor.')
-                    ->uploadUrl($upload)
-                    ->disk('public')
-                    ->image()
-                    ->imageAspectRatio('16:9')
-                    ->automaticallyOpenImageEditorForAspectRatio()
-                    ->automaticallyResizeImagesMode('contain')
-                    ->automaticallyResizeImagesToWidth(1280)
-                    ->maxSize(4096),
-                FileUpload::make('contract')
-                    ->label('Contract')
-                    ->helperText('A private PDF, opened and downloaded through a signed link.')
-                    ->uploadUrl($upload)
-                    ->disk('local')
-                    ->visibility('private')
-                    ->acceptedFileTypes(['application/pdf'])
-                    ->maxSize(2048)
-                    ->openable()
-                    ->downloadable()
-                    ->extraInputAttributes(['data-testid' => 'contract-control', 'data-demo-bag' => 'input']),
-            ])
+            ->schema(array_values(self::fields()))
             ->fill(self::stored());
+    }
+
+    /**
+     * Shared with the upload route, which validates what each field declares.
+     *
+     * @return array<string, FileUpload>
+     */
+    private static function fields(): array
+    {
+        $upload = fn (): string => route('oriel-gallery.upload', absolute: false);
+        // Named types, never image/*: that would accept an SVG, which carries script.
+        $images = ['image/png', 'image/jpeg', 'image/webp'];
+
+        return [
+            'avatar' => FileUpload::make('avatar')
+                ->label('Avatar')
+                ->uploadUrl($upload)
+                ->disk(self::DISKS['avatar'])
+                ->avatar()
+                ->acceptedFileTypes($images)
+                ->imageEditor()
+                ->circleCropper()
+                ->imageEditorAspectRatioOptions(['1:1', '16:9', null])
+                ->maxSize(2048),
+            'photos' => FileUpload::make('photos')
+                ->label('Photos')
+                ->helperText('Drag a photo by its grip, or use the arrows. Up to six, 4 MB each.')
+                ->uploadUrl($upload)
+                ->disk(self::DISKS['photos'])
+                ->image()
+                ->acceptedFileTypes([...$images, 'image/gif'])
+                ->multiple()
+                ->maxFiles(6)
+                ->maxSize(4096)
+                ->reorderable()
+                ->openable()
+                ->downloadable()
+                ->imageEditor()
+                ->panelLayout('grid')
+                ->maxParallelUploads(2),
+            'banner' => FileUpload::make('banner')
+                ->label('Banner')
+                ->helperText('16:9. A picture of another shape opens the editor.')
+                ->uploadUrl($upload)
+                ->disk(self::DISKS['banner'])
+                ->image()
+                ->acceptedFileTypes($images)
+                ->imageAspectRatio('16:9')
+                ->automaticallyOpenImageEditorForAspectRatio()
+                ->automaticallyResizeImagesMode('contain')
+                ->automaticallyResizeImagesToWidth(1280)
+                ->maxSize(4096),
+            'contract' => FileUpload::make('contract')
+                ->label('Contract')
+                ->helperText('A private PDF, opened and downloaded through a signed link.')
+                ->uploadUrl($upload)
+                ->disk(self::DISKS['contract'])
+                ->visibility('private')
+                ->acceptedFileTypes(['application/pdf'])
+                ->maxSize(2048)
+                ->openable()
+                ->downloadable()
+                ->extraInputAttributes(['data-testid' => 'contract-control', 'data-demo-bag' => 'input']),
+        ];
+    }
+
+    /** The declared field the upload route validates against, or null for a name the gallery does not have. */
+    public static function field(string $name): ?FileUpload
+    {
+        return self::fields()[$name] ?? null;
     }
 
     /**
@@ -109,7 +133,7 @@ class OrielGalleryPage extends Page
     {
         $state = [];
 
-        foreach (['avatar' => 'public', 'photos' => 'public', 'banner' => 'public', 'contract' => 'local'] as $field => $disk) {
+        foreach (self::DISKS as $field => $disk) {
             $files = collect(Storage::disk($disk)->files(self::DIRECTORY.'/'.$field))->sort()->values()->all();
 
             if ($files === []) {

@@ -259,3 +259,16 @@ it('moves the file once an honest save commits', function (): void {
     expect(temporaryFiles())->toBeEmpty()
         ->and(Storage::disk('public')->allFiles('project-briefs'))->toHaveCount(1);
 });
+
+it('declares on the Attachments field the types its endpoint accepts, and answers the field error for another', function (): void {
+    $envelope = $this->get(route('projects.create'))->viewData('page')['props']['envelope'];
+    $declared = findUploadField($envelope['schema'], 'attachments')['props']['acceptedFileTypes'];
+
+    expect($declared)->toBe(['application/pdf', 'image/png', 'image/jpeg', 'text/plain']);
+
+    postUpload('attachments', UploadedFile::fake()->create('notes.txt', 10, 'text/plain'))->assertOk();
+    postUpload('attachments', UploadedFile::fake()->create('sheet.csv', 10, 'text/csv'))->assertStatus(422)->assertJsonValidationErrors('file');
+    postUpload('attachments', UploadedFile::fake()->create('letter.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'))->assertStatus(422)->assertJsonValidationErrors('file');
+
+    expect(temporaryFiles())->toHaveCount(1);
+});
