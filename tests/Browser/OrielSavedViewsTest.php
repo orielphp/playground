@@ -256,3 +256,23 @@ it('passes accessibility with the save dialog open, in both modes', function ():
             ->assertNoAccessibilityIssues();
     }
 });
+
+it('draws the columns of a view applied from the picker, without a reload', function (): void {
+    seedSavedViews();
+    $headers = '[...document.querySelectorAll("thead th")].filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()).filter(Boolean)';
+
+    $page = withoutMotion(visit('/oriel-users?as=owner@example.com'))->assertSee('Olive Owner');
+    $before = $page->script($headers);
+    $page->script('window.__svSamePage = true');
+
+    expect($before)->toContain('Role');
+
+    $page->click(SV_TRIGGER)->click('[data-slot="table-saved-view"]:has-text("Trimmed columns")');
+    eventually(fn () => expect($page->script($headers))->not->toContain('Role'));
+
+    $after = $page->script($headers);
+
+    expect(array_search('Created at', $after, true))->toBeLessThan(array_search('Email', $after, true))
+        ->and($page->script('window.__svSamePage === true'))->toBeTrue();
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
