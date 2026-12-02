@@ -2,25 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Models\Project;
-use App\Models\Task;
 use Illuminate\Pagination\Cursor;
 
 // The server half of tests/Browser/OrielPaginationModesTest.php: what each table answers for the
 // page key its control writes. The browser file keeps the address bar and the drawn controls.
-
-function paginationModesSeed(): void
-{
-    $project = Project::factory()->create(['name' => 'Anchor project', 'status' => 'active', 'budget' => 1000]);
-
-    foreach (range(2, 12) as $n) {
-        Project::factory()->create(['name' => sprintf('Ledger %02d', $n), 'status' => 'planned', 'budget' => $n * 1000]);
-    }
-
-    foreach (range(1, 8) as $n) {
-        Task::factory()->create(['project_id' => $project->id, 'title' => "Step {$n}", 'done' => false]);
-    }
-}
 
 /** @return array<string, array<string, mixed>> each table's props by its id */
 function paginationModesTables(string $query = ''): array
@@ -50,7 +35,7 @@ function paginationModesFirstCells(array $table, string $column): array
 }
 
 it('pages the simple table by number with no count, its next page on its own key ending the run', function () {
-    paginationModesSeed();
+    seedPaginationModesDemo();
 
     $first = paginationModesTables()['activity'];
     $second = paginationModesTables('?activity%5Bpage%5D=2')['activity'];
@@ -63,7 +48,7 @@ it('pages the simple table by number with no count, its next page on its own key
 });
 
 it('pages the cursor table by an opaque token on its own key, and back, leaving the simple table on its first page', function () {
-    paginationModesSeed();
+    seedPaginationModesDemo();
 
     $first = paginationModesTables()['ledger'];
     $next = $first['pagination']['nextCursor'];
@@ -77,7 +62,7 @@ it('pages the cursor table by an opaque token on its own key, and back, leaving 
 });
 
 it('answers a hand edited cursor with the first page instead of failing', function () {
-    paginationModesSeed();
+    seedPaginationModesDemo();
 
     $edited = rawurlencode((new Cursor(['name' => 'Ledger 09'], true))->encode());
 
@@ -85,7 +70,7 @@ it('answers a hand edited cursor with the first page instead of failing', functi
 });
 
 it('starts the cursor over when the reader sorts, with no way back', function () {
-    paginationModesSeed();
+    seedPaginationModesDemo();
 
     $next = paginationModesTables()['ledger']['pagination']['nextCursor'];
     $sorted = paginationModesTables('?ledger%5Bpage%5D='.rawurlencode($next).'&ledger%5Bsort%5D=budget')['ledger'];

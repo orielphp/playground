@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Support\AxeGateRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -1213,4 +1214,22 @@ function requestsCarrying(string $fragment): string
         return hits.length > 0 ? 'yes' : 'no';
     })()
     JS;
+}
+
+/**
+ * A simple table and a cursor table on one page. The property under test is the page key each
+ * control writes, read off the address bar the visit leaves, beside the rows that come back for
+ * it.
+ */
+function seedPaginationModesDemo(): void
+{
+    $project = Project::factory()->create(['name' => 'Anchor project', 'status' => 'active', 'budget' => 1000]);
+
+    foreach (range(2, 12) as $n) {
+        Project::factory()->create(['name' => sprintf('Ledger %02d', $n), 'status' => 'planned', 'budget' => $n * 1000]);
+    }
+
+    foreach (range(1, 8) as $n) {
+        Task::factory()->create(['project_id' => $project->id, 'title' => "Step {$n}", 'done' => false]);
+    }
 }
