@@ -1155,3 +1155,14 @@ function fieldControl(string $label, string $control = 'input'): string
 {
     return '[data-slot="field"]:has(label:text-is("'.$label.'")) '.$control;
 }
+
+function seedThreeTableProjects(): void
+{
+    foreach ([
+        ['name' => 'Alpha', 'code' => 'AL-01', 'status' => 'active', 'due_date' => '2026-11-01', 'budget' => 1000, 'description' => 'The first project'],
+        ['name' => 'Bravo', 'code' => 'BR-02', 'status' => 'planned', 'due_date' => '2026-12-01', 'budget' => 4000, 'description' => 'The second project'],
+        ['name' => 'Charlie', 'code' => 'CH-03', 'status' => 'done', 'due_date' => '2027-01-01', 'budget' => 2500, 'description' => 'The third project'],
+    ] as $attributes) {
+        Project::factory()->create($attributes);
+    }
+}

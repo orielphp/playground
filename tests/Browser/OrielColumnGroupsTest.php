@@ -8,20 +8,9 @@ use App\Models\Project;
 // painted geometry against the leaf headings it spans, so a heading whose colspan drifted from
 // what is drawn fails here even while every cell is present.
 
-function seedColumnGroupProjects(): void
-{
-    foreach ([
-        ['name' => 'Alpha', 'code' => 'AL-01', 'status' => 'active', 'due_date' => '2026-11-01', 'budget' => 1000, 'description' => 'The first project'],
-        ['name' => 'Bravo', 'code' => 'BR-02', 'status' => 'planned', 'due_date' => '2026-12-01', 'budget' => 4000, 'description' => 'The second project'],
-        ['name' => 'Charlie', 'code' => 'CH-03', 'status' => 'done', 'due_date' => '2027-01-01', 'budget' => 2500, 'description' => 'The third project'],
-    ] as $attributes) {
-        Project::factory()->create($attributes);
-    }
-}
-
 function columnGroupsPage(int $width, string $mode = 'light')
 {
-    seedColumnGroupProjects();
+    seedThreeTableProjects();
 
     $page = withoutMotion(visit('/oriel-column-groups')->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}());
     resizeAndSettle($page, $width, 900);

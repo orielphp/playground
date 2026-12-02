@@ -2,28 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Models\Project;
-
 // The responsive table, measured rather than looked at. Every assertion about what a width
 // draws reads painted geometry: a hidden column's anchor is still in the DOM and still passes a
 // presence assertion, painted 0 by 0 and absent from the accessibility tree, which is the
 // failure this feature exists to rule out.
 
-function seedResponsiveProjects(): void
-{
-    foreach ([
-        ['name' => 'Alpha', 'code' => 'AL-01', 'status' => 'active', 'due_date' => '2026-11-01', 'budget' => 1000, 'description' => 'The first project'],
-        ['name' => 'Bravo', 'code' => 'BR-02', 'status' => 'planned', 'due_date' => '2026-12-01', 'budget' => 4000, 'description' => 'The second project'],
-        ['name' => 'Charlie', 'code' => 'CH-03', 'status' => 'done', 'due_date' => '2027-01-01', 'budget' => 2500, 'description' => 'The third project'],
-    ] as $attributes) {
-        Project::factory()->create($attributes);
-    }
-}
-
 function responsivePage(int $width, string $path = '/oriel-responsive', string $mode = 'light', bool $seed = true)
 {
     if ($seed) {
-        seedResponsiveProjects();
+        seedThreeTableProjects();
     }
 
     return resizeAndSettle(withoutMotion(visit($path)->{$mode === 'dark' ? 'inDarkMode' : 'inLightMode'}()), $width);
@@ -161,7 +148,7 @@ it('switches between the two layouts as the window is resized, with no reload', 
 it('leaves the sort to the server: a column the screen took off still orders the rows', function (int $width) {
     // Budget is off the screen at both widths. 4000 > 2500 > 1000, so a descending sort on it reads
     // Bravo, Charlie, Alpha, and the order cannot come from anything drawn.
-    seedResponsiveProjects();
+    seedThreeTableProjects();
 
     $page = resizeAndSettle(withoutMotion(visit('/oriel-responsive?sort=-budget')->inLightMode()), $width);
 
