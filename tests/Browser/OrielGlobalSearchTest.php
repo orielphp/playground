@@ -225,3 +225,23 @@ it('is axe-clean with a cell entered, which is the state activedescendant exists
 
     $page->assertNoAccessibilityIssues();
 });
+
+// Round 24, R1-05. v5's global search closes on click.away; the renderer closed on Escape and on a
+// result only, so the panel hung over the page after the reader moved on.
+it('closes the results panel on a click away and on Tab away, keeping what was typed, and not on a click inside it', function () {
+    seedGlobalSearchDemo();
+
+    $page = withoutMotion(visit('/oriel-check')->inLightMode())
+        ->type(SEARCH_INPUT, 'Novaline')
+        ->waitForText('Novaline Reyes')
+        ->assertVisible('[data-slot="global-search-results"]');
+
+    // POSITIVE CONTROL: a pointer press on the panel's own chrome leaves it open.
+    $page->click('[data-slot="global-search-group-label"] >> nth=0')->assertVisible('[data-slot="global-search-results"]');
+
+    $page->click('Tolerant runtime')->assertMissing('[data-slot="global-search-results"]')->assertValue(SEARCH_INPUT, 'Novaline');
+
+    $page->type(SEARCH_INPUT, 'Novaline')->waitForText('Novaline Reyes')->assertVisible('[data-slot="global-search-results"]');
+    $page->script("document.querySelector('[data-slot=\"global-search-input\"]').focus()");
+    $page->keys(SEARCH_INPUT, 'Tab')->assertMissing('[data-slot="global-search-results"]')->assertNoJavaScriptErrors();
+});

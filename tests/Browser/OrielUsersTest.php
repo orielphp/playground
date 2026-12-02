@@ -1130,10 +1130,10 @@ it('refuses a guest\'s edit of an account that can sign in on screen and changes
     $open = Project::factory()->create(['name' => 'Owned by a demo person', 'owner_id' => $demo->id]);
 
     $page = withoutMotion(visit("/oriel-projects/{$owned->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', 'Ada Account');
-    awaitDialogOpen($page->click('[data-oriel-select-edit-for="owner_id"]'));
-    $page->assertSeeIn('[data-sonner-toast][data-type="error"]', 'You are not allowed to make that change')
-        ->assertSeeIn('[role="dialog"]', 'This form could not be loaded')
-        ->assertNoAccessibilityIssues();
+    $page->click('[data-oriel-select-edit-for="owner_id"]')->assertSeeIn('[data-sonner-toast][data-type="error"]', 'You are not allowed to make that change');
+    // The refusal closes the modal and leaves the toast, with no retry panel: a retry would be refused again.
+    awaitDialogClosed($page);
+    $page->assertDontSee('This form could not be loaded')->assertNoAccessibilityIssues();
     // The address of the account never reached the page.
     expect($page->script('document.documentElement.outerHTML.includes("ada.account@example.com")'))->toBeFalse()
         ->and($account->fresh()->only('name', 'email'))->toBe(['name' => 'Ada Account', 'email' => 'ada.account@example.com']);
@@ -1147,4 +1147,25 @@ it('refuses a guest\'s edit of an account that can sign in on screen and changes
     awaitDialogClosed($page);
     eventually(fn () => expect($demo->fresh()->name)->toBe('Dee Renamed'));
     $page->assertValue('[data-oriel-select="owner_id"] input', 'Dee Renamed')->assertNoJavaScriptErrors();
+});
+
+// Round 24, R2-02. The edited option remounts its combobox, and the click and focus listeners were
+// attached to the first input element, so the list never opened again.
+it('opens the owner select\'s list again after an option was edited from it', function () {
+    $demo = User::factory()->create(['name' => 'Dee Demo', 'email' => 'dee.demo@example.com']);
+    User::factory()->create(['name' => 'Eli Other', 'email' => 'eli.other@example.com']);
+    $open = Project::factory()->create(['name' => 'Owned by a demo person', 'owner_id' => $demo->id]);
+
+    $page = withoutMotion(visit("/oriel-projects/{$open->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', 'Dee Demo');
+
+    // POSITIVE CONTROL: before any edit the click opens the list.
+    $page->click('[data-oriel-select="owner_id"] input')->assertVisible('[role="listbox"]')->keys('[data-oriel-select="owner_id"] input', 'Escape');
+
+    awaitDialogOpen($page->click('[data-oriel-select-edit-for="owner_id"]'));
+    $page->fill('[role="dialog"] [data-slot="field"]:has(label:text-is("Name")) input', 'Dee Renamed')
+        ->click('[role="dialog"] button[type="submit"]');
+    awaitDialogClosed($page);
+    $page->assertValue('[data-oriel-select="owner_id"] input', 'Dee Renamed');
+
+    $page->click('[data-oriel-select="owner_id"] input')->assertVisible('[role="listbox"]')->assertNoJavaScriptErrors();
 });

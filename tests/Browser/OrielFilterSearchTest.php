@@ -277,3 +277,51 @@ it('paints an after-content filter form below the pagination bar, not between th
         // container would mean the width never reached the DOM.
         ->and($painted['blockWidth'])->toBeLessThan($painted['containerWidth']);
 });
+
+// Round 24, R3-04. Typing navigates 400 ms after the last keystroke, so the answer to "app" can land
+// while "appl" is still being typed and used to write "app" back over it. The first request is held
+// inside the browser (rule 12) and released between the second keystroke and its debounce.
+it('keeps what the reader typed when the answer to an earlier global search lands', function () {
+    seedCrossMatchingUsers();
+
+    $page = withoutMotion(visit('/oriel-users'));
+
+    $page->script(<<<'JS'
+        (function () {
+        window.__sent = [];
+        window.__held = null;
+        window.__landed = false;
+        if (window.__searchProbe) { return; }
+        window.__searchProbe = true;
+        var open = XMLHttpRequest.prototype.open;
+        var send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) { this.__url = decodeURIComponent(String(url)); return open.apply(this, arguments); };
+        XMLHttpRequest.prototype.send = function (body) {
+            var xhr = this;
+            var args = arguments;
+            window.__sent.push(xhr.__url);
+            if (window.__held === null && /search=app(&|$)/.test(xhr.__url)) {
+                window.__held = function () { xhr.addEventListener('loadend', function () { window.__landed = true; }); send.apply(xhr, args); };
+                return;
+            }
+            return send.apply(xhr, args);
+        };
+        })()
+    JS);
+
+    $page->type('[data-slot="table-search"] input', 'app');
+    eventually(fn () => expect($page->script('window.__held !== null'))->toBeTrue());
+
+    // The second keystroke, then the held answer, inside the debounce of the second term.
+    $page->type('[data-slot="table-search"] input', 'appl');
+    $page->script('window.__held()');
+    eventually(fn () => expect($page->script('window.__landed'))->toBeTrue());
+    // The answer is applied once the address carries its term, which is when the old box was reset.
+    eventually(fn () => expect($page->script('/search=app(&|$)/.test(decodeURIComponent(location.search))'))->toBeTrue());
+
+    expect($page->script('document.querySelector("[data-slot=table-search] input").value'))->toBe('appl');
+
+    // The second term is still sent, and it is the one the server ends up applying.
+    eventually(fn () => expect($page->script('window.__sent.some(function (u) { return /search=appl(&|$)/.test(u); })'))->toBeTrue());
+    $page->assertValue('[data-slot="table-search"] input', 'appl')->assertNoJavaScriptErrors();
+});

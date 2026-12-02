@@ -137,3 +137,54 @@ it('centres every row control on the row\'s input in the simple and table layout
     // Tags: grip, up, down, remove. Costs: grip, up, down (no remove, deletable(false)).
     expect($offsets)->toBe([[0, 0, 0, 0], [0, 0, 0]]);
 });
+
+// Round 24, R2-03. A repeater and a builder drew their own bare label and none of the field
+// wrapper's chrome, so a hint, its icon and its tooltip were on the wire and never painted.
+it('paints a repeater\'s and a builder\'s hint at the trailing edge of the label row, in both modes', function () {
+    foreach ([fn ($page) => $page->inLightMode(), fn ($page) => $page->inDarkMode()] as $mode) {
+        $page = withoutMotion($mode(visit(FLAGS_PAGE)));
+
+        $geometry = $page->script(<<<'JS'
+            (function () {
+                function read(selector) {
+                    var field = document.querySelector(selector);
+                    var row = field.querySelector('[data-slot="field-label-row"]');
+                    var label = row.querySelector('[data-slot="field-label"]');
+                    var hint = row.querySelector('[data-slot="field-hint"]');
+                    var icon = row.querySelector('[data-slot="field-hint-icon"]');
+
+                    return {
+                        hint: hint === null ? null : hint.firstElementChild.textContent.trim(),
+                        iconName: icon === null ? null : icon.querySelector('.sr-only').textContent.trim(),
+                        sameRow: hint !== null && Math.abs(hint.getBoundingClientRect().top - label.getBoundingClientRect().top) < 24,
+                        trailing: hint !== null && hint.getBoundingClientRect().left > label.getBoundingClientRect().right,
+                        hintRightEdge: hint === null ? null : Math.round(hint.getBoundingClientRect().right),
+                        rowRightEdge: Math.round(row.getBoundingClientRect().right),
+                    };
+                }
+
+                return {
+                    repeater: read('[data-oriel-repeater="pinned"]'),
+                    builder: read('[data-oriel-builder="page"]'),
+                    // POSITIVE CONTROL: a repeater that sets no hint draws none.
+                    bare: document.querySelector('[data-oriel-repeater="agenda"] [data-slot="field-hint"]') === null,
+                };
+            })()
+        JS);
+
+        expect($geometry['repeater']['hint'])->toBe('Up to five')
+            ->and($geometry['repeater']['iconName'])->toBe('About the limit')
+            ->and($geometry['builder']['hint'])->toBe('Blocks keep their order')
+            ->and($geometry['builder']['iconName'])->toBe('About the order')
+            ->and($geometry['bare'])->toBeTrue();
+
+        foreach (['repeater', 'builder'] as $kind) {
+            expect($geometry[$kind]['sameRow'])->toBeTrue()
+                ->and($geometry[$kind]['trailing'])->toBeTrue()
+                // At the trailing edge: the hint ends where the row does.
+                ->and($geometry[$kind]['hintRightEdge'])->toBe($geometry[$kind]['rowRightEdge']);
+        }
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    }
+});

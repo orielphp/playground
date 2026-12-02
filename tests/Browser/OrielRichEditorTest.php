@@ -281,3 +281,23 @@ it('fetches the editor for a modal nobody opened only when it opens', function (
 
     expect(fetchedBuildFiles($page, [$chunk]))->toBe([$chunk => 1]);
 });
+
+// Round 24, R2-07. The editing surface is drawn by Tiptap, so the frame's helper text could not
+// reach it by template. The server's error state needs a field with a rule, which this form's body
+// has none of; the renderer's rich-editor-frame test drives that half.
+it('names the helper text from the editing surface, so a screen reader reads it with the field', function () {
+    $page = withoutMotion(editRich(seedRichProject())->inLightMode());
+
+    $described = $page->script(<<<'JS'
+        (function () {
+            var surface = document.querySelector('.oriel-rich-field .ProseMirror');
+            var ids = (surface.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+
+            return ids.map(function (id) { var el = document.getElementById(id); return el === null ? null : el.textContent.trim(); });
+        })()
+    JS);
+
+    expect($described)->toContain('What you type is stored as HTML, verbatim. It is sanitized where it is displayed, not on the way in.');
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});

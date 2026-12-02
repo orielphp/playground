@@ -51,6 +51,8 @@ class OrielItemFlagsPage extends Page
                             ->deletable(false),
                         Repeater::make('pinned')
                             ->label('Pinned links')
+                            ->hint('Up to five')
+                            ->hintIcon('info', 'About the limit')
                             ->schema([TextInput::make('url')->label('Link')])
                             ->reorderable(false),
                         Repeater::make('tags')
@@ -72,6 +74,8 @@ class OrielItemFlagsPage extends Page
                     Section::make('Builder')->schema([
                         Builder::make('page')
                             ->label('Page')
+                            ->hint('Blocks keep their order')
+                            ->hintIcon('info', 'About the order')
                             ->blocks([
                                 Block::make('heading')->label('Heading')->icon('type')->schema([TextInput::make('text')->label('Text')]),
                                 Block::make('paragraph')->label('Paragraph')->icon('text')->schema([Textarea::make('body')->label('Body')]),
