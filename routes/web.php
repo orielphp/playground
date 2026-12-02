@@ -214,9 +214,9 @@ Route::post('oriel-labels', [OrielLabelController::class, 'store'])->name('oriel
 //
 // They sit above ProjectResource::routes() because Laravel matches in registration order, and the
 // resource's `{record}` routes would swallow these literal paths.
-Route::put('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore');
-Route::delete('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete');
-Route::delete('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete');
+Route::put('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::delete('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::delete('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 
 // The six projects.* routes (index/create/store/edit/update/destroy) from one call, under
 // /oriel-projects to match the demo prefix.
@@ -245,7 +245,7 @@ ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 // The app-owned inline-cell edit endpoint. Every editable projects column posts here; the handler
 // checks the named column against the table's declared list before writing. The cell action's
 // archive route is an ordinary Inertia visit; the edit does not navigate.
-Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell');
+Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 
 // The per-row options endpoint the reviewer cell fetches from: a read-only GET addressed by the
 // row key, answered from the column's declared source through Table::editOptions(), so the offered
@@ -261,15 +261,15 @@ Route::post('oriel-projects/{project}/reviewers', ProjectReviewerCreateControlle
 // The same inline-edit endpoint one level down, for the tasks region: parent-scoped, and its
 // response carries the refresh effect, since an inline edit stales the region's summary without
 // navigating.
-Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell');
+Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 
 // The app-owned reorder endpoint. The table declares where to post through reorderUsing(), and
 // this route is the gate. Parent-scoped, so a claim about another project's tasks cannot reach
 // this project's sequence column.
-Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder');
+Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 // The confirmed reminder in a task row's edit modal content: it names its row through {key}.
 Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
-Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
+Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 // "Draft a pitch" in the Compare projects table: its live() field validates on blur through
 // Precognition, which answers here without running anything, and nothing submits for real.
 Route::post('oriel-projects/{project}/pitch', fn () => back())
@@ -367,7 +367,7 @@ OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 // The SelectColumn tail. The edit and the owner options are app-owned routes answered from the
 // page's own table declaration; the options url carries no {key}, the related set being table-wide.
 Page::route('oriel-select-cells', OrielSelectCellsPage::class, 'oriel-select-cells');
-Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell');
+Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options');
 
 // A table a phone and a desktop both read, and the records as a grid of cards.

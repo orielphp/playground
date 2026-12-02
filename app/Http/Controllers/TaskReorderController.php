@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,9 @@ class TaskReorderController extends Controller
 {
     public function __invoke(Request $request, Project $project): JsonResponse
     {
+        ProjectResource::authorizeMutation('update', $project);
+        TasksRelationManager::authorizeMutation($project, 'reorder');
+
         return TasksRelationManager::getTable($project)->respondToReorder(
             $request,
             with: [Effect::refresh(TasksRelationManager::getQueryStringIdentifier())],

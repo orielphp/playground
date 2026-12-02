@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\Task;
+use App\Resources\ProjectResource;
 use App\Resources\RelationManagers\TasksRelationManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,10 @@ class TaskCellController extends Controller
         // Parent scoping first: a child that is not this parent's is not found, before anything
         // reads the body.
         $task = $project->tasks()->whereKey($task->getKey())->firstOrFail();
+
+        // The owner first, then the task, as a manager's own writes ask (ADR-0155).
+        ProjectResource::authorizeMutation('update', $project);
+        TasksRelationManager::authorizeMutation($project, 'update', $task);
 
         // The editable variant, the declaration that rendered the page: the read-only one has no
         // writable column, so validateEdit would refuse every edit.

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Actions\BulkProcessingReport;
+use Oriel\Oriel\Resources\PolicyCheck;
 
 /**
  * The soft-delete bulk handlers, one route per bulk twin; the point is the arithmetic. Oriel does
@@ -26,25 +27,25 @@ class ProjectSoftDeleteBulkController extends Controller
     {
         // A project that is not trashed cannot be restored, and saying so keeps a mixed
         // selection's report honest; `restore()` on a live model would save and return true.
-        return $this->process($request, static fn (Project $project): bool => $project->trashed() && $project->restore() === true);
+        return $this->process($request, 'restore', static fn (Project $project): bool => $project->trashed() && $project->restore() === true);
     }
 
     public function forceDelete(Request $request): RedirectResponse
     {
-        return $this->process($request, static fn (Project $project): bool => $project->forceDelete() === true);
+        return $this->process($request, 'forceDelete', static fn (Project $project): bool => $project->forceDelete() === true);
     }
 
     public function delete(Request $request): RedirectResponse
     {
         // Already-trashed rows are the same case from the other side: deleting
         // one again is a no-op Eloquent reports as success.
-        return $this->process($request, static fn (Project $project): bool => ! $project->trashed() && $project->delete() === true);
+        return $this->process($request, 'delete', static fn (Project $project): bool => ! $project->trashed() && $project->delete() === true);
     }
 
     /**
      * @param  callable(Project): bool  $operation
      */
-    private function process(Request $request, callable $operation): RedirectResponse
+    private function process(Request $request, string $ability, callable $operation): RedirectResponse
     {
         $request->validate([
             'mode' => ['required', 'in:explicit,all'],
@@ -70,7 +71,8 @@ class ProjectSoftDeleteBulkController extends Controller
             // A key with no row behind it is a real per-record failure rather
             // than something to skip quietly: it is exactly what the count
             // exists to notice.
-            if ($project === null || ! $operation($project)) {
+            // A record the policy refuses counts as a failure and is left alone, as v5's authorizeIndividualRecords() does.
+            if ($project === null || ! PolicyCheck::allows($ability, $project) || ! $operation($project)) {
                 $report->reportFailure();
             }
         }

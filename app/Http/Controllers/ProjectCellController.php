@@ -23,6 +23,8 @@ class ProjectCellController extends Controller
 {
     public function __invoke(Request $request, Project $project): JsonResponse
     {
+        ProjectResource::authorizeMutation('update', $project);
+
         return ProjectResource::getTable()->respondToEdit($request, $project);
     }
 }

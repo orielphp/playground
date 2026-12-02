@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Pages\OrielSelectCellsPage;
+use App\Resources\ProjectResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Columns\Column;
@@ -17,6 +18,8 @@ class SelectCellsController extends Controller
 {
     public function update(Request $request, Project $project): JsonResponse
     {
+        ProjectResource::authorizeMutation('update', $project);
+
         // Re-read after the write, so the cell carries the stored type and the relation the new key names.
         return OrielSelectCellsPage::table()->respondToEdit(
             $request,

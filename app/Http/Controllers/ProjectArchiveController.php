@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Resources\ProjectResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ class ProjectArchiveController extends Controller
 {
     public function __invoke(Request $request, Project $project): RedirectResponse|JsonResponse
     {
+        ProjectResource::authorizeMutation('update', $project);
+
         $project->forceFill(['archived_at' => now()])->save();
 
         $notification = Notification::make()
