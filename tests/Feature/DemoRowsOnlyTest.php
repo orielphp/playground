@@ -7,6 +7,7 @@ use App\Resources\UserResource;
 use Database\Seeders\DemoUserSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
@@ -185,4 +186,10 @@ it('counts the demo people on the users navigation badge, not the accounts', fun
     User::factory()->account()->create();
 
     expect(UserResource::getNavigationBadge())->toBe('2');
+});
+
+it('reads the model of the accounts provider from config/auth.php', function (): void {
+    config(['auth.providers.users.model' => Project::class]);
+
+    expect(Auth::createUserProvider('users')->getModel())->toBe(Project::class);
 });

@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureOpenSite(): void
     {
-        Auth::provider('accounts', fn (Application $app, array $config): EloquentUserProvider => (new EloquentUserProvider($app->make('hash'), User::class))
+        Auth::provider('accounts', fn (Application $app, array $config): EloquentUserProvider => (new EloquentUserProvider($app->make('hash'), Arr::string($config, 'model')))
             ->withQuery(fn (Builder $query) => $query->where('demo', false)));
 
         // Every write the open site answers, guest or signed in, is bounded per address; a read is not.
