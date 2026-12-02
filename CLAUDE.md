@@ -7,7 +7,7 @@ A Laravel, Inertia v3 and Vue 3 app that dogfoods Oriel end to end. Controllers 
 If rules 1 to 13 are not loaded (worktree or clone without a sibling oriel), read the oriel repository's docs/agents.md first.
 
 ## Green bar (all pass before any report)
-- `composer test` (config clear, Pint check, PHPStan, Pest without the Browser suite), `npm run build`, `npm run types:check`, `npm run lint:check`.
+- `composer test` (config clear, Pint check, PHPStan, Pest without the Browser suite), `npm run build`, `npm run types:check`, `npm run lint:check`, `npm run test:js` (the vitest tests in `tests/js`).
 - `composer test:browser` before any report that touched a rendered page: Vite build, then the whole browser suite under `--parallel` in light and then dark, each followed by `bin/verify-axe-exceptions.php`. Run it whole, both modes. `composer test:browser:serial` is the same without `--parallel`, for bisecting order or shared-state failures.
 - Under `--parallel` a worker loads only its own test files, so shared helpers live in `tests/Pest.php` (`tests/Feature/BrowserSuiteIsolationTest.php` fails on a cross-file helper).
 
