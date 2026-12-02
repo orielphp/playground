@@ -353,7 +353,7 @@ class OrielReactivePage extends Page
      * The two candidate types carry their own records, embedded on the wire: no options route, and
      * no request to fill the second selector.
      */
-    private static function assignableForm(): Form
+    public static function assignableForm(): Form
     {
         return Form::make(route('oriel-reactive.assign', absolute: false))
             ->submitLabel('Save the assignment')

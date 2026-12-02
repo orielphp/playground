@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AssignTaskRequest;
 use App\Http\Requests\OrphanNoticeRequest;
 use App\Http\Requests\ReactiveAccountRequest;
 use App\Http\Requests\SavedOrderRequest;
@@ -11,7 +12,6 @@ use App\Pages\OrielReactivePage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 
 class OrielReactiveController extends Controller
@@ -46,17 +46,12 @@ class OrielReactiveController extends Controller
     }
 
     /**
-     * The morph picker's handler: the field stores two ordinary columns, so the application
-     * validates two ordinary keys. The `in` rule on the type is written by hand because a morph
-     * type is a class name rather than an option value; only the two offered classes may be
-     * stored.
+     * The morph picker's handler: the field stores two ordinary columns, which the request
+     * validates from the schema that draws them.
      */
-    public function assign(Request $request): RedirectResponse
+    public function assign(AssignTaskRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'assignable_type' => ['nullable', Rule::in([User::class, Team::class])],
-            'assignable_id' => ['nullable', 'integer', 'required_with:assignable_type'],
-        ]);
+        $validated = $request->validated();
 
         $task = OrielReactivePage::assignedTask();
 
@@ -68,7 +63,7 @@ class OrielReactiveController extends Controller
 
         $task->forceFill([
             'assignable_type' => $validated['assignable_type'] ?? null,
-            'assignable_id' => $validated['assignable_type'] === null ? null : ($validated['assignable_id'] ?? null),
+            'assignable_id' => ($validated['assignable_type'] ?? null) === null ? null : ($validated['assignable_id'] ?? null),
         ])->save();
 
         // The assigned record is a User or a Team, and both carry a `name`, but

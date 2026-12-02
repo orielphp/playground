@@ -301,3 +301,20 @@ it('re-scopes the record selector from the kind selector over one round trip, fr
         ->and($after['props'])->not->toHaveKey('disabled')
         ->and(array_column($after['props']['options'], 'label'))->toBe(['Ada Lovelace']);
 });
+
+it('assigns the task to a person, to nobody, and refuses a body with no type or a key that is no record', function () {
+    $ada = User::factory()->create(['name' => 'Ada Lovelace']);
+    $task = Task::factory()->create(['project_id' => Project::factory()->create()->id]);
+    $assigned = fn (): array => $task->fresh()->only(['assignable_type', 'assignable_id']);
+
+    $this->post('/oriel-reactive/assign', ['assignable_type' => User::class, 'assignable_id' => $ada->id])->assertRedirect();
+    expect($assigned())->toBe(['assignable_type' => User::class, 'assignable_id' => $ada->id]);
+
+    // A body that leaves the type out is a body that assigns nobody, not a 500.
+    $this->post('/oriel-reactive/assign', [])->assertRedirect()->assertSessionHasNoErrors();
+    expect($assigned())->toBe(['assignable_type' => null, 'assignable_id' => null]);
+
+    // A key that belongs to no record of the type is refused, and nothing is stored.
+    $this->post('/oriel-reactive/assign', ['assignable_type' => User::class, 'assignable_id' => 999999])->assertSessionHasErrors('assignable_id');
+    expect($assigned())->toBe(['assignable_type' => null, 'assignable_id' => null]);
+});
