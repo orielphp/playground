@@ -65,12 +65,13 @@ class OrielRelationshipPage extends Page
     }
 
     /**
-     * The demo's parent, resolved by name so the page and its controller agree. `Renderer audit`
-     * is the seeder's second project: three tasks make a readable repeater where the flagship's
-     * fourteen would be a scrolling wall.
+     * The demo's parent, resolved by creation order so the page and its controller agree and a
+     * rename cannot lose it. `Renderer audit` is the seeder's second project: three tasks make a
+     * readable repeater where the flagship's fourteen would be a scrolling wall. With one project
+     * only, that one.
      */
     public static function project(): Project
     {
-        return Project::where('name', 'Renderer audit')->firstOrFail();
+        return Project::query()->orderBy('id')->skip(1)->first() ?? Project::query()->orderBy('id')->firstOrFail();
     }
 }

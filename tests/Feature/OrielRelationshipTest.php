@@ -29,8 +29,9 @@ function relProject(string $name = 'Renderer audit'): Project
  */
 function relSeed(): array
 {
-    $ours = relProject();
+    // Created second: the page resolves the seeder's second project by creation order.
     $theirs = relProject('Somebody else');
+    $ours = relProject();
 
     $a = Task::factory()->create(['project_id' => $ours->id, 'title' => 'Alpha', 'position' => 10]);
     $b = Task::factory()->create(['project_id' => $ours->id, 'title' => 'Beta', 'position' => 20]);
@@ -214,4 +215,15 @@ it('empties the relation when the list is empty, and leaves the neighbour alone'
 
     expect($ours->tasks()->count())->toBe(0)
         ->and($theirs->tasks()->count())->toBe(1);
+});
+
+it('keeps serving the demo parent after a visitor renames it', function (): void {
+    [$ours, , $a] = relSeed();
+
+    $ours->update(['name' => 'Renderer audit (renamed)']);
+
+    $this->get('/oriel-relationship')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('envelope.schema', fn ($schema) => str_contains(json_encode($schema), '"recordKey":'.$a->id)));
+    $this->get('/oriel-locked-tasks')->assertOk();
 });

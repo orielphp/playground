@@ -42,15 +42,15 @@ function relSubmittedBody(mixed $page, string $key): array
 }
 
 /**
- * The demo's parent, named as the page resolves it, plus a second project whose
+ * The demo's parent, created second as the page resolves it, plus a first project whose
  * task is the cross-parent control.
  *
  * @return array{0: Project, 1: Project, 2: Task, 3: Task, 4: Task}
  */
 function relBrowserSeed(): array
 {
-    $ours = Project::factory()->create(['name' => 'Renderer audit']);
     $theirs = Project::factory()->create(['name' => 'Somebody else']);
+    $ours = Project::factory()->create(['name' => 'Renderer audit']);
 
     $a = Task::factory()->create(['project_id' => $ours->id, 'title' => 'Alpha', 'position' => 10]);
     $b = Task::factory()->create(['project_id' => $ours->id, 'title' => 'Beta', 'position' => 20]);
