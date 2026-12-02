@@ -61,6 +61,8 @@ class ProductCommentsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $owned = static::for($this->getOwnerRecord());
+
         return $table
             ->columns([
                 TextColumn::make('title')->searchable()->sortable()->weight('medium'),
@@ -69,20 +71,7 @@ class ProductCommentsRelationManager extends RelationManager
             ])
             ->stackedOnMobile()
             // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
-    }
-
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Product ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    public static function editableTable(Product $parent): Table
-    {
-        $owned = static::for($parent, ProductResource::class);
-
-        return $owned->getTable()
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest())
             ->recordActions([
                 $owned->viewAction()->modalHeading('View comment'),
                 $owned->editAction(),

@@ -54,8 +54,8 @@ class EditEmployee extends EditRecord
     protected function regions(): array
     {
         return [
-            EmployeeTimesheetsRelationManager::getQueryStringIdentifier() => fn (): array => [EmployeeTimesheetsRelationManager::getDeclaredTable($this->employee())],
-            EmployeeLeaveRequestsRelationManager::getQueryStringIdentifier() => fn (): array => [EmployeeLeaveRequestsRelationManager::getDeclaredTable($this->employee())],
+            EmployeeTimesheetsRelationManager::getQueryStringIdentifier() => fn (): array => [EmployeeTimesheetsRelationManager::getTable($this->employee())],
+            EmployeeLeaveRequestsRelationManager::getQueryStringIdentifier() => fn (): array => [EmployeeLeaveRequestsRelationManager::getTable($this->employee())],
         ];
     }
 

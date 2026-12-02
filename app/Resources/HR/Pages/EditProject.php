@@ -65,7 +65,7 @@ class EditProject extends EditRecord
     protected function regions(): array
     {
         return [
-            ProjectTasksRelationManager::getQueryStringIdentifier() => fn (): array => [ProjectTasksRelationManager::editableTable($this->project())],
+            ProjectTasksRelationManager::getQueryStringIdentifier() => fn (): array => [ProjectTasksRelationManager::getTable($this->project())],
             ProjectTimesheetsRelationManager::getQueryStringIdentifier() => fn (): array => [ProjectTimesheetsRelationManager::getTable($this->project())],
         ];
     }

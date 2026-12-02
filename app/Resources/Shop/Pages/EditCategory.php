@@ -41,7 +41,7 @@ class EditCategory extends EditRecord
         $category = $this->getRecord();
 
         return [
-            CategoryProductsRelationManager::getQueryStringIdentifier() => fn (): array => [CategoryProductsRelationManager::getDeclaredTable($category)],
+            CategoryProductsRelationManager::getQueryStringIdentifier() => fn (): array => [CategoryProductsRelationManager::getTable($category)],
         ];
     }
 }

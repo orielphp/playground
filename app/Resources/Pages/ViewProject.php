@@ -14,9 +14,9 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stat;
 
 /**
- * The same relation manager, read-only: the same table with no actions declared. v5 denies every
- * mutating action's authorization on a ViewRecord page; here nothing was declared to deny. The
- * table keeps its query string identity, so it still paginates and sorts under `tasks[...]`.
+ * The same relation managers, drawn read only as v5 draws them on a ViewRecord page: table() leaves
+ * out its writes and the write factories hide. The tasks table keeps its query string identity, so
+ * it still paginates and sorts under `tasks[...]`.
  */
 class ViewProject extends ViewRecord
 {
@@ -30,17 +30,17 @@ class ViewProject extends ViewRecord
             Section::make('Tasks')
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([
-                    TasksRelationManager::readOnlyTable($this->project()),
+                    $this->relationTable(TasksRelationManager::class),
                 ]),
             Section::make('Collaborators')
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([
-                    CollaboratorsRelationManager::readOnlyTable($this->project()),
+                    $this->relationTable(CollaboratorsRelationManager::class),
                 ]),
             Section::make('Labels')
                 ->description('Read-only here; manage them alongside the form')
                 ->schema([
-                    ProjectLabelsRelationManager::readOnlyTable($this->project()),
+                    $this->relationTable(ProjectLabelsRelationManager::class),
                 ]),
         ];
     }

@@ -57,7 +57,7 @@ class EditOrder extends EditRecord
     protected function regions(): array
     {
         return [
-            OrderPaymentsRelationManager::getQueryStringIdentifier() => fn (): array => [OrderPaymentsRelationManager::getDeclaredTable($this->order())],
+            OrderPaymentsRelationManager::getQueryStringIdentifier() => fn (): array => [OrderPaymentsRelationManager::getTable($this->order())],
         ];
     }
 

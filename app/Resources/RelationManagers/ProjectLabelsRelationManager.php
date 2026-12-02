@@ -4,9 +4,7 @@ namespace App\Resources\RelationManagers;
 
 use App\Http\Requests\AttachLabelRequest;
 use App\Http\Requests\StoreProjectLabelRequest;
-use App\Models\Project;
 use App\Resources\ProjectResource;
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -14,7 +12,6 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
-use Override;
 
 /**
  * A project's labels, attached and detached from the Edit page, each with a freeform pivot `note`.
@@ -44,32 +41,19 @@ class ProjectLabelsRelationManager extends RelationManager
      */
     protected static bool $preloadRecordSelect = true;
 
+    /** The labels with their attach, create, note edit and detach. The View page draws the columns alone. */
     public function table(Table $table): Table
     {
-        return $table->columns(self::columns());
-    }
+        $table = $table->columns(self::columns());
 
-    /** @return list<Column> */
-    private static function columns(): array
-    {
-        return [
-            TextColumn::make('name'),
-            TextColumn::make('pivot.note')->label('Note'),
-        ];
-    }
+        if (static::isReadOnly()) {
+            return $table;
+        }
 
-    /** The edit page draws this table, and the prefill read finds the edit modal on it. */
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    public static function editableTable(Project $parent): Table
-    {
         $resource = ProjectResource::class;
+        $parent = $this->getOwnerRecord();
 
-        return static::getTable($parent)
+        return $table
             // A pivot list with no pagination: a project has a handful of labels, so a pager,
             // page-size selector and summary could never do anything. The whole bar goes as one
             // unit, as in Filament.
@@ -112,9 +96,12 @@ class ProjectLabelsRelationManager extends RelationManager
             ]);
     }
 
-    /** The read-only variant for the View page: no actions declared. */
-    public static function readOnlyTable(Project $parent): Table
+    /** @return list<Column> */
+    private static function columns(): array
     {
-        return static::getTable($parent);
+        return [
+            TextColumn::make('name'),
+            TextColumn::make('pivot.note')->label('Note'),
+        ];
     }
 }

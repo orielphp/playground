@@ -5,8 +5,6 @@ namespace App\Resources\HR\RelationManagers;
 use App\Enums\HR\TaskPriority;
 use App\Enums\HR\TaskStatus;
 use App\Http\Requests\HR\ProjectTaskRequest;
-use App\Models\HR\Project;
-use App\Resources\HR\ProjectResource;
 use App\Resources\HR\TaskResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -42,34 +40,21 @@ class ProjectTasksRelationManager extends RelationManager
         ])]);
     }
 
+    /** New task, the whole row menu and the bulk actions. The View page keeps the workflow actions and their bulk pair, as the demo's view page draws them. */
     public function table(Table $table): Table
     {
-        return TaskResource::tasksTable($table, projectScoped: true);
-    }
+        $owned = static::for($this->getOwnerRecord());
 
-    /** The edit page's manager: New task, the whole row menu and the bulk actions. */
-    public static function editableTable(Project $parent): Table
-    {
-        $owned = static::for($parent, ProjectResource::class);
-
-        return $owned->getTable()
+        return TaskResource::tasksTable($table, projectScoped: true)
             ->headerActions([$owned->createAction()->modalWidth(Width::FourExtraLarge)])
             ->recordActions([
                 ActionGroup::make([
                     $owned->editAction()->modalWidth(Width::FourExtraLarge),
                     ...TaskResource::workflowActions(),
-                    TaskResource::replicateAction(),
+                    ...static::isReadOnly() ? [] : [TaskResource::replicateAction()],
                     $owned->deleteAction(),
                 ])->key('row-actions'),
             ])
             ->toolbarActions([...TaskResource::workflowBulkActions(), $owned->deleteBulkAction()]);
-    }
-
-    /** The view page's manager: read only, keeping the workflow actions and their bulk pair, as the demo's view page draws them. */
-    public static function readOnlyTable(Project $parent): Table
-    {
-        return static::getTable($parent, readOnly: true)
-            ->recordActions([ActionGroup::make(TaskResource::workflowActions())->key('row-actions')])
-            ->toolbarActions(TaskResource::workflowBulkActions());
     }
 }

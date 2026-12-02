@@ -4,10 +4,7 @@ namespace App\Resources\Shop\RelationManagers;
 
 use App\Http\Requests\Shop\StoreProductRequest;
 use App\Http\Requests\Shop\UpdateProductRequest;
-use App\Models\Shop\ProductCategory;
-use App\Resources\Shop\CategoryResource;
 use App\Resources\Shop\ProductResource;
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -31,20 +28,9 @@ class CategoryProductsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return ProductResource::table($table)->aboveContent([]);
-    }
+        $owned = static::for($this->getOwnerRecord());
 
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof ProductCategory ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    public static function editableTable(ProductCategory $parent): Table
-    {
-        $owned = static::for($parent, CategoryResource::class);
-
-        return $owned->getTable()
+        return ProductResource::table($table)->aboveContent([])
             ->recordActions([$owned->deleteAction()])
             ->headerActions([$owned->createAction()])
             ->toolbarActions([$owned->deleteBulkAction()]);

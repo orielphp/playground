@@ -6,10 +6,8 @@ use App\Http\Requests\Shop\CustomerPaymentRequest;
 use App\Http\Requests\Shop\PaymentRequest;
 use App\Models\Shop\Customer;
 use App\Models\Shop\Payment;
-use App\Resources\Shop\CustomerResource;
 use App\Resources\Shop\OrderResource;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
@@ -49,21 +47,5 @@ class CustomerPaymentsRelationManager extends OrderPaymentsRelationManager
                 ->weight('medium'),
             ...static::columns(referenceWeighted: false),
         ]);
-    }
-
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Customer ? static::customerTable($parent) : static::getTable($parent);
-    }
-
-    public static function customerTable(Customer $parent): Table
-    {
-        $owned = static::for($parent, CustomerResource::class);
-
-        return $owned->getTable()
-            ->headerActions([$owned->createAction()])
-            ->recordActions([$owned->editAction(), $owned->deleteAction()])
-            ->toolbarActions([$owned->deleteBulkAction()]);
     }
 }

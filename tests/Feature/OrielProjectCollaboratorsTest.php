@@ -155,7 +155,7 @@ it('embeds the labels picker options in the attach modal and fetches nothing for
 it('draws attach and attach another on the collaborators modal and hides it on the labels modal', function () {
     $project = collabSeedProject();
 
-    $attachOn = fn (string $manager): array => collect($manager::editableTable($project)->toNode()['props']['headerActions'])
+    $attachOn = fn (string $manager): array => collect($manager::getTable($project)->toNode()['props']['headerActions'])
         ->first(fn (array $action): bool => str_starts_with($action['props']['label'], 'Attach'));
 
     expect($attachOn(CollaboratorsRelationManager::class)['slots']['modal-footer-actions'][0]['key'])->toBe('attachAnother')

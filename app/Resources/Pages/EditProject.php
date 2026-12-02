@@ -61,13 +61,13 @@ class EditProject extends EditRecord
     {
         return [
             TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
-                TasksRelationManager::getDeclaredTable($this->project()),
+                TasksRelationManager::getTable($this->project()),
             ],
             CollaboratorsRelationManager::getQueryStringIdentifier() => fn (): array => [
-                CollaboratorsRelationManager::getDeclaredTable($this->project()),
+                CollaboratorsRelationManager::getTable($this->project()),
             ],
             ProjectLabelsRelationManager::getQueryStringIdentifier() => fn (): array => [
-                ProjectLabelsRelationManager::getDeclaredTable($this->project()),
+                ProjectLabelsRelationManager::getTable($this->project()),
             ],
         ];
     }

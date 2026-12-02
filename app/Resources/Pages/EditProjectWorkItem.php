@@ -34,7 +34,7 @@ class EditProjectWorkItem extends EditRecord
     {
         return [
             WorkItemLabelsRelationManager::getQueryStringIdentifier() => fn (): array => [
-                WorkItemLabelsRelationManager::editableTable($this->task()),
+                WorkItemLabelsRelationManager::getTable($this->task()),
             ],
         ];
     }

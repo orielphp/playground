@@ -29,7 +29,7 @@ class OrielOwnedProjectsPage extends Page
 
             Text::make('Switch the trashed filter to see deleted projects. Restore and Force delete act through this user\'s own relation, so another owner\'s project cannot be reached from here.'),
 
-            OwnedProjectsRelationManager::editableTable($user),
+            OwnedProjectsRelationManager::getTable($user),
         ];
     }
 }

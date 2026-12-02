@@ -42,7 +42,7 @@ class EditProduct extends EditRecord
 
         return [
             ProductCommentsRelationManager::getQueryStringIdentifier() => fn (): array => [
-                ProductCommentsRelationManager::getDeclaredTable($product),
+                ProductCommentsRelationManager::getTable($product),
             ],
         ];
     }

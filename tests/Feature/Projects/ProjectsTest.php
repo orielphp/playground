@@ -193,6 +193,16 @@ it('creates, edits and deletes a task through the project\'s manager, the projec
     expect(Task::query()->pluck('id')->all())->toBe([$foreign->id]);
 });
 
+// Security audit L8 on the HR manager (code review P1-02): the edit modal's prefill read answers the modal's fields, not every column of the task.
+it('prefills the project task edit modal with only the fields it draws', function () {
+    $task = Task::factory()->create(['title' => 'Kickoff']);
+
+    $data = $this->getJson("/projects/{$task->project_id}/tasks/{$task->id}")->assertOk()->json();
+
+    expect(array_keys($data))->toEqualCanonicalizing(['title', 'assigned_to', 'status', 'priority', 'estimated_hours', 'due_date'])
+        ->and($data['title'])->toBe('Kickoff');
+});
+
 it('places the Projects group after HR, badged with the active projects and the tasks in progress, apart from the Work group\'s projects', function () {
     Project::factory()->count(2)->create(['status' => ProjectStatus::Active]);
     $planning = Project::factory()->create(['status' => ProjectStatus::Planning]);

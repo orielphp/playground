@@ -31,7 +31,7 @@ class TaskCellController extends Controller
         $column = $request->string('column')->toString();
         // The editable variant, the declaration that rendered the page: the read-only one has no
         // writable column, so validateEdit would refuse every edit.
-        $table = TasksRelationManager::editableTable($project);
+        $table = TasksRelationManager::getTable($project);
 
         try {
             // The parent-scoped record: the row whose whitelist the edit is checked against is the

@@ -4,8 +4,6 @@ namespace App\Resources\RelationManagers;
 
 use App\Http\Requests\AttachLabelRequest;
 use App\Http\Requests\StoreProjectLabelRequest;
-use App\Models\Task;
-use App\Resources\ProjectWorkItemResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -33,25 +31,21 @@ class WorkItemLabelsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('name'),
-            TextColumn::make('pivot.note')->label('Note'),
-        ]);
-    }
+        $owned = static::for($this->getOwnerRecord());
 
-    public static function editableTable(Task $parent): Table
-    {
-        $resource = ProjectWorkItemResource::class;
-
-        return static::getTable($parent)
+        return $table
+            ->columns([
+                TextColumn::make('name'),
+                TextColumn::make('pivot.note')->label('Note'),
+            ])
             ->paginated(false)
             ->headerActions([
-                static::attachAction($resource, $parent, [
+                $owned->attachAction([
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
                 ], another: false),
             ])
             ->recordActions([
-                static::detachAction($resource, $parent),
+                $owned->detachAction(),
             ]);
     }
 }

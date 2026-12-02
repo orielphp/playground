@@ -4,8 +4,6 @@ namespace App\Resources\RelationManagers;
 
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
-use App\Models\User;
-use App\Resources\UserResource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -32,12 +30,23 @@ class OwnedProjectsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $owned = static::for($this->getOwnerRecord());
+
         return $table
             ->columns([
                 TextColumn::make('name')->label('Project'),
                 TextColumn::make('status')->badge(),
             ])
-            ->filters([TrashedFilter::make()]);
+            ->filters([TrashedFilter::make()])
+            ->recordActions([
+                DeleteAction::make()->action($owned->getUrl('destroy')),
+                $owned->restoreAction(),
+                $owned->forceDeleteAction(),
+            ])
+            ->toolbarActions([
+                $owned->restoreBulkAction(),
+                $owned->forceDeleteBulkAction(),
+            ]);
     }
 
     /** @return list<class-string<Scope<covariant Model>>> */
@@ -49,21 +58,5 @@ class OwnedProjectsRelationManager extends RelationManager
     public static function getRedirectUrl(string $resource, Model $parent): string
     {
         return route('oriel-owned-projects', ['user' => $parent->getKey()], absolute: false);
-    }
-
-    public static function editableTable(User $parent): Table
-    {
-        $resource = UserResource::class;
-
-        return static::getTable($parent)
-            ->recordActions([
-                DeleteAction::make()->action(static::getUrl($resource, 'destroy', $parent)),
-                static::restoreAction($resource, $parent),
-                static::forceDeleteAction($resource, $parent),
-            ])
-            ->toolbarActions([
-                static::restoreBulkAction($resource, $parent),
-                static::forceDeleteBulkAction($resource, $parent),
-            ]);
     }
 }

@@ -56,8 +56,8 @@ class EditCustomer extends EditRecord
     protected function regions(): array
     {
         return [
-            CustomerAddressesRelationManager::getQueryStringIdentifier() => fn (): array => [CustomerAddressesRelationManager::getDeclaredTable($this->customer())],
-            CustomerPaymentsRelationManager::getQueryStringIdentifier() => fn (): array => [CustomerPaymentsRelationManager::getDeclaredTable($this->customer())],
+            CustomerAddressesRelationManager::getQueryStringIdentifier() => fn (): array => [CustomerAddressesRelationManager::getTable($this->customer())],
+            CustomerPaymentsRelationManager::getQueryStringIdentifier() => fn (): array => [CustomerPaymentsRelationManager::getTable($this->customer())],
         ];
     }
 

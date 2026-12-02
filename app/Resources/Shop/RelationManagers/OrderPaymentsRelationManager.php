@@ -7,9 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Http\Requests\Shop\PaymentRequest;
 use App\Models\Shop\Order;
 use App\Models\Shop\Payment;
-use App\Resources\Shop\OrderResource;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -20,7 +18,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
-use Override;
 
 /** The demo's order payments manager (`Orders/RelationManagers/PaymentsRelationManager.php`). */
 class OrderPaymentsRelationManager extends RelationManager
@@ -64,11 +61,16 @@ class OrderPaymentsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $owned = static::for($this->getOwnerRecord());
+
         return $table
             ->columns(static::columns())
             ->stackedOnMobile()
             // The demo's defaultSort('created_at', 'desc') names an undrawn column, so the base query carries it (Oriel's documented way).
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest());
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest())
+            ->headerActions([$owned->createAction()])
+            ->recordActions([$owned->editAction(), $owned->deleteAction()])
+            ->toolbarActions([$owned->deleteBulkAction()]);
     }
 
     /**
@@ -91,21 +93,5 @@ class OrderPaymentsRelationManager extends RelationManager
                 TextColumn::make('method')->sortable(),
             ]),
         ];
-    }
-
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Order ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    public static function editableTable(Order $parent): Table
-    {
-        $owned = static::for($parent, OrderResource::class);
-
-        return $owned->getTable()
-            ->headerActions([$owned->createAction()])
-            ->recordActions([$owned->editAction(), $owned->deleteAction()])
-            ->toolbarActions([$owned->deleteBulkAction()]);
     }
 }

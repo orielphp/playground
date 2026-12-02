@@ -5,15 +5,12 @@ namespace App\Resources\Shop\RelationManagers;
 use App\Enums\CountryCode;
 use App\Http\Requests\Shop\AddressRequest;
 use App\Models\Shop\Brand;
-use App\Resources\Shop\BrandResource;
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
-use Override;
 
 /** The demo's brand addresses manager, over the morph to many shared with customers. */
 class BrandAddressesRelationManager extends RelationManager
@@ -39,6 +36,8 @@ class BrandAddressesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $owned = static::for($this->getOwnerRecord());
+
         return $table
             ->columns([
                 TextColumn::make('street')->weight('medium'),
@@ -47,20 +46,7 @@ class BrandAddressesRelationManager extends RelationManager
                 TextColumn::make('country'),
             ])
             ->defaultSort('city')
-            ->stackedOnMobile();
-    }
-
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Brand ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    public static function editableTable(Brand $parent): Table
-    {
-        $owned = static::for($parent, BrandResource::class);
-
-        return $owned->getTable()
+            ->stackedOnMobile()
             ->headerActions([$owned->attachAction(), $owned->createAction()])
             ->recordActions([$owned->editAction(), $owned->detachAction(), $owned->deleteAction()])
             ->toolbarActions([$owned->detachBulkAction(), $owned->deleteBulkAction()]);

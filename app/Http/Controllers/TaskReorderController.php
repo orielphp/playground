@@ -23,7 +23,7 @@ class TaskReorderController extends Controller
 {
     public function __invoke(Request $request, Project $project): JsonResponse
     {
-        $table = TasksRelationManager::editableTable($project);
+        $table = TasksRelationManager::getTable($project);
 
         try {
             $keys = $table->validateReorder($request);

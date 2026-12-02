@@ -9,7 +9,6 @@ use App\Models\Task;
 use App\Resources\ProjectResource;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Notifications\Notification;
@@ -34,7 +33,6 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\SortExpression;
-use Override;
 
 /**
  * A project's tasks, managed from its Edit page and shown read-only on its View page. The table
@@ -51,14 +49,16 @@ class TasksRelationManager extends RelationManager
     protected static ?string $updateRequest = UpdateTaskRequest::class;
 
     /**
-     * The child table, the pure column and filter declaration: the mutation URLs need `$parent`,
-     * so the caller adds them through withActions(), which also lets the read-only View page
-     * render the same table minus the actions.
+     * The child table and its writes, as v5 declares them. The View page draws it read only, which
+     * keeps the declaration and leaves every write out, `done` included (see columns()).
      */
     public function table(Table $table): Table
     {
-        return $table
-            ->columns(self::columns(null))
+        /** @var Project $parent */
+        $parent = $this->getOwnerRecord();
+
+        $table = $table
+            ->columns(self::columns(static::isReadOnly() ? null : $parent))
             ->filters([
                 SelectFilter::make('done')
                     ->label('Status')
@@ -75,125 +75,14 @@ class TasksRelationManager extends RelationManager
             ->paginationPageOptions([5, 10, 25, 'all'])
             ->emptyStateHeading('No tasks yet')
             ->emptyStateDescription('Add the first one to get started.');
-    }
 
-    /**
-     * The column list for both variants. `done` differs: on the View page it is a read-only badge;
-     * on the Edit page an editable toggle on this parent's cell endpoint, whose handler answers
-     * with a region refresh so the Completed summary recomputes. An endpoint-less toggle on the
-     * read-only page would render inert, and an inert control that looks interactive is worse than
-     * a badge.
-     *
-     * @return list<Column>
-     */
-    private static function columns(?Project $parent): array
-    {
-        // Both variants summarize the same way: a summary derives from the filtered query the rows
-        // come from, so filtering to Open narrows the footer too.
-        $completed = [Sum::make()->label('Completed')];
+        if (static::isReadOnly()) {
+            return $table;
+        }
 
-        return [
-            TextColumn::make('title')->searchable()->sortable(),
-            $parent === null
-                ? TextColumn::make('done')
-                    ->label('Status')
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
-                    ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
-                    ->summarize($completed)
-                // A checkbox rather than a switch, which is what "done" is: a screen reader hears
-                // `role="checkbox"` and a keyboard gets the checkbox contract. The endpoint,
-                // instant commit and summary are the toggle's. name() gives it a hidden native
-                // input, which neither boolean primitive emits without one.
-                : CheckboxColumn::make('done')
-                    ->label('Done')
-                    ->name('done')
-                    ->alignCenter()
-                    ->updateStateUsing(
-                        sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->id),
-                        'patch',
-                    )
-                    ->summarize($completed),
-            // A column has no placeholder() (an Entry concern), so an unset due date formats to a
-            // dash here. The date formatting lives inside this closure: formatStateUsing is one
-            // slot and the last write wins, so ->date()->formatStateUsing() would discard the date
-            // formatter.
-            TextColumn::make('due_date')
-                ->label('Due')
-                // sortUsing() states what ordering by this column means: undated tasks go last
-                // either way, since they are unscheduled, not earliest or latest. The closure gets
-                // the resolved direction and returns an expression; it never sees the builder, so
-                // there is no SQL here to get wrong.
-                ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
-                    ->{$direction === 'desc' ? 'descending' : 'ascending'}()
-                    ->nullsLast())
-                ->formatStateUsing(fn (CarbonInterface|string|null $state): string => $state === null
-                    ? '—'
-                    : Carbon::parse($state)->format('M j, Y')),
-        ];
-    }
-
-    /**
-     * The create and edit modal schema, declared once and spread onto both actions through
-     * fields(). form() is optional on the base, as in v5; this manager uses it as the one place
-     * its modal fields are written.
-     */
-    public function form(Form $form): Form
-    {
-        return $form->schema(static::fields());
-    }
-
-    /** @return list<Component> The modal fields, shared by the create and edit actions. */
-    public static function fields(): array
-    {
-        return [
-            TextInput::make('title')->label('Title')->placeholder('What needs doing')->required()
-                // Reads the row's record, so the edit modal is drawn once it names its row.
-                ->helperText(fn (?Task $record): ?string => $record?->done ? 'Completed. Saving keeps it completed.' : null),
-            DatePicker::make('due_date')->label('Due date')->placeholder('Pick a date')->native(false),
-            // A repeater in a relation manager's modal form, starting empty rather than with
-            // defaultItems(), because the empty repeater is the drag-binding case worth pinning
-            // and a pre-populated create modal would change what existing tests submit.
-            Repeater::make('steps_items')
-                ->label('Steps')
-                ->addActionLabel('Add step')
-                ->itemLabel(fn (array $state, ?int $index): ?string => is_string($state['body'] ?? null) && $state['body'] !== ''
-                    ? $state['body']
-                    : null)
-                ->reorderable()
-                ->cloneable()
-                ->defaultItems(0)
-                ->maxItems(4)
-                ->schema([
-                    TextInput::make('body')->label('Step')->placeholder('What this step is'),
-                    Select::make('owner')
-                        ->label('Owner')
-                        ->placeholder('Anyone')
-                        ->options(['ana' => 'Ana', 'bo' => 'Bo']),
-                ]),
-        ];
-    }
-
-    /** The edit page draws this table, and the prefill read finds the edit modal on it. */
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
-    }
-
-    /**
-     * The editable table: the declaration above plus every mutation action, each on this parent's
-     * routes. Beside the read-only variant so the two differ only in the action set, which the
-     * View page's suppression pin asserts against the Edit page's positive control.
-     */
-    public static function editableTable(Project $parent): Table
-    {
         $resource = ProjectResource::class;
 
-        return static::getTable($parent)
-            // The editable variant swaps in the writable `done` toggle; see
-            // columns() for why the two variants differ there.
-            ->columns(self::columns($parent))
+        return $table
             // Reordering on the editable variant only, and these two calls are the whole authoring
             // surface: reorderable() names the sequence column, reorderUsing() the app-owned
             // route. The read-only page gets neither, as with `done`: read-only means no write
@@ -389,14 +278,100 @@ class TasksRelationManager extends RelationManager
     }
 
     /**
-     * The read-only variant for the View page: no actions declared, which is the whole
-     * implementation (v5 denies every mutating action's authorization; here nothing was declared
-     * to deny). `done` is a badge here and a toggle there, the same suppression: read-only means
-     * no write endpoint reaches the client.
+     * The column list for both variants. `done` differs: on the View page it is a read-only badge;
+     * on the Edit page an editable toggle on this parent's cell endpoint, whose handler answers
+     * with a region refresh so the Completed summary recomputes. An endpoint-less toggle on the
+     * read-only page would render inert, and an inert control that looks interactive is worse than
+     * a badge.
+     *
+     * @return list<Column>
      */
-    public static function readOnlyTable(Project $parent): Table
+    private static function columns(?Project $parent): array
     {
-        return static::getTable($parent);
+        // Both variants summarize the same way: a summary derives from the filtered query the rows
+        // come from, so filtering to Open narrows the footer too.
+        $completed = [Sum::make()->label('Completed')];
+
+        return [
+            TextColumn::make('title')->searchable()->sortable(),
+            $parent === null
+                ? TextColumn::make('done')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => $state ? 'Done' : 'Open')
+                    ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
+                    ->summarize($completed)
+                // A checkbox rather than a switch, which is what "done" is: a screen reader hears
+                // `role="checkbox"` and a keyboard gets the checkbox contract. The endpoint,
+                // instant commit and summary are the toggle's. name() gives it a hidden native
+                // input, which neither boolean primitive emits without one.
+                : CheckboxColumn::make('done')
+                    ->label('Done')
+                    ->name('done')
+                    ->alignCenter()
+                    ->updateStateUsing(
+                        sprintf('/oriel-projects/%s/tasks/{key}/cell', $parent->id),
+                        'patch',
+                    )
+                    ->summarize($completed),
+            // A column has no placeholder() (an Entry concern), so an unset due date formats to a
+            // dash here. The date formatting lives inside this closure: formatStateUsing is one
+            // slot and the last write wins, so ->date()->formatStateUsing() would discard the date
+            // formatter.
+            TextColumn::make('due_date')
+                ->label('Due')
+                // sortUsing() states what ordering by this column means: undated tasks go last
+                // either way, since they are unscheduled, not earliest or latest. The closure gets
+                // the resolved direction and returns an expression; it never sees the builder, so
+                // there is no SQL here to get wrong.
+                ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
+                    ->{$direction === 'desc' ? 'descending' : 'ascending'}()
+                    ->nullsLast())
+                ->formatStateUsing(fn (CarbonInterface|string|null $state): string => $state === null
+                    ? '—'
+                    : Carbon::parse($state)->format('M j, Y')),
+        ];
+    }
+
+    /**
+     * The create and edit modal schema, declared once and spread onto both actions through
+     * fields(). form() is optional on the base, as in v5; this manager uses it as the one place
+     * its modal fields are written.
+     */
+    public function form(Form $form): Form
+    {
+        return $form->schema(static::fields());
+    }
+
+    /** @return list<Component> The modal fields, shared by the create and edit actions. */
+    public static function fields(): array
+    {
+        return [
+            TextInput::make('title')->label('Title')->placeholder('What needs doing')->required()
+                // Reads the row's record, so the edit modal is drawn once it names its row.
+                ->helperText(fn (?Task $record): ?string => $record?->done ? 'Completed. Saving keeps it completed.' : null),
+            DatePicker::make('due_date')->label('Due date')->placeholder('Pick a date')->native(false),
+            // A repeater in a relation manager's modal form, starting empty rather than with
+            // defaultItems(), because the empty repeater is the drag-binding case worth pinning
+            // and a pre-populated create modal would change what existing tests submit.
+            Repeater::make('steps_items')
+                ->label('Steps')
+                ->addActionLabel('Add step')
+                ->itemLabel(fn (array $state, ?int $index): ?string => is_string($state['body'] ?? null) && $state['body'] !== ''
+                    ? $state['body']
+                    : null)
+                ->reorderable()
+                ->cloneable()
+                ->defaultItems(0)
+                ->maxItems(4)
+                ->schema([
+                    TextInput::make('body')->label('Step')->placeholder('What this step is'),
+                    Select::make('owner')
+                        ->label('Owner')
+                        ->placeholder('Anyone')
+                        ->options(['ana' => 'Ana', 'bo' => 'Bo']),
+                ]),
+        ];
     }
 
     /** @return array<string, mixed> */

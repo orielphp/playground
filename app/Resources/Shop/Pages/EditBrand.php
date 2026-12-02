@@ -55,8 +55,8 @@ class EditBrand extends EditRecord
     protected function regions(): array
     {
         return [
-            BrandProductsRelationManager::getQueryStringIdentifier() => fn (): array => [BrandProductsRelationManager::getDeclaredTable($this->brand())],
-            BrandAddressesRelationManager::getQueryStringIdentifier() => fn (): array => [BrandAddressesRelationManager::getDeclaredTable($this->brand())],
+            BrandProductsRelationManager::getQueryStringIdentifier() => fn (): array => [BrandProductsRelationManager::getTable($this->brand())],
+            BrandAddressesRelationManager::getQueryStringIdentifier() => fn (): array => [BrandAddressesRelationManager::getTable($this->brand())],
         ];
     }
 

@@ -2,7 +2,6 @@
 
 namespace App\Resources\HR\Pages;
 
-use App\Models\HR\Project;
 use App\Resources\HR\ProjectResource;
 use App\Resources\HR\RelationManagers\ProjectTasksRelationManager;
 use App\Resources\HR\RelationManagers\ProjectTimesheetsRelationManager;
@@ -38,16 +37,8 @@ class ViewProject extends ViewRecord
     protected function regions(): array
     {
         return [
-            ProjectTasksRelationManager::getQueryStringIdentifier() => fn (): array => [ProjectTasksRelationManager::readOnlyTable($this->project())],
+            ProjectTasksRelationManager::getQueryStringIdentifier() => fn (): array => [$this->relationTable(ProjectTasksRelationManager::class)],
             ProjectTimesheetsRelationManager::getQueryStringIdentifier() => fn (): array => [$this->relationTable(ProjectTimesheetsRelationManager::class)],
         ];
-    }
-
-    private function project(): Project
-    {
-        /** @var Project $project */
-        $project = $this->getRecord();
-
-        return $project;
     }
 }
