@@ -350,4 +350,4 @@ it('measures the validation-composition checkpoint prices', function () {
         fwrite(STDERR, "\nTRACE: ".$e->getMessage()."\n".$e->getTraceAsString()."\n");
         throw $e;
     }
-});
+})->group('spike');
