@@ -114,11 +114,12 @@ it('suspends a member who is not the owner, with no halt', function (): void {
 });
 
 it('answers 404 for an item that is not there, another list or no item, and runs nothing', function (): void {
-    inviteCall(9)->assertNotFound();
-    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1', ['_oriel_reactive' => ['form' => '/oriel-item-actions', 'state' => ['tags' => ['a']], 'call' => ['field' => 'tags', 'item' => 0]]])->assertNotFound();
-    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1')->assertNotFound();
+    // The action's one effect is a flashed notification, so a 404 answered after the closure ran would leave one behind.
+    inviteCall(9)->assertNotFound()->assertSessionMissing('oriel::notifications');
+    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1', ['_oriel_reactive' => ['form' => '/oriel-item-actions', 'state' => ['tags' => ['a']], 'call' => ['field' => 'tags', 'item' => 0]]])->assertNotFound()->assertSessionMissing('oriel::notifications');
+    $this->post('/oriel-item-actions/_oriel/call/send-invite?item=1')->assertNotFound()->assertSessionMissing('oriel::notifications');
     $this->get('/oriel-item-actions/_oriel/call/send-invite?item=1')->assertMethodNotAllowed();
-    $this->post('/oriel-item-actions/invite')->assertNotFound();
+    $this->post('/oriel-item-actions/invite')->assertNotFound()->assertSessionMissing('oriel::notifications');
 });
 
 it('refuses the call without a CSRF token once the middleware is really running', function (): void {

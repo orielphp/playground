@@ -104,6 +104,9 @@ it('accepts that same pair once every key really is inside the view', function (
         "/oriel-projects/{$project->id}/tasks/reorder?tasks%5Bfilter%5D%5Bdone%5D%5Bvalue%5D=1",
         ['keys' => reorderKeysByTitle($project, ['Task 04', 'Task 02'])],
     )->assertOk();
+
+    // The legal form really writes: the pair swapped its two held positions, the rows outside the view stayed.
+    expect(reorderPositions($project))->toBe(['Task 01' => 10, 'Task 02' => 40, 'Task 03' => 30, 'Task 04' => 20]);
 });
 
 it('refuses a task belonging to another project, which the parent scope never showed', function () {
