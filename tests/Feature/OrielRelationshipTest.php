@@ -2,6 +2,8 @@
 
 use App\Models\Project;
 use App\Models\Task;
+use App\Pages\OrielRelationshipPage;
+use Illuminate\Support\Arr;
 use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
@@ -226,4 +228,21 @@ it('keeps serving the demo parent after a visitor renames it', function (): void
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('envelope.schema', fn ($schema) => str_contains(json_encode($schema), '"recordKey":'.$a->id)));
     $this->get('/oriel-locked-tasks')->assertOk();
+});
+
+it('validates the save against the one declaration the page renders', function (): void {
+    relSeed();
+
+    $captured = null;
+
+    $this->get('/oriel-relationship')->assertInertia(function (AssertableInertia $page) use (&$captured): void {
+        $captured = $page->toArray()['props'];
+    });
+
+    [$rendered] = relFindNodes($captured['envelope']['schema'], 'repeater');
+    $declared = OrielRelationshipPage::repeater()->toNode();
+
+    expect(Arr::only($rendered['props'], ['reorderable', 'cloneable', 'addActionLabel', 'maxItems']))
+        ->toBe(Arr::only($declared['props'], ['reorderable', 'cloneable', 'addActionLabel', 'maxItems']))
+        ->and($rendered['props']['cloneable'] ?? null)->toBeTrue();
 });

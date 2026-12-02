@@ -45,23 +45,26 @@ class OrielRelationshipPage extends Page
                     Form::make(route('oriel-relationship.store', absolute: false))
                         ->submitLabel('Save tasks')
                         ->schema([
-                            Repeater::make('tasks')
-                                ->label('Tasks')
-                                ->schema([
-                                    TextInput::make('title')->label('Title')->required(),
-                                ])
-                                ->relationship('tasks')
-                                ->orderColumn('position')
-                                ->reorderable()
-                                ->cloneable()
-                                ->addActionLabel('Add task')
-                                // The read half. The order is this page's to choose: the field
-                                // takes the relation as the app hands it over rather than sorting
-                                // behind the author's back.
-                                ->fillFromRelationship($project->tasks()->orderBy('position')->get()),
+                            // The read half. The order is this page's to choose: the field takes the relation as the app hands it over rather than sorting behind the author's back.
+                            self::repeater()->fillFromRelationship($project->tasks()->orderBy('position')->get()),
                         ]),
                 ]),
         ];
+    }
+
+    /** The one declaration the page renders and the controller validates against. */
+    public static function repeater(): Repeater
+    {
+        return Repeater::make('tasks')
+            ->label('Tasks')
+            ->schema([
+                TextInput::make('title')->label('Title')->required(),
+            ])
+            ->relationship('tasks')
+            ->orderColumn('position')
+            ->reorderable()
+            ->cloneable()
+            ->addActionLabel('Add task');
     }
 
     /**

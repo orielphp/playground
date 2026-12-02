@@ -8,8 +8,6 @@ use App\Pages\OrielRelationshipPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Notifications\Notification;
-use Oriel\Oriel\Schema\Components\Fields\Repeater;
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 class OrielRelationshipController extends Controller
 {
@@ -24,7 +22,7 @@ class OrielRelationshipController extends Controller
     public function store(UpdateProjectTasksRequest $request): RedirectResponse
     {
         $project = OrielRelationshipPage::project();
-        $repeater = self::repeater();
+        $repeater = OrielRelationshipPage::repeater();
 
         try {
             $rows = $repeater->validateRelationship($request, $project);
@@ -63,19 +61,5 @@ class OrielRelationshipController extends Controller
         Notification::make()->title('Order saved')->success()->send();
 
         return back();
-    }
-
-    /**
-     * The same declaration the page renders, because the boundary reads
-     * `relationship()` and `orderColumn()` off the field: a controller that
-     * built a different one would validate against a different relation than
-     * the reader was editing.
-     */
-    private static function repeater(): Repeater
-    {
-        return Repeater::make('tasks')
-            ->schema([TextInput::make('title')->label('Title')->required()])
-            ->relationship('tasks')
-            ->orderColumn('position');
     }
 }
