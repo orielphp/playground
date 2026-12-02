@@ -27,19 +27,6 @@ const DEPTH_RECORD_BODIES_JS = <<<'JS'
     }
 JS;
 
-/** The first recorded body that carries the given form key, raw and decoded. */
-function depthSubmittedBody(mixed $page, string $key): array
-{
-    $raw = collect($page->script('window.__orielBodies'))
-        ->first(fn (mixed $body): bool => is_string($body) && json_validate($body)
-            && is_array(json_decode($body, true))
-            && array_key_exists($key, json_decode($body, true)));
-
-    expect($raw)->toBeString();
-
-    return ['raw' => $raw, 'decoded' => json_decode($raw, true)];
-}
-
 it('submits an untouched KeyValue at depth as {}, and a stored map rides intact', function () {
     $project = Project::factory()->create([
         'name' => 'Depth demo',
@@ -68,7 +55,7 @@ it('submits an untouched KeyValue at depth as {}, and a stored map rides intact'
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    $body = depthSubmittedBody($page, 'checklist_items');
+    $body = submittedBodyWithKey($page, 'checklist_items');
 
     // The map SHAPE at depth: braces, not brackets, not a string. This is the
     // literal byte-level contract the top-level KeyValue already meets.

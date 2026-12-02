@@ -1166,3 +1166,16 @@ function seedThreeTableProjects(): void
         Project::factory()->create($attributes);
     }
 }
+
+/** The first recorded body that carries the given form key, raw and decoded. */
+function submittedBodyWithKey(mixed $page, string $key): array
+{
+    $raw = collect($page->script('window.__orielBodies'))
+        ->first(fn (mixed $body): bool => is_string($body) && json_validate($body)
+            && is_array(json_decode($body, true))
+            && array_key_exists($key, json_decode($body, true)));
+
+    expect($raw)->toBeString();
+
+    return ['raw' => $raw, 'decoded' => json_decode($raw, true)];
+}

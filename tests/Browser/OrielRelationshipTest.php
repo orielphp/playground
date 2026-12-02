@@ -28,19 +28,6 @@ const REL_RECORD_BODIES_JS = <<<'JS'
     }
 JS;
 
-/** The first recorded body carrying the given form key, raw and decoded. */
-function relSubmittedBody(mixed $page, string $key): array
-{
-    $raw = collect($page->script('window.__orielBodies'))
-        ->first(fn (mixed $body): bool => is_string($body) && json_validate($body)
-            && is_array(json_decode($body, true))
-            && array_key_exists($key, json_decode($body, true)));
-
-    expect($raw)->toBeString();
-
-    return ['raw' => $raw, 'decoded' => json_decode($raw, true)];
-}
-
 /**
  * The demo's parent, created second as the page resolves it, plus a first project whose
  * task is the cross-parent control.
@@ -72,7 +59,7 @@ it('submits each existing row with its own record key, and a new row with none',
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    $body = relSubmittedBody($page, 'tasks');
+    $body = submittedBodyWithKey($page, 'tasks');
 
     // The identity at the raw body: the two seeded rows claim their own tasks, the added row
     // claims nothing, and absence is what marks it a create.
@@ -103,7 +90,7 @@ it('submits nothing extra from a repeater that is not relationship-backed', func
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    $body = relSubmittedBody($page, 'checklist_items');
+    $body = submittedBodyWithKey($page, 'checklist_items');
 
     expect($body['raw'])->not->toContain('__key')
         ->and($body['decoded']['checklist_items'][0])->not->toHaveKey('__key');
@@ -121,7 +108,7 @@ it('removes a row and deletes exactly that task, leaving the other project alone
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertNoJavaScriptErrors();
 
-    $body = relSubmittedBody($page, 'tasks');
+    $body = submittedBodyWithKey($page, 'tasks');
 
     expect($body['decoded']['tasks'])->toHaveCount(1)
         ->and($body['decoded']['tasks'][0]['__key'])->toBe($b->id);
