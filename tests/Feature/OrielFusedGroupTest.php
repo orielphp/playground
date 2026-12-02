@@ -92,3 +92,15 @@ it('refuses the form post without a CSRF token once the middleware is really run
 
     $this->post(route('oriel-fused-group.store'), ['city' => 'Kandy'])->assertRedirect();
 });
+
+it('refuses a country the page does not offer and a stay that ends before it starts, from the fields and the one cross field rule', function () {
+    $this->postJson(route('oriel-fused-group.store'), ['city' => 'Kandy', 'country' => 'xx', 'from' => '2026-12-10', 'to' => '2026-12-01'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['country', 'to']);
+
+    $this->postJson(route('oriel-fused-group.store'), ['city' => str_repeat('k', 81), 'area' => str_repeat('a', 81)])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['city', 'area']);
+
+    $this->postJson(route('oriel-fused-group.store'), ['city' => 'Kandy', 'country' => 'in', 'from' => '2026-12-01', 'to' => '2026-12-10'])->assertRedirect();
+});

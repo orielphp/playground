@@ -33,38 +33,42 @@ class OrielFusedGroupPage extends Page
      */
     protected function content(): array
     {
-        return [
-            Form::make(route('oriel-fused-group.store', absolute: false))
-                ->submitLabel('Save trip')
-                ->schema([
-                    FusedGroup::make([
-                        TextInput::make('city')->label('City')->placeholder('City')->required(),
-                        Select::make('country')->label('Country')->placeholder('Country')->options([
-                            'lk' => 'Sri Lanka',
-                            'in' => 'India',
-                        ]),
-                    ])
-                        ->label('Location')
-                        ->helperText('Where the trip starts.')
-                        ->extraFieldWrapperAttributes(['data-testid' => 'fg-location']),
-                    FusedGroup::make([
-                        TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(2),
-                        TextInput::make('zip')->label('ZIP')->placeholder('ZIP')->live(onBlur: true),
-                        DatePicker::make('visit')->label('Visit date'),
-                    ])
-                        ->label('Address')
-                        ->columns(['md' => 3])
-                        ->belowErrorMessage([Text::make('Postcodes are five digits.')])
-                        ->extraFieldWrapperAttributes(['data-testid' => 'fg-address']),
-                    FusedGroup::make([
-                        DatePicker::make('from')->label('From'),
-                        DatePicker::make('to')->label('To'),
-                    ])
-                        ->label('Stay')
-                        ->inlineLabel()
-                        ->columns(['md' => 2])
-                        ->extraFieldWrapperAttributes(['data-testid' => 'fg-stay']),
-                ]),
-        ];
+        return [self::form()];
+    }
+
+    /** Shared with the request that validates it. */
+    public static function form(): Form
+    {
+        return Form::make(route('oriel-fused-group.store', absolute: false))
+            ->submitLabel('Save trip')
+            ->schema([
+                FusedGroup::make([
+                    TextInput::make('city')->label('City')->placeholder('City')->required(),
+                    Select::make('country')->label('Country')->placeholder('Country')->options([
+                        'lk' => 'Sri Lanka',
+                        'in' => 'India',
+                    ]),
+                ])
+                    ->label('Location')
+                    ->helperText('Where the trip starts.')
+                    ->extraFieldWrapperAttributes(['data-testid' => 'fg-location']),
+                FusedGroup::make([
+                    TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(2),
+                    TextInput::make('zip')->label('ZIP')->placeholder('ZIP')->live(onBlur: true),
+                    DatePicker::make('visit')->label('Visit date'),
+                ])
+                    ->label('Address')
+                    ->columns(['md' => 3])
+                    ->belowErrorMessage([Text::make('Postcodes are five digits.')])
+                    ->extraFieldWrapperAttributes(['data-testid' => 'fg-address']),
+                FusedGroup::make([
+                    DatePicker::make('from')->label('From'),
+                    DatePicker::make('to')->label('To'),
+                ])
+                    ->label('Stay')
+                    ->inlineLabel()
+                    ->columns(['md' => 2])
+                    ->extraFieldWrapperAttributes(['data-testid' => 'fg-stay']),
+            ]);
     }
 }
