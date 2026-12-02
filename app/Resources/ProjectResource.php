@@ -206,6 +206,8 @@ class ProjectResource extends Resource
                             ->placeholder('Unassigned'),
                         ImageEntry::make('owner.avatar')->label('Owner avatar')->circular()->size(24)->placeholder('No avatar')->extraImgAttributes(['data-testid' => 'owner-avatar-img', 'data-demo-bag' => 'img']),
                         TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList(),
+                        // The cut list without the expand control: what is left over is only counted ("and 2 more").
+                        TextEntry::make('stack')->label('Stack')->bulleted()->limitList(2)->extraEntryWrapperAttributes(['data-testid' => 'project-stack-entry']),
                         TextEntry::make('description')
                             ->label('Summary')
                             ->words(8)

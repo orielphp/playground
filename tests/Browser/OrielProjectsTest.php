@@ -663,6 +663,7 @@ function seedViewableProject(): Project
         'is_featured' => true,
         'owner_id' => $owner->id,
         'tags' => ['sdui', 'protocol', 'vue', 'php'],
+        'stack' => ['laravel', 'vue', 'inertia', 'pest'],
     ]);
 }
 
@@ -687,6 +688,24 @@ it('renders every entry type on the view page, axe-clean in light', function () 
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+// limitList() without expandableLimitedList(): the entry draws the first two and says how many it left out, with no control to show them.
+it('counts the stack entry\'s cut list instead of offering to expand it', function (string $mode) {
+    $project = seedViewableProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->{$mode}())->assertSee('View Wire protocol v2');
+
+    $entry = '[data-testid="project-stack-entry"]';
+
+    // POSITIVE CONTROL: the tags entry beside it is expandable, so the page does draw a toggle.
+    $page->assertPresent('[data-slot="entry-list-toggle"]')
+        ->assertPresent($entry.' [data-slot="entry-list-more"]')
+        ->assertMissing($entry.' [data-slot="entry-list-toggle"]')
+        ->assertSeeIn($entry.' [data-slot="entry-list-more"]', 'and 2 more')
+        ->assertNoAccessibilityIssues();
+
+    expect($page->script("document.querySelectorAll('{$entry} [data-slot=\"entry-list\"] li').length"))->toBe(2);
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
 
 it('renders the view page cleanly in dark mode', function () {
     $project = seedViewableProject();
