@@ -2,14 +2,14 @@
 
 namespace App\Models\HR;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\HR\TimesheetFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
- * @property Carbon $date
+ * @property CarbonImmutable $date
  */
 class Timesheet extends Model
 {

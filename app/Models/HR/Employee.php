@@ -3,16 +3,16 @@
 namespace App\Models\HR;
 
 use App\Enums\HR\EmploymentType;
+use Carbon\CarbonImmutable;
 use Database\Factories\HR\EmployeeFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
- * @property Carbon $hire_date
+ * @property CarbonImmutable $hire_date
  */
 class Employee extends Model
 {
