@@ -12,8 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A demo-only viewer, so the per-record authorization boundary has someone to authorize. The
- * `oriel-*` pages are public (no auth user), and real auth on one page would make the browser
- * suite log in.
+ * `oriel-*` pages are open to guests (signing in is optional), and real auth on one page would make
+ * the browser suite log in.
  *
  * The reader is chosen with `?as=owner@example.com` and remembered in the session for the writes
  * that follow, armed from a GET as in `SlowSubmits`, because a form's action is built by a route

@@ -59,8 +59,8 @@ class OrielUserController extends Controller
         );
 
         // Rendered through the shared OrielPage component. Not a Page subclass, because this
-        // action needs the {user} route model binding a Page::__invoke(Request) signature has no
-        // room for.
+        // action takes the {user} route model binding as a parameter; a Page reads a route
+        // parameter through $this->request()->route() instead.
         return Inertia::render('OrielPage', ['envelope' => $envelope]);
     }
 

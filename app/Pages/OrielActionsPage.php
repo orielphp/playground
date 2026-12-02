@@ -362,8 +362,8 @@ class OrielActionsPage extends Page
                     Text::make('The effects chain stays as the escape hatch a wizard cannot express: its second step is COMPUTED from what the first submitted, so the chain decides its own shape per run.'),
                     Action::make('Start a chain that picks its own second step')
                         ->action(route('oriel-actions.chain.start', absolute: false)),
-                    // cancelParentActions() on a chained step: a successful submit closes that
-                    // step and everything it was opened from. Sugar over Effect::closeAllModals,
+                    // cancelParentActions() on the trigger that opens the chain: a successful submit closes
+                    // its modal and everything it was opened from. Sugar over Effect::closeAllModals,
                     // expressed on the action.
                     Action::make('Start a chain that closes out at the end')
                         ->action(route('oriel-actions.chain.start', absolute: false))

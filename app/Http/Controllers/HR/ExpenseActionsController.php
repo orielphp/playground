@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The expenses' own routes: the bulk delete and the receipt upload. The status actions are closures on the resource (ExpenseResource::statusActions()).
+ * The expenses' own routes: the receipt upload. The status actions are closures on the resource (ExpenseResource::statusActions()).
  */
 class ExpenseActionsController extends Controller
 {

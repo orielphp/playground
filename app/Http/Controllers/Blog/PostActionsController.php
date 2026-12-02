@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Uploads\Upload;
 
-/** The posts' own routes: the image upload, the Blog editors' attachments and the bulk delete. The publish toggle, Quick publish and Unpublish are closures on the resource. */
+/** The posts' own routes: the image upload, and the Blog editors' attachments. The publish toggle, Quick publish and Unpublish are closures on the resource. */
 class PostActionsController extends Controller
 {
     public function upload(Request $request): JsonResponse

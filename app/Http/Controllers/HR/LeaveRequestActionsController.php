@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The leave requests' own routes: the status cell and the bulk delete, each asking the resource's `update` (or `deleteAny`). Approve and Reject, single and bulk, are closures on the resource.
+ * The leave requests' own routes: the status cell, asking the resource's `update`. Approve and Reject, single and bulk, and the bulk delete are closures and presets on the resource.
  */
 class LeaveRequestActionsController extends Controller
 {

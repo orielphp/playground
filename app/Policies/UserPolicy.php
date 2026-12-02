@@ -7,18 +7,18 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * A content-negotiated prefill is a second authorization surface on one URL: the prefill GETs the
- * action's url and reads the record out, while the mutation PUTs to it. Authorizing the Edit
- * action covers the write, so the read is guarded on its own.
+ * action's url and reads the record out, while the mutation PUTs to it. The Edit action
+ * declares no authorization of its own, so the read is guarded here and the write by the
+ * controller.
  *
- * A real application would ask about the viewer. This playground has no authentication, so
- * `$viewer` is always null; the demo applies a record-level rule instead, the one the users table
- * uses: the workspace owner is privileged, so the table draws no checkbox for it and the prefill
+ * A real application would ask about the viewer. Signing in is optional here, so `$viewer` is
+ * null for a guest; the demo applies a record-level rule instead, the one the users table uses: the workspace owner is privileged, so the table draws no checkbox for it and the prefill
  * refuses to serve it.
  */
 class UserPolicy
 {
     /**
-     * The prefill read. `$viewer` is nullable because the demo pages are public: otherwise the
+     * The prefill read. `$viewer` is nullable because the demo pages are open to guests: otherwise the
      * Gate would skip the policy for a guest and fail closed for every caller, which looks like
      * the guard working while proving nothing.
      */

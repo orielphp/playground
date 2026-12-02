@@ -7,7 +7,7 @@ use App\Resources\Shop\BrandResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** The brands table's own routes: the drag reorder and the bulk delete. The visibility toggle is a closure on the resource. */
+/** The brands table's own routes: the drag reorder. The visibility toggle and the bulk delete are on the resource. */
 class BrandActionsController extends Controller
 {
     public function reorder(Request $request): JsonResponse

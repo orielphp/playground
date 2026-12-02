@@ -165,8 +165,8 @@ it('replaces the trigger word and glyph, and the two words around the form', fun
 
         // The replaced label rides the translations block in place, so it is the
         // trigger's ACCESSIBLE NAME rather than a second string beside it. The
-        // dropdown table is the only one of the nine that customised anything;
-        // the other eight are the positive control that the default still paints.
+        // dropdown table is the only one of the ten that customised anything;
+        // the other nine are the positive control that the default still paints.
         $names = $page->script(<<<'JS'
             Array.prototype.slice
                 .call(document.querySelectorAll('[data-slot="table-filters-trigger"]'))

@@ -306,7 +306,7 @@ Route::post('oriel-projects/rich/attachments', [ProjectRichController::class, 'a
 
 // The app-owned upload endpoint. The throttle is the application's call: Oriel ships no limiter
 // and defines what happens when one refuses. A real application adds its policy middleware here;
-// this playground has no authentication, so the endpoint's server-side field whitelist is the
+// this playground's pages are open to guests, so the endpoint's server-side field whitelist is the
 // authorization it demonstrates.
 Route::post('oriel-projects/upload', ProjectUploadController::class)
     ->middleware('throttle:30,1')
@@ -323,7 +323,7 @@ Route::post('oriel-notifications/read-all', [NotificationReadController::class, 
 // than the whole notifications table.
 Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->name('oriel-notifications.show');
 
-// The nine live filter placements, one table each.
+// The ten filter placements (nine live FiltersLayout cases, AboveContent twice), one table each.
 Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-filter-placement');
 
 // The query builder on a Projects table. The bulk endpoint re-resolves a tracking-mode selection

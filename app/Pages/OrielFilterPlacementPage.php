@@ -19,13 +19,13 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The filter placement gallery: nine tables, one per live `FiltersLayout` case, each with the same
- * two filters, so the only difference is where the filter form renders. A placement is a geometry
- * claim, and nine are only comparable side by side.
+ * The filter placement gallery: ten tables, one per live `FiltersLayout` case (AboveContent twice, once with a widened filter),
+ * each with the same two filters, so the only difference is where the filter form renders. A placement is a geometry
+ * claim, and ten are only comparable side by side.
  *
  * The first filter carries real schema, a from/to range over a `Grid`, built from the ordinary
  * layout vocabulary because a filter form is a form. Every table declares its own
- * `queryStringIdentifier()`, so nine tables on one page do not collide and a test can open one
+ * `queryStringIdentifier()`, so ten tables on one page do not collide and a test can open one
  * placement without disturbing the others.
  */
 class OrielFilterPlacementPage extends Page
@@ -41,7 +41,7 @@ class OrielFilterPlacementPage extends Page
     protected static ?int $navigationSort = 100;
 
     /**
-     * The nine live placements in reading order: the two boxed ones, the always-visible family,
+     * The ten placements in reading order: the two boxed ones, the always-visible family,
      * then the width-bounded side blocks. `FiltersLayout::Hidden` is absent because Oriel does not
      * reproduce it (it is inert in v5).
      *
