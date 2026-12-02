@@ -137,3 +137,60 @@ it('lands a manager\'s create, delete and bulk delete back on the edit page and 
     $page->assertDontSee('1 Harbour Road')->assertNoJavaScriptErrors();
     expect($landed($page))->toBe($here);
 });
+
+// Switching a tab rewrites the address in place, keeping Inertia's history state: Back leaves for the
+// page before, and Forward and Back from another page land on the tab the address names, drawn.
+it('goes Back from a brand whose tab was switched to the list before it, and lands on that tab again by history', function () {
+    $brand = Brand::factory()->create(['name' => 'Acme']);
+    Product::factory()->create(['brand_id' => $brand->id, 'name' => 'Trail runner']);
+    $brand->addresses()->attach(Address::factory()->create(['street' => '1 Harbour Road']));
+    $here = "/shop/brands/{$brand->id}/edit?relation=addresses";
+    $at = fn ($page): string => $page->script('location.pathname + location.search');
+
+    $page = withoutMotion(visit('/shop/brands'))->assertSee('Acme');
+    $page->click('[data-slot="table-body"] tr:has-text("Acme") >> text=Edit')->assertSee('Trail runner');
+    $page->click('[data-oriel-tab-trigger="addresses"]')->assertSee('1 Harbour Road');
+    eventually(fn () => expect($at($page))->toBe($here));
+
+    $page->back();
+    eventually(fn () => expect($at($page))->toBe('/shop/brands'));
+    $page->assertSee('Acme')->assertDontSee('1 Harbour Road');
+
+    $page->forward();
+    eventually(fn () => expect($at($page))->toBe($here));
+    $page->assertSee('1 Harbour Road')->assertDontSee('Trail runner');
+
+    $page->click('[aria-label="Main"] >> text=Products');
+    eventually(fn () => expect($at($page))->toBe('/shop/products'));
+    $page->back();
+    eventually(fn () => expect($at($page))->toBe($here));
+    $page->assertSee('1 Harbour Road')->assertDontSee('Trail runner')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
+// A search typed just before leaving is not sent once its table has gone with its page: the next page's
+// address carries no search, and no GET carries one.
+it('sends no table search typed just before a sidebar link leaves the page', function () {
+    Brand::factory()->create(['name' => 'Acme']);
+    $page = withoutMotion(visit('/shop/brands'))->assertSee('Acme');
+    $page->script(<<<'JS'
+        (() => {
+            window.__gets = [];
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) { if (String(method).toUpperCase() === 'GET') window.__gets.push(String(url)); return open.apply(this, arguments); };
+            const input = document.querySelector('[data-slot="table-search"] input');
+            input.value = 'Acm';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            [...document.querySelectorAll('[aria-label="Main"] a')].find((a) => a.textContent.trim() === 'Products').click();
+        })()
+    JS);
+
+    eventually(fn () => expect($page->script('location.pathname'))->toBe('/shop/products'));
+    // The table search's 400ms debounce is a timer: let it run out before reading what was sent.
+    settledScript($page, 'new Promise((resolve) => setTimeout(resolve, 600))');
+
+    expect($page->script('location.search'))->toBe('')
+        ->and(array_filter((array) $page->script('window.__gets'), fn (string $url): bool => str_contains(urldecode($url), 'search')))->toBe([]);
+    $page->assertNoJavaScriptErrors();
+});
