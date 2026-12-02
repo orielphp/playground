@@ -42,6 +42,31 @@ it('lists the seeded projects with the status badge and the default create actio
         ->assertNoJavaScriptErrors();
 });
 
+// The list loads the collaborators and the reviewer with its page: what the row reads from them still draws.
+it('draws each row\'s reviewer label and its collaborator avatars from the eager loaded relations', function () {
+    $grace = User::factory()->create(['name' => 'Grace Hopper']);
+    $apollo = Project::factory()->create(['name' => 'Apollo', 'status' => 'active', 'reviewer_id' => $grace->id]);
+    $apollo->collaborators()->attach([
+        User::factory()->create(['name' => 'Ada Lovelace'])->id => ['role' => 'member'],
+        User::factory()->create(['name' => 'Alan Turing'])->id => ['role' => 'member'],
+    ]);
+    Project::factory()->create(['name' => 'Gemini', 'status' => 'planned', 'reviewer_id' => null]);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->assertSee('Apollo')
+        ->assertSee('Gemini')
+        // The reviewer cell names Grace with no options request: the label came with the row.
+        ->assertValue('[data-slot="table-edit-select-search"][aria-label="Reviewer for Apollo"]', 'Grace Hopper')
+        ->assertNoJavaScriptErrors();
+
+    // Two avatars in Apollo's row, named for their people; Gemini's row draws none (the positive control).
+    $names = $page->script('[...document.querySelectorAll(\'tr:has([aria-label="Reviewer for Apollo"]) [data-testid="collaborator-img"]\')].map((img) => img.getAttribute("alt")).sort()');
+    $gemini = $page->script('document.querySelectorAll(\'tr:has([aria-label="Reviewer for Gemini"]) [data-testid="collaborator-img"]\').length');
+
+    expect($names)->toBe(['Ada Lovelace', 'Alan Turing'])->and($gemini)->toBe(0);
+});
+
 it('renders the list dark and axe-clean', function () {
     seedTwoProjects();
 
@@ -236,6 +261,29 @@ it('never searches for the label a prefilled select shows, and still searches wh
     $page->fill('[data-oriel-select="owner_id"] input', 'Amara')
         ->assertVisible('[data-oriel-select-option="'.$owner->id.'"]')
         ->assertScript($labelSearches, '1')
+        ->assertNoJavaScriptErrors();
+});
+
+// Decision D1: the page is open, so the owner picker offers the demo people only. An account that can
+// sign in is found by neither its email nor its name, and its address never reaches the page.
+it('finds no account by its email in the owner picker, and still finds a demo person by theirs', function () {
+    seedTwoProjects();
+    $project = Project::query()->where('name', 'Wire protocol v2')->firstOrFail();
+    User::factory()->account()->create(['name' => 'Real Reader', 'email' => 'reader-secret@example.test']);
+    $demo = User::factory()->create(['name' => 'Demo Person', 'email' => 'person-demo@example.test']);
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode());
+
+    // Positive control: the same search by email finds the demo person.
+    $page->fill('[data-oriel-select="owner_id"] input', 'person-demo@')
+        ->assertVisible('[data-oriel-select-option="'.$demo->id.'"]')
+        ->assertSeeIn('[data-oriel-select-option="'.$demo->id.'"]', 'Demo Person');
+
+    $page->fill('[data-oriel-select="owner_id"] input', 'reader-secret@')
+        ->assertSee('No results found')
+        ->assertMissing('[data-oriel-select-option]')
+        ->assertDontSee('Real Reader')
+        ->assertDontSee('reader-secret@example.test')
         ->assertNoJavaScriptErrors();
 });
 
