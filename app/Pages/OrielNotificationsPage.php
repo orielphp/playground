@@ -57,15 +57,4 @@ class OrielNotificationsPage extends Page
                 ]),
         ];
     }
-
-    /**
-     * The unread count, derived on the server from the scoped relation the table reads, so it
-     * cannot disagree with the rows.
-     *
-     * @return array<string, mixed>
-     */
-    protected function extraProps(): array
-    {
-        return ['unreadCount' => NotificationsTable::unreadCount()];
-    }
 }

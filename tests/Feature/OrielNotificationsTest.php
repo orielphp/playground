@@ -140,9 +140,9 @@ it('derives the unread count on the server, and it matches the rows', function (
 
     $props = notificationPageProps();
 
-    expect($props['unreadCount'])->toBe(2)
-        // The app-level badge rides the app's own shared prop, not anything Oriel ships.
-        ->and($props['unreadNotifications'])->toBe(2);
+    expect($props['unreadNotifications'])->toBe(2)
+        // The bell reads the shared prop alone; the page adds no second copy of the count.
+        ->and($props)->not->toHaveKey('unreadCount');
 });
 
 it('excludes another notifiable rows from the unread count', function () {
@@ -153,7 +153,7 @@ it('excludes another notifiable rows from the unread count', function () {
     Notification::make()->title('Not yours')->sendToDatabase($other);
     Notification::make()->title('Also not yours')->sendToDatabase($other);
 
-    expect(notificationPageProps()['unreadCount'])->toBe(1);
+    expect(notificationPageProps()['unreadNotifications'])->toBe(1);
 });
 
 it('marks the selected rows read, flashes, and drops the count', function () {
@@ -174,7 +174,7 @@ it('marks the selected rows read, flashes, and drops the count', function () {
 
     expect($demo->unreadNotifications()->count())->toBe(1)
         ->and($demo->notifications()->where('data->title', 'Three')->sole()->read_at)->toBeNull()
-        ->and(notificationPageProps()['unreadCount'])->toBe(1);
+        ->and(notificationPageProps()['unreadNotifications'])->toBe(1);
 });
 
 it('counts only the rows it actually changed, so a re-mark reports nothing', function () {
@@ -474,7 +474,7 @@ it('renders the page with no users at all rather than failing on a missing notif
 
     $this->get('/oriel-notifications')->assertOk();
 
-    expect(notificationPageProps()['unreadCount'])->toBe(0);
+    expect(notificationPageProps()['unreadNotifications'])->toBe(0);
 });
 
 // Columns-layout mode gives the row an anchor, so the demo has a read-only detail page and the row

@@ -57,7 +57,7 @@ it('counts the unread notifications afresh on the next request after a mark read
     Notification::make()->title('One')->sendToDatabase($demo);
     Notification::make()->title('Two')->sendToDatabase($demo);
 
-    $unread = fn (): array => [notificationBadgeProps()['unreadNotifications'], notificationBadgeProps()['unreadCount']];
+    $unread = fn (): array => [notificationBadgeProps()['unreadNotifications'], notificationBadgeProps()['unreadNotifications']];
 
     expect($unread())->toBe([2, 2]);
 
@@ -80,6 +80,6 @@ it('looks the demo account up once on the reader, where the unread count and the
     $queries = queriesDuring(fn () => test()->get('/oriel-notifications')->assertOk());
 
     // The positive control: the reader drew the unread count it scoped to the account.
-    expect(notificationBadgeProps()['unreadCount'])->toBe(1)
+    expect(notificationBadgeProps()['unreadNotifications'])->toBe(1)
         ->and(array_filter(queriesOn($queries, 'users'), fn (string $sql): bool => str_contains($sql, '"email" = ?')))->toHaveCount(1);
 });
