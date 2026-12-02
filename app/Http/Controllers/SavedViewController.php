@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\SavedView;
+use App\Pages\OrielColumnGroupsPage;
+use App\Pages\OrielDeferLoadingPage;
 use App\Resources\UserResource;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -23,11 +25,17 @@ class SavedViewController extends Controller
     /**
      * Saving a view. An ordinary Inertia POST rather than a non-visit write, so
      * the redirect back re-renders the table with the new view already in its
-     * list, which is why there is no second copy of that list to reconcile.
+     * list, which is why there is no second copy of that list to reconcile. The table key comes from
+     * the route's own default, never the request, and picks the table the view is captured against.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, string $tableKey = 'members'): RedirectResponse
     {
-        $table = UserResource::getTable();
+        $table = match ($tableKey) {
+            'members' => UserResource::getTable(),
+            OrielColumnGroupsPage::VIEWS_TABLE_KEY => OrielColumnGroupsPage::projectsTable(),
+            OrielDeferLoadingPage::VIEWS_TABLE_KEY => OrielDeferLoadingPage::projectsTable(),
+            default => abort(404),
+        };
         $viewer = $request->user();
 
         $validated = $request->validate([
@@ -38,7 +46,7 @@ class SavedViewController extends Controller
                 // Two views with the same name are indistinguishable in the
                 // picker, which is the reader-facing half of the same reason core
                 // refuses two views sharing a KEY at construction.
-                Rule::unique('saved_views', 'label')->where('table_key', 'members')->where('user_id', $viewer?->id),
+                Rule::unique('saved_views', 'label')->where('table_key', $tableKey)->where('user_id', $viewer?->id),
             ],
         ]);
 
@@ -49,7 +57,7 @@ class SavedViewController extends Controller
         }
 
         SavedView::create([
-            'table_key' => 'members',
+            'table_key' => $tableKey,
             'user_id' => $viewer?->id,
             'label' => $validated['label'],
             'parameters' => $captured['parameters'],

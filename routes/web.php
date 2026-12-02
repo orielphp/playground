@@ -1,8 +1,6 @@
 <?php
 
 use App\Http\Controllers\Blog\PostActionsController;
-use App\Http\Controllers\ColumnGroupViewController;
-use App\Http\Controllers\DeferLoadingViewController;
 use App\Http\Controllers\DeferredFormController;
 use App\Http\Controllers\FailingEndpointController;
 use App\Http\Controllers\HR\ExpenseActionsController;
@@ -382,7 +380,7 @@ Page::route('oriel-column-groups', OrielColumnGroupsPage::class, 'oriel-column-g
 // A table's own regions, a placed filter, saved view shortcuts, chrome bags and column state kept
 // in the session.
 Page::route('oriel-table-regions', OrielTableRegionsPage::class, 'oriel-table-regions');
-Route::post('oriel-column-groups/views', [ColumnGroupViewController::class, 'store'])->name('oriel-column-groups.views');
+Route::post('oriel-column-groups/views', [SavedViewController::class, 'store'])->defaults('tableKey', OrielColumnGroupsPage::VIEWS_TABLE_KEY)->name('oriel-column-groups.views');
 
 // A menu hidden for some rows, and the note action inside it, which only redirects back.
 Page::route('oriel-row-groups', OrielRowGroupsPage::class, 'oriel-row-groups');
@@ -409,7 +407,7 @@ Route::post('oriel-defer-loading/reviewed', function () {
 
     return back();
 })->name('oriel-defer-loading.reviewed');
-Route::post('oriel-defer-loading/views', [DeferLoadingViewController::class, 'store'])->name('oriel-defer-loading.views');
+Route::post('oriel-defer-loading/views', [SavedViewController::class, 'store'])->defaults('tableKey', OrielDeferLoadingPage::VIEWS_TABLE_KEY)->name('oriel-defer-loading.views');
 
 // A layout deferred inside a page form. Page::route() for the form's `_oriel/reactive` twin, which
 // also carries the section's follow-up; the PUT saves the first project through a request composed

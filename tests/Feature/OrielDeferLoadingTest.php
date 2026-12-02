@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Project;
+use App\Models\SavedView;
 use App\Models\Task;
+use App\Models\User;
+use App\Pages\OrielDeferLoadingPage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -181,4 +184,14 @@ it('re-evaluates against the page\'s own table state when the renderer carries t
 
     expect($sorted)->toBe(['Renderer audit', 'Wire protocol v2'])
         ->and($bare)->not->toBe($sorted);
+});
+
+it('stores a saved view under its own table key and scopes the unique label to it', function (): void {
+    $reader = User::factory()->create();
+
+    $this->actingAs($reader)->post('/oriel-defer-loading/views', ['label' => 'Mine'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->actingAs($reader)->post('/oriel-defer-loading/views', ['label' => 'Mine'])->assertSessionHasErrors('label');
+
+    expect(SavedView::query()->where('table_key', OrielDeferLoadingPage::VIEWS_TABLE_KEY)->count())->toBe(1)
+        ->and(SavedView::query()->where('table_key', 'members')->count())->toBe(0);
 });
