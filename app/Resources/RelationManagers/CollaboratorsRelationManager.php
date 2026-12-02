@@ -41,10 +41,6 @@ class CollaboratorsRelationManager extends RelationManager
      */
     protected static ?array $recordSelectSearchColumns = ['name', 'email'];
 
-    /**
-     * Attach through a header action, edit the pivot role per row, detach singly or in bulk. The
-     * View page draws the columns alone.
-     */
     /** The picker and the accepted set hold the demo people only, as the table lists their addresses (decision D1). */
     #[Override]
     public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder
@@ -52,6 +48,10 @@ class CollaboratorsRelationManager extends RelationManager
         return parent::modifyRecordSelectOptionsQuery($query, $search)->where('demo', true);
     }
 
+    /**
+     * Attach through a header action, edit the pivot role per row, detach singly or in bulk. The
+     * View page draws the columns alone.
+     */
     public function table(Table $table): Table
     {
         $table = $table->columns(self::columns());
