@@ -298,7 +298,7 @@ class OrielDashboardPage extends Page
         $months = [];
 
         for ($offset = 5; $offset >= 0; $offset--) {
-            $months[] = Carbon::today()->subMonths($offset)->startOfMonth();
+            $months[] = Carbon::today()->startOfMonth()->subMonths($offset);
         }
 
         return $months;

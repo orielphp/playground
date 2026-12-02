@@ -44,3 +44,28 @@ it('sends the stat values and chart series it read from the database', function 
         ->and($series[5])->toBe(1)
         ->and($chart['props']['description'])->toBe('The last six months, by month created.');
 });
+
+it('labels six distinct months on the 31st', function (): void {
+    $this->travelTo('2026-12-31 12:00:00');
+
+    $props = [];
+    $this->get('/oriel-dashboard')->assertOk()->assertInertia(function (AssertableInertia $page) use (&$props): void {
+        $props = $page->toArray()['props'];
+    });
+
+    $chart = null;
+    $walk = function (array $node) use (&$walk, &$chart): void {
+        if (($node['type'] ?? null) === 'chart' && ($node['props']['heading'] ?? null) === 'Projects created') {
+            $chart = $node;
+        }
+
+        foreach ($node as $child) {
+            if (is_array($child)) {
+                $walk($child);
+            }
+        }
+    };
+    $walk($props);
+
+    expect($chart['props']['labels'])->toBe(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+});
