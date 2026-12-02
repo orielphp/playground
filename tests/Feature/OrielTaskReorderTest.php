@@ -161,29 +161,6 @@ it('answers with the region refresh, so the summary recomputes without a navigat
 });
 
 /**
- * Every node of a given type in a wire tree, in document order. Prefixed because
- * Pest loads test files independently and a helper defined in a sibling file is
- * not available here, while an unprefixed one would collide with it.
- *
- * @param  array<string, mixed>  $node
- * @return list<array<string, mixed>>
- */
-function reorderFindNodes(array $node, string $type): array
-{
-    $found = ($node['type'] ?? null) === $type ? [$node] : [];
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = [...$found, ...reorderFindNodes($child, $type)];
-        }
-    }
-
-    return $found;
-}
-
-/**
  * The reorder prop of the tasks table on a rendered page, or null when the table carries none.
  *
  * It walks the regions as well as the envelope, because the tasks table is a region and its node
@@ -202,11 +179,11 @@ function reorderPropOn(string $url): ?array
             $captured = $page->toArray()['props'];
         });
 
-    $tables = reorderFindNodes($captured['envelope']['schema'], 'table');
+    $tables = findNodesOfType($captured['envelope']['schema'], 'table');
 
     foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $nodes) {
         foreach ($nodes as $node) {
-            $tables = [...$tables, ...reorderFindNodes($node, 'table')];
+            $tables = [...$tables, ...findNodesOfType($node, 'table')];
         }
     }
 

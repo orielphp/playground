@@ -62,7 +62,7 @@ it('renders one item per task, each carrying its own record key', function (): v
             $captured = $page->toArray()['props'];
         });
 
-    $items = relFindNodes($captured['envelope']['schema'], 'repeater-item');
+    $items = findNodesOfType($captured['envelope']['schema'], 'repeater-item');
 
     // Three expanded items, in position order, each with the key of the task it
     // stands for. The template is a fourth repeater-item and carries NONE, which
@@ -75,25 +75,6 @@ it('renders one item per task, each carrying its own record key', function (): v
 
     expect(count($items))->toBe(4);
 });
-
-/**
- * @param  array<string, mixed>  $node
- * @return list<array<string, mixed>>
- */
-function relFindNodes(array $node, string $type): array
-{
-    $found = ($node['type'] ?? null) === $type ? [$node] : [];
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = [...$found, ...relFindNodes($child, $type)];
-        }
-    }
-
-    return $found;
-}
 
 it('updates the keyed, creates the keyless, deletes the absent, in one submit', function (): void {
     [$ours, $theirs, $a, $b, $c, $foreign] = relSeed();
@@ -239,7 +220,7 @@ it('validates the save against the one declaration the page renders', function (
         $captured = $page->toArray()['props'];
     });
 
-    [$rendered] = relFindNodes($captured['envelope']['schema'], 'repeater');
+    [$rendered] = findNodesOfType($captured['envelope']['schema'], 'repeater');
     $declared = OrielRelationshipPage::repeater()->toNode();
 
     expect(Arr::only($rendered['props'], ['reorderable', 'cloneable', 'addActionLabel', 'maxItems']))

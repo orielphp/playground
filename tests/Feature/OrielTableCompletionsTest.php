@@ -16,25 +16,6 @@ use Oriel\Oriel\Page;
  */
 
 /**
- * @param  array<string, mixed>  $node
- * @return list<array<string, mixed>>
- */
-function completionsFindNodes(array $node, string $type): array
-{
-    $found = ($node['type'] ?? null) === $type ? [$node] : [];
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = [...$found, ...completionsFindNodes($child, $type)];
-        }
-    }
-
-    return $found;
-}
-
-/**
  * Every node of a type a screen serves, envelope and regions alike (a region's content travels in
  * the sibling `regions` prop, so an envelope-only search never sees a relation manager's table).
  *
@@ -50,11 +31,11 @@ function completionsPageNodes(string $url, string $type): array
             $captured = $page->toArray()['props'];
         });
 
-    $nodes = completionsFindNodes($captured['envelope']['schema'], $type);
+    $nodes = findNodesOfType($captured['envelope']['schema'], $type);
 
     foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $regionNodes) {
         foreach ($regionNodes as $node) {
-            $nodes = [...$nodes, ...completionsFindNodes($node, $type)];
+            $nodes = [...$nodes, ...findNodesOfType($node, $type)];
         }
     }
 

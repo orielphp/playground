@@ -638,28 +638,23 @@ JS, AXE_SCAN_TIMEOUT);
 }
 
 /**
- * Whether an envelope node tree contains a node of the given type, walking
- * children and every slot region. Shared by the form envelope tests.
+ * Every node of `$type` in a wire tree, in document order, walking every slot region and the
+ * children.
  *
  * @param  array<string, mixed>  $node
+ * @return list<array<string, mixed>>
  */
-function envelopeTreeHasType(array $node, string $type): bool
+function findNodesOfType(array $node, string $type): array
 {
-    if (($node['type'] ?? null) === $type) {
-        return true;
-    }
+    $found = ($node['type'] ?? null) === $type ? [$node] : [];
 
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
+    foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
         foreach ($children as $child) {
-            if (envelopeTreeHasType($child, $type)) {
-                return true;
-            }
+            $found = [...$found, ...findNodesOfType($child, $type)];
         }
     }
 
-    return false;
+    return $found;
 }
 
 /**
@@ -761,33 +756,6 @@ function seedThreeBrowserUsers(): void
 }
 
 /**
- * The first node of a given type in a wire tree, or null.
- *
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function findNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = findNode($child, $type);
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
-
-/**
  * The table node's props from a decoded envelope schema.
  *
  * @param  array<string, mixed>  $schema
@@ -795,7 +763,7 @@ function findNode(array $node, string $type): ?array
  */
 function tableProps(array $schema): array
 {
-    $table = findNode($schema, 'table');
+    $table = findFirstNodeOfType($schema, 'table');
 
     expect($table)->not->toBeNull();
 

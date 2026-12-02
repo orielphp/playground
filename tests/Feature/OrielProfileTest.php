@@ -3,7 +3,7 @@
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
-// envelopeTreeHasType() and findFirstNodeOfType() are declared in tests/Pest.php.
+// findFirstNodeOfType() !== null and findFirstNodeOfType() are declared in tests/Pest.php.
 
 it('renders the profile form envelope with all five new fields', function () {
     $this->get(route('oriel-profile'))
@@ -15,11 +15,11 @@ it('renders the profile form envelope with all five new fields', function () {
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                return envelopeTreeHasType($tree, 'date-picker')
-                    && envelopeTreeHasType($tree, 'radio')
-                    && envelopeTreeHasType($tree, 'checkbox-list')
-                    && envelopeTreeHasType($tree, 'tags-input')
-                    && envelopeTreeHasType($tree, 'key-value');
+                return findFirstNodeOfType($tree, 'date-picker') !== null
+                    && findFirstNodeOfType($tree, 'radio') !== null
+                    && findFirstNodeOfType($tree, 'checkbox-list') !== null
+                    && findFirstNodeOfType($tree, 'tags-input') !== null
+                    && findFirstNodeOfType($tree, 'key-value') !== null;
             }),
         );
 });
@@ -31,9 +31,9 @@ it('groups the profile under tabs carrying keys, chrome, and the URL opt-in (ADR
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                expect(envelopeTreeHasType($tree, 'tabs'))->toBeTrue()
-                    ->and(envelopeTreeHasType($tree, 'tab'))->toBeTrue()
-                    ->and(envelopeTreeHasType($tree, 'section'))->toBeTrue();
+                expect(findFirstNodeOfType($tree, 'tabs'))->not->toBeNull()
+                    ->and(findFirstNodeOfType($tree, 'tab'))->not->toBeNull()
+                    ->and(findFirstNodeOfType($tree, 'section'))->not->toBeNull();
 
                 $tabs = findFirstNodeOfType($tree, 'tabs');
 
@@ -239,7 +239,7 @@ it('serialises the application-owned field as its own namespaced type beside cor
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                expect(envelopeTreeHasType($tree, 'playground:address'))->toBeTrue();
+                expect(findFirstNodeOfType($tree, 'playground:address'))->not->toBeNull();
 
                 $address = findFirstNodeOfType($tree, 'playground:address');
 

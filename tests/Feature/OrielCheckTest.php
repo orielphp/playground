@@ -75,29 +75,6 @@ it('shows the full badge palette and muted version lines', function () {
         }));
 });
 
-/**
- * The first node of a given type in the tree, or null.
- *
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function nodeOfType(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    foreach ([...array_values($node['slots'] ?? []), $node['children'] ?? []] as $children) {
-        foreach ($children as $child) {
-            if (($found = nodeOfType($child, $type)) !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
-
 /*
  * These assert the wire, which is the half a rendered-DOM assertion cannot see: the server may
  * produce identical markup either way, so the claim that markup never crosses is only proven at
@@ -109,7 +86,7 @@ it('puts an application-owned node type on the wire as data', function () {
         ->where('envelope.schema', function ($schema) {
             $tree = json_decode(json_encode($schema), associative: true);
 
-            expect(nodeOfType($tree, 'playground:stat-card'))->toBe([
+            expect(findFirstNodeOfType($tree, 'playground:stat-card'))->toBe([
                 'type' => 'playground:stat-card',
                 'key' => 'hatch-stat-card',
                 'props' => [
@@ -127,7 +104,7 @@ it('carries markup in an application prop as an inert string, never as a markup 
     $this->get('/oriel-check')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('envelope.schema', function ($schema) {
             $tree = json_decode(json_encode($schema), associative: true);
-            $callout = nodeOfType($tree, 'playground:callout');
+            $callout = findFirstNodeOfType($tree, 'playground:callout');
 
             // The payload is byte-identical to what the builder was given: no
             // sanitiser ran, because nothing here is markup as far as the wire
@@ -150,9 +127,9 @@ it('keeps the unregistered sibling on the same page, so the notice and the regis
         ->where('envelope.schema', function ($schema) {
             $tree = json_decode(json_encode($schema), associative: true);
 
-            expect(nodeOfType($tree, 'playground:deliberately-unregistered'))->not->toBeNull()
-                ->and(nodeOfType($tree, 'playground:stat-card'))->not->toBeNull()
-                ->and(nodeOfType($tree, 'playground:callout'))->not->toBeNull();
+            expect(findFirstNodeOfType($tree, 'playground:deliberately-unregistered'))->not->toBeNull()
+                ->and(findFirstNodeOfType($tree, 'playground:stat-card'))->not->toBeNull()
+                ->and(findFirstNodeOfType($tree, 'playground:callout'))->not->toBeNull();
 
             return true;
         }));

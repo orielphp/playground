@@ -3,7 +3,7 @@
 use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Schema\Support\Countries;
 
-// envelopeTreeHasType() and findFirstNodeOfType() are shared helpers in Pest.php.
+// findFirstNodeOfType() !== null and findFirstNodeOfType() are shared helpers in Pest.php.
 
 it('renders the contact form envelope', function () {
     $this->get(route('oriel-form'))
@@ -15,11 +15,11 @@ it('renders the contact form envelope', function () {
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                return envelopeTreeHasType($tree, 'form')
-                    && envelopeTreeHasType($tree, 'text-input')
-                    && envelopeTreeHasType($tree, 'select')
-                    && envelopeTreeHasType($tree, 'textarea')
-                    && envelopeTreeHasType($tree, 'toggle');
+                return findFirstNodeOfType($tree, 'form') !== null
+                    && findFirstNodeOfType($tree, 'text-input') !== null
+                    && findFirstNodeOfType($tree, 'select') !== null
+                    && findFirstNodeOfType($tree, 'textarea') !== null
+                    && findFirstNodeOfType($tree, 'toggle') !== null;
             }),
         );
 });

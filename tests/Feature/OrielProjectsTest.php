@@ -19,35 +19,6 @@ use Oriel\Oriel\Schema\Components\Table;
  * a hand-built page would. Helpers carry a project prefix to avoid Pest global redeclares.
  */
 
-/**
- * The first node of a given type in a wire tree, or null. A project-prefixed
- * twin of OrielUsersTest's projectFindNode(): Pest loads test files independently,
- * so a helper defined in another file is not available here.
- *
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function projectFindNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = projectFindNode($child, $type);
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-    }
-
-    return null;
-}
-
 /** @return array<string, mixed> The Inertia props of a resource screen. */
 function projectPageProps(string $url): array
 {
@@ -67,7 +38,7 @@ function projectsTableProps(string $query = ''): array
 {
     $schema = projectPageProps('/oriel-projects'.$query)['envelope']['schema'];
 
-    return projectFindNode($schema, 'table')['props'];
+    return findFirstNodeOfType($schema, 'table')['props'];
 }
 
 it('builds the page urls through getUrl', function () {
@@ -95,14 +66,14 @@ it('serves the view envelope with every entry type resolved', function () {
 
     $props = projectPageProps("/oriel-projects/{$project->id}");
     $schema = $props['envelope']['schema'];
-    $infolist = projectFindNode($schema, 'infolist');
+    $infolist = findFirstNodeOfType($schema, 'infolist');
 
     expect($props['title'])->toBe('View Wire protocol v2')
         ->and($infolist)->not->toBeNull()
-        ->and(projectFindNode($schema, 'icon-entry')['props']['value']['icon'])->toBe('circle-check')
-        ->and(projectFindNode($schema, 'color-entry')['props']['value']['value'])->toBe('#3b82f6')
+        ->and(findFirstNodeOfType($schema, 'icon-entry')['props']['value']['icon'])->toBe('circle-check')
+        ->and(findFirstNodeOfType($schema, 'color-entry')['props']['value']['value'])->toBe('#3b82f6')
         // The dot path resolved through the relation, server side.
-        ->and(projectFindNode($schema, 'image-entry')['props']['label'])->toBe('Owner avatar');
+        ->and(findFirstNodeOfType($schema, 'image-entry')['props']['label'])->toBe('Owner avatar');
 });
 
 // The wire half of tests/js/ownerIcon.test.ts, which draws these props.
@@ -127,7 +98,7 @@ it('sends the owner entry with the user icon and its copy chrome', function () {
 it('links list rows to the view page rather than the edit page', function () {
     $project = Project::factory()->create();
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
 
     expect($table['props']['rows'][0]['_url'])->toBe("/oriel-projects/{$project->id}");
 });
@@ -160,7 +131,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     expect($props['title'])->toBe('Projects');
 
     $schema = $props['envelope']['schema'];
-    $table = projectFindNode($schema, 'table');
+    $table = findFirstNodeOfType($schema, 'table');
 
     expect($table['props']['id'])->toBe('projects')
         ->and(collect($table['props']['columns'])->pluck('key')->all())
@@ -189,7 +160,7 @@ it('serves the index envelope from the resource table with the R5 defaults', fun
     // The Create action is the page's header action beside the heading, so the resource does not
     // restate it on the toolbar. The toolbar keeps the selection-carrying plain action.
     $header = $schema['children'][0];
-    $create = projectFindNode($header, 'action');
+    $create = findFirstNodeOfType($header, 'action');
 
     expect($header['type'])->toBe('flex')
         // grow: false, as each action of the header's wrapping actions row (core ADR-0146 amendment of 2026-12-01).
@@ -280,7 +251,7 @@ it('serves the create envelope with the pre-configured form and the ADR-0028 dre
     expect($props['title'])->toBe('Create Project');
 
     $schema = $props['envelope']['schema'];
-    $form = projectFindNode($schema, 'form');
+    $form = findFirstNodeOfType($schema, 'form');
 
     expect($form['props']['action'])->toBe('/oriel-projects')
         ->and($form['props'])->not->toHaveKey('method')
@@ -288,12 +259,12 @@ it('serves the create envelope with the pre-configured form and the ADR-0028 dre
 
     // The form dressing survives the resource path: a two-column grid holding
     // two sections, with the fields inside.
-    $grid = projectFindNode($form, 'grid');
+    $grid = findFirstNodeOfType($form, 'grid');
 
     expect($grid)->not->toBeNull()
-        ->and(projectFindNode($grid, 'section'))->not->toBeNull()
-        ->and(projectFindNode($form, 'select')['props']['default'])->toBe('planned')
-        ->and(projectFindNode($form, 'date-picker')['props'])->toMatchArray(['native' => false, 'captionLayout' => 'month-and-year']);
+        ->and(findFirstNodeOfType($grid, 'section'))->not->toBeNull()
+        ->and(findFirstNodeOfType($form, 'select')['props']['default'])->toBe('planned')
+        ->and(findFirstNodeOfType($form, 'date-picker')['props'])->toMatchArray(['native' => false, 'captionLayout' => 'month-and-year']);
 });
 
 it('serves the edit envelope prefilled from the record, including the tags array', function () {
@@ -309,20 +280,20 @@ it('serves the edit envelope prefilled from the record, including the tags array
 
     expect($props['title'])->toBe('Edit Renderer audit');
 
-    $form = projectFindNode($props['envelope']['schema'], 'form');
+    $form = findFirstNodeOfType($props['envelope']['schema'], 'form');
 
     expect($form['props']['action'])->toBe("/oriel-projects/{$project->id}")
         ->and($form['props']['method'])->toBe('put')
         ->and($form['props']['submitLabel'])->toBe('Save changes')
-        ->and(projectFindNode($form, 'text-input')['props']['default'])->toBe('Renderer audit')
-        ->and(projectFindNode($form, 'select')['props']['default'])->toBe('done')
-        ->and(projectFindNode($form, 'date-picker')['props']['default'])->toBe('2026-09-15')
+        ->and(findFirstNodeOfType($form, 'text-input')['props']['default'])->toBe('Renderer audit')
+        ->and(findFirstNodeOfType($form, 'select')['props']['default'])->toBe('done')
+        ->and(findFirstNodeOfType($form, 'date-picker')['props']['default'])->toBe('2026-09-15')
         // `description` is a markdown editor. What this pins is the fill: a text column's value
         // reaches the field as its default. (The form also contains textareas, inside the
         // Builder's blocks, so searching for one here would silently find the wrong node and read
         // no default at all.)
-        ->and(projectFindNode($form, 'markdown-editor')['props']['default'])->toBe('Sweep the adapters.')
-        ->and(projectFindNode($form, 'tags-input')['props']['default'])->toBe(['vue', 'wire']);
+        ->and(findFirstNodeOfType($form, 'markdown-editor')['props']['default'])->toBe('Sweep the adapters.')
+        ->and(findFirstNodeOfType($form, 'tags-input')['props']['default'])->toBe(['vue', 'wire']);
 });
 
 it('404s on a missing record', function () {
@@ -571,7 +542,7 @@ it('stores owner and stack when they pass the FormRequest', function () {
 it('emits the editable block only for columns the author declared editable', function (): void {
     Project::factory()->create();
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
     $columns = collect($table['props']['columns'])->keyBy('key');
 
     // The three editable types, each carrying its endpoint and method.
@@ -603,7 +574,7 @@ it('emits the cell link and the cell action, and keeps the row anchor off both',
     $owner = User::factory()->create(['name' => 'Ada Lovelace']);
     Project::factory()->create(['owner_id' => $owner->id]);
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
     $columns = collect($table['props']['columns'])->keyBy('key');
     $row = $table['props']['rows'][0];
 
@@ -625,7 +596,7 @@ it('emits the cell link and the cell action, and keeps the row anchor off both',
 it('omits a per-record cell url for a record whose closure resolves null', function (): void {
     Project::factory()->create(['owner_id' => null]);
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
 
     // With no decoration the cell collapses to a scalar.
     expect($table['props']['rows'][0]['owner.name'])->toBe('—');
@@ -863,7 +834,7 @@ it('archives through the cell action as an ordinary Inertia visit', function ():
 /** The table node's summaries block for a given index URL. */
 function projectSummaries(string $url = '/oriel-projects'): array
 {
-    $table = projectFindNode(projectPageProps($url)['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps($url)['envelope']['schema'], 'table');
 
     return $table['props']['summaries'] ?? [];
 }
@@ -929,7 +900,7 @@ it('emits a page row and a total row once the set spans more than one page', fun
 it('serializes the colour column as a named swatch cell', function () {
     Project::factory()->create(['name' => 'Apollo', 'colour' => '#ffffff']);
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
     $column = collect($table['props']['columns'])->firstWhere('key', 'colour');
 
     expect($column['type'])->toBe('color')
@@ -942,7 +913,7 @@ it('serializes the colour column as a named swatch cell', function () {
 it('emits the summary and clipboard chrome for this table', function () {
     Project::factory()->create(['budget' => 1000]);
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
 
     expect($table['props']['translations']['summary'])->toBe('Summary')
         ->and($table['props']['translations']['copy'])->toBe('Copy :label')
@@ -1097,7 +1068,7 @@ it('names the current reviewer on the cell without serving the list', function (
     [$apollo, , , $grace] = seedProjectsWithDistinctOwners();
     $apollo->update(['reviewer_id' => $grace->id]);
 
-    $table = projectFindNode(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
+    $table = findFirstNodeOfType(projectPageProps('/oriel-projects')['envelope']['schema'], 'table');
     $row = collect($table['props']['rows'])->firstWhere('_key', (string) $apollo->id);
 
     // The selected-pair guarantee at cell scale: the pair for the held value and nothing else, so

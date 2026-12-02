@@ -323,7 +323,7 @@ it('sends each stored image to the edit page\'s images field as a JPEG with its 
 
     $product = Product::factory()->create(['images' => ['shop/products/front.jpg', 'shop/products/back.jpg']]);
 
-    $files = findNode(shopProps("/shop/products/{$product->id}/edit")['envelope']['schema'], 'file-upload')['props']['files'];
+    $files = findFirstNodeOfType(shopProps("/shop/products/{$product->id}/edit")['envelope']['schema'], 'file-upload')['props']['files'];
 
     expect(array_column($files, 'mime'))->toBe(['image/jpeg', 'image/jpeg'])
         ->and(array_column($files, 'name'))->toBe(['front.jpg', 'back.jpg'])

@@ -184,7 +184,7 @@ it('creates a post with its tags and cover, refusing a taken slug, and edits it 
         ->and($created->image)->toStartWith('blog/posts/');
     Storage::disk('public')->assertExists($created->image);
 
-    $retained = findNode(shopProps("/blog/posts/{$created->id}/edit")['envelope']['schema'], 'file-upload')['props']['files'][0];
+    $retained = findFirstNodeOfType(shopProps("/blog/posts/{$created->id}/edit")['envelope']['schema'], 'file-upload')['props']['files'][0];
     $this->put("/blog/posts/{$created->id}", [...$post, 'title' => 'Hello again', 'image' => $retained['value'] ?? null])->assertSessionHasNoErrors();
     expect($created->fresh()->only(['title', 'slug', 'image']))->toBe(['title' => 'Hello again', 'slug' => 'hello', 'image' => $created->image]);
 });

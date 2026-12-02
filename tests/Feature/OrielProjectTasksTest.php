@@ -18,27 +18,6 @@ use Oriel\Oriel\Page;
  */
 
 /**
- * Every node of a given type in a wire tree, in document order.
- *
- * @param  array<string, mixed>  $node
- * @return list<array<string, mixed>>
- */
-function taskFindNodes(array $node, string $type): array
-{
-    $found = ($node['type'] ?? null) === $type ? [$node] : [];
-
-    $lists = [...array_values($node['slots'] ?? []), $node['children'] ?? []];
-
-    foreach ($lists as $children) {
-        foreach ($children as $child) {
-            $found = [...$found, ...taskFindNodes($child, $type)];
-        }
-    }
-
-    return $found;
-}
-
-/**
  * Every table node a screen serves, in order: the envelope's own, then each region's. A region's
  * content travels in the sibling `regions` prop rather than inside the envelope, so a search of
  * the envelope alone would miss a relation table in a region.
@@ -55,21 +34,21 @@ function taskPageTables(string $url): array
             $captured = $page->toArray()['props'];
         });
 
-    $tables = taskFindNodes($captured['envelope']['schema'], 'table');
+    $tables = findNodesOfType($captured['envelope']['schema'], 'table');
 
     // A lazy manager's table arrives withheld and draws its rows once in view, from the follow-up
     // naming it loaded.
     foreach ($tables as $index => $table) {
         if (($table['props']['withheld'] ?? null) === 'visible') {
-            $tables[$index] = taskFindNodes(shopPartialProps($url, ['envelope'], [$table['props']['id']])['envelope']['schema'], 'table')[$index];
+            $tables[$index] = findNodesOfType(shopPartialProps($url, ['envelope'], [$table['props']['id']])['envelope']['schema'], 'table')[$index];
         }
     }
 
     foreach (Arr::except($captured['regions'] ?? [], Page::REGIONS_PLACEHOLDER) as $name => $nodes) {
         foreach ($nodes as $node) {
-            foreach (taskFindNodes($node, 'table') as $table) {
+            foreach (findNodesOfType($node, 'table') as $table) {
                 if (($table['props']['withheld'] ?? null) === 'visible') {
-                    $table = taskFindNodes(shopPartialProps($url, ["regions.{$name}"], [$table['props']['id']])['regions'][$name][0], 'table')[0];
+                    $table = findNodesOfType(shopPartialProps($url, ["regions.{$name}"], [$table['props']['id']])['regions'][$name][0], 'table')[0];
                 }
 
                 $tables[] = $table;
@@ -383,12 +362,12 @@ it('serves the relation table in the regions prop, with only a placeholder in th
 
     // The envelope carries the placeholders and not the tables, one per relation manager placed on
     // this page (tasks, collaborators and labels)...
-    $placeholders = taskFindNodes($props['envelope']['schema'], 'region');
+    $placeholders = findNodesOfType($props['envelope']['schema'], 'region');
 
     expect($placeholders)->toHaveCount(3)
         ->and(array_column(array_column($placeholders, 'props'), 'name'))
         ->toEqualCanonicalizing(['tasks', 'collaborators', 'labels'])
-        ->and(taskFindNodes($props['envelope']['schema'], 'table'))->toBe([]);
+        ->and(findNodesOfType($props['envelope']['schema'], 'table'))->toBe([]);
 
     // ...and the region prop carries the table, keyed by the same name.
     expect($props['regions'])->toHaveKey('tasks')
@@ -398,7 +377,7 @@ it('serves the relation table in the regions prop, with only a placeholder in th
 
     // The parent form is still in the envelope, which is what a region reload
     // then does NOT have to rebuild.
-    expect(taskFindNodes($props['envelope']['schema'], 'form'))->toHaveCount(1);
+    expect(findNodesOfType($props['envelope']['schema'], 'form'))->toHaveCount(1);
 });
 
 it('returns the region and NOT the rest of the page on a scoped partial', function () {
@@ -721,8 +700,8 @@ it('serves the checklist key-value and repeatable entries on the view page, and 
         return $captured;
     };
 
-    $keyValue = taskFindNodes($schema($full), 'key-value-entry')[0];
-    $repeatables = taskFindNodes($schema($full), 'repeatable-entry');
+    $keyValue = findNodesOfType($schema($full), 'key-value-entry')[0];
+    $repeatables = findNodesOfType($schema($full), 'repeatable-entry');
 
     expect($keyValue['props']['label'])->toBe('At a glance')
         ->and($keyValue['props']['value'])->toBe([['key' => 'Owner', 'value' => 'Platform team'], ['key' => 'Review', 'value' => 'Fortnightly']])
@@ -731,8 +710,8 @@ it('serves the checklist key-value and repeatable entries on the view page, and 
         ->toContain('Land the renderer adapters')
         ->toContain('In progress');
 
-    $bareKeyValue = taskFindNodes($schema($bare), 'key-value-entry')[0];
-    $bareRepeatables = taskFindNodes($schema($bare), 'repeatable-entry');
+    $bareKeyValue = findNodesOfType($schema($bare), 'key-value-entry')[0];
+    $bareRepeatables = findNodesOfType($schema($bare), 'repeatable-entry');
 
     expect($bareKeyValue['props']['placeholder'])->toBe('Nothing recorded')
         ->and($bareKeyValue['props']['value'] ?? null)->toBeEmpty()

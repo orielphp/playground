@@ -31,7 +31,7 @@ function claimPostWithCover(string $slug): Post
 
 function claimRetainedToken(string $url): string
 {
-    return findNode(shopProps($url)['envelope']['schema'], 'file-upload')['props']['files'][0]['value'];
+    return findFirstNodeOfType(shopProps($url)['envelope']['schema'], 'file-upload')['props']['files'][0]['value'];
 }
 
 it('refuses a token minted on another post\'s edit form with the field error, writing nothing', function (): void {

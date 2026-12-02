@@ -1021,7 +1021,7 @@ it('carries the collapsed about-section on the wire (ADR-0028)', function () {
             ->where('envelope.schema', function ($schema) {
                 $tree = json_decode(json_encode($schema), associative: true);
 
-                $section = findNode($tree, 'section');
+                $section = findFirstNodeOfType($tree, 'section');
 
                 expect($section)->not->toBeNull()
                     ->and($section['props']['heading'])->toBe('About this table')
