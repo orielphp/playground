@@ -1,4 +1,4 @@
-import { OrielTextEntry } from '@orielphp/vue3';
+import { createDefaultRegistry } from '@orielphp/vue3';
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ it("draws the project owner entry's user icon, which app.ts registers", async ()
 
     // The props ProjectResource's owner entry sends; copyable() may draw a second svg, so every
     // svg's lucide class is read.
-    const entry = mount(OrielTextEntry, {
+    const entry = mount(createDefaultRegistry().resolve('text-entry')!, {
         props: {
             label: 'Owner',
             value: 'Ada Lovelace',
