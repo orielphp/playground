@@ -6,7 +6,7 @@ use Oriel\Oriel\Schema\CustomComponent;
 
 /**
  * An application-owned node type with a class of its own: the registered half of the component
- * hatch, with a Vue component registered under its name in resources/js/pages/OrielPage.vue
+ * hatch, with a Vue component registered under its name in resources/js/lib/orielRegistry.ts
  * (UnregisteredNode is the other half). It is the worked example docs/advanced/extending.mdx
  * teaches. The type is declared once in nodeType() and the props are shaped by typed setters,
  * so a caller cannot misspell a prop or pass a value that would not survive the wire.

@@ -7,7 +7,7 @@ import { useId } from 'vue';
 /**
  * The demo's features overview cards (`resources/views/filament/widgets/features-overview.blade.php`
  * in filamentphp/demo, the demo's own view, not a Filament component), registered as
- * `playground:feature-categories` in resources/js/pages/OrielPage.vue: the cards flow in CSS columns,
+ * `playground:feature-categories` in resources/js/lib/orielRegistry.ts: the cards flow in CSS columns,
  * each under a coloured bar, and a feature's whole row is one link named by the feature. The demo's
  * gray-400 descriptions fail contrast, so the muted tokens stand in.
  */

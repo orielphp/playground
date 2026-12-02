@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 /**
  * The Vue half of `App\Schema\StatCard`, registered as `playground:stat-card` in
- * resources/js/pages/OrielPage.vue. Application-owned, so it lives in the application,
+ * resources/js/lib/orielRegistry.ts. Application-owned, so it lives in the application,
  * deliberately plain: the wire carried data and this file did the rendering. Every expected prop
  * is declared, because a prop the server sends and this file does not declare is dropped before
  * mount.

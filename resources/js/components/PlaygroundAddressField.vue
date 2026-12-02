@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 /**
  * The Vue half of `App\Schema\AddressField`, registered as `playground:address` in
- * resources/js/pages/OrielPage.vue. Unlike PlaygroundStatCard, which only receives props, a field
+ * resources/js/lib/orielRegistry.ts. Unlike PlaygroundStatCard, which only receives props, a field
  * must bind, and `useOrielField()` is the exported contract that lets an application do so without
  * reaching into the form.
  *
