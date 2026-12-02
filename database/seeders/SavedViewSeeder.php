@@ -11,7 +11,7 @@ class SavedViewSeeder extends Seeder
     /**
      * Four views on the members table, each making a claim provable:
      *
-     * 1. "Admins first" carries column state, so applying it visibly hides a column.
+     * 1. "Admins only" filters by role and carries column state, so applying it visibly hides a column.
      * 2. "Unverified members" is the default, applied on arrival in place of session persistence.
      * 3. "Team-wide review" is shared and owned by another reader, the delete refusal's positive
      * control.
