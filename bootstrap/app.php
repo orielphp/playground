@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
+            // The open site's writes, bounded per address (decision D1); AppServiceProvider names the limit.
+            'throttle:writes',
             SlowSubmits::class,
             // Before HandleInertiaRequests, so the viewer it resolves is the one
             // the shared `auth.user` prop reports.

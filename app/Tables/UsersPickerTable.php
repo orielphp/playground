@@ -2,6 +2,7 @@
 
 namespace App\Tables;
 
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -11,6 +12,8 @@ final class UsersPickerTable
     public static function configure(Table $table): Table
     {
         return $table
+            // The demo people only, since the table lists their addresses (decision D1).
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('demo', true))
             ->columns([
                 TextColumn::make('name')->label('Name')->searchable()->sortable(),
                 TextColumn::make('email')->label('Email')->searchable(),

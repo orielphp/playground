@@ -53,7 +53,8 @@ class OrielTableRegionsPage extends Page
     public static function table(): Table
     {
         return Table::make('crew')
-            ->query(User::query())
+            // The demo people only, so no address of an account that can sign in is listed (decision D1).
+            ->query(User::query()->where('demo', true))
             ->columns([
                 TextColumn::make('name')->sortable()->searchable(),
                 TextColumn::make('role')->badge(),

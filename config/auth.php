@@ -62,8 +62,9 @@ return [
     */
 
     'providers' => [
+        // AppServiceProvider's eloquent provider that never answers a demo person (decision D1).
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'accounts',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

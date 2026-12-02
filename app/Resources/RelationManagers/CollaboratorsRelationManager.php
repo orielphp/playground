@@ -5,6 +5,7 @@ namespace App\Resources\RelationManagers;
 use App\Http\Requests\AttachCollaboratorRequest;
 use App\Http\Requests\UpdateCollaboratorRequest;
 use App\Resources\ProjectResource;
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -12,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Override;
 
 /**
  * A project's collaborators, attached and detached from the project's Edit page, each with a pivot
@@ -43,6 +45,13 @@ class CollaboratorsRelationManager extends RelationManager
      * Attach through a header action, edit the pivot role per row, detach singly or in bulk. The
      * View page draws the columns alone.
      */
+    /** The picker and the accepted set hold the demo people only, as the table lists their addresses (decision D1). */
+    #[Override]
+    public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder
+    {
+        return parent::modifyRecordSelectOptionsQuery($query, $search)->where('demo', true);
+    }
+
     public function table(Table $table): Table
     {
         $table = $table->columns(self::columns());

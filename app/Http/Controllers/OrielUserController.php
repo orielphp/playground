@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Oriel\Oriel\Notifications\Notification;
@@ -27,6 +28,8 @@ class OrielUserController extends Controller
      */
     public function show(Request $request, User $user): Response|JsonResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         // The modal prefill fetch asks for JSON: return the field values the edit form seeds from.
         // An ordinary visit wants HTML and falls through to the detail page.
         //
@@ -66,8 +69,10 @@ class OrielUserController extends Controller
      * kebab: it flashes a success notification and redirects, proving a grouped
      * action fires the same round trip as an inline one.
      */
-    public function remind(User $user): RedirectResponse
+    public function remind(Request $request, User $user): RedirectResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         Notification::make()
             ->title('Reminder sent to '.$user->name)
             ->body('This is a demo, so no email was sent.')
@@ -81,8 +86,10 @@ class OrielUserController extends Controller
      * The "Deactivate" row action target. A demo action: it persists no change,
      * it only proves the confirm to POST to warning-toast to redirect round trip.
      */
-    public function deactivate(User $user): RedirectResponse
+    public function deactivate(Request $request, User $user): RedirectResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         Notification::make()
             ->title($user->name.' was deactivated')
             ->body('This is a demo, so no change was saved.')
@@ -100,9 +107,11 @@ class OrielUserController extends Controller
      */
     public function update(Request $request, User $user): RedirectResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2'],
-            'email' => ['required', 'email'],
+            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user)],
             'role' => ['required', 'in:admin,member'],
             // Preloaded options create no trust; a submitted team must exist.
             'team_id' => ['nullable', 'integer', 'exists:teams,id'],
@@ -131,9 +140,10 @@ class OrielUserController extends Controller
             'role' => ['required', 'in:admin,member'],
         ]);
 
-        $user = User::create([
+        $user = User::forceCreate([
             ...$data,
             'password' => Hash::make(Str::random(40)),
+            'demo' => true,
         ]);
 
         Notification::make()

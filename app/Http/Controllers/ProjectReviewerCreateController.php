@@ -6,6 +6,8 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 
@@ -14,9 +16,8 @@ use Oriel\Oriel\Results\CreatedOption;
  * create, flash the pair, redirect back; the correlation token routes the answer, and
  * CreatedOption::make() refuses a request carrying none.
  *
- * The row is in the url (`{key}` in createOptionUrl), used for what a row-scoped create should
- * check: the new user cannot be the project's own owner, the rule the column's options closure
- * applies, so a created option is one the boundary accepts.
+ * The row is in the url (`{key}` in createOptionUrl) and names the project in the toast. The new
+ * reviewer is a demo person with a random password, so a guest mints no account (decision D1).
  */
 class ProjectReviewerCreateController extends Controller
 {
@@ -27,10 +28,11 @@ class ProjectReviewerCreateController extends Controller
             'email' => ['required', 'email', 'unique:users,email'],
         ]);
 
-        $user = User::create([
+        $user = User::forceCreate([
             'name' => $data['name'],
             'email' => $data['email'],
-            'password' => bcrypt('password'),
+            'password' => Hash::make(Str::random(40)),
+            'demo' => true,
         ]);
 
         CreatedOption::make($user->id, $user->name)->send();

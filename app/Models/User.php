@@ -24,6 +24,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $email
  * @property string $role
  * @property bool $subscribed
+ * @property bool $demo
  * @property int|null $team_id
  * @property-read string $avatar
  * @property Carbon|null $email_verified_at
@@ -54,6 +55,15 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Whether an open demo may read or write this row: a demo person (`demo`), which never signs
+     * in, or the reader's own account. Any other account answers 403 (decision D1).
+     */
+    public function isOpenTo(?self $reader): bool
+    {
+        return $this->demo || $this->is($reader);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -63,6 +73,7 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'subscribed' => 'boolean',
+            'demo' => 'boolean',
         ];
     }
 

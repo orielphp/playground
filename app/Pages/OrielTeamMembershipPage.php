@@ -83,11 +83,11 @@ class OrielTeamMembershipPage extends Page
     }
 
     /**
-     * The demo's member, the first by id. Nullable, so an unseeded database still renders the
-     * page.
+     * The demo's member, the first demo person by id, never an account that can sign in (decision
+     * D1). Nullable, so an unseeded database still renders the page.
      */
     public static function member(): ?User
     {
-        return User::query()->orderBy('id')->first();
+        return User::query()->where('demo', true)->orderBy('id')->first();
     }
 }

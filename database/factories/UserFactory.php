@@ -30,7 +30,16 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            'demo' => true,
         ];
+    }
+
+    /** An account that can sign in, where the default is a demo person the open demos write (decision D1). */
+    public function account(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'demo' => false,
+        ]);
     }
 
     public function admin(): static

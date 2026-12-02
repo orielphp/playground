@@ -26,10 +26,11 @@ class OrielProjectOwnerController extends Controller
             'email' => ['required', 'email', 'unique:users,email'],
         ]);
 
-        $user = User::create([
+        $user = User::forceCreate([
             ...$data,
             'role' => 'member',
             'password' => Hash::make(Str::random(40)),
+            'demo' => true,
         ]);
 
         CreatedOption::make($user->id, $user->name)->send();
@@ -38,13 +39,17 @@ class OrielProjectOwnerController extends Controller
     }
 
     /** The edit modal's fill, read fresh on open: field values flat. */
-    public function edit(User $user): JsonResponse
+    public function edit(Request $request, User $user): JsonResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         return new JsonResponse(['name' => $user->name, 'email' => $user->email]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        abort_unless($user->isOpenTo($request->user()), 403);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2'],
             'email' => ['required', 'email', 'unique:users,email,'.$user->id],

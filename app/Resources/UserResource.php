@@ -62,7 +62,8 @@ class UserResource extends Resource
         // The New user toolbar modal declares no prefill, so it opens instantly on its schema
         // defaults and fires no fetch.
         return $table
-            ->query(User::query())
+            // The demo people only: the accounts that can sign in are neither listed nor written here (decision D1).
+            ->query(User::query()->where('demo', true))
             ->recordTitleAttribute('name')
             // Saved views: the application loads them from its own table, scoped to this reader
             // (their own plus everything shared), and hands the boundary's canonical payload

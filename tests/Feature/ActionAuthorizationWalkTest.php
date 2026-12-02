@@ -7,6 +7,7 @@ use Database\Seeders\DemoUserSeeder;
 use Database\Seeders\HrProjectsSeeder;
 use Database\Seeders\HrSeeder;
 use Database\Seeders\ShopSeeder;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -14,6 +15,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 // getDefaultActionAuthorizationResponse() reaches every action (ADR-0170 amendment): none of the 99 calls drawn
 // may be hidden or refused, and only Tipped, whose own authorize() refuses everyone, answers 403.
 it('refuses no drawn action of any page to a guest or to the demo account, Tipped apart', function () {
+    // Two hundred posts in a row would meet the open writes' throttle, which this walk is not about.
+    $this->withoutMiddleware(ThrottleRequests::class);
     $this->seed(DatabaseSeeder::class);
     $this->seed([DemoUserSeeder::class, ShopSeeder::class, HrSeeder::class, HrProjectsSeeder::class, BlogSeeder::class]);
 

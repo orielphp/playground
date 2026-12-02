@@ -89,7 +89,8 @@ class OrielSelectCellsPage extends Page
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 SelectColumn::make('reviewer_id')
                     ->label('Reviewer')
-                    ->optionsRelationship('reviewer')
+                    // The demo people only, since the label shows the address (decision D1).
+                    ->optionsRelationship('reviewer', modifyQueryUsing: fn (Builder $query): Builder => $query->where('demo', true))
                     ->getOptionLabelFromRecordUsing(fn (User $record): string => "{$record->name} <{$record->email}>")
                     ->wrapOptionLabels(false)
                     ->placeholder('Unreviewed')
