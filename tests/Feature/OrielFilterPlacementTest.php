@@ -43,3 +43,10 @@ it('keeps the other end applied once one end is dropped from the URL', function 
     expect(collect($tables['placement-dropdown']['filters'])->firstWhere('name', 'registered')['indicators'])
         ->toBe([['label' => 'Registered until Dec 31, 2030', 'removeField' => 'to']]);
 });
+
+it('draws no chip, and no error, for a date the query string made up', function () {
+    $tables = filterPlacementTables('/oriel-filter-placement?dropdown[filter][registered][from]=notadate&dropdown[filter][registered][to]=2030-12-31');
+
+    expect(collect($tables['placement-dropdown']['filters'])->firstWhere('name', 'registered')['indicators'])
+        ->toBe([['label' => 'Registered until Dec 31, 2030', 'removeField' => 'to']]);
+});

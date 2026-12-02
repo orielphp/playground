@@ -158,9 +158,15 @@ class OrielFilterPlacementPage extends Page
             // A schema filter has no option vocabulary, so v5 gives it no chip until its
             // author writes one. Keyed by field, so each chip removes only its own end of
             // the range.
+            // The query string is the reader's: a value that is not a date draws no chip.
             ->indicateUsing(fn (array $data): array => array_filter([
-                'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
-                'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
+                'from' => self::dateChip('Registered from ', $data['from'] ?? null),
+                'to' => self::dateChip('Registered until ', $data['to'] ?? null),
             ]));
+    }
+
+    private static function dateChip(string $prefix, mixed $date): ?string
+    {
+        return is_string($date) && Carbon::canBeCreatedFromFormat($date, 'Y-m-d') ? $prefix.Carbon::parse($date)->toFormattedDateString() : null;
     }
 }
