@@ -10,11 +10,6 @@ use Oriel\Oriel\Uploads\Rules\SignedUpload;
 /** Composed from the product form; also guards the brand and category product managers' create. */
 class StoreProductRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return ProductResource::prepareForm(ProductResource::form(Form::make()));

@@ -8,11 +8,6 @@ use Illuminate\Foundation\Http\FormRequest;
 /** The product comments manager's create and edit modals. */
 class CommentRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

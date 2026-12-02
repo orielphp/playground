@@ -12,11 +12,6 @@ use Illuminate\Validation\Rule;
 /** The project tasks manager's create and edit modals; the project comes from the relation, never the payload. */
 class ProjectTaskRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

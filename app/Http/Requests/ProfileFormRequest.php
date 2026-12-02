@@ -9,11 +9,6 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class ProfileFormRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * Real array and nested rules, so the error paths run against a live server: a parent rule
      * (skills max, interests array) emits a parent key, and a wildcard rule (skills.* distinct)

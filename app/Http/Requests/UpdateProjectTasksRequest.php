@@ -7,11 +7,6 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 
 class UpdateProjectTasksRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * The relationship repeater adds exactly one key to what an author writes. The reserved key
      * needs its own rule: `validated()` returns only what was validated, so omitting

@@ -13,11 +13,6 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class WorkspaceSettingFormRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * `sometimes` throughout, because a save is not always a whole form: a body from a client that
      * legitimately hid a field omits it, and an omitted field is not a failed one. `saved_at` has

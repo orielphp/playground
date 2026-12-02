@@ -9,11 +9,6 @@ use Oriel\Oriel\Schema\Components\Form;
 /** Composed from the category form, for both the store and the update route. */
 class CategoryRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return CategoryResource::prepareForm(CategoryResource::form(Form::make()));

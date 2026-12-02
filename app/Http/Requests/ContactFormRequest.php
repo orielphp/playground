@@ -22,11 +22,6 @@ class ContactFormRequest extends FormRequest
 {
     use ComposesSchemaValidation;
 
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return OrielFormPage::contactForm();

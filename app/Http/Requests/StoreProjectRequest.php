@@ -33,11 +33,6 @@ use Oriel\Oriel\Uploads\Rules\SignedUpload;
  */
 class StoreProjectRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         // Built exactly as the Create and Edit pages build it, through the same

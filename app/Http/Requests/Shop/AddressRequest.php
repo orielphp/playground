@@ -10,11 +10,6 @@ use Illuminate\Validation\Rule;
 /** The brand addresses manager's create and edit modals. */
 class AddressRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

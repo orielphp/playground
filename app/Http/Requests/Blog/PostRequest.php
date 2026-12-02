@@ -10,11 +10,6 @@ use Oriel\Oriel\Uploads\Rules\SignedUpload;
 /** Composed from the post form, for the create and the edit page. */
 class PostRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return PostResource::prepareForm(PostResource::form(Form::make()->adoptRequestContext($this)));

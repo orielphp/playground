@@ -16,11 +16,6 @@ use Oriel\Oriel\Schema\Components\Form;
  */
 class UpdateTaskAssignmentRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return TaskResource::prepareForm(TaskResource::form(Form::make()));

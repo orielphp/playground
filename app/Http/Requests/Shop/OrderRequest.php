@@ -9,11 +9,6 @@ use Oriel\Oriel\Schema\Components\Form;
 /** Composed from the order form, which is a wizard on create, so the page's operation is adopted first. */
 class OrderRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return OrderResource::prepareForm(OrderResource::form(Form::make()->adoptRequestContext($this)));

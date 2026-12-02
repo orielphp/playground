@@ -12,11 +12,6 @@ use Oriel\Oriel\Schema\Components\Form;
  */
 class TableSelectTaskRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return OrielTableSelectPage::form(OrielTableSelectPage::task());

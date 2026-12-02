@@ -9,11 +9,6 @@ use Oriel\Oriel\Schema\Components\Form;
 /** Composed from the brand form, for both the store and the update route. */
 class BrandRequest extends SchemaFormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function schema(): Form
     {
         return BrandResource::prepareForm(BrandResource::form(Form::make()));
