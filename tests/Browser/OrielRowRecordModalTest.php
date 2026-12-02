@@ -348,7 +348,7 @@ it('names the outer task row beside the inner project row from a table inside th
 
     expect($mount['payload'])->toMatchArray([
         Page::REACTIVE_RECORD_KEY => (string) $project->id,
-        Page::REACTIVE_OUTER_RECORD_KEY => (string) $open->id,
+        Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $open->id],
         Page::REACTIVE_MOUNTING_KEY => true,
     ]);
 });
@@ -374,7 +374,7 @@ it('answers a live field of a non-fetching row action in the inner table, naming
 
     expect($trips)->not->toBeEmpty()
         ->and($trips->every(fn (array $trip): bool => ($trip['payload'][Page::REACTIVE_RECORD_KEY] ?? null) === (string) $project->id
-            && ($trip['payload'][Page::REACTIVE_OUTER_RECORD_KEY] ?? null) === (string) $open->id))->toBeTrue();
+            && ($trip['payload'][Page::REACTIVE_OUTER_RECORDS_KEY] ?? null) === [(string) $open->id]))->toBeTrue();
 });
 
 it('runs a row action of the table inside the row modal through its chain, naming the outer task row', function () {
