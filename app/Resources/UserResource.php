@@ -2,6 +2,7 @@
 
 namespace App\Resources;
 
+use App\Exports\UserExporter;
 use App\Models\SavedView as AppSavedView;
 use App\Models\Team;
 use App\Models\User;
@@ -15,6 +16,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -108,11 +111,12 @@ class UserResource extends Resource
                 // unrelated destinations, not a row of peer commands, so it stays a menu rather
                 // than a button group.
                 ActionGroup::make([
-                    Action::make('Export CSV')
-                        ->url('/oriel-users?export=csv')
+                    ExportAction::make()
+                        ->label('Export CSV')
+                        ->exporter(UserExporter::class)
                         // The trigger chrome, on the item a reader is most
                         // likely to want a count on before they click.
-                        ->badge(53)
+                        ->badge(fn (): int => User::query()->where('demo', true)->count())
                         ->badgeColor('info'),
                     Action::make('Billing')->url('/settings/profile'),
                 ])
@@ -364,8 +368,9 @@ class UserResource extends Resource
                     BulkAction::make('Deactivate now')
                         ->action(route('oriel-users.bulk-deactivate', absolute: false)),
                     ActionGroup::make([
-                        BulkAction::make('Export selected')
-                            ->action(route('oriel-users.bulk-deactivate', absolute: false)),
+                        ExportBulkAction::make()
+                            ->label('Export selected')
+                            ->exporter(UserExporter::class),
                     ])->dropdown(false),
                     ActionGroup::make([
                         BulkAction::make('Deactivate permanently')

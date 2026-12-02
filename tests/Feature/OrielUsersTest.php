@@ -2,7 +2,9 @@
 
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
+use Oriel\Oriel\Exports\Models\Export;
 
 /** Three users whose name, email, and created_at orders are all distinct. */
 function seedThreeUsers(): void
@@ -1201,4 +1203,41 @@ it('keeps an author-hidden column out of the rows as well as out of the columns'
     // ship the thing the author hid, with nothing drawing it.
     expect(array_keys($props['rows'][0]))->not->toContain('id')
         ->and(array_keys(usersTableProps('?internal=1')['rows'][0]))->toContain('id');
+});
+
+// The two actions that say "Export" export: they are the export presets, pointed at the users
+// table's own export routes, and what they write is the demo people the table lists.
+it('exports the demo people through the Export CSV and Export selected actions', function () {
+    Storage::fake('local');
+    $account = User::factory()->account()->create(['email' => 'reader-secret@example.test']);
+    User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.test']);
+
+    $table = usersTableProps();
+    $labelled = function (array $nodes, string $label) use (&$labelled): ?array {
+        foreach ($nodes as $node) {
+            if (($node['props']['label'] ?? null) === $label) {
+                return $node;
+            }
+
+            if (($found = $labelled($node['children'] ?? [], $label)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    };
+
+    $header = $labelled($table['headerActions'] ?? [], 'Export CSV');
+    $bulk = $labelled($table['toolbarActions'] ?? [], 'Export selected');
+
+    expect($header['props']['action'])->toBe('/oriel-users/export/export')
+        ->and($bulk['props']['action'])->toBe('/oriel-users/export/export-selected');
+
+    $this->actingAs($account)->post($header['props']['action'], ['columnMap' => ['name' => ['isEnabled' => true, 'label' => 'Name'], 'email' => ['isEnabled' => true, 'label' => 'Email'], 'role' => ['isEnabled' => false]]])->assertRedirect();
+
+    $export = Export::query()->sole();
+    $disk = $export->getFileDisk();
+    $csv = implode('', array_map(fn (string $file): string => (string) $disk->get($file), $disk->files($export->getFileDirectory())));
+
+    expect($csv)->toContain('ada@example.test')->not->toContain('reader-secret@example.test');
 });
