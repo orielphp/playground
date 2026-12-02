@@ -65,13 +65,12 @@ class OrielCustomDataPage extends Page
             ->queryStringIdentifier('shelf')
             ->records(array_slice(self::catalogue(), 7, 6))
             ->columns([
-                // Searchable and filtered as declared, yet drawn with neither control: an array is built
-                // before the request is read, so a search or filter would change no row (ADR-0011 D2).
+                // Searchable and filtered as declared, yet drawn with no search, filter or page size control: an array is
+                // built before the request is read, so none of them would change a row (ADR-0011 D2 and D11).
                 TextColumn::make('title')->label('Title')->searchable(),
                 TextColumn::make('author')->label('Author'),
             ])
             ->filters([SelectFilter::make('author')->options(collect(array_column(array_slice(self::catalogue(), 7, 6), 'author', 'author'))->sort()->all())])
-            ->paginationPageOptions([5, 10])
             ->defaultPaginationPageOption(5)
             // A bulk action acts on every row selected, whatever search the address carries.
             ->toolbarActions([

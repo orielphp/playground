@@ -35,6 +35,16 @@ it('sends every row a records() array holds on its one page, past the page size'
         ->and($shelf['pagination'])->toMatchArray(['page' => 1, 'perPage' => 5, 'total' => 6, 'lastPage' => 1]);
 });
 
+it('offers a page size and a sort only to the closure fed table, never to the records() array one', function () {
+    $shelf = customDataTable('shelf');
+    $catalogue = customDataTable('catalogue');
+
+    expect($catalogue['pagination'])->toHaveKey('pageOptions')
+        ->and($catalogue)->toHaveKey('sort')
+        ->and($shelf['pagination'])->not->toHaveKey('pageOptions')
+        ->and($shelf)->not->toHaveKey('sort');
+});
+
 it('pages through what the closure fetched, in the declared order', function () {
     expect(array_column(customDataTable('catalogue')['rows'], 'title'))->toBe(['A Wizard of Earthsea', 'Beloved', 'Brave New World', 'Dune', 'Emma'])
         ->and(customDataTable('catalogue')['pagination']['total'])->toBe(20)
