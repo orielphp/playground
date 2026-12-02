@@ -65,11 +65,19 @@ class OrielCustomDataPage extends Page
             ->queryStringIdentifier('shelf')
             ->records(array_slice(self::catalogue(), 7, 6))
             ->columns([
-                TextColumn::make('title')->label('Title'),
+                // Searchable and filtered as declared, yet drawn with neither control: an array is built
+                // before the request is read, so a search or filter would change no row (ADR-0011 D2).
+                TextColumn::make('title')->label('Title')->searchable(),
                 TextColumn::make('author')->label('Author'),
             ])
+            ->filters([SelectFilter::make('author')->options(collect(array_column(array_slice(self::catalogue(), 7, 6), 'author', 'author'))->sort()->all())])
             ->paginationPageOptions([5, 10])
             ->defaultPaginationPageOption(5)
+            // A bulk action acts on every row selected, whatever search the address carries.
+            ->toolbarActions([
+                BulkAction::make('Shelve')->key('shelve')
+                    ->action(fn (Collection $records) => Notification::make()->title('Shelved '.$records->count().' books')->success()->send()),
+            ])
             // A row modal built from the row's array, as v5's custom data table hands $record to it.
             ->recordActions([
                 Action::make('Details')->key('details')->icon('info')->color('gray')

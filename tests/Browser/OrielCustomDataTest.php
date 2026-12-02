@@ -63,3 +63,45 @@ it('draws Details\' modal with the records() row\'s own values and runs its clos
     expect(array_column((array) $page->script('window.__shelfPosts'), 'path'))->toContain('/oriel-custom-data/_oriel/call/details/bk-13');
     $page->assertNoJavaScriptErrors();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+// Decision D2 (core ADR-0011 amendment of 2026-12-02): a records() array is built before the request is
+// read, so its search and filter would change no row and are not drawn, and "Select all" acts on every
+// row whatever search the address carries.
+const SHELF_CARD = '[data-slot="card"]:has-text("Shelf in hand")';
+const CATALOGUE_CARD = '[data-slot="card"]:has-text("A Wizard of Earthsea")';
+
+it('draws no search box and no filter trigger on the records() array shelf, which the closure fed catalogue draws', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-custom-data')->{$mode}())->assertSee('Shelf in hand');
+
+    // The positive control first: the catalogue, fed by a closure, draws both.
+    $page->assertVisible(CATALOGUE_CARD.' [data-slot="table-search"]')
+        ->assertVisible(CATALOGUE_CARD.' [data-slot="table-filters-trigger"]')
+        ->assertPresent(SHELF_CARD.' [data-slot="table-body"] tr')
+        ->assertMissing(SHELF_CARD.' [data-slot="table-search"]')
+        ->assertMissing(SHELF_CARD.' [data-slot="table-filters-trigger"]')
+        ->assertMissing(SHELF_CARD.' [data-slot="table-column-search"]')
+        ->assertNoAccessibilityIssues();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+it('runs the shelf\'s bulk action on all six selected rows while the address carries a search', function () {
+    $page = withoutMotion(visit('/oriel-custom-data?shelf[search]=Dune'))->assertSee('Shelf in hand');
+    $page->script(<<<'JS'
+        (() => {
+            window.__shelfPosts = [];
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) { if (String(method).toUpperCase() === 'POST') window.__shelfPosts.push(String(url)); return open.apply(this, arguments); };
+        })()
+    JS);
+
+    // An array draws every row on its one page, so the page checkbox selects all six.
+    $page->click(SHELF_CARD.' [data-slot="table-select-page"]')
+        ->assertSeeIn(SHELF_CARD.' [data-slot="table-selection-count"]', '6 selected')
+        ->click(SHELF_CARD.' [data-slot="table-bulk-actions"]')
+        ->click('[role="menuitem"]:has-text("Shelve")');
+    eventually(fn () => expect($page->script('[...document.querySelectorAll("[data-sonner-toast]")].map((toast) => toast.textContent).join()'))->toContain('Shelved 6 books'));
+
+    $posts = (array) $page->script('window.__shelfPosts');
+
+    expect($posts)->toHaveCount(1)
+        ->and(urldecode($posts[0]))->toContain('/_oriel/call/shelve')->toContain('shelf[search]=Dune');
+});
