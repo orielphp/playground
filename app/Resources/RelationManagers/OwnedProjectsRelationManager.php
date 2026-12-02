@@ -22,6 +22,8 @@ class OwnedProjectsRelationManager extends RelationManager
 {
     protected static string $relationship = 'ownedProjects';
 
+    protected static bool $writableOnAnyPage = true;
+
     protected static ?string $storeRequest = StoreProjectRequest::class;
 
     protected static ?string $updateRequest = UpdateProjectRequest::class;
