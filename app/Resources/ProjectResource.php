@@ -354,11 +354,11 @@ class ProjectResource extends Resource
                             ->placeholder('Pick a date')
                             ->native(false)
                             ->captionLayout('month-and-year'),
-                        // Searchable by name or email; email is used for matching only, never shown as a label.
+                        // Searchable by name or email among the demo people; email is used for matching only, never shown as a label.
                         Select::make('owner_id')
                             ->label('Owner')
                             ->placeholder('Search people')
-                            ->relationship('owner', 'name')
+                            ->relationship('owner', 'name', fn (EloquentBuilder $query): EloquentBuilder => $query->where('demo', true))
                             ->searchable(['name', 'email'])
                             ->optionsLimit(5)
                             ->createOptionForm([

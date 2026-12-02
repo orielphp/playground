@@ -3,6 +3,7 @@
 use App\Models\Project;
 use App\Models\User;
 use App\Pages\OrielTeamMembershipPage;
+use App\Resources\UserResource;
 use Database\Seeders\DemoUserSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -160,4 +161,28 @@ it('seeds the demo people as demo rows and the demo login as the one account, wh
 
     $this->post('/login', ['email' => DemoUserSeeder::EMAIL, 'password' => DemoUserSeeder::PASSWORD]);
     $this->assertAuthenticated();
+});
+
+// The pickers that list people by name search the demo people only, so an open page cannot probe
+// which addresses real accounts hold, and the users navigation count counts the people it lists.
+it('finds no account by email through the owner or the assignee pickers', function (string $url): void {
+    User::factory()->account()->create(['name' => 'Real Reader', 'email' => 'reader-secret@example.test']);
+    User::factory()->create(['name' => 'Demo Person', 'email' => 'person-demo@example.test']);
+
+    $this->getJson($url.'reader-secret%40')->assertOk()->assertExactJson([]);
+    $this->getJson($url.'Real')->assertOk()->assertExactJson([]);
+
+    // The positive control: the same search finds a demo person by email.
+    $this->getJson($url.'person-demo%40')->assertOk()->assertJsonCount(1)->assertJsonPath('0.label', 'Demo Person');
+})->with([
+    'owner' => ['/oriel-projects/options/owner_id?search='],
+    'task assignee' => ['/oriel-tasks/options/assignable_id?type='.'App%5CModels%5CUser&search='],
+    'locked task assignee' => ['/oriel-tasks-locked/options/assignable_id?type='.'App%5CModels%5CUser&search='],
+]);
+
+it('counts the demo people on the users navigation badge, not the accounts', function (): void {
+    User::factory()->count(2)->create();
+    User::factory()->account()->create();
+
+    expect(UserResource::getNavigationBadge())->toBe('2');
 });

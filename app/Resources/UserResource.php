@@ -45,7 +45,7 @@ class UserResource extends Resource
     // proves its first response runs no projects query.
     public static function getNavigationBadge(): ?string
     {
-        return (string) User::query()->count();
+        return (string) User::query()->where('demo', true)->count();
     }
 
     /**

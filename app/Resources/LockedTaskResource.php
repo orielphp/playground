@@ -6,6 +6,7 @@ use App\Http\Requests\UpdateLockedTaskAssignmentRequest;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -45,7 +46,8 @@ class LockedTaskResource extends Resource
                     Type::make(User::class)
                         ->label('Person')
                         ->titleAttribute('name')
-                        ->searchColumns(['name', 'email']),
+                        ->searchColumns(['name', 'email'])
+                        ->modifyOptionsQueryUsing(fn (Builder $query): Builder => $query->where('demo', true)),
                     Type::make(Team::class)
                         ->label('Team')
                         ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all()),
