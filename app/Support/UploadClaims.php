@@ -66,10 +66,10 @@ final class UploadClaims
     /** The path a retained token stands for, or the closure that claims a pending one after the commit. */
     private static function hold(string $token, string $field, string $disk, string $directory, ?Model $record): string|Closure
     {
-        $payload = Upload::verify($token, $field) ?? throw self::refused($field);
+        Upload::verify($token, $field) ?? throw self::refused($field);
 
         // Only a pending token expires; a retained one moves no file.
-        if (! isset($payload['e'])) {
+        if (Upload::isRetained($token, $field)) {
             return self::claim($token, $field, $disk, $directory, $record);
         }
 

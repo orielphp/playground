@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\WorkspaceSettingFormRequest;
 use App\Models\WorkspaceSetting;
 use App\Pages\OrielWorkspaceSettingsPage;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Oriel\Oriel\Notifications\Notification;
@@ -26,41 +25,22 @@ use Oriel\Oriel\Notifications\Notification;
 class WorkspaceSettingSaveController extends Controller
 {
     /**
-     * The non-navigating save. Answers `{state, oriel}` rather than a redirect,
-     * because nothing navigated and a flashed notification would surface later on
-     * an unrelated page.
+     * The non-navigating save. Answers `{state, oriel}` rather than a redirect, because nothing
+     * navigated and a flashed notification would surface later on an unrelated page. `updated_at`
+     * is the server's answer, which the apply button reads back so the round trip is visible.
      */
     public function __invoke(WorkspaceSettingFormRequest $request, WorkspaceSetting $workspaceSetting): JsonResponse
     {
-        $form = OrielWorkspaceSettingsPage::form($workspaceSetting);
+        return OrielWorkspaceSettingsPage::form($workspaceSetting)->respondToSave(
+            $request,
+            $workspaceSetting,
+            write: static function (WorkspaceSetting $record, array $state): array {
+                $record->forceFill($state)->save();
 
-        try {
-            $state = $form->validateSave($request, $workspaceSetting);
-        } catch (AuthorizationException $exception) {
-            // 403 rather than 422: the values were fine, the reader was not. The renderer
-            // classifies this as `forbidden` and says so, where `fatal` would be silent.
-            return response()->json([
-                'message' => $exception->getMessage(),
-                'oriel' => $this->bag(
-                    Notification::make()
-                        ->title('Not saved')
-                        ->body($exception->getMessage())
-                        ->danger(),
-                ),
-            ], 403);
-        }
-
-        $workspaceSetting->forceFill($state)->save();
-
-        return response()->json([
-            // The apply-button half: `updated_at` is the server's answer, which a consumer's
-            // autosave reads back from its response. A value the reader sees change, so the round
-            // trip is visible.
-            'state' => ['saved_at' => $workspaceSetting->updated_at?->format('H:i:s')],
-            'oriel' => $this->bag(
-                Notification::make()->title('Workspace saved')->success(),
-            ),
-        ]);
+                return ['saved_at' => $record->updated_at?->format('H:i:s')];
+            },
+            with: [Notification::make()->title('Workspace saved')->success()],
+        );
     }
 
     /**
@@ -77,13 +57,5 @@ class WorkspaceSettingSaveController extends Controller
         Notification::make()->title('Workspace saved')->success()->send();
 
         return back();
-    }
-
-    /**
-     * @return array{notifications: list<array<string, mixed>>}
-     */
-    private function bag(Notification $notification): array
-    {
-        return ['notifications' => [$notification->toArray()]];
     }
 }
