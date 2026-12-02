@@ -32,12 +32,6 @@ const HR_EXPENSE_RECORDER = <<<'JS'
     })()
 JS;
 
-/** A labelled field's control. */
-function hrExpenseField(string $label, string $control = 'input'): string
-{
-    return '[data-slot="field"]:has(label:text-is("'.$label.'")) '.$control;
-}
-
 /** The drawn values of the first line's amount and the total. */
 function hrExpenseAmounts(mixed $page): array
 {
@@ -62,7 +56,7 @@ it('gates the details step, recomputes the line amount and the total live, and c
         ->type('[data-oriel-select="employee_id"] input', 'Grace')
         ->click('[role="option"] >> text="Grace Hopper"')
         ->click('[data-slot="toggle-buttons"] >> text=Travel')
-        ->fill(hrExpenseField('Description', 'textarea'), 'Client visit')
+        ->fill(fieldControl('Description', 'textarea'), 'Client visit')
         ->click('[data-slot="wizard-next"]')
         ->assertVisible('[data-slot="oriel-repeater-item"]');
 
@@ -83,7 +77,7 @@ it('gates the details step, recomputes the line amount and the total live, and c
 
     $page->assertNoAccessibilityIssues()
         ->click('[data-slot="wizard-next"]')
-        ->assertVisible(hrExpenseField('Total amount'));
+        ->assertVisible(fieldControl('Total amount'));
 
     expect(hrExpenseAmounts($page)[1])->toBe('925.76');
 
@@ -107,7 +101,7 @@ it('sends the live blur from a line added on the client, and the line amount and
         ->type('[data-oriel-select="employee_id"] input', 'Grace')
         ->click('[role="option"] >> text="Grace Hopper"')
         ->click('[data-slot="toggle-buttons"] >> text=Travel')
-        ->fill(hrExpenseField('Description', 'textarea'), 'Client visit')
+        ->fill(fieldControl('Description', 'textarea'), 'Client visit')
         ->click('[data-slot="wizard-next"]')
         ->assertVisible('[data-slot="oriel-repeater-item"]');
 
@@ -133,7 +127,7 @@ it('sends the live blur from a line added on the client, and the line amount and
     expect($reactive['updated'])->toMatch('/^expenseLines\.[^.]+\.unit_price$/')
         ->and(array_values($reactive['state']['expenseLines'])[1])->toMatchArray(['description' => 'Hotel', 'quantity' => '2', 'unit_price' => '80.50']);
 
-    $page->click('[data-slot="wizard-next"]')->assertVisible(hrExpenseField('Total amount'));
+    $page->click('[data-slot="wizard-next"]')->assertVisible(fieldControl('Total amount'));
 
     expect(hrExpenseAmounts($page)[1])->toBe('261.00');
     $page->assertNoJavaScriptErrors();
@@ -152,7 +146,7 @@ it('recomputes the total when a line is added or deleted, sending the repeater\'
         ->type('[data-oriel-select="employee_id"] input', 'Grace')
         ->click('[role="option"] >> text="Grace Hopper"')
         ->click('[data-slot="toggle-buttons"] >> text=Travel')
-        ->fill(hrExpenseField('Description', 'textarea'), 'Client visit')
+        ->fill(fieldControl('Description', 'textarea'), 'Client visit')
         ->click('[data-slot="wizard-next"]')
         ->assertVisible($row);
     $page->fill("{$row} >> nth=0 >> input >> nth=0", 'Train')
@@ -177,7 +171,7 @@ it('recomputes the total when a line is added or deleted, sending the repeater\'
     expect($deleted['updated'])->toBe('expenseLines')
         ->and(array_column(array_values($deleted['state']['expenseLines']), 'description'))->toBe(['Hotel']);
 
-    $page->click('[data-slot="wizard-next"]')->assertVisible(hrExpenseField('Total amount'));
+    $page->click('[data-slot="wizard-next"]')->assertVisible(fieldControl('Total amount'));
 
     expect(hrExpenseAmounts($page)[1])->toBe('50.00');
     $page->assertNoJavaScriptErrors();

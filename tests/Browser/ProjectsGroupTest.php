@@ -12,12 +12,6 @@ use Database\Seeders\HrSeeder;
 
 // The Projects group where only a browser proves it: the timesheet form's task options and total cost over the reactive round trip and its save, Completed at appearing with the status, a confirmed Put on hold from the row menu, a bulk action, the red overdue row's paint and each list's overflow kept inside its own box at 1280. What the server answers is tests/Feature/Projects.
 
-/** A labelled field's control. */
-function projectsField(string $label, string $control = 'input'): string
-{
-    return '[data-slot="field"]:has(label:text-is("'.$label.'")) '.$control;
-}
-
 /** Records each reactive POST's body. */
 const PROJECTS_REACTIVE_RECORDER = <<<'JS'
     (() => {
@@ -55,9 +49,9 @@ it('narrows the task to the chosen project\'s, computes the total cost as the ho
         ->assertSee('Apollo task')
         ->assertDontSee('Gemini task')
         ->click('[role="option"] >> text="Apollo task"')
-        ->fill(projectsField('Hours'), '2')
-        ->fill(projectsField('Hourly rate'), '50')
-        ->click(projectsField('Hours'));
+        ->fill(fieldControl('Hours'), '2')
+        ->fill(fieldControl('Hourly rate'), '50')
+        ->click(fieldControl('Hours'));
 
     eventually(fn () => expect($page->script('[...document.querySelectorAll(\'[data-slot="field"]\')].find((field) => field.querySelector("label")?.textContent.trim() === "Total cost").querySelector("input").value'))->toBe('100.00'));
 
@@ -70,14 +64,14 @@ it('narrows the task to the chosen project\'s, computes the total cost as the ho
 it('shows Completed at as the task is set Completed, and hides it again', function () {
     $task = Task::factory()->create(['title' => 'Ship it']);
 
-    $page = withoutMotion(visit("/tasks/{$task->id}/edit"))->assertMissing(projectsField('Completed at'));
+    $page = withoutMotion(visit("/tasks/{$task->id}/edit"))->assertMissing(fieldControl('Completed at'));
 
     $page->click('[data-slot="toggle-buttons"] >> text=Completed')
-        ->assertVisible(projectsField('Completed at'))
+        ->assertVisible(fieldControl('Completed at'))
         ->assertNoAccessibilityIssues()
         ->click('[data-slot="toggle-buttons"] >> text=Backlog')
         ->assertVisible('[data-slot="toggle-buttons"] [data-state="on"]:has-text("Backlog")')
-        ->assertMissing(projectsField('Completed at'))
+        ->assertMissing(fieldControl('Completed at'))
         ->assertNoJavaScriptErrors();
 });
 

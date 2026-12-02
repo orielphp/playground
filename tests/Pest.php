@@ -1150,3 +1150,8 @@ function withCsrfToken(): void
 
     test()->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
 }
+
+function fieldControl(string $label, string $control = 'input'): string
+{
+    return '[data-slot="field"]:has(label:text-is("'.$label.'")) '.$control;
+}

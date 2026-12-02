@@ -31,20 +31,15 @@ const BLOG_RECORD_REQUESTS = <<<'JS'
 })()
 JS;
 
-function blogField(string $label, string $control = 'input'): string
-{
-    return '[data-slot="field"]:has(label:text-is("'.$label.'")) '.$control;
-}
-
 it('fills the slug from the title, creates the post with its tags onto its view page, and publishes it from its key binding', function () {
     Author::factory()->create(['name' => 'Ada Lovelace']);
     PostCategory::factory()->create(['name' => 'Frontend']);
 
     $page = withoutMotion(visit('/blog/posts/create'))->assertNoAccessibilityIssues();
 
-    $page->fill(blogField('Title'), 'Writing CSS That Lasts')
+    $page->fill(fieldControl('Title'), 'Writing CSS That Lasts')
         ->click('.oriel-rich-editor .ProseMirror')
-        ->assertValue(blogField('Slug'), 'writing-css-that-lasts')
+        ->assertValue(fieldControl('Slug'), 'writing-css-that-lasts')
         ->type('.oriel-rich-editor .ProseMirror', 'Stylesheets age fast.')
         ->click('[data-oriel-select="author_id"] input')
         ->type('[data-oriel-select="author_id"] input', 'Ada')
@@ -52,8 +47,8 @@ it('fills the slug from the title, creates the post with its tags onto its view 
         ->click('[data-oriel-select="post_category_id"] input')
         ->type('[data-oriel-select="post_category_id"] input', 'Front')
         ->click('[role="option"] >> text="Frontend"')
-        ->type(blogField('Tags'), 'CSS')
-        ->keys(blogField('Tags'), 'Enter')
+        ->type(fieldControl('Tags'), 'CSS')
+        ->keys(fieldControl('Tags'), 'Enter')
         ->click('button[type="submit"] >> text="Create"')
         ->assertSee('Not published');
 
@@ -227,8 +222,8 @@ it('lists only the post\'s comments on its Comments page, editing and deleting o
     // The bare EditAction, headed by the table's record title as v5's is.
     $page->assertSeeIn('[data-slot="dialog-title"]', 'Edit Nice read')
         ->assertNoAccessibilityIssues()
-        ->assertValue(blogField('Title'), 'Nice read')
-        ->fill(blogField('Title'), 'Nicer read')
+        ->assertValue(fieldControl('Title'), 'Nice read')
+        ->fill(fieldControl('Title'), 'Nicer read')
         ->click('[role="dialog"] >> text="Save changes"');
     awaitDialogClosed($page)->assertSee('Nicer read');
 
