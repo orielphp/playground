@@ -374,7 +374,7 @@ class ProjectResource extends Resource
                         Select::make('reviewer_id')
                             ->label('Reviewer')
                             ->placeholder('Search people')
-                            ->relationship('reviewer', 'name')
+                            ->relationship('reviewer', 'name', fn (EloquentBuilder $query): EloquentBuilder => $query->where('demo', true))
                             ->searchable()
                             ->preload()
                             ->optionsLimit(5)
@@ -644,6 +644,7 @@ class ProjectResource extends Resource
                     ->label('Reviewer')
                     ->updateStateUsing('/oriel-projects/{key}/cell', 'patch')
                     ->options(fn (Project $record): array => User::query()
+                        ->where('demo', true)
                         ->when(
                             $record->owner_id !== null,
                             fn (EloquentBuilder $query): EloquentBuilder => $query->whereKeyNot($record->owner_id),

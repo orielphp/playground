@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Project;
 use App\Resources\ProjectResource;
 use App\Support\StackOptions;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Uploads\Rules\SignedUpload;
@@ -55,10 +58,10 @@ class StoreProjectRequest extends SchemaFormRequest
             // generous because it counts HTML characters, where v5's length constraints parse the
             // document and measure getText().
             'body' => ['nullable', 'string', 'max:20000'],
-            // Async options never create trust: the owner must exist, and every stack member must
-            // be in the server-side catalogue, whatever an endpoint offered.
-            'owner_id' => ['nullable', 'integer', 'exists:users,id'],
-            'reviewer_id' => ['nullable', 'integer', 'exists:users,id'],
+            // Async options never create trust: the owner must be a person the open demo offers, and
+            // every stack member must be in the server-side catalogue, whatever an endpoint offered.
+            'owner_id' => ['nullable', 'integer', $this->person('owner_id')],
+            'reviewer_id' => ['nullable', 'integer', $this->person('reviewer_id')],
             'stack.*' => ['string', Rule::in(array_keys(StackOptions::ALL))],
             // The form validates the token, not the file: the file was validated at the upload
             // endpoint before a byte was stored, and this proves the reader was handed this token
@@ -68,5 +71,18 @@ class StoreProjectRequest extends SchemaFormRequest
             'attachments' => ['array', 'max:3'],
             'attachments.*' => [new SignedUpload],
         ];
+    }
+
+    /**
+     * A demo person, the reader's own account, or the one this project already has (decision D1):
+     * a hand-posted account id never becomes an owner or a reviewer, and an account-owned project
+     * can still be saved with its owner kept.
+     */
+    private function person(string $column): Exists
+    {
+        $kept = Project::withoutGlobalScopes()->whereKey($this->route('record'))->value($column);
+        $reader = $this->user()?->getKey();
+
+        return Rule::exists('users', 'id')->where(fn (Builder $query): Builder => $query->where('demo', true)->orWhereIn('id', array_filter([$kept, $reader])));
     }
 }

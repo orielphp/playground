@@ -366,7 +366,7 @@ class OrielReactivePage extends Page
                     ->types([
                         MorphToSelectType::make(User::class)
                             ->label('Person')
-                            ->options(User::query()->orderBy('name')->pluck('name', 'id')->all()),
+                            ->options(User::query()->where('demo', true)->orderBy('name')->pluck('name', 'id')->all()),
                         MorphToSelectType::make(Team::class)
                             ->label('Team')
                             ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all()),
