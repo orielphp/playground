@@ -259,3 +259,15 @@ it('opens a post\'s view and edit pages from the bare ViewAction and EditAction 
     eventually(fn () => expect($page->script('location.pathname'))->toBe("/blog/posts/{$post->id}/edit"));
     $page->assertNoJavaScriptErrors();
 });
+
+it('draws a long post\'s content whole on its view page, past the 20,000 bytes display once cut', function () {
+    $paragraph = '<p>'.str_repeat('Every chapter of this long post is kept on its view page. ', 10).'</p>';
+    $post = Post::factory()->create(['content' => str_repeat($paragraph, 60).'<p>The closing marker of this post.</p>']);
+
+    expect(strlen($post->content))->toBeGreaterThan(30_000);
+
+    withoutMotion(visit("/blog/posts/{$post->id}"))
+        ->assertSee($post->title)
+        ->assertSee('The closing marker of this post.')
+        ->assertNoAccessibilityIssues();
+});
