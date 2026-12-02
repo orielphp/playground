@@ -12,7 +12,6 @@ use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -65,7 +64,7 @@ class ProjectWorkItemResource extends Resource
                 TextColumn::make('due_date')->label('Due')->date(),
             ])
             ->recordActions([
-                DeleteAction::make()->action(str_replace('__KEY__', '{key}', static::routeUrl('destroy', ['record' => '__KEY__']))),
+                static::deleteAction(),
             ]);
     }
 

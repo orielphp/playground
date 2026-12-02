@@ -32,7 +32,6 @@ use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
-use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\ExportBulkAction;
@@ -47,14 +46,12 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
-use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
-use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
@@ -812,9 +809,9 @@ class ProjectResource extends Resource
             ])
             ->recordActions([
                 // Only one of these three ever shows per row; the server resolves which via the reserved `_hiddenActions` key.
-                RestoreAction::make()->action('/oriel-projects/{key}/restore'),
-                ForceDeleteAction::make()->action('/oriel-projects/{key}/force'),
-                DeleteAction::make()->action('/oriel-projects/{key}'),
+                static::restoreAction(),
+                static::forceDeleteAction(),
+                static::deleteAction(),
             ])
             ->selectable()
             // No defaultGroup(): opens ungrouped until a reader turns it on.

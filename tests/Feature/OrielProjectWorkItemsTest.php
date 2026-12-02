@@ -282,3 +282,16 @@ it('renames under its own parent with the Saved flash, and deletes with the Dele
         ->and(Task::where('project_id', $s['a']->id)->count())->toBe(2)
         ->and(Task::where('project_id', $s['b']->id)->count())->toBe(2);
 });
+
+it('hides a row\'s Delete when the parent project\'s update is refused, and draws it otherwise', function (): void {
+    $s = wiSeed();
+    Gate::policy(Project::class, WiProjectPolicy::class);
+    Gate::policy(Task::class, WiTaskPolicy::class);
+    $hidden = fn (): array => findFirstNodeOfType(wiPropsOf(wiRead(wiUrl($s['a'])))['envelope']['schema'], 'table')['props']['rows'][0]['_hiddenActions'] ?? [];
+
+    expect($hidden())->not->toContain('delete');
+
+    WiProjectPolicy::$denied = ['update'];
+
+    expect($hidden())->toContain('delete');
+});

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Blog\Post;
+use App\Models\Project;
 use App\Models\Shop\Brand;
 use Illuminate\Support\Facades\Gate;
 
@@ -26,12 +27,18 @@ class LinkPolicy
     {
         return ! in_array('update', self::$denied, true);
     }
+
+    public function delete(mixed $user = null, mixed $record = null): bool
+    {
+        return ! in_array('delete', self::$denied, true);
+    }
 }
 
 beforeEach(function (): void {
     LinkPolicy::$denied = [];
     Gate::policy(Brand::class, LinkPolicy::class);
     Gate::policy(Post::class, LinkPolicy::class);
+    Gate::policy(Project::class, LinkPolicy::class);
 });
 
 it('draws the brand row Edit link only for a reader who may update', function () {
@@ -55,4 +62,15 @@ it('draws the post edit page View link only for a reader who may view', function
     LinkPolicy::$denied = ['view'];
 
     expect($labels())->toBe(['Delete']);
+});
+
+it('draws the project row Delete only for a reader who may delete', function () {
+    Project::factory()->create();
+    $hidden = fn (): array => findFirstNodeOfType(shopProps('/oriel-projects')['envelope']['schema'], 'table')['props']['rows'][0]['_hiddenActions'] ?? [];
+
+    expect($hidden())->toContain('restore', 'forceDelete')->not->toContain('delete');
+
+    LinkPolicy::$denied = ['delete'];
+
+    expect($hidden())->toContain('delete');
 });
