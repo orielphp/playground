@@ -405,3 +405,13 @@ it('reads the product list once for every item of the edit page and links each i
     expect(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_starts_with($sql, 'select "name", "id"')))->toHaveCount(1)
         ->and(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_contains($sql, '"id" = ?')))->toBe([]);
 });
+
+it('counts the stats over the table\'s tab', function () {
+    Order::factory()->create(['status' => OrderStatus::New, 'total_price' => 10]);
+    Order::factory()->create(['status' => OrderStatus::Shipped, 'total_price' => 30]);
+
+    $stats = fn (string $query): array => array_map(fn (array $stat): mixed => $stat['props']['value'], shopHeaderWidgetsAfterTableVisit('/shop/orders'.$query));
+
+    expect($stats(''))->toBe([2, 1, '$20.00'])
+        ->and($stats('?tab=shipped'))->toBe([1, 0, '$30.00']);
+});

@@ -3,7 +3,10 @@
 namespace App\Resources\Pages;
 
 use App\Models\Project;
+use App\Resources\Concerns\ReadsTheFilteredTable;
 use App\Resources\ProjectResource;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Stat;
@@ -19,17 +22,20 @@ use Oriel\Oriel\Schema\Components\Stat;
  */
 class ListProjects extends ListRecords
 {
+    use ReadsTheFilteredTable;
+
     /**
      * @return array<Component>
      */
     protected function getHeaderWidgets(): array
     {
-        $inView = ProjectResource::getTable()->filteredQuery($this->request()) ?? Project::query();
+        /** @var Closure(): Builder<Project> $inView */
+        $inView = $this->filteredTableQuery(ProjectResource::class);
 
         return [
-            Stat::make('Projects in view', fn (): int => (clone $inView)->count()),
-            Stat::make('Active in view', fn (): int => (clone $inView)->where('status', 'active')->count()),
-            Stat::make('Budget in view', fn (): string => '$'.number_format((float) (clone $inView)->sum('budget'))),
+            Stat::make('Projects in view', fn (): int => $inView()->count()),
+            Stat::make('Active in view', fn (): int => $inView()->where('status', 'active')->count()),
+            Stat::make('Budget in view', fn (): string => '$'.number_format((float) $inView()->sum('budget'))),
         ];
     }
 

@@ -356,3 +356,13 @@ it('counts the products below their safety stock once a request for the badge an
     expect(array_values(array_filter(queriesOn($queries, 'shop_products'), fn (string $sql): bool => str_contains($sql, '"qty" < "security_stock"'))))
         ->toBe(['select count(*) as "aggregate" from "shop_products" where "qty" < "security_stock"']);
 });
+
+it('counts the stats over the table\'s search', function () {
+    Product::factory()->create(['name' => 'Alpha', 'qty' => 3, 'price' => 10]);
+    Product::factory()->create(['name' => 'Beta', 'qty' => 7, 'price' => 30]);
+
+    $stats = fn (string $query): array => array_map(fn (array $stat): mixed => $stat['props']['value'], shopHeaderWidgetsAfterTableVisit('/shop/products'.$query));
+
+    expect($stats(''))->toBe([2, 10, '$20.00'])
+        ->and($stats('?search=Alpha'))->toBe([1, 3, '$10.00']);
+});

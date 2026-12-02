@@ -4,7 +4,9 @@ namespace App\Resources\Shop\Pages;
 
 use App\Enums\OrderStatus;
 use App\Models\Shop\Order;
+use App\Resources\Concerns\ReadsTheFilteredTable;
 use App\Resources\Shop\OrderResource;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -17,6 +19,8 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 /** The demo's ListOrders: a tab per status above the table, and its OrderStats widget over the table's set. */
 class ListOrders extends ListRecords
 {
+    use ReadsTheFilteredTable;
+
     /**
      * Each badge counts the table's own query with that tab's scope, so the counts ignore the
      * reader's search and filters, as the demo's do.
@@ -46,17 +50,17 @@ class ListOrders extends ListRecords
      */
     protected function getHeaderWidgets(): array
     {
-        /** @var Builder<Order> $inView */
-        $inView = OrderResource::getTable()->filteredQuery($this->request()) ?? Order::query();
-        $open = fn (): Builder => (clone $inView)->whereIn('status', [OrderStatus::New, OrderStatus::Processing]);
+        /** @var Closure(): Builder<Order> $inView */
+        $inView = $this->filteredTableQuery(OrderResource::class);
+        $open = fn (): Builder => $inView()->whereIn('status', [OrderStatus::New, OrderStatus::Processing]);
 
         return [
-            Stat::make('Orders', fn (): int => (clone $inView)->count())
-                ->chart(fn (): array => self::monthly(clone $inView)->map->count()->values()->all()),
+            Stat::make('Orders', fn (): int => $inView()->count())
+                ->chart(fn (): array => self::monthly($inView())->map->count()->values()->all()),
             Stat::make('Open orders', fn (): int => $open()->count())
                 ->chart(fn (): array => self::monthly($open())->map->count()->values()->all()),
-            Stat::make('Average order value', fn (): string => (string) Number::currency((float) (clone $inView)->avg('total_price'), in: 'USD'))
-                ->chart(fn (): array => self::monthly(clone $inView)->map(fn (EloquentCollection $orders): float => round((float) $orders->avg('total_price'), 2))->values()->all()),
+            Stat::make('Average order value', fn (): string => (string) Number::currency((float) $inView()->avg('total_price'), in: 'USD'))
+                ->chart(fn (): array => self::monthly($inView())->map(fn (EloquentCollection $orders): float => round((float) $orders->avg('total_price'), 2))->values()->all()),
         ];
     }
 

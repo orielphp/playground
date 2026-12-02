@@ -4,7 +4,9 @@ namespace App\Resources\HR\Pages;
 
 use App\Enums\HR\ExpenseStatus;
 use App\Models\HR\Expense;
+use App\Resources\Concerns\ReadsTheFilteredTable;
 use App\Resources\HR\ExpenseResource;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
@@ -14,6 +16,8 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 /** The demo's ListExpenses: its ExpenseStats over the table's set, and a tab per status. */
 class ListExpenses extends ListRecords
 {
+    use ReadsTheFilteredTable;
+
     /**
      * Each badge counts the table's own query with that tab's scope.
      *
@@ -41,14 +45,14 @@ class ListExpenses extends ListRecords
      */
     protected function getHeaderWidgets(): array
     {
-        /** @var Builder<Expense> $inView */
-        $inView = ExpenseResource::getTable()->filteredQuery($this->request()) ?? Expense::query();
+        /** @var Closure(): Builder<Expense> $inView */
+        $inView = $this->filteredTableQuery(ExpenseResource::class);
 
         return [
-            Stat::make('Pending Approval', fn (): int => (clone $inView)->where('status', ExpenseStatus::Submitted)->count()),
-            Stat::make('Approved This Month', fn (): int => (clone $inView)->where('status', ExpenseStatus::Approved)->where('approved_at', '>=', now()->startOfMonth())->count()),
-            Stat::make('Avg Expense', fn (): string => '$'.number_format((float) (clone $inView)->avg('total_amount'))),
-            Stat::make('Total Reimbursed', fn (): string => '$'.number_format((float) (clone $inView)->where('status', ExpenseStatus::Reimbursed)->sum('total_amount'))),
+            Stat::make('Pending Approval', fn (): int => $inView()->where('status', ExpenseStatus::Submitted)->count()),
+            Stat::make('Approved This Month', fn (): int => $inView()->where('status', ExpenseStatus::Approved)->where('approved_at', '>=', now()->startOfMonth())->count()),
+            Stat::make('Avg Expense', fn (): string => '$'.number_format((float) $inView()->avg('total_amount'))),
+            Stat::make('Total Reimbursed', fn (): string => '$'.number_format((float) $inView()->where('status', ExpenseStatus::Reimbursed)->sum('total_amount'))),
         ];
     }
 

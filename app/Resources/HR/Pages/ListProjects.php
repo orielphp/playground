@@ -4,6 +4,7 @@ namespace App\Resources\HR\Pages;
 
 use App\Enums\HR\ProjectStatus;
 use App\Models\HR\Project;
+use App\Resources\Concerns\ReadsTheFilteredTable;
 use App\Resources\HR\ProjectResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,8 @@ use Oriel\Oriel\Schema\Components\Stat;
 /** The demo's ListProjects: its ProjectStats over the table's set. */
 class ListProjects extends ListRecords
 {
+    use ReadsTheFilteredTable;
+
     /**
      * The demo's ProjectStats over the table's search and filters: no descriptions, no charts, so its stat colours draw nothing.
      *
@@ -21,14 +24,8 @@ class ListProjects extends ListRecords
      */
     protected function getHeaderWidgets(): array
     {
-        // The table's filtered query is read only when a stat is drawn, so the first paint builds the table once.
-        $query = null;
         /** @var Closure(): Builder<Project> $inView */
-        $inView = function () use (&$query): Builder {
-            $query ??= ProjectResource::getTable()->filteredQuery($this->request()) ?? Project::query();
-
-            return clone $query;
-        };
+        $inView = $this->filteredTableQuery(ProjectResource::class);
 
         return [
             Stat::make('Active Projects', fn (): int => $inView()->where('status', ProjectStatus::Active)->count()),
