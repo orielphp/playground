@@ -104,14 +104,6 @@ function fsiAwaitSettled(mixed $page, int $count = 0, string $matching = ''): vo
     ), true);
 }
 
-/** The input a label names: Oriel's inputs are keyed by `useId()`, not by name. */
-function fsiInput(mixed $page, string $label): string
-{
-    $id = $page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === '.json_encode($label).'); return l ? l.htmlFor : null; })()');
-
-    return '[id="'.$id.'"]';
-}
-
 function fsiSeedDeferLoading(): void
 {
     $project = Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'budget' => 120000, 'is_featured' => true]);
@@ -163,7 +155,7 @@ function fsiRevealReason(): mixed
         ->click('[role="option"] >> text="Featured only"')
         ->assertSee('Why featured only?');
 
-    $page->fill(fsiInput($page, 'Why featured only?'), 'For the board pack');
+    $page->fill(inputByLabel($page, 'Why featured only?'), 'For the board pack');
 
     return $page;
 }
@@ -270,7 +262,7 @@ it('keeps one form\'s revealed field while another form on the page re-evaluates
     $page->click('[data-oriel-select="type"]')
         ->click('[role="option"] >> text="Company"');
     $page->assertSee('Company name');
-    $page->fill(fsiInput($page, 'Company name'), 'Ada Computing Ltd');
+    $page->fill(inputByLabel($page, 'Company name'), 'Ada Computing Ltd');
     fsiAwaitSettled($page, 1, '"updated":"type"');
 
     fsiStartSampling($page, 'Company name');
@@ -313,8 +305,8 @@ it('settles in a bounded number of round trips when a rebuild finds several form
     // to another path. Inertia cancels only the requests aimed at the page itself (before 3.7 it
     // cancelled every async request in flight, so two forms re-asking on each other's responses
     // would cancel each other without end), and the page's lane still bounds the round trips.
-    $page->fill(fsiInput($page, 'Reference'), 'ORD-7');
-    $page->fill(fsiInput($page, 'Description'), 'Consulting');
+    $page->fill(inputByLabel($page, 'Reference'), 'ORD-7');
+    $page->fill(inputByLabel($page, 'Description'), 'Consulting');
     $page->click('[data-oriel-select="filer"]')->click('[role="option"] >> text="Individual"');
     fsiAwaitSettled($page, 1, '"updated":"filer"');
 

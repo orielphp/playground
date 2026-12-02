@@ -33,13 +33,6 @@ const TMS_PROBE_JS = <<<'JS'
     }
 JS;
 
-function tmsInput(mixed $page, string $label): string
-{
-    $id = $page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === '.json_encode($label).'); return l ? l.htmlFor : null; })()');
-
-    return '[id="'.$id.'"]';
-}
-
 /** @return array<string, mixed> */
 function tmsLastPut(mixed $page): array
 {
@@ -59,9 +52,9 @@ it('fills the team from the member, and renames it through the member\'s relatio
     $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership');
     $page->script(TMS_PROBE_JS);
 
-    expect($page->script('document.querySelector(\''.tmsInput($page, 'Team name').'\').value'))->toBe('Platform');
+    expect($page->script('document.querySelector(\''.inputByLabel($page, 'Team name').'\').value'))->toBe('Platform');
 
-    $page->fill(tmsInput($page, 'Team name'), 'Core platform');
+    $page->fill(inputByLabel($page, 'Team name'), 'Core platform');
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
     // Nested under the relation's path, the member's own field beside it.
@@ -84,12 +77,12 @@ it('renames the team again on a second save from the same page', function () {
     $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership');
     $page->script(TMS_PROBE_JS);
 
-    $page->fill(tmsInput($page, 'Team name'), 'Core platform');
+    $page->fill(inputByLabel($page, 'Team name'), 'Core platform');
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
     expect($team->fresh()->name)->toBe('Core platform');
 
-    $page->fill(tmsInput($page, 'Team name'), 'Platform');
+    $page->fill(inputByLabel($page, 'Team name'), 'Platform');
     $page->click('button[type="submit"] >> text=Save membership');
 
     // The request first: the second PUT itself carries the team, and once it is answered the row
@@ -105,7 +98,7 @@ it('creates a team for a member who has none, the team first and then the member
 
     $page = withoutMotion(visit('/oriel-team-membership')->inDarkMode())->assertSee('Team membership');
 
-    $page->fill(tmsInput($page, 'Team name'), 'Compilers');
+    $page->fill(inputByLabel($page, 'Team name'), 'Compilers');
     $page->click('button[type="submit"] >> text=Save membership')->assertSee('Membership saved');
 
     $team = Team::query()->where('name', 'Compilers')->sole();
@@ -120,14 +113,14 @@ it('draws a refusal of the team\'s field beside it', function () {
 
     $page = withoutMotion(visit('/oriel-team-membership')->inLightMode())->assertSee('Team membership');
 
-    $page->fill(tmsInput($page, 'Team name'), 'Everyone');
+    $page->fill(inputByLabel($page, 'Team name'), 'Everyone');
     $page->click('button[type="submit"] >> text=Save membership');
 
     // The message beside the field, the field marked invalid, and no notice for an error nothing
     // on the page can draw.
     $page->assertSee('The selected team name is invalid.');
 
-    expect($page->script('document.querySelector(\''.tmsInput($page, 'Team name').'\').getAttribute("aria-invalid")'))->toBe('true')
+    expect($page->script('document.querySelector(\''.inputByLabel($page, 'Team name').'\').getAttribute("aria-invalid")'))->toBe('true')
         ->and($page->script('document.querySelectorAll(\'[data-slot="oriel-form-orphan-errors"]\').length'))->toBe(0)
         ->and(Team::query()->sole()->name)->toBe('Platform');
 

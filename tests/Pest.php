@@ -1184,3 +1184,14 @@ function seedDeferredFormDemo(): Project
 {
     return Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active', 'budget' => 120000]);
 }
+
+/**
+ * The input a label names, as an explicit selector: Oriel's inputs are keyed by `useId()`, not by
+ * name.
+ */
+function inputByLabel(mixed $page, string $label): string
+{
+    $id = $page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === '.json_encode($label).'); return l ? l.htmlFor : null; })()');
+
+    return '[id="'.$id.'"]';
+}

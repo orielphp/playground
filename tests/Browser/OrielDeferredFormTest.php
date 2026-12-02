@@ -134,17 +134,6 @@ function openDeferredFormDemo(bool $hold, int $height = 900): mixed
     return $page;
 }
 
-/**
- * The input a label names, as an explicit selector: Oriel's inputs are keyed by `useId()`, not by
- * name.
- */
-function deferredFormInput(mixed $page, string $label): string
-{
-    $id = $page->script('(() => { const l = Array.from(document.querySelectorAll("label")).find((el) => el.textContent.replace(/\*/g, "").trim() === '.json_encode($label).'); return l ? l.htmlFor : null; })()');
-
-    return '[id="'.$id.'"]';
-}
-
 // The section's arrival: the placeholder leaves in the render that draws the field, so the count
 // reaching 0 is the property to wait on. A visible heading is not, since the placeholder carries
 // the section's own chrome.
@@ -162,7 +151,7 @@ it('holds a submit pressed before the budget section arrives, and sends it carry
     // The section's follow-up is sent from an observer after the first paint, so it is held before the edit.
     $page->assertScript('window.__dfHeld.length > 0', true);
 
-    $page->fill(deferredFormInput($page, 'Project name'), 'Wire protocol v3');
+    $page->fill(inputByLabel($page, 'Project name'), 'Wire protocol v3');
     $page->click('button[type="submit"] >> text=Save project')
         // The settled signal for the suppression below: the press was taken and is held.
         ->assertScript(DFF_SUBMIT_DISABLED_JS, true);
@@ -200,7 +189,7 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
 
     $page = openDeferredFormDemo(hold: false);
     $page->assertScript(DFF_WITHHELD_COUNT_JS, 0);
-    $page->fill(deferredFormInput($page, 'Budget'), '');
+    $page->fill(inputByLabel($page, 'Budget'), '');
     $page->click('button[type="submit"] >> text=Save project');
     $page->assertSee('The budget field is required.');
 
@@ -211,7 +200,7 @@ it('draws the server\'s refusal beside the arrived budget field, and passes acce
     // second time.
     // What the reader sees is the message beside the field they cleared, still cleared, never the
     // form's notice for errors nothing on the page can draw.
-    $budget = deferredFormInput($page, 'Budget');
+    $budget = inputByLabel($page, 'Budget');
 
     expect($page->script('document.querySelector(\''.$budget.'\').getAttribute("aria-invalid")'))->toBe('true')
         ->and($page->script('document.querySelector(\''.$budget.'\').value'))->toBe('')
