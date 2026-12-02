@@ -183,7 +183,7 @@ class TaskResource extends Resource
                     $record->update([
                         'status' => TaskStatus::Completed,
                         'completed_at' => now(),
-                        'actual_hours' => $data['actual_hours'],
+                        'actual_hours' => $data['actual_hours'] ?? $record->actual_hours,
                     ]);
 
                     Notification::make()->title('Task completed')->success()->send();

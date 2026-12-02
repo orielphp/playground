@@ -90,6 +90,20 @@ it('moves a task along its workflow as the demo\'s closures, answering a task in
         ->and($tasks['in_review']->fresh()->completed_at)->not->toBeNull();
 });
 
+it('completes a task whose request leaves out actual_hours or posts it empty, keeping the hours it has', function () {
+    $tasks = tasksByStatus();
+    $tasks['in_review']->update(['actual_hours' => 3]);
+
+    $this->post("/tasks/_oriel/call/complete/{$tasks['in_review']->id}")->assertRedirect();
+
+    expect($tasks['in_review']->fresh()->only(['status', 'actual_hours']))->toEqual(['status' => TaskStatus::Completed, 'actual_hours' => '3.0']);
+
+    $tasks['in_progress']->update(['actual_hours' => 3]);
+    $this->post("/tasks/_oriel/call/complete/{$tasks['in_progress']->id}", ['actual_hours' => ''])->assertRedirect();
+
+    expect($tasks['in_progress']->fresh()->only(['status', 'actual_hours']))->toEqual(['status' => TaskStatus::Completed, 'actual_hours' => '3.0']);
+});
+
 it('assigns, sets the priority and replicates a task, the last two as the demo\'s closures, and refuses a deleted employee', function () {
     $task = Task::factory()->create(['title' => 'Write docs', 'status' => TaskStatus::Completed, 'completed_at' => now(), 'actual_hours' => 2, 'priority' => TaskPriority::Low]);
     $ada = Employee::factory()->create();
