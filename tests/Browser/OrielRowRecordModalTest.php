@@ -83,6 +83,30 @@ it('draws a row\'s edit modal against that row\'s record, asking for it by the r
         ->and($trips[0]['payload'][Page::REACTIVE_RECORD_KEY])->toBe((string) $done->id);
 });
 
+it('closes the row\'s edit modal, with no retry panel and no toast, when the row was deleted after the page drew', function () {
+    [$project, $open] = rowRecordProject();
+
+    $page = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")->inLightMode()));
+    $page->script(ROW_RECORD_PROBE_JS);
+    $page->assertSee('Draft the brief');
+
+    // Another reader deletes the row while this page is open.
+    $open->delete();
+
+    $page->click('[data-slot="table-body"] tr:has-text("Draft the brief") >> text="Edit"');
+
+    // The modal asked for the row's record and was told it is gone: nothing is left open to retry.
+    eventually(fn () => expect(array_column((array) $page->script('window.__rowRecordCalls'), 'url'))->toContain("/oriel-projects/{$project->id}/tasks/{$open->id}"));
+
+    awaitDialogClosed($page)->assertMissing('[data-slot="dialog-content"]')
+        ->assertMissing('[data-sonner-toast]')
+        ->assertNoJavaScriptErrors();
+
+    // The positive control: the row that still exists opens its modal.
+    $page->click('[data-slot="table-body"] tr:has-text("Book the room") >> text="Edit"')
+        ->assertVisible('[data-slot="dialog-content"] [placeholder="What needs doing"]');
+});
+
 it('saves the edit through the row\'s own url after drawing it from the record', function () {
     [$project, , $done] = rowRecordProject();
 

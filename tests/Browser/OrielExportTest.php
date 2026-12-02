@@ -123,3 +123,43 @@ it('passes accessibility with the completed notification up, in both modes', fun
 
     awaitDialogClosed($page)->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+it('exports the people the Users table lists from its header menu', function () {
+    Storage::fake('local');
+
+    User::factory()->create(['email' => 'ada@example.com', 'name' => 'Ada Lovelace']);
+    User::factory()->create(['email' => 'grace@example.com', 'name' => 'Grace Hopper']);
+    User::factory()->account()->create(['email' => 'reader-secret@example.test', 'name' => 'Real Reader']);
+
+    $page = withoutMotion(visit('/oriel-users?as=ada@example.com')->inLightMode());
+    $page->script(EXPORT_PROBE_JS);
+
+    // The Workspace menu holds the export: it opens the modal, not a link to a page nothing reads.
+    $page->click('button:has-text("Workspace")')
+        ->click('[role="menuitem"]:has-text("Export CSV")');
+    awaitDialogOpen($page)->assertVisible('[data-slot="dialog-content"] >> text="Columns"');
+
+    $page->click('[data-slot="dialog-content"] >> text="Export"')
+        ->assertSee('Download .csv')
+        ->assertNoJavaScriptErrors();
+
+    $posted = array_values(array_filter((array) $page->script('window.__exportCalls'), static fn (array $call): bool => $call['method'] === 'POST' && str_contains($call['url'], '/oriel-users/export/export')));
+
+    expect($posted)->toHaveCount(1);
+
+    $csv = settledScript($page, <<<'JS'
+        (async () => {
+            let opened = null;
+            window.open = (url) => { opened = url; return null; };
+            [...document.querySelectorAll('button')].find((element) => element.textContent.trim() === 'Download .csv').click();
+            const response = await fetch(opened, { credentials: 'same-origin' });
+
+            return [response.status, await response.text()];
+        })()
+    JS);
+
+    // The demo people only: the account that can sign in is not in the file.
+    expect($csv[0])->toBe(200)
+        ->and($csv[1])->toContain('Ada Lovelace', 'Grace Hopper')
+        ->and($csv[1])->not->toContain('Real Reader')->not->toContain('reader-secret@example.test');
+});

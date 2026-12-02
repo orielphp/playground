@@ -723,3 +723,22 @@ it('draws the bulk delete confirmation opened from the bulk menu with its trash 
         ->and($icon['color'])->toBe($icon['danger']);
     $page->assertNoAccessibilityIssues();
 })->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+// The icons the server names that neither the renderer's curated map nor the app once registered drew no glyph.
+it('draws a glyph for the Lock and Pin row actions\' icons', function () {
+    Project::factory()->create(['name' => 'Borealis']);
+
+    $page = withoutMotion(visit('/oriel-call-route'))->assertSee('Borealis');
+
+    $glyphs = $page->script(<<<'JS'
+        ['Lock', 'Pin'].map((label) => {
+            const button = [...document.querySelectorAll('[data-slot="table-body"] tr:first-child [data-slot="table-cell-action"] button, [data-slot="table-body"] tr:first-child button')].find((element) => element.textContent.trim() === label);
+            const svg = button?.querySelector('svg');
+            const box = svg?.getBoundingClientRect();
+
+            return { label, drawn: svg !== null && svg !== undefined && svg.children.length > 0 && box.width > 0 };
+        })
+    JS);
+
+    expect($glyphs)->toBe([['label' => 'Lock', 'drawn' => true], ['label' => 'Pin', 'drawn' => true]]);
+});

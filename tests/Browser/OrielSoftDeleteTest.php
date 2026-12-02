@@ -83,6 +83,29 @@ it('restores a project through its row action and returns it to the live list', 
     expect(Project::query()->where('name', 'Mothballed project')->exists())->toBeTrue();
 });
 
+it('heads the delete and the force delete confirmations with the record\'s title', function () {
+    seedLiveAndTrashed();
+
+    $page = withoutMotion(visit('/oriel-projects?filter[trashed][value]=0')->inLightMode());
+
+    $page->click(SOFT_DELETE_ROW.':has-text("Mothballed project") >> text="Force delete"')
+        ->assertSee('Force delete Mothballed project')
+        ->click('[data-slot="alert-dialog-cancel"]');
+
+    awaitDialogClosed($page);
+
+    $page = withoutMotion(visit('/oriel-projects')->inLightMode());
+
+    $page->click(SOFT_DELETE_ROW.':has-text("Running project") >> text=Delete')
+        ->assertSee('Delete Running project')
+        ->click('[data-slot="alert-dialog-cancel"]')
+        ->assertNoJavaScriptErrors();
+
+    // Cancelling deleted nothing.
+    expect(Project::query()->withTrashed()->count())->toBe(2)
+        ->and(Project::query()->count())->toBe(1);
+});
+
 it('scans clean in dark mode with both row shapes on screen', function () {
     seedLiveAndTrashed();
 
