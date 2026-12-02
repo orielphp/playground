@@ -12,15 +12,13 @@ use App\Resources\Pages\EditProject;
 use App\Resources\Pages\ListProjects;
 use App\Resources\Pages\ViewProject;
 use App\Support\StackOptions;
+use App\Support\UploadClaims;
 use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -563,21 +561,14 @@ class ProjectResource extends Resource
     }
 
     /**
-     * A pending token's file moves out of the temporary store only after the save commits, because a
-     * resource page saves in a transaction and a file moved inside it stays moved when the save is
-     * refused. A retained token (field left untouched on edit) returns the path it already had.
+     * The upload fields are claimed after the save commits and for this record, so a refused save
+     * moves no file and another record's token refuses the save (UploadClaims).
      *
      * @param  array<string, mixed>  $data
      */
     public static function handleRecordCreation(array $data): EloquentModel
     {
-        [$data, $claims] = self::holdUploadClaims($data);
-
-        $record = parent::handleRecordCreation($data);
-
-        DB::afterCommit(static fn () => $record->update($claims()));
-
-        return $record;
+        return UploadClaims::save($data, self::UPLOADS, null, static fn (array $data): EloquentModel => parent::handleRecordCreation($data));
     }
 
     /**
@@ -585,51 +576,7 @@ class ProjectResource extends Resource
      */
     public static function handleRecordUpdate(EloquentModel $record, array $data): EloquentModel
     {
-        [$data, $claims] = self::holdUploadClaims($data);
-
-        parent::handleRecordUpdate($record, $data);
-
-        DB::afterCommit(static fn () => $record->update($claims()));
-
-        return $record;
-    }
-
-    /**
-     * Verifies every submitted token now, so a forged one refuses the save, and returns the data
-     * without the upload fields plus the closure that claims them once the save has committed.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array{0: array<string, mixed>, 1: Closure(): array<string, mixed>}
-     */
-    private static function holdUploadClaims(array $data): array
-    {
-        $held = [];
-
-        foreach (self::UPLOADS as $field => [$disk, $directory, $multiple]) {
-            $tokens = array_values(array_filter(Arr::wrap($data[$field] ?? null), static fn (mixed $token): bool => is_string($token) && $token !== ''));
-
-            foreach ($tokens as $token) {
-                if (Upload::verify($token, $field) === null) {
-                    throw new InvalidArgumentException('This upload token is not valid for the ['.$field.'] field.');
-                }
-            }
-
-            unset($data[$field]);
-
-            $held[$field] = [$tokens, $disk, $directory, $multiple];
-        }
-
-        return [$data, static function () use ($held): array {
-            $claimed = [];
-
-            foreach ($held as $field => [$tokens, $disk, $directory, $multiple]) {
-                $paths = array_map(static fn (string $token): string => Upload::claim($token, $field, $disk, $directory), $tokens);
-
-                $claimed[$field] = $multiple ? $paths : ($paths[0] ?? null);
-            }
-
-            return $claimed;
-        }];
+        return UploadClaims::save($data, self::UPLOADS, $record, static fn (array $data): EloquentModel => parent::handleRecordUpdate($record, $data));
     }
 
     public static function table(Table $table): Table

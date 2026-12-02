@@ -7,6 +7,7 @@ use App\Models\Blog\Post;
 use App\Resources\Blog\Pages\EditPost;
 use App\Resources\Blog\Pages\ManagePostComments;
 use App\Resources\Blog\Pages\ViewPost;
+use App\Support\UploadClaims;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -152,24 +153,19 @@ class PostResource extends Resource
             ->acceptedFileTypes(['image/jpeg']);
     }
 
-    /**
-     * Claims a new token into the public disk; a retained token returns the path it already had.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    public static function mutateFormDataBeforeSave(array $data): array
-    {
-        if (is_string($data['image'] ?? null) && $data['image'] !== '') {
-            $data['image'] = Upload::claim($data['image'], 'image', 'public', self::IMAGES_DIRECTORY);
-        }
+    /** The upload field claimed after the save commits and for this record (UploadClaims). */
+    private const UPLOADS = ['image' => ['public', self::IMAGES_DIRECTORY, false]];
 
-        return $data;
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordCreation(array $data): Model
+    {
+        return UploadClaims::save($data, self::UPLOADS, null, static fn (array $data): Model => parent::handleRecordCreation($data));
     }
 
-    public static function mutateFormDataBeforeCreate(array $data): array
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordUpdate(Model $record, array $data): Model
     {
-        return static::mutateFormDataBeforeSave($data);
+        return UploadClaims::save($data, self::UPLOADS, $record, static fn (array $data): Model => parent::handleRecordUpdate($record, $data));
     }
 
     public static function infolist(Infolist $infolist): Infolist

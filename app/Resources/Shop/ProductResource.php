@@ -8,6 +8,7 @@ use App\Models\Shop\Product;
 use App\Resources\Shop\Pages\EditProduct;
 use App\Resources\Shop\Pages\ListProducts;
 use App\Support\RequestMemo;
+use App\Support\UploadClaims;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -248,32 +249,19 @@ class ProductResource extends Resource
             ->panelLayout('grid');
     }
 
-    /**
-     * Claims each new token into the public disk; a retained token returns the path it already had.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    public static function claimImages(array $data): array
-    {
-        if (array_key_exists('images', $data)) {
-            $data['images'] = array_map(
-                static fn (string $token): string => Upload::claim($token, 'images', 'public', self::IMAGES_DIRECTORY),
-                array_values(array_filter((array) $data['images'], 'is_string')),
-            );
-        }
+    /** The upload fields claimed after the save commits and for this record (UploadClaims). */
+    public const array UPLOADS = ['images' => ['public', self::IMAGES_DIRECTORY, true]];
 
-        return $data;
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordCreation(array $data): Model
+    {
+        return UploadClaims::save($data, self::UPLOADS, null, static fn (array $data): Model => parent::handleRecordCreation($data));
     }
 
-    public static function mutateFormDataBeforeCreate(array $data): array
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordUpdate(Model $record, array $data): Model
     {
-        return static::claimImages($data);
-    }
-
-    public static function mutateFormDataBeforeSave(array $data): array
-    {
-        return static::claimImages($data);
+        return UploadClaims::save($data, self::UPLOADS, $record, static fn (array $data): Model => parent::handleRecordUpdate($record, $data));
     }
 
     private static function money(string $name): Currency

@@ -10,7 +10,9 @@ use App\Resources\HR\Pages\CreateExpense;
 use App\Resources\HR\Pages\EditExpense;
 use App\Resources\HR\Pages\ListExpenses;
 use App\Resources\HR\Pages\ViewExpense;
+use App\Support\UploadClaims;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\PolicyCheck;
@@ -181,8 +183,23 @@ class ExpenseResource extends Resource
             ->disk('public');
     }
 
+    /** The upload field claimed after the save commits and for this record (UploadClaims). */
+    private const UPLOADS = ['receipt_path' => ['public', 'expense-receipts', false]];
+
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordCreation(array $data): Model
+    {
+        return UploadClaims::save($data, self::UPLOADS, null, static fn (array $data): Model => parent::handleRecordCreation($data));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public static function handleRecordUpdate(Model $record, array $data): Model
+    {
+        return UploadClaims::save($data, self::UPLOADS, $record, static fn (array $data): Model => parent::handleRecordUpdate($record, $data));
+    }
+
     /**
-     * What the create and edit pages' mutators save: the total is the lines' sum, which ExpenseLine writes as the lines save, so the browser's total is dropped, and an uploaded receipt is claimed.
+     * What the create and edit pages' mutators save: the total is the lines' sum, which ExpenseLine writes as the lines save, so the browser's total is dropped.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -190,10 +207,6 @@ class ExpenseResource extends Resource
     public static function savedData(array $data): array
     {
         unset($data['total_amount']);
-
-        if (is_string($data['receipt_path'] ?? null) && $data['receipt_path'] !== '') {
-            $data['receipt_path'] = Upload::claim($data['receipt_path'], 'receipt_path', 'public', 'expense-receipts');
-        }
 
         return $data;
     }

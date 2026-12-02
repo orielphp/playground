@@ -5,6 +5,8 @@ namespace App\Resources\Shop\RelationManagers;
 use App\Http\Requests\Shop\StoreProductRequest;
 use App\Http\Requests\Shop\UpdateProductRequest;
 use App\Resources\Shop\ProductResource;
+use App\Support\UploadClaims;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -37,8 +39,8 @@ class CategoryProductsRelationManager extends RelationManager
     }
 
     #[Override]
-    public static function mutateFormDataBeforeCreate(array $data): array
+    public static function handleRecordCreation(Model $parent, array $data): Model
     {
-        return ProductResource::claimImages($data);
+        return UploadClaims::save($data, ProductResource::UPLOADS, null, static fn (array $data): Model => parent::handleRecordCreation($parent, $data));
     }
 }
