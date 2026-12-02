@@ -119,29 +119,6 @@ it('scans clean in dark mode with both row shapes on screen', function () {
 });
 
 /**
- * A script that answers how many requests carried `$fragment` in their URL.
- *
- * Named apart from `requestsCarrying()` in OrielFilterSearchTest.php on purpose: Pest loads every
- * Browser file into one process, so two functions of one name is a fatal redeclaration rather than
- * an override.
- */
-function softDeleteRequestsCarrying(string $fragment): string
-{
-    $needle = json_encode($fragment);
-
-    return <<<JS
-    (function () {
-        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
-            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
-                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
-        });
-
-        return hits.length > 0 ? 'yes' : 'no';
-    })()
-    JS;
-}
-
-/**
  * The truth assertion for the toolbar state, at the only layer that can see it. Both Pest layers
  * below the browser post the request themselves, so neither runs the client code that builds the
  * bulk url.
@@ -169,7 +146,7 @@ it('restores the selection through a bulk action with the reader filter state in
         // The positive control for the suppression below: before the bulk fire,
         // nothing has posted the filter at all, so a "no" afterwards would be
         // ambiguous between "not corrupted" and "never sent".
-        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0?'), 'no')
+        ->assertScript(requestsCarrying('filter[trashed][value]=0?'), 'no')
         ->click('[data-slot="table-select-page"]')
         ->assertSeeIn('[data-slot="table-selection-count"]', '2 selected')
         ->click('[data-slot="table-bulk-actions"]')
@@ -181,8 +158,8 @@ it('restores the selection through a bulk action with the reader filter state in
         ->assertSee('Processed 2 records')
         // The filter reached the route, and reached it uncorrupted. The second assertion is the
         // suppression, controlled by the first.
-        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0'), 'yes')
-        ->assertScript(softDeleteRequestsCarrying('filter[trashed][value]=0?'), 'no')
+        ->assertScript(requestsCarrying('filter[trashed][value]=0'), 'yes')
+        ->assertScript(requestsCarrying('filter[trashed][value]=0?'), 'no')
         ->assertNoJavaScriptErrors();
 
     // The database is the last word: a toast counting two proves the arithmetic,
@@ -227,7 +204,7 @@ it('keeps an endpoint parameter and the reader filter both intact on one bulk fi
         // reader was looking at rather than the default live-only set. Spliced, this would read "0
         // projects".
         ->assertSee('2 projects archived from toolbar')
-        ->assertScript(softDeleteRequestsCarrying('source=toolbar&filter[trashed][value]=0'), 'yes')
-        ->assertScript(softDeleteRequestsCarrying('source=toolbar?'), 'no')
+        ->assertScript(requestsCarrying('source=toolbar&filter[trashed][value]=0'), 'yes')
+        ->assertScript(requestsCarrying('source=toolbar?'), 'no')
         ->assertNoJavaScriptErrors();
 });

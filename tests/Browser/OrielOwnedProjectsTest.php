@@ -39,22 +39,6 @@ function ownedBrowserSeed(): array
     ];
 }
 
-function ownedRequestsCarrying(string $fragment): string
-{
-    $needle = json_encode($fragment);
-
-    return <<<JS
-    (function () {
-        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
-            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
-                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
-        });
-
-        return hits.length > 0 ? 'yes' : 'no';
-    })()
-    JS;
-}
-
 it('lists the owner\'s live projects by default and their trashed ones, and only theirs, behind the filter', function () {
     $seed = ownedBrowserSeed();
 
@@ -98,7 +82,7 @@ it('restores the selection through the bulk action with the reader\'s filter sta
 
     withoutMotion(visit("/oriel-owned-projects/{$seed['owner']->id}".OWNED_TRASH)->inLightMode())
         ->assertSee('Olga shelved one')
-        ->assertScript(ownedRequestsCarrying('bulk-restore'), 'no')
+        ->assertScript(requestsCarrying('bulk-restore'), 'no')
         ->click('[data-slot="table-select-page"]')
         ->assertSeeIn('[data-slot="table-selection-count"]', '2 selected')
         ->click('[data-slot="table-bulk-actions"]')
@@ -106,8 +90,8 @@ it('restores the selection through the bulk action with the reader\'s filter sta
         ->click('[data-slot="alert-dialog-action"]')
         ->assertVisible('[data-sonner-toast][data-type="success"]')
         ->assertSee('Processed 2 records')
-        ->assertScript(ownedRequestsCarrying('bulk-restore?owned-projects[filter][trashed][value]=0'), 'yes')
-        ->assertScript(ownedRequestsCarrying('0?'), 'no')
+        ->assertScript(requestsCarrying('bulk-restore?owned-projects[filter][trashed][value]=0'), 'yes')
+        ->assertScript(requestsCarrying('0?'), 'no')
         ->assertNoJavaScriptErrors();
 
     expect(Project::query()->whereIn('name', ['Olga shelved one', 'Olga shelved two'])->count())->toBe(2)

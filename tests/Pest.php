@@ -1195,3 +1195,22 @@ function inputByLabel(mixed $page, string $label): string
 
     return '[id="'.$id.'"]';
 }
+
+/**
+ * Requests whose URL carries the given fragment, over both transports.
+ */
+function requestsCarrying(string $fragment): string
+{
+    $needle = json_encode($fragment);
+
+    return <<<JS
+    (function () {
+        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
+            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
+                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
+        });
+
+        return hits.length > 0 ? 'yes' : 'no';
+    })()
+    JS;
+}

@@ -26,25 +26,6 @@ function seedCrossMatchingUsers(): void
     User::factory()->create(['name' => 'Kwame Boateng', 'email' => 'kwame@example.com', 'role' => 'admin', 'team_id' => $team->id]);
 }
 
-/**
- * Requests whose URL carries the given fragment, over both transports.
- */
-function requestsCarrying(string $fragment): string
-{
-    $needle = json_encode($fragment);
-
-    return <<<JS
-    (function () {
-        var hits = window.performance.getEntriesByType('resource').filter(function (e) {
-            return (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest')
-                && decodeURIComponent(e.name).indexOf({$needle}) !== -1;
-        });
-
-        return hits.length > 0 ? 'yes' : 'no';
-    })()
-    JS;
-}
-
 it('carries the column search on the select-all ride-along so the server resolves the same set', function () {
     // The ride-along only carries anything in ALL mode, where the client posts
     // an exclude list and the server RE-RESOLVES the matching set off the query
