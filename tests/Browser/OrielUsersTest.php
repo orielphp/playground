@@ -1129,7 +1129,8 @@ it('refuses a guest\'s edit of an account that can sign in on screen and changes
     $owned = Project::factory()->create(['name' => 'Owned by an account', 'owner_id' => $account->id]);
     $open = Project::factory()->create(['name' => 'Owned by a demo person', 'owner_id' => $demo->id]);
 
-    $page = withoutMotion(visit("/oriel-projects/{$owned->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', 'Ada Account');
+    // The owner picker offers the demo people only, so an account that owns a project is shown by its key, never named.
+    $page = withoutMotion(visit("/oriel-projects/{$owned->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', (string) $account->id);
     $page->click('[data-oriel-select-edit-for="owner_id"]')->assertSeeIn('[data-sonner-toast][data-type="error"]', 'You are not allowed to make that change');
     // The refusal closes the modal and leaves the toast, with no retry panel: a retry would be refused again.
     awaitDialogClosed($page);
