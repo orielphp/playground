@@ -3,8 +3,6 @@
 namespace App\Resources\Pages;
 
 use App\Models\Project;
-use App\Resources\Concerns\ReadsTheFilteredTable;
-use App\Resources\ProjectResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -16,21 +14,19 @@ use Oriel\Oriel\Schema\Components\Stat;
  * parent::content(); the heading and Create action come from ListRecords.
  *
  * The header band counts over the table's own filtered set, so search and filters move the numbers
- * with the rows. v5 uses its page-table bridge (`InteractsWithPageTable`); here widget and table
- * are built in one request, so the band asks the table directly. That works because this table
- * declares no `checkIfRecordIsSelectableUsing()`, on which `filteredQuery()` refuses.
+ * with the rows, through `getFilteredTableQuery()` as v5's widgets read the page table. That works
+ * because this table declares no `checkIfRecordIsSelectableUsing()`, on which `filteredQuery()`
+ * refuses.
  */
 class ListProjects extends ListRecords
 {
-    use ReadsTheFilteredTable;
-
     /**
      * @return array<Component>
      */
     protected function getHeaderWidgets(): array
     {
         /** @var Closure(): Builder<Project> $inView */
-        $inView = $this->filteredTableQuery(ProjectResource::class);
+        $inView = $this->getFilteredTableQuery(...);
 
         return [
             Stat::make('Projects in view', fn (): int => $inView()->count()),

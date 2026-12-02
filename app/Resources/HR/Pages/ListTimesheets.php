@@ -3,8 +3,6 @@
 namespace App\Resources\HR\Pages;
 
 use App\Models\HR\Timesheet;
-use App\Resources\Concerns\ReadsTheFilteredTable;
-use App\Resources\HR\TimesheetResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -14,8 +12,6 @@ use Oriel\Oriel\Schema\Components\Stat;
 /** The demo's ListTimesheets: its TimesheetStats over the table's set. */
 class ListTimesheets extends ListRecords
 {
-    use ReadsTheFilteredTable;
-
     /**
      * The demo's TimesheetStats over the table's search and filters: no descriptions, no charts, so its stat colours draw nothing.
      *
@@ -24,7 +20,7 @@ class ListTimesheets extends ListRecords
     protected function getHeaderWidgets(): array
     {
         /** @var Closure(): Builder<Timesheet> $inView */
-        $inView = $this->filteredTableQuery(TimesheetResource::class);
+        $inView = $this->getFilteredTableQuery(...);
         $billable = function () use ($inView): string {
             $total = $inView()->count();
 

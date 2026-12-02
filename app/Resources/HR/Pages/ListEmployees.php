@@ -5,8 +5,6 @@ namespace App\Resources\HR\Pages;
 use App\Enums\HR\LeaveStatus;
 use App\Models\HR\Employee;
 use App\Models\HR\LeaveRequest;
-use App\Resources\Concerns\ReadsTheFilteredTable;
-use App\Resources\HR\EmployeeResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -18,8 +16,6 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 /** The demo's ListEmployees: the Leave requests link, the EmployeeStats widget and the active tabs. */
 class ListEmployees extends ListRecords
 {
-    use ReadsTheFilteredTable;
-
     /**
      * @return array<Action>
      */
@@ -67,7 +63,7 @@ class ListEmployees extends ListRecords
     protected function getHeaderWidgets(): array
     {
         /** @var Closure(): Builder<Employee> $inView */
-        $inView = $this->filteredTableQuery(EmployeeResource::class);
+        $inView = $this->getFilteredTableQuery(...);
 
         return [
             Stat::make('Total Employees', fn (): int => $inView()->count()),

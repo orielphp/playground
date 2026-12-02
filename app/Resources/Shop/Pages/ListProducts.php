@@ -3,8 +3,6 @@
 namespace App\Resources\Shop\Pages;
 
 use App\Models\Shop\Product;
-use App\Resources\Concerns\ReadsTheFilteredTable;
-use App\Resources\Shop\ProductResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Number;
@@ -15,15 +13,13 @@ use Oriel\Oriel\Schema\Components\Stat;
 /** The demo's ProductStats header widget, counted over the table's filtered set. */
 class ListProducts extends ListRecords
 {
-    use ReadsTheFilteredTable;
-
     /**
      * @return array<Component>
      */
     protected function getHeaderWidgets(): array
     {
         /** @var Closure(): Builder<Product> $inView */
-        $inView = $this->filteredTableQuery(ProductResource::class);
+        $inView = $this->getFilteredTableQuery(...);
 
         return [
             Stat::make('Total products', fn (): int => $inView()->count()),

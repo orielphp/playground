@@ -4,8 +4,6 @@ namespace App\Resources\Shop\Pages;
 
 use App\Enums\OrderStatus;
 use App\Models\Shop\Order;
-use App\Resources\Concerns\ReadsTheFilteredTable;
-use App\Resources\Shop\OrderResource;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -19,8 +17,6 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 /** The demo's ListOrders: a tab per status above the table, and its OrderStats widget over the table's set. */
 class ListOrders extends ListRecords
 {
-    use ReadsTheFilteredTable;
-
     /**
      * Each badge counts the table's own query with that tab's scope, so the counts ignore the
      * reader's search and filters, as the demo's do.
@@ -51,7 +47,7 @@ class ListOrders extends ListRecords
     protected function getHeaderWidgets(): array
     {
         /** @var Closure(): Builder<Order> $inView */
-        $inView = $this->filteredTableQuery(OrderResource::class);
+        $inView = $this->getFilteredTableQuery(...);
         $open = fn (): Builder => $inView()->whereIn('status', [OrderStatus::New, OrderStatus::Processing]);
 
         return [
