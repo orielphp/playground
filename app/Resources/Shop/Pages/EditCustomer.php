@@ -23,8 +23,6 @@ class EditCustomer extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->customer()];
-
         return [
             CustomerResource::sendEmailAction(),
             DeleteAction::make(),

@@ -172,7 +172,6 @@ class ProjectResource extends Resource
                     ->description('What the project is and where it stands')
                     ->schema([
                         TextEntry::make('name'),
-                        // Same badge/colour trait as the table column above.
                         TextEntry::make('status')
                             ->badge()
                             ->color(fn (string $state): string => match ($state) {

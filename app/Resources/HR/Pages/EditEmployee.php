@@ -23,8 +23,6 @@ class EditEmployee extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->employee()];
-
         return [
             DeleteAction::make(),
             RestoreAction::make(),

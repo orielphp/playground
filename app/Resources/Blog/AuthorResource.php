@@ -23,7 +23,7 @@ use Oriel\Oriel\Schema\Enums\Width;
 /**
  * The demo's blog authors (`app/Filament/Resources/Blog/Authors`): a manage records resource whose
  * table is layout columns, a name over an email beside the two handles, with create, edit and the
- * row writes as modals posting to the routes AuthorActionsController answers.
+ * row writes as modals running on the list page's call route.
  */
 class AuthorResource extends Resource
 {

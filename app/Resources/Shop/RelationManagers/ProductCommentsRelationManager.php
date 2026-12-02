@@ -81,7 +81,7 @@ class ProductCommentsRelationManager extends RelationManager
             ->toolbarActions([$owned->deleteBulkAction()]);
     }
 
-    /** The demo's CreateAction::after(): a database notification to the signed in reader. */
+    /** The demo's CreateAction::after(): a database notification to the demo's fixed account (DemoNotifiable), whoever is signed in. */
     #[Override]
     public static function handleRecordCreation(Model $parent, array $data): Model
     {

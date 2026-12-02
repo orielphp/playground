@@ -21,8 +21,6 @@ class EditOrder extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        $record = ['record' => $this->order()];
-
         return [
             ReplicateAction::make()
                 ->color('gray')

@@ -30,8 +30,7 @@ use Oriel\Oriel\Schema\Enums\Width;
 
 /**
  * The demo's HR departments (`app/Filament/Resources/HR/Departments`): a manage records resource,
- * so create, edit and every row write are modals on the list, posting to the routes
- * DepartmentActionsController answers.
+ * so create, edit and every row write are modals on the list, running on the list page's call route.
  */
 class DepartmentResource extends Resource
 {
