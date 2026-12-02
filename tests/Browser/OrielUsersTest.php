@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
 
@@ -1117,4 +1118,33 @@ it('draws the per-column chrome and moves the row anchor off the unclickable col
         ->and($geometry['registeredHeadVerticalAlign'])->toBe('middle');
 
     $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
+// Decision D1: the open demos write demo people only. A guest reaching an account that can sign in, here
+// as a project's owner, is answered with the refusal and the account stays as it was, while a demo
+// person stays editable from the same control.
+it('refuses a guest\'s edit of an account that can sign in on screen and changes nothing, while a demo person is still edited', function () {
+    $account = User::factory()->account()->create(['name' => 'Ada Account', 'email' => 'ada.account@example.com']);
+    $demo = User::factory()->create(['name' => 'Dee Demo', 'email' => 'dee.demo@example.com']);
+    $owned = Project::factory()->create(['name' => 'Owned by an account', 'owner_id' => $account->id]);
+    $open = Project::factory()->create(['name' => 'Owned by a demo person', 'owner_id' => $demo->id]);
+
+    $page = withoutMotion(visit("/oriel-projects/{$owned->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', 'Ada Account');
+    awaitDialogOpen($page->click('[data-oriel-select-edit-for="owner_id"]'));
+    $page->assertSeeIn('[data-sonner-toast][data-type="error"]', 'You are not allowed to make that change')
+        ->assertSeeIn('[role="dialog"]', 'This form could not be loaded')
+        ->assertNoAccessibilityIssues();
+    // The address of the account never reached the page.
+    expect($page->script('document.documentElement.outerHTML.includes("ada.account@example.com")'))->toBeFalse()
+        ->and($account->fresh()->only('name', 'email'))->toBe(['name' => 'Ada Account', 'email' => 'ada.account@example.com']);
+
+    // The positive control: the demo person's edit fills and saves.
+    $page = withoutMotion(visit("/oriel-projects/{$open->id}/edit"))->assertValue('[data-oriel-select="owner_id"] input', 'Dee Demo');
+    awaitDialogOpen($page->click('[data-oriel-select-edit-for="owner_id"]'));
+    $page->assertValue('[role="dialog"] [data-slot="field"]:has(label:text-is("Email")) input', 'dee.demo@example.com')
+        ->fill('[role="dialog"] [data-slot="field"]:has(label:text-is("Name")) input', 'Dee Renamed')
+        ->click('[role="dialog"] button[type="submit"]');
+    awaitDialogClosed($page);
+    eventually(fn () => expect($demo->fresh()->name)->toBe('Dee Renamed'));
+    $page->assertValue('[data-oriel-select="owner_id"] input', 'Dee Renamed')->assertNoJavaScriptErrors();
 });

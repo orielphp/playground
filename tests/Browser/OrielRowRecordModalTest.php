@@ -387,3 +387,29 @@ it('passes accessibility with the new nested modals open, in both modes', functi
         ->assertSeeIn(REMINDER_DIALOG, 'is due Oct 15, 2026.')
         ->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
+
+// Decision D5 (core ADR-0123 amendment of 2026-12-02): the manager declares its writes in table(), the
+// edit page draws them and the view page, drawing the manager read only, draws none.
+it('draws the tasks manager\'s writes on the project\'s edit page and none on its view page, where the rows still show', function () {
+    [$project, $open] = rowRecordProject();
+    // The tasks card on either page: the one listing the tasks.
+    $tasks = '[data-slot="card"]:has([data-slot="table-body"]:has-text("Draft the brief"))';
+    $writes = static fn (mixed $page): array => (array) $page->script(<<<'JS'
+        (() => {
+            const card = [...document.querySelectorAll('[data-slot="card"]')].filter((node) => node.querySelector('[data-slot="table-body"]')?.textContent.includes('Draft the brief')).at(-1);
+            return {
+                newTask: [...card.querySelectorAll('button')].some((button) => button.textContent.trim() === 'New task'),
+                edit: card.querySelectorAll('[data-slot="table-body"] button').length > 0 && [...card.querySelectorAll('[data-slot="table-body"] button')].some((button) => button.textContent.trim() === 'Edit'),
+                select: card.querySelector('[data-slot="table-select-page"]') !== null,
+                rows: card.querySelectorAll('[data-slot="table-body"] tr').length,
+            };
+        })()
+        JS);
+
+    $edit = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}/edit")))->assertSeeIn($tasks, $open->title);
+    expect($writes($edit))->toBe(['newTask' => true, 'edit' => true, 'select' => true, 'rows' => 2]);
+
+    $view = showManagers(withoutMotion(visit("/oriel-projects/{$project->id}")))->assertSeeIn($tasks, $open->title);
+    expect($writes($view))->toBe(['newTask' => false, 'edit' => false, 'select' => false, 'rows' => 2]);
+    $view->assertNoAccessibilityIssues();
+});
