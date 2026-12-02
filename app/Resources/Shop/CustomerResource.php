@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -101,7 +102,7 @@ class CustomerResource extends Resource
                 TextInput::make('subject')->label('Subject')->required(),
                 ProductResource::richEditor('body')->label('Body')->required()->columnSpanFull(),
             ])
-            ->before(fn (Customer $record) => static::authorizeMutation('update', $record))
+            ->authorize(fn (Customer $record): bool => PolicyCheck::allows('update', $record))
             ->action(function (Customer $record): void {
                 Notification::make()
                     ->title("Email sent to {$record->name}")

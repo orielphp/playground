@@ -9,6 +9,7 @@ use App\Resources\Shop\Pages\ListCategories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -104,7 +105,7 @@ class CategoryResource extends Resource
                     ->icon('eye')
                     ->color('gray')
                     ->label(fn (ProductCategory $record): string => $record->is_visible ? 'Hide' : 'Show')
-                    ->before(fn (ProductCategory $record) => static::authorizeMutation('update', $record))
+                    ->authorize(fn (ProductCategory $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (ProductCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])

@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -268,7 +269,7 @@ class OrderResource extends Resource
             ->schema([
                 Textarea::make('notes')->label('Shipping notes')->rows(3),
             ])
-            ->before(static::authorizeUpdate(...))
+            ->authorize(static::canUpdate(...))
             ->action(function (Order $record, array $data, array $arguments): void {
                 $record->update(['status' => OrderStatus::Shipped, 'notes' => $data['notes'] ?? null]);
 
@@ -283,9 +284,9 @@ class OrderResource extends Resource
     }
 
     /** What the playground's routes asked before the status actions became closures: the resource's `update`. */
-    public static function authorizeUpdate(Order $record): void
+    public static function canUpdate(Order $record): bool
     {
-        static::authorizeMutation('update', $record);
+        return PolicyCheck::allows('update', $record);
     }
 
     public static function table(Table $table): Table
@@ -336,7 +337,7 @@ class OrderResource extends Resource
                         ->icon('refresh-cw')
                         ->color('warning')
                         ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::New)
-                        ->before(static::authorizeUpdate(...))
+                        ->authorize(static::canUpdate(...))
                         ->action(function (Order $record): void {
                             $record->update(['status' => OrderStatus::Processing]);
 
@@ -349,7 +350,7 @@ class OrderResource extends Resource
                         ->color('success')
                         ->requiresConfirmation()
                         ->visible(fn (?Order $record): bool => $record?->status === OrderStatus::Shipped)
-                        ->before(static::authorizeUpdate(...))
+                        ->authorize(static::canUpdate(...))
                         ->action(function (Order $record): void {
                             $record->update(['status' => OrderStatus::Delivered]);
 
@@ -363,7 +364,7 @@ class OrderResource extends Resource
                         ->requiresConfirmation()
                         ->visible(fn (?Order $record): bool => ! in_array($record?->status, [OrderStatus::Delivered, OrderStatus::Cancelled], true))
                         ->disabled(fn (Order $record): bool => $record->status === OrderStatus::Shipped)
-                        ->before(static::authorizeUpdate(...))
+                        ->authorize(static::canUpdate(...))
                         ->action(function (Order $record): void {
                             $record->update(['status' => OrderStatus::Cancelled]);
 

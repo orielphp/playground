@@ -13,6 +13,7 @@ use App\Resources\HR\Pages\ViewExpense;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -263,20 +264,20 @@ class ExpenseResource extends Resource
     }
 
     /**
-     * Approve, Reject, Submit, Reimburse and Flag, each drawn only on the statuses the demo draws it on, in the row menu (in this order) and the view page's header. Each closure runs on the page's call route and asks the resource's `update` first.
+     * Approve, Reject, Submit, Reimburse and Flag, each drawn only on the statuses the demo draws it on, in the row menu (in this order) and the view page's header. Each closure runs on the page's call route, and each action is drawn only for a reader the resource's `update` allows.
      *
      * @return array<string, Action>
      */
     public static function statusActions(): array
     {
         $on = fn (ExpenseStatus $status): \Closure => fn (?Expense $record): bool => $record?->status === $status;
-        $authorize = fn (Expense $record) => static::authorizeMutation('update', $record);
+        $authorize = fn (?Expense $record): bool => $record === null || PolicyCheck::allows('update', $record);
 
         return [
             'approve' => Action::make('Approve')->key('approve')->icon('check')->color('success')
                 ->visible($on(ExpenseStatus::Submitted))
                 ->requiresConfirmation()
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Expense $record): void {
                     $record->update(['status' => ExpenseStatus::Approved, 'approved_at' => now()]);
 
@@ -287,7 +288,7 @@ class ExpenseResource extends Resource
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Reject')
                 ->schema([Textarea::make('rejection_reason')->label('Reason for rejection')->required()->maxLength(65535)])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Expense $record, array $data): void {
                     $record->update(['status' => ExpenseStatus::Rejected, 'notes' => $data['rejection_reason']]);
 
@@ -296,9 +297,8 @@ class ExpenseResource extends Resource
             'submit' => Action::make('Submit')->key('submit')->icon('send')->color('info')
                 ->visible($on(ExpenseStatus::Draft))
                 ->requiresConfirmation()
-                ->before(function (Expense $record, Action $action) use ($authorize): void {
-                    $authorize($record);
-
+                ->authorize($authorize)
+                ->before(function (Expense $record, Action $action): void {
                     if ($record->total_amount <= 0) {
                         Notification::make()->title('Cannot submit an expense with no amount')->danger()->send();
 
@@ -314,7 +314,7 @@ class ExpenseResource extends Resource
             'reimburse' => Action::make('Reimburse')->key('reimburse')->icon('banknote')->color('success')
                 ->visible($on(ExpenseStatus::Approved))
                 ->requiresConfirmation()
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Expense $record): void {
                     $record->update(['status' => ExpenseStatus::Reimbursed]);
 
@@ -324,7 +324,7 @@ class ExpenseResource extends Resource
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Flag')
                 ->schema([Textarea::make('flag_reason')->label('Reason for flagging')->required()->maxLength(65535)])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Expense $record, array $data): void {
                     $record->update(['status' => ExpenseStatus::Draft, 'notes' => $data['flag_reason']]);
 

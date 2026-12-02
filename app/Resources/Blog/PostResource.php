@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -243,7 +244,7 @@ class PostResource extends Resource
                         ->label(fn (Post $record): string => $record->isPublished() ? 'Unpublish' : 'Publish')
                         ->icon(fn (Post $record): string => $record->isPublished() ? 'circle-x' : 'rocket')
                         ->color(fn (Post $record): string => $record->isPublished() ? 'warning' : 'success')
-                        ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Post $record): bool => PolicyCheck::allows('update', $record))
                         ->action(function (Post $record): void {
                             $record->update(['published_at' => $record->isPublished() ? null : now()]);
 
@@ -268,7 +269,7 @@ class PostResource extends Resource
             ->color('success')
             ->keyBindings(['mod+shift+p'])
             ->visible(fn (Post $record): bool => ! $record->isPublished())
-            ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+            ->authorize(fn (Post $record): bool => PolicyCheck::allows('update', $record))
             ->action(function (Post $record): void {
                 $record->update(['published_at' => now()]);
 
@@ -283,7 +284,7 @@ class PostResource extends Resource
             ->icon('circle-x')
             ->color('warning')
             ->visible(fn (Post $record): bool => $record->isPublished())
-            ->before(fn (Post $record) => static::authorizeMutation('update', $record))
+            ->authorize(fn (Post $record): bool => PolicyCheck::allows('update', $record))
             ->action(function (Post $record): void {
                 $record->update(['published_at' => null]);
 

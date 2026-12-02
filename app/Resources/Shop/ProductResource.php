@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -347,7 +348,7 @@ class ProductResource extends Resource
                         ->icon(fn (Product $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->label(fn (Product $record): string => $record->is_visible ? 'Hide' : 'Show')
                         ->color('gray')
-                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Product $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Product $record) => $record->update(['is_visible' => ! $record->is_visible])),
                     Action::make('Adjust price')
                         ->key('adjust_price')
@@ -365,7 +366,7 @@ class ProductResource extends Resource
                             self::money('price')->label('Price')->required(),
                             self::money('old_price')->label('Compare at price'),
                         ])
-                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Product $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Product $record, array $data) => $record->update($data)),
                     Action::make('Adjust stock')
                         ->key('adjust_stock')
@@ -380,7 +381,7 @@ class ProductResource extends Resource
                             // The demo accepts a negative quantity; the column is unsigned.
                             TextInput::make('qty')->label('Quantity')->numeric()->integer()->minValue(0)->required(),
                         ])
-                        ->before(fn (Product $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Product $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Product $record, array $data) => $record->update($data)),
                     DeleteAction::make(),
                 ])->key('row-actions'),
@@ -390,10 +391,8 @@ class ProductResource extends Resource
                     ->key('toggle_visibility')
                     ->icon('eye')
                     ->color('gray')
-                    ->action(function (Collection $records, array $data): void {
-                        $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
-                        $records->each(fn (Model $record) => $record->update(['is_visible' => (bool) $data['is_visible']]));
-                    })
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
+                    ->action(fn (Collection $records, array $data) => $records->each(fn (Model $record) => $record->update(['is_visible' => (bool) $data['is_visible']])))
                     ->schema([
                         ToggleButtons::make('is_visible')
                             ->label('Visibility')

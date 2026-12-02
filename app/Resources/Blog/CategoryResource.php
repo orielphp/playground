@@ -5,6 +5,7 @@ namespace App\Resources\Blog;
 use App\Models\Blog\PostCategory;
 use App\Resources\Blog\Pages\ManageCategories;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -106,7 +107,7 @@ class CategoryResource extends Resource
                         ->label(fn (PostCategory $record): string => $record->is_visible ? 'Hide category' : 'Show category')
                         ->icon(fn (PostCategory $record): string => $record->is_visible ? 'eye-off' : 'eye')
                         ->color('gray')
-                        ->before(fn (PostCategory $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (PostCategory $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (PostCategory $record) => $record->update(['is_visible' => ! $record->is_visible])),
                     ViewAction::make(),
                     EditAction::make()->modalWidth(Width::FourExtraLarge),

@@ -90,7 +90,19 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, blogRouteUrl($url, $records), $body())->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(blogTableRoutes(), array_flip(['post toggle publish', 'post publish', 'post unpublish', 'category prefill', 'category update', 'category visibility', 'author prefill', 'author update'])));
+})->with(array_intersect_key(blogTableRoutes(), array_flip(['post toggle publish', 'category prefill', 'category update', 'category visibility', 'author prefill', 'author update'])));
+
+// Code review P1-06: authorize() hides a view page header write from a reader update refuses, so its call finds no drawn action and answers 404, writing nothing.
+it('answers 404 on each view page header write update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = blogAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, blogRouteUrl($url, $records), $body())->assertNotFound();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(blogTableRoutes(), array_flip(['post publish', 'post unpublish'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = blogAuthorizationRecords();

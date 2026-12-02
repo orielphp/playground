@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -150,6 +151,7 @@ class LeaveRequestResource extends Resource
                     ->key('approve')
                     ->icon('check')
                     ->color('success')
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]))
                     ->requiresConfirmation()
                     ->modalHeading('Approve selected')
@@ -158,6 +160,7 @@ class LeaveRequestResource extends Resource
                     ->key('reject')
                     ->icon('x')
                     ->color('danger')
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records, array $data) => static::pendingIn($records)->each->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]))
                     ->schema([self::reasonField()])
                     ->deselectRecordsAfterCompletion(),
@@ -174,8 +177,8 @@ class LeaveRequestResource extends Resource
             ->color('success')
             ->visible(fn (?LeaveRequest $record): bool => $record?->status === LeaveStatus::Pending)
             ->requiresConfirmation()
+            ->authorize(fn (?LeaveRequest $record): bool => $record === null || PolicyCheck::allows('update', $record))
             ->action(function (LeaveRequest $record): void {
-                static::authorizeMutation('update', $record);
                 $record->update(['status' => LeaveStatus::Approved, 'reviewed_at' => now()]);
 
                 Notification::make()->title('Leave request approved')->success()->send();
@@ -192,8 +195,8 @@ class LeaveRequestResource extends Resource
             ->modalWidth(Width::Medium)
             ->modalSubmitActionLabel('Reject')
             ->schema([self::reasonField()])
+            ->authorize(fn (?LeaveRequest $record): bool => $record === null || PolicyCheck::allows('update', $record))
             ->action(function (LeaveRequest $record, array $data): void {
-                static::authorizeMutation('update', $record);
                 $record->update(['status' => LeaveStatus::Rejected, 'reviewer_notes' => $data['reviewer_notes'], 'reviewed_at' => now()]);
 
                 Notification::make()->title('Leave request rejected')->danger()->send();
@@ -201,7 +204,7 @@ class LeaveRequestResource extends Resource
     }
 
     /**
-     * The selection's pending requests, each asked the resource's update.
+     * The selection's pending requests.
      *
      * @param  Collection<int, Model>  $records
      * @return Collection<int, LeaveRequest>
@@ -209,8 +212,7 @@ class LeaveRequestResource extends Resource
     public static function pendingIn(Collection $records): Collection
     {
         return $records->filter(fn (Model $record): bool => $record instanceof LeaveRequest && $record->status === LeaveStatus::Pending)
-            ->values()
-            ->each(fn (LeaveRequest $record) => static::authorizeMutation('update', $record));
+            ->values();
     }
 
     private static function reasonField(): Textarea

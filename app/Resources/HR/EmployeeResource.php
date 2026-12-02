@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -190,8 +191,8 @@ class EmployeeResource extends Resource
                         ->icon(fn (Employee $record): string => $record->is_active ? 'x' : 'check')
                         ->color(fn (Employee $record): string => $record->is_active ? 'danger' : 'success')
                         ->requiresConfirmation()
+                        ->authorize(fn (Employee $record): bool => PolicyCheck::allows('update', $record))
                         ->action(function (Employee $record): void {
-                            static::authorizeMutation('update', $record);
                             $record->update(['is_active' => ! $record->is_active]);
 
                             Notification::make()->title($record->is_active ? 'Employee activated' : 'Employee deactivated')->success()->send();
@@ -207,7 +208,7 @@ class EmployeeResource extends Resource
                             'department_id' => $record->department_id,
                         ])
                         ->schema([self::departmentSelect()])
-                        ->before(fn (Employee $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Employee $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Employee $record, array $data) => $record->update($data)),
                     DeleteAction::make(),
                 ])->key('row-actions'),
@@ -217,6 +218,7 @@ class EmployeeResource extends Resource
                     ->key('change_department')
                     ->icon('building-2')
                     ->color('gray')
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records, array $data) => static::updateEach($records, ['department_id' => $data['department_id']]))
                     ->schema([self::departmentSelect()])
                     ->deselectRecordsAfterCompletion(),
@@ -224,6 +226,7 @@ class EmployeeResource extends Resource
                     ->key('toggle_active')
                     ->icon('power')
                     ->color('warning')
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records, array $data) => static::updateEach($records, ['is_active' => (bool) $data['is_active']]))
                     ->schema([
                         ToggleButtons::make('is_active')->label('Is active')->options(['1' => 'Active', '0' => 'Inactive'])->inline()->required(),
@@ -251,14 +254,13 @@ class EmployeeResource extends Resource
     private const array SKILLS = ['PHP', 'Laravel', 'JavaScript', 'TypeScript', 'React', 'Vue.js', 'Python', 'SQL', 'Docker', 'AWS'];
 
     /**
-     * A bulk write: each record of the selection asked the resource's update, then written, as the playground's bulk routes did.
+     * A bulk write over the records authorizeIndividualRecords() left in the selection.
      *
      * @param  Collection<int, Model>  $records
      * @param  array<string, mixed>  $attributes
      */
     public static function updateEach(Collection $records, array $attributes): void
     {
-        $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
         $records->each(fn (Model $record) => $record->update($attributes));
 
         Notification::make()->title(trans_choice('1 employee updated|:count employees updated', $records->count(), ['count' => $records->count()]))->success()->send();

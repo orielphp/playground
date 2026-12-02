@@ -108,7 +108,32 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_diff_key(projectsTableRoutes(), array_flip(['project delete', 'project bulk delete', 'task replicate', 'task delete', 'task bulk delete', 'timesheet bulk delete'])));
+})->with(array_diff_key(projectsTableRoutes(), array_flip(['task bulk status', 'task bulk assign', 'project view tasks bulk status', 'timesheet bulk billable', 'timesheet bulk non billable', 'project view status', 'project view hold', 'project delete', 'project bulk delete', 'task replicate', 'task delete', 'task bulk delete', 'timesheet bulk delete'])));
+
+// Code review P1-06: a bulk write asks update of each selected record through authorizeIndividualRecords(), as v5 does, so a refused record is left out of the write rather than the whole request answering 403.
+it('leaves out of a bulk write every record update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = projectsAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))
+        ->assertRedirect();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(projectsTableRoutes(), array_flip(['task bulk status', 'task bulk assign', 'project view tasks bulk status', 'timesheet bulk billable', 'timesheet bulk non billable'])));
+
+// Code review P1-06: authorize() hides a view page header write from a reader update refuses, so its call finds no drawn action and answers 404, writing nothing.
+it('answers 404 on each view page header write update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = projectsAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, projectsRouteUrl($url, $records), projectsBody($body(), $records))->assertNotFound();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(projectsTableRoutes(), array_flip(['project view status', 'project view hold'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = projectsAuthorizationRecords();

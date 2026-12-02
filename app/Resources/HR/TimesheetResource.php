@@ -12,7 +12,9 @@ use App\Resources\HR\Pages\ListTimesheets;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
@@ -160,17 +162,19 @@ class TimesheetResource extends Resource
                     ->icon(fn (?Timesheet $record): string => $record?->is_billable ? 'dollar-sign' : 'ban')
                     ->color(fn (?Timesheet $record): string => $record?->is_billable ? 'success' : 'gray')
                     ->disabled(fn (?Timesheet $record): bool => $record !== null && self::isLocked($record))
-                    ->before(fn (Timesheet $record) => static::authorizeMutation('update', $record))
+                    ->authorize(fn (?Timesheet $record): bool => $record === null || PolicyCheck::allows('update', $record))
                     ->action(fn (Timesheet $record) => $record->update(['is_billable' => ! $record->is_billable])),
                 EditAction::make(),
             ])
             ->toolbarActions([
                 BulkAction::make('Mark billable')->key('mark_billable')->icon('dollar-sign')->color('success')
                     ->requiresConfirmation()
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records) => self::setBillable($records, true))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('Mark non billable')->key('mark_non_billable')->icon('ban')->color('gray')
                     ->requiresConfirmation()
+                    ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Collection $records) => self::setBillable($records, false))
                     ->deselectRecordsAfterCompletion(),
                 DeleteBulkAction::make(),
@@ -180,7 +184,6 @@ class TimesheetResource extends Resource
     /** @param  Collection<int, Timesheet>  $records */
     private static function setBillable(Collection $records, bool $billable): void
     {
-        $records->each(fn (Timesheet $record) => static::authorizeMutation('update', $record));
         $records->each(fn (Timesheet $record) => $record->update(['is_billable' => $billable]));
     }
 

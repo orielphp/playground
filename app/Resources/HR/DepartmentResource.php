@@ -5,6 +5,7 @@ namespace App\Resources\HR;
 use App\Models\HR\Department;
 use App\Resources\HR\Pages\ManageDepartments;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -116,7 +117,7 @@ class DepartmentResource extends Resource
                         ->schema([
                             TextInput::make('budget')->label('Budget')->required()->numeric()->prefix('$')->minValue(0)->maxValue(9999999999.99),
                         ])
-                        ->before(fn (Department $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Department $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Department $record, array $data) => $record->update($data)),
                     // The demo's toggle_active: one action whose label, icon and colour follow the record, run at once with no confirmation.
                     Action::make('Toggle active')
@@ -124,7 +125,7 @@ class DepartmentResource extends Resource
                         ->icon(fn (Department $record): string => $record->is_active ? 'x' : 'check')
                         ->label(fn (Department $record): string => $record->is_active ? 'Deactivate' : 'Activate')
                         ->color(fn (Department $record): string => $record->is_active ? 'danger' : 'success')
-                        ->before(fn (Department $record) => static::authorizeMutation('update', $record))
+                        ->authorize(fn (Department $record): bool => PolicyCheck::allows('update', $record))
                         ->action(fn (Department $record) => $record->update(['is_active' => ! $record->is_active])),
                     ReplicateAction::make()
                         ->requiresConfirmation()

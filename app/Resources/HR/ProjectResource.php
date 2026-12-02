@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -215,14 +216,14 @@ class ProjectResource extends Resource
     }
 
     /**
-     * The demo's Change status, Put on hold, Resume and Complete, each drawn only on the statuses the demo draws it on, in the row menu and the view page's header. Each asks the resource's update first.
+     * The demo's Change status, Put on hold, Resume and Complete, each drawn only on the statuses the demo draws it on, in the row menu and the view page's header. Each is drawn only for a reader the resource's update allows.
      *
      * @return array<string, Action>
      */
     public static function statusActions(): array
     {
         $in = fn (ProjectStatus ...$statuses): Closure => fn (?Project $record): bool => $record !== null && in_array($record->status, $statuses, true);
-        $authorize = fn (Project $record) => static::authorizeMutation('update', $record);
+        $authorize = fn (?Project $record): bool => $record === null || PolicyCheck::allows('update', $record);
 
         return [
             'change_status' => Action::make('Change status')->key('change_status')->icon('repeat')->color('gray')
@@ -233,14 +234,14 @@ class ProjectResource extends Resource
                     'status' => $record->status,
                 ])
                 ->schema([self::statusField()])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(fn (Project $record, array $data) => $record->update($data)),
             'put_on_hold' => Action::make('Put on hold')->key('put_on_hold')->icon('pause')->color('warning')
                 ->visible($in(ProjectStatus::Active))
                 ->requiresConfirmation()
                 ->modalHeading('Put Project On Hold')
                 ->modalDescription('This will pause all work on this project.')
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Project $record): void {
                     $record->update(['status' => ProjectStatus::OnHold]);
 
@@ -248,7 +249,7 @@ class ProjectResource extends Resource
                 }),
             'resume' => Action::make('Resume')->key('resume')->icon('play')->color('success')
                 ->visible($in(ProjectStatus::OnHold))
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Project $record): void {
                     $record->update(['status' => ProjectStatus::Active]);
 
@@ -257,7 +258,7 @@ class ProjectResource extends Resource
             'complete' => Action::make('Complete')->key('complete')->icon('circle-check')->color('success')
                 ->visible($in(ProjectStatus::Active, ProjectStatus::OnHold))
                 ->requiresConfirmation()
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Project $record): void {
                     $record->update(['status' => ProjectStatus::Completed, 'end_date' => now()]);
 

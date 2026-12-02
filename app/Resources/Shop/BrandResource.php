@@ -9,6 +9,7 @@ use App\Resources\Shop\Pages\ListBrands;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -106,7 +107,7 @@ class BrandResource extends Resource
                     ->icon(fn (Brand $record): string => $record->is_visible ? 'eye-off' : 'eye')
                     ->color('gray')
                     ->tooltip(fn (Brand $record): string => $record->is_visible ? 'Hide brand' : 'Show brand')
-                    ->before(fn (Brand $record) => static::authorizeMutation('update', $record))
+                    ->authorize(fn (Brand $record): bool => PolicyCheck::allows('update', $record))
                     ->action(fn (Brand $record) => $record->update(['is_visible' => ! $record->is_visible])),
                 Action::make('Edit')->icon('pencil')->url(static::rowRouteUrl('edit')),
             ])

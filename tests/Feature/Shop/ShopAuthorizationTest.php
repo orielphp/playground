@@ -96,7 +96,19 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, shopRouteUrl($url, $records), $body())->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'product bulk visibility', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer edit email'])));
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product visibility', 'product price', 'product stock', 'brand visibility', 'category visibility', 'order process', 'order ship', 'order deliver', 'order cancel', 'customer email', 'customer edit email'])));
+
+// Code review P1-06: a bulk write asks update of each selected record through authorizeIndividualRecords(), as v5 does, so a refused record is left out of the write rather than the whole request answering 403.
+it('leaves out of a bulk write every record update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = shopAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, shopRouteUrl($url, $records), $body())->assertRedirect();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(shopTableRoutes(), array_flip(['product bulk visibility'])));
 
 it('hides the order replicate preset from a reader replicate refuses, as v5 does, and refuses its call with 403, copying nothing', function () {
     $records = shopAuthorizationRecords();

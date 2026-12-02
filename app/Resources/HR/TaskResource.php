@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -143,19 +144,19 @@ class TaskResource extends Resource
     }
 
     /**
-     * The demo's Start, Send to review, Complete, Assign and Set priority, each drawn only on the statuses the demo draws it on and asking the resource's update first; a project's tasks manager draws them too, posting to its page.
+     * The demo's Start, Send to review, Complete, Assign and Set priority, each drawn only on the statuses the demo draws it on and drawn only for a reader the resource's update allows; a project's tasks manager draws them too, posting to its page.
      *
      * @return list<Action>
      */
     public static function workflowActions(): array
     {
         $in = fn (TaskStatus ...$statuses): Closure => fn (?Task $record): bool => $record !== null && in_array($record->status, $statuses, true);
-        $authorize = fn (Task $record) => static::authorizeMutation('update', $record);
+        $authorize = fn (?Task $record): bool => $record === null || PolicyCheck::allows('update', $record);
 
         return [
             Action::make('Start')->key('start')->icon('play')->color('success')
                 ->visible($in(TaskStatus::Backlog, TaskStatus::Todo))
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Task $record): void {
                     $record->update(['status' => TaskStatus::InProgress]);
 
@@ -163,7 +164,7 @@ class TaskResource extends Resource
                 }),
             Action::make('Send to review')->key('send_to_review')->icon('eye')->color('info')
                 ->visible($in(TaskStatus::InProgress))
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Task $record): void {
                     $record->update(['status' => TaskStatus::InReview]);
 
@@ -177,7 +178,7 @@ class TaskResource extends Resource
                     'actual_hours' => $record->actual_hours,
                 ])
                 ->schema([self::actualHoursField()])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(function (Task $record, array $data): void {
                     $record->update([
                         'status' => TaskStatus::Completed,
@@ -191,13 +192,13 @@ class TaskResource extends Resource
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Assign')
                 ->schema([self::assigneeField()])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(fn (Task $record, array $data) => $record->update($data)),
             Action::make('Set priority')->key('set_priority')->icon('flag')
                 ->modalWidth(Width::Medium)
                 ->modalSubmitActionLabel('Save')
                 ->schema([self::priorityField()])
-                ->before($authorize)
+                ->authorize($authorize)
                 ->action(fn (Task $record, array $data) => $record->update($data)),
         ];
     }
@@ -210,7 +211,7 @@ class TaskResource extends Resource
     }
 
     /**
-     * The demo's bulk Set status and Assign, closures asking the resource's update of every task; a project's tasks manager draws them too, its selection resolved over that project's tasks.
+     * The demo's bulk Set status and Assign, each task of the selection asked the resource's update through authorizeIndividualRecords(); a project's tasks manager draws them too, its selection resolved over that project's tasks.
      *
      * @return list<BulkAction>
      */
@@ -219,8 +220,8 @@ class TaskResource extends Resource
         return [
             BulkAction::make('Set status')->key('set_status')->icon('repeat')->color('gray')
                 ->schema([self::statusField()])
+                ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                 ->action(function (Collection $records, array $data): void {
-                    $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
                     $records->each(fn (Model $record) => $record->update($data));
                     $status = $data['status'] instanceof TaskStatus ? $data['status'] : TaskStatus::from($data['status']);
 
@@ -229,8 +230,8 @@ class TaskResource extends Resource
                 ->deselectRecordsAfterCompletion(),
             BulkAction::make('Assign')->key('assign')->icon('user-plus')->color('info')
                 ->schema([self::assigneeField()])
+                ->authorizeIndividualRecords(fn (Model $record): bool => PolicyCheck::allows('update', $record))
                 ->action(function (Collection $records, array $data): void {
-                    $records->each(fn (Model $record) => static::authorizeMutation('update', $record));
                     $records->each(fn (Model $record) => $record->update($data));
                 })
                 ->deselectRecordsAfterCompletion(),

@@ -115,7 +115,20 @@ it('answers 403 on each row write for a reader update refuses, and writes nothin
     $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
-})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget', 'department toggle active', 'employee toggle active', 'employee department', 'employee bulk department', 'employee bulk active', 'leave approve', 'leave reject', 'leave status cell', 'leave bulk approve', 'leave bulk reject', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['department prefill', 'department update', 'department budget', 'department toggle active', 'employee toggle active', 'employee department', 'leave approve', 'leave reject', 'leave status cell', 'expense submit', 'expense approve', 'expense reject', 'expense reimburse', 'expense flag'])));
+
+// Code review P1-06: a bulk write asks update of each selected record through authorizeIndividualRecords(), as v5 does, so a refused record is left out of the write rather than the whole request answering 403.
+it('leaves out of a bulk write every record update refuses, and writes nothing', function (string $method, string $url, Closure $body) {
+    $records = hrAuthorizationRecords();
+    $before = ($records['snapshot'])();
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    $this->json($method, hrRouteUrl($url, $records), hrBody($body(), $records))
+        ->assertRedirect();
+
+    expect(($records['snapshot'])())->toBe($before);
+})->with(array_intersect_key(hrTableRoutes(), array_flip(['employee bulk department', 'employee bulk active', 'leave bulk approve', 'leave bulk reject'])));
 
 it('answers 403 on the write each other ability guards, and writes nothing', function (string $ability, string $route) {
     $records = hrAuthorizationRecords();
@@ -188,4 +201,21 @@ it('hides the department Replicate preset from a reader replicate refuses, as v5
     $this->json('post', hrRouteUrl('/hr/departments/_oriel/call/replicate/{department}', $records))->assertForbidden();
 
     expect(($records['snapshot'])())->toBe($before);
+});
+
+// Code review P1-06: the row writes ask update through authorize(), so a reader it refuses is not shown them, where a before() check drew them and refused only on submit.
+it('hides the department row writes from a reader update refuses, and draws them for one it allows', function () {
+    hrAuthorizationRecords();
+    $this->actingAs(User::factory()->create());
+    $hidden = function (): array {
+        $rows = findFirstNodeOfType(shopProps('/hr/departments')['envelope']['schema'], 'table')['props']['rows'];
+
+        return array_values(array_unique(array_merge(...array_map(fn (array $row): array => $row['_hiddenActions'] ?? [], $rows))));
+    };
+
+    expect($hidden())->toBe([]);
+
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    expect($hidden())->toEqualCanonicalizing(['adjust_budget', 'toggle_active', 'edit']);
 });
