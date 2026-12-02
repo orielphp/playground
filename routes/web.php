@@ -509,7 +509,7 @@ Route::post('oriel-form', [OrielFormController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-form.store');
 
-Route::get('oriel-wizard', OrielWizardPage::class)->name('oriel-wizard');
+Page::route('oriel-wizard', OrielWizardPage::class, 'oriel-wizard');
 // The wizard's step gate is a Precognition validate-only request to this route, hence the
 // middleware and no second endpoint.
 Route::post('oriel-wizard', [OrielWizardController::class, 'store'])

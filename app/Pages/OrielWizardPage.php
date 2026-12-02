@@ -3,6 +3,8 @@
 namespace App\Pages;
 
 use App\Models\Team;
+use Illuminate\Support\Arr;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -127,7 +129,7 @@ class OrielWizardPage extends Page
                 ->description('The modal says "Save the setup" and the wizard says "Create the team", so the last step reads the wizard\'s word. Cancel appears on the first step only.')
                 ->schema([
                     Action::make('Set up a team')
-                        ->action(route('oriel-wizard.store', absolute: false))
+                        ->action(fn (array $data) => Notification::make()->title(Arr::string($data, 'project').' created')->success()->send())
                         ->modalHeading('Set up a team')
                         ->modalSubmitActionLabel('Save the setup')
                         ->schema([

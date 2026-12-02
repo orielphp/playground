@@ -277,3 +277,22 @@ it('submits the multi-step modal on its route, saying the project was set up, an
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications', fn (array $n): bool => count($n) === 1 && $n[0]['title'] === 'Artemis set up' && $n[0]['status'] === 'success');
 });
+
+it('accepts what the labelled "Set up a team" modal posts', function () {
+    $schema = null;
+
+    $this->get(route('oriel-wizard'))
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$schema): void {
+            $schema = $page->toArray()['props']['envelope']['schema'];
+        });
+
+    $action = collect(wizardActionNodesIn(json_decode(json_encode($schema), associative: true)))->firstWhere('props.label', 'Set up a team');
+
+    // The modal's two fields, posted to the url the node draws: it is not the three step wizard's route.
+    $this->from('/oriel-wizard')->post($action['props']['action'], ['project' => 'Platform', 'reply_to' => 'team@example.com'])
+        ->assertRedirect('/oriel-wizard')
+        ->assertSessionHasNoErrors();
+
+    $this->get('/oriel-wizard')->assertInertia(fn (AssertableInertia $page) => $page->where('oriel.notifications.0.title', 'Platform created'));
+});
