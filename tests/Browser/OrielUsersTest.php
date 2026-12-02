@@ -975,17 +975,6 @@ it('passes accessibility with the column manager open, in light and dark modes (
         ->assertNoJavaScriptErrors();
 });
 
-it('reorders a column by real pointer drag', function () {
-    seedThreeBrowserUsers();
-
-    withoutMotion(visit('/oriel-users')->inLightMode())
-        // Drag name to created_at's slot in the contiguous run; avatar stays
-        // pinned at col 2, so email leads the run at col 3 afterwards.
-        ->drag('[data-oriel-col-key="name"] [data-oriel-reorder-handle]', '[data-oriel-col-key="created_at"]')
-        ->assertSeeIn('[data-slot="table-head"]:nth-child(3)', 'Email')
-        ->assertNoJavaScriptErrors();
-})->skip('Playwright dragTo is unreliable against custom JS/pointer reorder widgets (research 2026-07-18); the keyboard reorder tests above are the deterministic ADR-0025 D5 coverage.');
-
 it('passes accessibility with the Change role form modal open, in light and dark modes (ADR-0009/0026)', function () {
     User::factory()->count(3)->create(['role' => 'member']);
 
