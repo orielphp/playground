@@ -3,8 +3,8 @@
 namespace App\Pages;
 
 use App\Models\User;
+use App\Support\DateChip;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
@@ -160,13 +160,8 @@ class OrielFilterPlacementPage extends Page
             // the range.
             // The query string is the reader's: a value that is not a date draws no chip.
             ->indicateUsing(fn (array $data): array => array_filter([
-                'from' => self::dateChip('Registered from ', $data['from'] ?? null),
-                'to' => self::dateChip('Registered until ', $data['to'] ?? null),
+                'from' => DateChip::label('Registered from ', $data['from'] ?? null),
+                'to' => DateChip::label('Registered until ', $data['to'] ?? null),
             ]));
-    }
-
-    private static function dateChip(string $prefix, mixed $date): ?string
-    {
-        return is_string($date) && Carbon::canBeCreatedFromFormat($date, 'Y-m-d') ? $prefix.Carbon::parse($date)->toFormattedDateString() : null;
     }
 }

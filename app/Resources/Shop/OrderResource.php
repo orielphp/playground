@@ -11,8 +11,8 @@ use App\Models\Shop\Product;
 use App\Resources\Shop\Pages\CreateOrder;
 use App\Resources\Shop\Pages\EditOrder;
 use App\Resources\Shop\Pages\ListOrders;
+use App\Support\DateChip;
 use App\Support\RequestMemo;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -326,8 +326,8 @@ class OrderResource extends Resource
                         ->when($data['created_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
                         ->when($data['created_until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date)))
                     ->indicateUsing(fn (array $data): array => array_filter([
-                        'created_from' => ($data['created_from'] ?? null) ? 'Order from '.CarbonImmutable::parse($data['created_from'])->toFormattedDateString() : null,
-                        'created_until' => ($data['created_until'] ?? null) ? 'Order until '.CarbonImmutable::parse($data['created_until'])->toFormattedDateString() : null,
+                        'created_from' => DateChip::label('Order from ', $data['created_from'] ?? null),
+                        'created_until' => DateChip::label('Order until ', $data['created_until'] ?? null),
                     ])),
             ])
             ->recordActions([

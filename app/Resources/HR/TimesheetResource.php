@@ -9,7 +9,7 @@ use App\Models\HR\Timesheet;
 use App\Resources\HR\Pages\CreateTimesheet;
 use App\Resources\HR\Pages\EditTimesheet;
 use App\Resources\HR\Pages\ListTimesheets;
-use Carbon\CarbonImmutable;
+use App\Support\DateChip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -150,8 +150,8 @@ class TimesheetResource extends Resource
                         ->when(filled($data['from'] ?? null), fn (Builder $query): Builder => $query->whereDate('date', '>=', Arr::string($data, 'from')))
                         ->when(filled($data['until'] ?? null), fn (Builder $query): Builder => $query->whereDate('date', '<=', Arr::string($data, 'until'))))
                     ->indicateUsing(fn (array $data): array => array_filter([
-                        'from' => filled($data['from'] ?? null) ? 'From '.CarbonImmutable::parse($data['from'])->toFormattedDateString() : null,
-                        'until' => filled($data['until'] ?? null) ? 'Until '.CarbonImmutable::parse($data['until'])->toFormattedDateString() : null,
+                        'from' => DateChip::label('From ', $data['from'] ?? null),
+                        'until' => DateChip::label('Until ', $data['until'] ?? null),
                     ])),
             ])
             ->recordActions([

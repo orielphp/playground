@@ -7,11 +7,11 @@ use App\Models\Blog\Post;
 use App\Resources\Blog\Pages\EditPost;
 use App\Resources\Blog\Pages\ManagePostComments;
 use App\Resources\Blog\Pages\ViewPost;
+use App\Support\DateChip;
 use App\Support\UploadClaims;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
@@ -227,8 +227,8 @@ class PostResource extends Resource
                         ->when(filled($data['published_from'] ?? null), fn (Builder $query): Builder => $query->whereDate('published_at', '>=', Arr::string($data, 'published_from')))
                         ->when(filled($data['published_until'] ?? null), fn (Builder $query): Builder => $query->whereDate('published_at', '<=', Arr::string($data, 'published_until'))))
                     ->indicateUsing(fn (array $data): array => array_filter([
-                        'published_from' => ($data['published_from'] ?? null) ? 'Published from '.Carbon::parse($data['published_from'])->toFormattedDateString() : null,
-                        'published_until' => ($data['published_until'] ?? null) ? 'Published until '.Carbon::parse($data['published_until'])->toFormattedDateString() : null,
+                        'published_from' => DateChip::label('Published from ', $data['published_from'] ?? null),
+                        'published_until' => DateChip::label('Published until ', $data['published_until'] ?? null),
                     ])),
             ])
             // Drafts first, then the newest publishing date, as the demo lists them.
