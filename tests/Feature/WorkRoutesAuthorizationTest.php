@@ -26,7 +26,7 @@ function workRoutes(): array
 /** @return array<string, mixed> */
 function workRecords(): array
 {
-    $project = Project::factory()->create(['status' => 'planned', 'archived_at' => null]);
+    $project = Project::factory()->create(['status' => 'planned', 'colour' => '#2563eb', 'archived_at' => null]);
 
     return [
         'project' => $project,
