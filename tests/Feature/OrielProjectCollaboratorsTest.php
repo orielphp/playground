@@ -501,3 +501,24 @@ it('attaches a task\'s label over the morph pivot and lists it on the project wi
     expect($row)->not->toBeNull()
         ->and($row['pivot.note'] ?? null)->toBe('Follow up next week');
 });
+
+it('leaves no collaborator or label row behind when a project is force deleted', function (): void {
+    $project = collabSeedProject();
+    $task = Task::factory()->create(['project_id' => $project->id]);
+    $kept = Project::factory()->create();
+    $label = Label::query()->create(['name' => 'Urgent']);
+
+    foreach ([$project, $kept] as $each) {
+        $each->collaborators()->attach(User::factory()->create(), ['role' => 'viewer']);
+        $each->labels()->attach($label);
+    }
+
+    $task->labels()->attach($label);
+
+    $project->forceDelete();
+
+    // The label counts the table select page prints: one live record uses it.
+    expect(DB::table('project_user')->count())->toBe(1)
+        ->and(DB::table('labelables')->where('label_id', $label->id)->count())->toBe(1)
+        ->and(DB::table('labelables')->where('labelable_id', $kept->id)->count())->toBe(1);
+});

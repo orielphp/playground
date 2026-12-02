@@ -232,6 +232,20 @@ class Project extends Model
     }
 
     /**
+     * The pivot tables have no foreign key to cascade, and the tasks go by database cascade, which
+     * fires no model events, so the label rows of the project and of its tasks are removed here,
+     * before the delete.
+     */
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (Project $project): void {
+            $project->collaborators()->detach();
+            $project->labels()->detach();
+            $project->tasks->each(fn (Task $task): int => $task->labels()->detach());
+        });
+    }
+
+    /**
      * A project's labels, each with a pivot `note`. The same `labelables` table carries Task rows
      * too, so the picker's morph-type exclusion has something real to exclude.
      *
