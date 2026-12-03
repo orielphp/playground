@@ -7,6 +7,7 @@ use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
 use App\Models\Comment;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -303,4 +304,50 @@ it('draws a long post\'s content whole on its view page, past the 20,000 bytes d
         ->assertSee($post->title)
         ->assertSee('The closing marker of this post.')
         ->assertNoAccessibilityIssues();
+});
+
+it('answers a page form save the policy refuses with the forbidden toast and no error dialog (D21)', function () {
+    $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
+    // Armed once the page is drawn: the page asked the same policy while it rendered.
+    $answer = null;
+    Gate::before(function (?User $user, string $ability) use (&$answer): ?Response {
+        return $answer !== null && $ability === 'update' ? $answer : null;
+    });
+
+    $statuses = <<<'JS'
+        (() => {
+            window.__blogStatuses = [];
+            if (window.__blogStatusProbe) return;
+            window.__blogStatusProbe = true;
+            const open = XMLHttpRequest.prototype.open;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__sent = { method: String(method).toUpperCase(), path: new URL(String(url), location.href).pathname }; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function () {
+                const sent = this.__sent;
+                this.addEventListener('loadend', () => window.__blogStatuses.push({ ...sent, status: this.status }));
+                return send.apply(this, arguments);
+            };
+        })()
+        JS;
+    $toasts = fn ($page) => $page->script('[...document.querySelectorAll(\'[data-sonner-toast][data-type="error"]\')].map((toast) => toast.textContent.trim())');
+    $noDialog = fn ($page) => expect($page->script('document.getElementById("inertia-error-dialog")'))->toBeNull();
+
+    $page = withoutMotion(visit("/blog/posts/{$post->id}/edit"))->assertVisible(fieldControl('Tags'));
+    $answer = Response::deny();
+    $page->script($statuses);
+    // A tag, not the title: the title's live round trip is a request of its own that the same policy refuses.
+    $page->type(fieldControl('Tags'), 'CSS')->keys(fieldControl('Tags'), 'Enter')->click('button[type="submit"] >> text="Save changes"');
+
+    eventually(fn () => expect($page->script('window.__blogStatuses'))->toBe([['method' => 'PUT', 'path' => "/blog/posts/{$post->id}", 'status' => 403]]));
+    eventually(fn () => expect($toasts($page))->toBe(['You are not allowed to make that change.']));
+    eventually(fn () => expect($page->script('document.querySelector(\'button[type="submit"]\').disabled'))->toBeFalse());
+    $noDialog($page);
+    expect($page->script('[...document.querySelectorAll(\'[data-slot="field"]\')].find((field) => field.querySelector("label")?.textContent.trim() === "Tags").textContent'))->toContain('CSS')
+        ->and($post->fresh()->tags)->toBe(['Laravel']);
+
+    // The positive control: the same form, the reader allowed again, saves what it holds.
+    $answer = null;
+    $page->click('button[type="submit"] >> text="Save changes"');
+    eventually(fn () => expect($post->fresh()->tags)->toBe(['Laravel', 'CSS']));
+    $page->assertNoJavaScriptErrors();
 });
