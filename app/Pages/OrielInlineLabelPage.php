@@ -44,73 +44,7 @@ class OrielInlineLabelPage extends Page
                 ->description('inlineLabel() on the section reaches every field in it')
                 ->inlineLabel()
                 ->schema([
-                    Form::make(route('oriel-inline-label.store', absolute: false))
-                        ->submitLabel('Save account')
-                        ->schema([
-                            TextInput::make('name')
-                                ->label('Full name')
-                                ->required()
-                                ->hint('As on your passport')
-                                ->helperText('Shown on invoices.')
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-name']),
-                            TextInput::make('email')
-                                ->label('Email address')
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-email']),
-                            Select::make('topic')
-                                ->label('Topic')
-                                ->options(['billing' => 'Billing', 'support' => 'Support'])
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-topic']),
-                            Toggle::make('newsletter')
-                                ->label('Newsletter')
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-newsletter']),
-                            Checkbox::make('terms')
-                                ->label('I accept the terms')
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-terms']),
-                            CheckboxList::make('interests')
-                                ->label('Interests')
-                                ->options(['music' => 'Music', 'film' => 'Film', 'books' => 'Books'])
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-interests']),
-                            Textarea::make('bio')
-                                ->label('Short biography')
-                                ->hiddenLabel()
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-bio']),
-                            TextInput::make('company')
-                                ->label('The registered name of the company this account is billed to on every invoice')
-                                ->extraFieldWrapperAttributes(['data-testid' => 'il-long']),
-                            // inlineLabel(false) opts these out of the section's columns:
-                            // inline(false) stacks a toggle's or a checkbox's label above its
-                            // control, and rows() sets a textarea's height from one line up.
-                            Toggle::make('alerts')
-                                ->label('Email me when a project changes hands')
-                                ->inline(false)
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'st-toggle']),
-                            Checkbox::make('consent')
-                                ->label('I agree to be contacted about this account')
-                                ->inline(false)
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'st-checkbox']),
-                            Textarea::make('one_line')
-                                ->label('One line')
-                                ->rows(1)
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-1']),
-                            Textarea::make('two_lines')
-                                ->label('Two lines')
-                                ->rows(2)
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-2']),
-                            Textarea::make('four_lines')
-                                ->label('Four lines')
-                                ->rows(4)
-                                ->inlineLabel(false)
-                                ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-4']),
-                            Repeater::make('addresses')
-                                ->label('Addresses')
-                                ->defaultItems(1)
-                                ->schema([TextInput::make('street')->label('Street')->inlineLabel(false)]),
-                        ]),
+                    self::form(),
                 ]),
 
             Section::make('Record')
@@ -137,5 +71,80 @@ class OrielInlineLabelPage extends Page
                         ]),
                 ]),
         ];
+    }
+
+    /** Shared with the request that validates it. */
+    public static function form(): Form
+    {
+        return Form::make(route('oriel-inline-label.store', absolute: false))
+            ->submitLabel('Save account')
+            ->schema([
+                TextInput::make('name')
+                    ->label('Full name')
+                    ->required()
+                    ->maxLength(80)
+                    ->hint('As on your passport')
+                    ->helperText('Shown on invoices.')
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-name']),
+                TextInput::make('email')
+                    ->label('Email address')
+                    ->email()
+                    ->required()
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-email']),
+                Select::make('topic')
+                    ->label('Topic')
+                    ->options(['billing' => 'Billing', 'support' => 'Support'])
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-topic']),
+                Toggle::make('newsletter')
+                    ->label('Newsletter')
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-newsletter']),
+                Checkbox::make('terms')
+                    ->label('I accept the terms')
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-terms']),
+                CheckboxList::make('interests')
+                    ->label('Interests')
+                    ->options(['music' => 'Music', 'film' => 'Film', 'books' => 'Books'])
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-interests']),
+                Textarea::make('bio')
+                    ->label('Short biography')
+                    ->hiddenLabel()
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-bio']),
+                TextInput::make('company')
+                    ->label('The registered name of the company this account is billed to on every invoice')
+                    ->extraFieldWrapperAttributes(['data-testid' => 'il-long']),
+                // inlineLabel(false) opts these out of the section's columns:
+                // inline(false) stacks a toggle's or a checkbox's label above its
+                // control, and rows() sets a textarea's height from one line up.
+                Toggle::make('alerts')
+                    ->label('Email me when a project changes hands')
+                    ->inline(false)
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'st-toggle']),
+                Checkbox::make('consent')
+                    ->label('I agree to be contacted about this account')
+                    ->inline(false)
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'st-checkbox']),
+                Textarea::make('one_line')
+                    ->label('One line')
+                    ->rows(1)
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-1']),
+                Textarea::make('two_lines')
+                    ->label('Two lines')
+                    ->rows(2)
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-2']),
+                Textarea::make('four_lines')
+                    ->label('Four lines')
+                    ->rows(4)
+                    ->inlineLabel(false)
+                    ->extraFieldWrapperAttributes(['data-testid' => 'st-rows-4']),
+                Repeater::make('addresses')
+                    ->label('Addresses')
+                    ->defaultItems(1)
+                    ->schema([TextInput::make('street')->label('Street')->inlineLabel(false)]),
+            ]);
     }
 }
