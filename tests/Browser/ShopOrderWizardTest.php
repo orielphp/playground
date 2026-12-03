@@ -13,7 +13,11 @@ use App\Models\Shop\Product;
 // and lands on the edit page, and the edit page's Reset empties the items once confirmed. What each step validates and what the round trip answers is
 // tests/Feature/Shop/ShopOrdersTest.php.
 
-/** Records each XHR's body and status (the reactive POSTs) and each fetch's status (a wizard step's live validation). */
+/**
+ * Records each XHR's body and status (the reactive POSTs) and each fetch's status (a wizard step's live
+ * validation), and whether the request is a Precognition check: a validation that creates nothing, which
+ * a live field's blur sends a debounce after the pick, so it can leave just before the submit is pressed.
+ */
 const SHOP_WIZARD_RECORDER = <<<'JS'
     (() => {
         window.__wiz = [];
@@ -21,15 +25,21 @@ const SHOP_WIZARD_RECORDER = <<<'JS'
         window.__wizProbe = true;
         const fetch = window.fetch;
         window.fetch = function (url, init) {
-            const entry = { method: String(init?.method ?? 'GET').toUpperCase(), url: String(url), body: null, status: null };
+            const names = Object.keys(init?.headers instanceof Headers ? Object.fromEntries(init.headers) : init?.headers ?? {});
+            const entry = { method: String(init?.method ?? 'GET').toUpperCase(), url: String(url), body: null, status: null, precognition: names.some((name) => name.toLowerCase() === 'precognition') };
             window.__wiz.push(entry);
             return fetch.apply(this, arguments).then((response) => { entry.status = response.status; return response; });
         };
         const open = XMLHttpRequest.prototype.open;
         const send = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
-            this.__wiz = { method: String(method).toUpperCase(), url: String(url), body: null, status: null };
+            this.__wiz = { method: String(method).toUpperCase(), url: String(url), body: null, status: null, precognition: false };
             return open.apply(this, arguments);
+        };
+        const setRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
+        XMLHttpRequest.prototype.setRequestHeader = function (name) {
+            if (String(name).toLowerCase() === 'precognition') this.__wiz.precognition = true;
+            return setRequestHeader.apply(this, arguments);
         };
         XMLHttpRequest.prototype.send = function (body) {
             const entry = this.__wiz;
@@ -80,8 +90,8 @@ it('gates the first step, sends the picked product for pricing, and creates the 
     $page->click('[data-slot="wizard-submit"]')
         ->assertPathEndsWith('/edit');
 
-    // The last step submits once: one POST to the store route, no step validation or second write before or after it.
-    expect($page->script('window.__wiz.filter((request) => request.method === "POST").map((request) => new URL(request.url, location.href).pathname)'))->toBe(['/shop/orders']);
+    // The last step submits once: one write to the store route. A Precognition check of the picked field may leave before it (it creates nothing), so it is not counted; the sole() below proves one order.
+    expect($page->script('window.__wiz.filter((request) => request.method === "POST" && !request.precognition).map((request) => new URL(request.url, location.href).pathname)'))->toBe(['/shop/orders']);
 
     $order = Order::query()->sole();
 
