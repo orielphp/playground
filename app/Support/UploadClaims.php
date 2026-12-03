@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Uploads\Upload;
@@ -66,12 +67,15 @@ final class UploadClaims
     /** The path a retained token stands for, or the closure that claims a pending one after the commit. */
     private static function hold(string $token, string $field, string $disk, string $directory, ?Model $record): string|Closure
     {
-        Upload::verify($token, $field) ?? throw self::refused($field);
+        $payload = Upload::verify($token, $field) ?? throw self::refused($field);
 
         // Only a pending token expires; a retained one moves no file.
         if (Upload::isRetained($token, $field)) {
             return self::claim($token, $field, $disk, $directory, $record);
         }
+
+        // The move runs after the commit, where a pruned or already claimed file would refuse a saved record.
+        Storage::disk($payload['d'])->exists($payload['p']) || throw self::refused($field);
 
         return static fn (): string => self::claim($token, $field, $disk, $directory, null);
     }

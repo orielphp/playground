@@ -6,7 +6,9 @@ use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
 use App\Models\Project;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Uploads\Upload;
 
 // ADR-0042 amendment (D9): a retained token an edit form minted names its record, and the claim
 // refuses it for another record and for none. The playground's saves claim for the record they
@@ -71,4 +73,16 @@ it('refuses a project token minted on another project and leaves an omitted uplo
     $this->put(route('projects.update', $mine), ['name' => 'Renamed', 'status' => $mine->status])->assertSessionHasNoErrors();
 
     expect($mine->fresh()->only(['name', 'brief_path']))->toBe(['name' => 'Renamed', 'brief_path' => 'project-briefs/a.pdf']);
+});
+
+it('refuses a pending token whose temporary file is gone before the save, creating no record', function (): void {
+    $author = Author::factory()->create();
+    $category = PostCategory::factory()->create();
+    $descriptor = Upload::receive(UploadedFile::fake()->image('cover.jpg'), 'image');
+    $payload = Upload::verify($descriptor->value, 'image');
+    Storage::disk($payload['d'])->delete($payload['p']);
+
+    $this->post('/blog/posts', ['title' => 'Gone', 'slug' => 'gone', 'content' => '<p>Hi</p>', 'author_id' => $author->id, 'post_category_id' => $category->id, 'published_at' => null, 'tags' => [], 'image' => $descriptor->value])->assertSessionHasErrors('image');
+
+    expect(Post::query()->where('slug', 'gone')->exists())->toBeFalse();
 });
