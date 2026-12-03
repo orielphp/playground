@@ -189,9 +189,11 @@ it('holds the rich editor\'s toolbar and surface boxes while its chunk is held, 
     $page = gateChunks(resizeAndSettle(visit('/'), $width), 'RichEditor2.vue');
     $page->navigate("/blog/posts/{$post->id}/edit", ['waitUntil' => 'domcontentloaded']);
 
-    // Positive control: the chunk is held and the placeholder is what is drawn.
+    // Positive control: the chunk is held and the placeholder is what is drawn. Read once the web font has arrived: its swap
+    // re-wraps the page title (one 36px line) and moves every box below it, a shift the chunk has no part in.
     $before = eventually(function () use ($page, $boxes): array {
-        expect(chunkGate($page)['held'])->not->toBeEmpty();
+        expect(chunkGate($page)['held'])->not->toBeEmpty()
+            ->and($page->script('document.fonts.status === "loaded" && [...document.fonts].some((face) => face.status === "loaded")'))->toBeTrue();
 
         return tap($boxes($page), fn (array $drawn) => expect($drawn['lazy'])->toBeTrue());
     });
