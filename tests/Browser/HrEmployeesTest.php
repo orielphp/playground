@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\HR\EmploymentType;
 use App\Models\HR\Employee;
+use App\Models\HR\Timesheet;
 use Database\Seeders\HrSeeder;
 
 // The employees pages where only a browser proves them: the live pay field swap and the create
@@ -241,5 +242,30 @@ it('reveals the Employment tab after a failed save and scrolls its empty job tit
 
     expect($page->script('document.activeElement?.closest(\'[data-slot="field"]\') === null'))->toBeTrue()
         ->and($employee->fresh()->job_title)->toBe('Engineer');
+    $page->assertNoJavaScriptErrors();
+});
+
+it('remembers a hidden timesheet column across employees, and Reset to default brings it back on both', function () {
+    [$ada, $grace] = Employee::factory()->count(2)->create();
+    foreach ([$ada, $grace] as $employee) {
+        Timesheet::factory()->create(['employee_id' => $employee->id]);
+    }
+
+    $dateHeader = 'th[data-oriel-col-key="date"]';
+    // One page throughout: the choice lives in that browser's storage, and a second visit() is a second browser.
+    $page = withoutMotion(visit("/hr/employees/{$ada->id}/edit"));
+    $timesheets = fn (Employee $employee) => withoutMotion($page->navigate("/hr/employees/{$employee->id}/edit"))
+        ->click('[data-oriel-tab-trigger="timesheets"]')
+        ->assertPresent('th[data-oriel-col-key="project.name"]');
+    $openManager = fn () => $page->click('[data-slot="table-column-manager-trigger"]')->assertVisible('[data-slot="table-column-manager-apply"]');
+
+    $timesheets($ada)->assertPresent($dateHeader);
+    $openManager()->click('[aria-label="Toggle Date"]')->click('[data-slot="table-column-manager-apply"]')->assertMissing($dateHeader);
+
+    // The table is one table on every record, so the choice follows the reader to the next page.
+    $timesheets($grace)->assertMissing($dateHeader);
+    $openManager()->click('[data-slot="table-column-manager-reset"]')->assertPresent($dateHeader);
+
+    $timesheets($ada)->assertPresent($dateHeader);
     $page->assertNoJavaScriptErrors();
 });

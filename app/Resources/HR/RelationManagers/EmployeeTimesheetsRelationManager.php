@@ -18,7 +18,7 @@ class EmployeeTimesheetsRelationManager extends RelationManager
             ->modifyQueryUsing(fn ($query) => $query->with('project'))
             ->columns([
                 TextColumn::make('project.name')->label('Project')->sortable()->weight('medium'),
-                TextColumn::make('date')->date()->sortable(),
+                TextColumn::make('date')->date()->sortable()->toggleable(),
                 TextColumn::make('hours')->numeric(1)->alignEnd()->sortable(),
                 IconColumn::make('is_billable')->label('Billable'),
                 TextColumn::make('total_cost')->money('USD')->alignEnd()->sortable(),
