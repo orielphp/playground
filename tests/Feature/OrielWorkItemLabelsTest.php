@@ -3,7 +3,6 @@
 use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
-use Illuminate\Cookie\CookieValuePrefix;
 
 /**
  * A relation manager on a nested child: the labels of a work item, under the project the work item
@@ -43,11 +42,9 @@ it('refuses an attach without a token as 419 and accepts it with one, under the 
 
     expect($task->labels()->count())->toBe(0);
 
-    $this->startSession();
-    $encrypter = app('encrypter');
+    withCsrfToken();
 
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false))
-        ->post($url, ['recordId' => $label->id, 'note' => 'x'])->assertRedirect();
+    $this->post($url, ['recordId' => $label->id, 'note' => 'x'])->assertRedirect();
 
     expect($task->labels()->count())->toBe(1);
 });

@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Project;
-use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 
@@ -173,10 +172,8 @@ it('refuses the form post without a CSRF token once the middleware is really run
     $this->post('/oriel-call-route', ['reference' => 'ORI-8'])->assertStatus(419);
 
     $enforce();
-    $this->startSession();
-    $encrypter = app('encrypter');
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false))
-        ->post('/oriel-call-route', ['reference' => 'ORI-8'])
+    withCsrfToken();
+    $this->post('/oriel-call-route', ['reference' => 'ORI-8'])
         ->assertRedirect()
         ->assertSessionHas('oriel::notifications');
 });

@@ -3,7 +3,6 @@
 use App\Models\User;
 use App\Models\WorkspaceSetting;
 use App\Pages\OrielWorkspaceSettingsPage;
-use Illuminate\Cookie\CookieValuePrefix;
 use Inertia\Testing\AssertableInertia;
 
 // The non-navigating save, its authorization boundary, and the CSRF posture neither Pest layer can
@@ -252,16 +251,10 @@ it('accepts the same save when it carries the header the renderer sends', functi
 
     ['owner' => $owner, 'setting' => $setting] = workspaceFixture();
 
-    // X-XSRF-TOKEN is what Inertia's HTTP client sets from the cookie, and the cookie holds the
-    // encrypted, prefixed session token, so that is what this reconstructs rather than taking the
-    // plain X-CSRF-TOKEN shortcut. The header the renderer really sends is the one worth proving.
-    $this->startSession();
-
-    $encrypter = app('encrypter');
-    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
+    // The header the renderer really sends, not the plain X-CSRF-TOKEN shortcut.
+    withCsrfToken();
 
     $this->actingAs($owner)
-        ->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false))
         ->patchJson("/oriel-workspace-settings/{$setting->id}/save", workspaceBody())
         ->assertOk();
 

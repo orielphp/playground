@@ -5,7 +5,6 @@ use App\Models\Task;
 use App\Models\User;
 use App\Resources\ProjectResource;
 use App\Support\StackOptions;
-use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
@@ -748,22 +747,14 @@ it('accepts the same edit when it carries the token the renderer sends', functio
 
     $project = Project::factory()->create(['is_featured' => false]);
 
-    // X-XSRF-TOKEN is the header Inertia's HTTP client sets from the cookie,
-    // and Laravel decrypts it before comparing. What the browser's cookie
-    // holds is the encrypted, prefixed session token, so that is what this
-    // reconstructs rather than a plain X-CSRF-TOKEN shortcut: the header the
-    // renderer really sends is the one worth proving.
-    $this->startSession();
+    // The header the renderer really sends, not a plain X-CSRF-TOKEN shortcut.
+    withCsrfToken();
 
-    $encrypter = app('encrypter');
-    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
-
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false))
-        ->patchJson("/oriel-projects/{$project->id}/cell", [
-            'key' => (string) $project->id,
-            'column' => 'is_featured',
-            'value' => true,
-        ])->assertOk();
+    $this->patchJson("/oriel-projects/{$project->id}/cell", [
+        'key' => (string) $project->id,
+        'column' => 'is_featured',
+        'value' => true,
+    ])->assertOk();
 
     expect($project->fresh()->is_featured)->toBeTrue();
 });
@@ -810,12 +801,7 @@ it('accepts the token on its own merits, with the Sec-Fetch-Site short-circuit p
 
     $project = Project::factory()->create(['is_featured' => false]);
 
-    $this->startSession();
-
-    $encrypter = app('encrypter');
-    $cookieValue = CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token();
-
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt($cookieValue, false));
+    withCsrfToken();
 
     projectCrossSiteCellEdit($project)->assertOk();
 

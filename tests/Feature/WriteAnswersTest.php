@@ -6,7 +6,6 @@ use App\Models\HR\LeaveRequest;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
-use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Gate;
 
 // The answers of the write routes that navigate nowhere (a cell edit, a reorder), asserted as the
@@ -111,8 +110,7 @@ it('refuses each cell edit and reorder route without a CSRF token once the middl
 
     $this->patchJson($url, $body)->assertStatus(419);
 
-    $encrypter = app('encrypter');
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
+    withCsrfToken();
 
     $this->patchJson($url, $body)->assertOk();
 })->with([
