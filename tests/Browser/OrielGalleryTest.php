@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\ExpectationFailedException;
 
 // The whole file upload in a real browser. Each file is made IN the page (a canvas for an image, a
 // Blob for a PDF) and put on the input through a DataTransfer, which is what a reader's pick
@@ -132,6 +133,59 @@ function galleryPick($page, string $field, string $expression): void
 function galleryEditorReady($page)
 {
     return $page->assertScript("(() => { const width = document.querySelector('[data-slot=oriel-image-editor] input[data-field=width]'); return width !== null && Number(width.value) > 0; })()", true);
+}
+
+/**
+ * Records, in the page, each link of the editor's save as it happens: the click, the crop's canvas,
+ * the blob, and the dialog leaving the DOM. CI failed this test twice with a save that never
+ * finished and no way to see where it stopped, and the failure prints this record.
+ */
+function gallerySaveTrace($page): void
+{
+    $page->script(<<<'JS'
+        (() => {
+            const trace = window.__gallery.saveTrace = [];
+            const note = (step) => trace.push([step, Math.round(performance.now())]);
+            const selection = customElements.get('cropper-selection').prototype;
+            const toCanvas = selection.$toCanvas;
+            const toBlob = HTMLCanvasElement.prototype.toBlob;
+
+            selection.$toCanvas = function (...args) {
+                note('toCanvas called');
+
+                return toCanvas.apply(this, args).finally(() => note('toCanvas settled'));
+            };
+            HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
+                note('toBlob called');
+
+                return toBlob.call(this, (blob) => { note('toBlob answered ' + (blob === null ? 'null' : blob.size)); callback(blob); }, ...rest);
+            };
+            document.querySelector('[data-slot=oriel-editor-save]').addEventListener('click', () => note('save clicked'), true);
+            new MutationObserver(() => {
+                if (document.querySelector('[data-slot=oriel-image-editor]') === null && !trace.some(([step]) => step === 'dialog removed')) {
+                    note('dialog removed');
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+        })()
+        JS);
+}
+
+/** What a save that never closed the dialog left behind: the trace, the scan state's two halves, the dialogs still mounted and the chrome the scan counts as hidden. */
+function gallerySaveDiagnosis($page): array
+{
+    return $page->script(<<<'JS'
+        ({
+            trace: window.__gallery.saveTrace,
+            scan: window.__orielScanState(),
+            dialogs: [...document.querySelectorAll('[role=dialog], [role=alertdialog], [aria-modal=true], dialog[open]')].map((dialog) => dialog.tagName + ' ' + (dialog.dataset.slot ?? '') + ' ' + (dialog.dataset.state ?? '')),
+            hidden: [...document.querySelectorAll('[aria-hidden=true], [inert]')]
+                .filter((element) => element.closest('[role=dialog]') === null && element.querySelector('a[href], button, input, select, textarea, [tabindex]') !== null)
+                .map((element) => element.tagName + ' ' + (element.getAttribute('class') ?? '').slice(0, 60)),
+            focus: document.activeElement === null ? null : document.activeElement.tagName + ' ' + (document.activeElement.dataset.slot ?? ''),
+            rows: [...document.querySelectorAll('li[data-state]')].map((row) => row.dataset.state),
+            sent: window.__gallery.sent.length,
+        })
+        JS);
 }
 
 function gallerySent($page): array
@@ -336,12 +390,17 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
     $page->keys('[data-slot=oriel-editor-save]', 'Tab')->assertScript($inside, true)
         ->keys('[data-slot=oriel-image-editor] [data-action=drag-move]', 'Shift+Tab')->assertScript($inside, true);
 
+    gallerySaveTrace($page);
     $page->keys('[data-slot=oriel-editor-save]', 'Enter');
 
     // Save is a chain of waits (the crop's blob, the panel's ratio check and resize, the upload's own decode),
     // so each link is waited on by what it leaves behind: the dialog closes over the saved file, then the
     // route receives it. One wait for the whole chain asks the slowest link to fit in what is left of a window.
-    awaitDialogClosed($page);
+    try {
+        awaitDialogClosed($page);
+    } catch (ExpectationFailedException $failure) {
+        throw new ExpectationFailedException($failure->getMessage().PHP_EOL.'Save diagnosis: '.json_encode(gallerySaveDiagnosis($page)), previous: $failure);
+    }
 
     eventually(function () use ($page): void {
         $sent = gallerySent($page);
