@@ -6,7 +6,9 @@ use App\Models\Blog\Author;
 use App\Models\Blog\Post;
 use App\Models\Blog\PostCategory;
 use App\Models\Comment;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Page;
 
@@ -32,6 +34,11 @@ const BLOG_RECORD_REQUESTS = <<<'JS'
 JS;
 
 it('fills the slug from the title, creates the post with its tags onto its view page, and publishes it from its key binding', function () {
+    // Armed once the post is published: the page is drawn for a reader the policy then stops allowing.
+    $refusing = false;
+    Gate::before(function (?User $user, string $ability) use (&$refusing): ?bool {
+        return $refusing && $ability === 'update' ? false : null;
+    });
     Author::factory()->create(['name' => 'Ada Lovelace']);
     PostCategory::factory()->create(['name' => 'Frontend']);
 
@@ -66,6 +73,32 @@ it('fills the slug from the title, creates the post with its tags onto its view 
         ->assertNoJavaScriptErrors();
 
     expect($post->fresh()->published_at?->toDateString())->toBe(now()->toDateString());
+
+    // D10: the drawn Unpublish is refused by the policy when pressed. Its call answers 403, and the
+    // page stays on the post: Inertia's error dialog frames the "Forbidden" page, never "Not Found"
+    // (a refusal that is not hidden() was a 404 here before). No toast is drawn for it.
+    $refusing = true;
+    $page->script(<<<'JS'
+        (() => {
+            window.__stayed = true;
+            window.__blogStatuses = [];
+            const open = XMLHttpRequest.prototype.open;
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (method, url) { this.__path = new URL(String(url), location.href).pathname; return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function () {
+                this.addEventListener('loadend', () => window.__blogStatuses.push({ path: this.__path, status: this.status }));
+                return send.apply(this, arguments);
+            };
+        })()
+        JS);
+    $page->click('button >> text=Unpublish');
+
+    eventually(fn () => expect($page->script('window.__blogStatuses'))->toBe([['path' => "/blog/posts/{$post->id}/_oriel/call/unpublish", 'status' => 403]]));
+    eventually(fn () => expect($page->script('document.querySelector("#inertia-error-dialog iframe")?.srcdoc.includes("<title>Forbidden</title>")'))->toBeTrue());
+    expect($page->script('window.__stayed === true && location.pathname'))->toBe("/blog/posts/{$post->id}")
+        ->and($page->script('document.querySelector("#inertia-error-dialog iframe").srcdoc.includes("Not Found")'))->toBeFalse()
+        ->and($post->fresh()->published_at)->not->toBeNull();
+    $page->assertNoJavaScriptErrors();
 });
 
 it('opens a category\'s View modal from a click on its row, its labels beside the values, and scans it open', function () {
