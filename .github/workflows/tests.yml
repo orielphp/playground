@@ -163,14 +163,21 @@ jobs:
         working-directory: oriel-playground
         run: npm run test:js
 
-      # Chromium only: the suite drives nothing else, and the firefox and webkit system packages
-      # once held this step on a slow apt mirror for 45 minutes (run 42235256123).
+      # Chromium's headless shell only, from Playwright's CDN. The runner image already carries
+      # Google Chrome's libraries, so apt runs only when the shell cannot start. --with-deps made
+      # every run depend on an apt mirror for nine fonts and ten library upgrades, and a slow
+      # mirror held the step for 45 minutes (run 42235256123) and for ten (run 47148978861). The
+      # launch check prints the loader's message for a missing library; install-deps then runs,
+      # followed by the same check.
       # No retries in the browser suite: we want a true flake signal recorded, not masked.
       - name: Install Playwright browsers
         if: matrix.lane == 'browser'
         working-directory: oriel-playground
         timeout-minutes: 10
-        run: npx playwright install --with-deps chromium --only-shell
+        run: |
+          npx playwright install chromium --only-shell
+          node bin/launch-browser.mjs || npx playwright install-deps chromium
+          node bin/launch-browser.mjs
 
       # Parallel, one worker per vCPU (Paratest's default count), each with its own in-memory
       # database, HTTP server and axe ledger.

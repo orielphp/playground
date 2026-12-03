@@ -99,10 +99,15 @@ jobs:
         working-directory: oriel-playground
         run: npm run build
 
+      # Chromium's headless shell only, from Playwright's CDN; apt runs only when the shell cannot
+      # start (see tests.yml).
       - name: Install Playwright browsers
         working-directory: oriel-playground
         timeout-minutes: 10
-        run: npx playwright install --with-deps chromium --only-shell
+        run: |
+          npx playwright install chromium --only-shell
+          node bin/launch-browser.mjs || npx playwright install-deps chromium
+          node bin/launch-browser.mjs
 
       # The light run also records this runner's class timings, the balance tests.yml's shards want.
       - name: Browser tests
