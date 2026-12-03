@@ -16,6 +16,7 @@ function workRoutes(): array
         'task cell' => ['update', 'patch', '/oriel-projects/{project}/tasks/{task}/cell', fn (): array => ['column' => 'done', 'value' => true]],
         'task reorder' => ['reorder', 'patch', '/oriel-projects/{project}/tasks/reorder', fn (array $r): array => ['keys' => [(string) $r['second']->id, (string) $r['task']->id]]],
         'select cell' => ['update', 'patch', '/oriel-select-cells/{project}/cell', fn (array $r): array => ['key' => (string) $r['project']->id, 'column' => 'colour', 'value' => '#16a34a']],
+        'pin' => ['update', 'post', '/oriel-call-route/pin/{project}', fn (): array => []],
         'archive' => ['update', 'post', '/oriel-projects/{project}/archive', fn (): array => []],
         'bulk delete' => ['delete', 'delete', '/oriel-projects/bulk-delete', fn (array $r): array => ['mode' => 'explicit', 'records' => [(string) $r['project']->id]]],
         'bulk restore' => ['restore', 'put', '/oriel-projects/bulk-restore?filter[trashed][value]=0', fn (array $r): array => ['mode' => 'explicit', 'records' => [(string) $r['trashed']->id]]],

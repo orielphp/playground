@@ -439,10 +439,11 @@ Page::route('oriel-call-route', OrielCallRoutePage::class, 'oriel-call-route');
 Page::route('oriel-script-urls', OrielScriptUrlsPage::class, 'oriel-script-urls');
 // The fixture's per row postToUrl() target: a plain POST route, as an application's own would be.
 Route::post('oriel-call-route/pin/{project}', function (Project $project) {
+    ProjectResource::authorizeMutation('update', $project);
     $project->update(['status' => 'pinned']);
 
     return back();
-})->name('oriel-call-route.pin');
+})->name('oriel-call-route.pin')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
 // The field actions form's submit, which its live Reference field also validates through Precognition.
 Route::post('oriel-call-route', function (CallRouteFormRequest $request) {
     Notification::make()->title('Reference '.$request->string('reference').' saved')->success()->send();
