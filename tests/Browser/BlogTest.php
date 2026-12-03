@@ -74,9 +74,9 @@ it('fills the slug from the title, creates the post with its tags onto its view 
 
     expect($post->fresh()->published_at?->toDateString())->toBe(now()->toDateString());
 
-    // D10: the drawn Unpublish is refused by the policy when pressed. Its call answers 403, and the
-    // page stays on the post: Inertia's error dialog frames the "Forbidden" page, never "Not Found"
-    // (a refusal that is not hidden() was a 404 here before). No toast is drawn for it.
+    // D10 and D18: the drawn Unpublish is refused by the policy when pressed. Its call answers 403, the page says so in a
+    // toast, and stays on the post with no error dialog framing the framework's Forbidden page (a refusal that is not
+    // hidden() was a 404 here before).
     $refusing = true;
     $page->script(<<<'JS'
         (() => {
@@ -94,9 +94,11 @@ it('fills the slug from the title, creates the post with its tags onto its view 
     $page->click('button >> text=Unpublish');
 
     eventually(fn () => expect($page->script('window.__blogStatuses'))->toBe([['path' => "/blog/posts/{$post->id}/_oriel/call/unpublish", 'status' => 403]]));
-    eventually(fn () => expect($page->script('document.querySelector("#inertia-error-dialog iframe")?.srcdoc.includes("<title>Forbidden</title>")'))->toBeTrue());
-    expect($page->script('window.__stayed === true && location.pathname'))->toBe("/blog/posts/{$post->id}")
-        ->and($page->script('document.querySelector("#inertia-error-dialog iframe").srcdoc.includes("Not Found")'))->toBeFalse()
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-sonner-toast][data-type="error"]\')?.textContent'))->toBe('You are not allowed to make that change.'));
+    // The press is answered: the button is usable again and the dialog, which Inertia draws for the response it is handed, is not there.
+    eventually(fn () => expect($page->script('[...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Unpublish")?.disabled'))->toBeFalse());
+    expect($page->script('document.getElementById("inertia-error-dialog")'))->toBeNull()
+        ->and($page->script('window.__stayed === true && location.pathname'))->toBe("/blog/posts/{$post->id}")
         ->and($post->fresh()->published_at)->not->toBeNull();
     $page->assertNoJavaScriptErrors();
 });
