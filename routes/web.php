@@ -214,9 +214,9 @@ Route::post('oriel-labels', [OrielLabelController::class, 'store'])->name('oriel
 //
 // They sit above ProjectResource::routes() because Laravel matches in registration order, and the
 // resource's `{record}` routes would swallow these literal paths.
-Route::put('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
-Route::delete('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
-Route::delete('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::put('oriel-projects/bulk-restore', [ProjectSoftDeleteBulkController::class, 'restore'])->name('oriel-projects.bulk-restore')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
+Route::delete('oriel-projects/bulk-force-delete', [ProjectSoftDeleteBulkController::class, 'forceDelete'])->name('oriel-projects.bulk-force-delete')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
+Route::delete('oriel-projects/bulk-delete', [ProjectSoftDeleteBulkController::class, 'delete'])->name('oriel-projects.bulk-delete')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 
 // The six projects.* routes (index/create/store/edit/update/destroy) from one call, under
 // /oriel-projects to match the demo prefix.
@@ -245,7 +245,7 @@ ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 // The app-owned inline-cell edit endpoint. Every editable projects column posts here; the handler
 // checks the named column against the table's declared list before writing. The cell action's
 // archive route is an ordinary Inertia visit; the edit does not navigate.
-Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 
 // The per-row options endpoint the reviewer cell fetches from: a read-only GET addressed by the
 // row key, answered from the column's declared source through Table::editOptions(), so the offered
@@ -261,15 +261,15 @@ Route::post('oriel-projects/{project}/reviewers', ProjectReviewerCreateControlle
 // The same inline-edit endpoint one level down, for the tasks region: parent-scoped, and its
 // response carries the refresh effect, since an inline edit stales the region's summary without
 // navigating.
-Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 
 // The app-owned reorder endpoint. The table declares where to post through reorderUsing(), and
 // this route is the gate. Parent-scoped, so a claim about another project's tasks cannot reach
 // this project's sequence column.
-Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 // The confirmed reminder in a task row's edit modal content: it names its row through {key}.
 Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
-Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 // "Draft a pitch" in the Compare projects table: its live() field validates on blur through
 // Precognition, which answers here without running anything, and nothing submits for real.
 Route::post('oriel-projects/{project}/pitch', fn () => back())
@@ -367,7 +367,7 @@ OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 // The SelectColumn tail. The edit and the owner options are app-owned routes answered from the
 // page's own table declaration; the options url carries no {key}, the related set being table-wide.
 Page::route('oriel-select-cells', OrielSelectCellsPage::class, 'oriel-select-cells');
-Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options');
 
 // A table a phone and a desktop both read, and the records as a grid of cards.
@@ -443,7 +443,7 @@ Route::post('oriel-call-route/pin/{project}', function (Project $project) {
     $project->update(['status' => 'pinned']);
 
     return back();
-})->name('oriel-call-route.pin')->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class);
+})->name('oriel-call-route.pin')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 // The field actions form's submit, which its live Reference field also validates through Precognition.
 Route::post('oriel-call-route', function (CallRouteFormRequest $request) {
     Notification::make()->title('Reference '.$request->string('reference').' saved')->success()->send();
@@ -692,9 +692,9 @@ Page::route('shop', ShopDashboardPage::class, 'shop.dashboard');
 // The Shop, after the Filament demo's Shop. The table's own write routes sit above each resource's
 // routes, whose `{record}` would otherwise swallow their literal segments. Each asks the resource's
 // `viewAny` first, as every route `routes()` registers does (ADR-0155).
-Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class)->controller(ProductActionsController::class)->group(function (): void {
-    Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
-    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', ProductResource::class);
+Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeResourceAccess::class.':'.ProductResource::class)->controller(ProductActionsController::class)->group(function (): void {
+    Route::post('images', 'upload')->middleware('throttle:30,1')->name('images');
+    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments');
 });
 ProductResource::routes('shop/products');
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
@@ -706,8 +706,8 @@ CustomerResource::routes('shop/customers');
 CustomerAddressesRelationManager::routes(CustomerResource::class);
 CustomerPaymentsRelationManager::routes(CustomerResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
-Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
-    Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);
+Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class.':'.BrandResource::class)->controller(BrandActionsController::class)->group(function (): void {
+    Route::post('reorder', 'reorder')->name('reorder');
 });
 BrandResource::routes('shop/brands');
 BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
@@ -724,19 +724,19 @@ DepartmentResource::routes('hr/departments');
 
 EmployeeResource::routes('hr/employees');
 
-Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
-    Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
+Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class.':'.LeaveRequestResource::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
+    Route::patch('{leaveRequest}/cell', 'cell')->name('cell');
 });
 LeaveRequestResource::routes('hr/leave-requests');
 
-Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class)->controller(ExpenseActionsController::class)->group(function (): void {
-    Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts')->defaults('resource', ExpenseResource::class);
+Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class.':'.ExpenseResource::class)->controller(ExpenseActionsController::class)->group(function (): void {
+    Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts');
 });
 ExpenseResource::routes('hr/expenses');
 
 // Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
-Route::prefix('projects')->name('hr-projects.')->middleware(AuthorizeResourceAccess::class)->controller(HrProjectActionsController::class)->group(function (): void {
-    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', HrProjectResource::class);
+Route::prefix('projects')->name('hr-projects.')->middleware(AuthorizeResourceAccess::class.':'.HrProjectResource::class)->controller(HrProjectActionsController::class)->group(function (): void {
+    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments');
 });
 HrProjectResource::routes('projects');
 ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
@@ -746,9 +746,9 @@ HrTaskResource::routes('tasks');
 TimesheetResource::routes('timesheets');
 
 // The Blog, after the Filament demo's Blog, at the demo's `/blog/...` urls. Categories and Authors are manage records resources: their modals run v5's presets on the list page's call route.
-Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class)->controller(PostActionsController::class)->group(function (): void {
-    Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
-    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
+Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class.':'.PostResource::class)->controller(PostActionsController::class)->group(function (): void {
+    Route::post('image', 'upload')->middleware('throttle:30,1')->name('image');
+    Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments');
 });
 PostResource::routes('blog/posts');
 
