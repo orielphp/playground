@@ -33,7 +33,7 @@ class CategoryProductsRelationManager extends RelationManager
         $owned = static::for($this->getOwnerRecord());
 
         return ProductResource::table($table)->aboveContent([])
-            ->recordActions([$owned->deleteAction()])
+            ->recordActions([$owned->deleteAction()->successNotificationTitle('Product deleted, so it leaves every category')])
             ->headerActions([$owned->createAction()])
             ->toolbarActions([$owned->deleteBulkAction()]);
     }

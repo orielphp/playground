@@ -9,6 +9,7 @@ use App\Models\Shop\Customer;
 use App\Models\Shop\Order;
 use App\Models\Shop\Payment;
 use App\Models\Shop\Product;
+use App\Models\Shop\ProductCategory;
 
 const BRAND_NAME = '[data-slot="field"]:has(label:text-is("Name")) input';
 const BRAND_SLUG = '[data-slot="field"]:has(label:text-is("Slug")) input';
@@ -112,5 +113,22 @@ it('replicates an order from its edit page header through Oriel\'s ReplicateActi
     expect($page->script('window.__posts'))->toBe(["/shop/orders/{$order->id}/edit/_oriel/call/replicate"])
         ->and(Order::query()->whereKeyNot($order->id)->sole()->only(['status', 'customer_id']))->toEqual(['status' => OrderStatus::New, 'customer_id' => $order->customer_id]);
 
+    $page->assertNoJavaScriptErrors();
+});
+
+// D33: the category products manager's Delete sets its own success title, and the browser draws it.
+it('draws the category products manager\'s own delete toast, not the fixed one', function () {
+    $category = ProductCategory::factory()->create();
+    $product = Product::factory()->create(['name' => 'Trail runner']);
+    $category->products()->attach($product);
+
+    $page = showManagers(withoutMotion(visit("/shop/categories/{$category->id}/edit?relation=products")))
+        ->assertSee('Trail runner')
+        ->click('[data-slot="table-body"] tr:has-text("Trail runner") >> text=Delete');
+    awaitDialogOpen($page)->click('[role="alertdialog"] button >> text=Delete');
+    awaitDialogClosed($page);
+
+    eventually(fn () => expect($page->script('document.querySelector(\'[data-sonner-toast][data-type="success"]\')?.textContent ?? \'\''))->toContain('Product deleted, so it leaves every category'));
+    expect(Product::query()->whereKey($product->id)->exists())->toBeFalse();
     $page->assertNoJavaScriptErrors();
 });

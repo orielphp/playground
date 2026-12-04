@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Imports\Models\Import;
 
 // The Shop categories resource at the envelope layer, with its import and its products manager.
@@ -114,4 +115,17 @@ it('manages the category\'s products with the whole product form', function () {
 
     expect($category->products()->pluck('name')->all())->toBe(['Trail runner'])
         ->and(Product::query()->where('name', 'Ours')->exists())->toBeFalse();
+});
+
+it('speaks the category products manager\'s own delete toast on the page the delete lands on', function () {
+    $category = ProductCategory::factory()->create();
+    $product = Product::factory()->create();
+    $category->products()->attach($product);
+
+    $this->followingRedirects()->delete("/shop/categories/{$category->id}/products/{$product->id}")
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('oriel.notifications.0.title', 'Product deleted, so it leaves every category')
+            ->where('oriel.notifications.0.status', 'success'));
+
+    expect(Product::query()->whereKey($product->id)->exists())->toBeFalse();
 });
