@@ -696,7 +696,7 @@ Route::prefix('shop/products')->name('shop.products.')->middleware(AuthorizeReso
     Route::post('images', 'upload')->middleware('throttle:30,1')->name('images')->defaults('resource', ProductResource::class);
     Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', ProductResource::class);
 });
-ProductResource::routes('shop/products', except: ['restore', 'forceDelete']);
+ProductResource::routes('shop/products');
 ProductCommentsRelationManager::routes(ProductResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
 OrderResource::routes('shop/orders');
@@ -709,11 +709,11 @@ CustomerPaymentsRelationManager::routes(CustomerResource::class, except: ['assoc
 Route::prefix('shop/brands')->name('shop.brands.')->middleware(AuthorizeResourceAccess::class)->controller(BrandActionsController::class)->group(function (): void {
     Route::post('reorder', 'reorder')->name('reorder')->defaults('resource', BrandResource::class);
 });
-BrandResource::routes('shop/brands', except: ['restore', 'forceDelete']);
+BrandResource::routes('shop/brands');
 BrandProductsRelationManager::routes(BrandResource::class, except: ['update', 'associate', 'dissociate', 'bulkDissociate', 'associatable']);
 BrandAddressesRelationManager::routes(BrandResource::class);
 
-CategoryResource::routes('shop/categories', except: ['restore', 'forceDelete']);
+CategoryResource::routes('shop/categories');
 CategoryProductsRelationManager::routes(CategoryResource::class, except: ['update', 'attach', 'detach', 'bulkDetach', 'attachable']);
 
 // The demo's HR dashboard, at the demo's `/hr`. Its page asks viewAny of every model its widgets read.
@@ -727,12 +727,12 @@ EmployeeResource::routes('hr/employees');
 Route::prefix('hr/leave-requests')->name('hr.leave-requests.')->middleware(AuthorizeResourceAccess::class)->controller(LeaveRequestActionsController::class)->group(function (): void {
     Route::patch('{leaveRequest}/cell', 'cell')->name('cell')->defaults('resource', LeaveRequestResource::class);
 });
-LeaveRequestResource::routes('hr/leave-requests', except: ['restore', 'forceDelete']);
+LeaveRequestResource::routes('hr/leave-requests');
 
 Route::prefix('hr/expenses')->name('hr.expenses.')->middleware(AuthorizeResourceAccess::class)->controller(ExpenseActionsController::class)->group(function (): void {
     Route::post('receipts', 'upload')->middleware('throttle:30,1')->name('receipts')->defaults('resource', ExpenseResource::class);
 });
-ExpenseResource::routes('hr/expenses', except: ['restore', 'forceDelete']);
+ExpenseResource::routes('hr/expenses');
 
 // Projects, after the Filament demo's Projects group, at the demo's unprefixed urls. Their slugs keep their route names apart from the Work group's projects and tasks (ADR-0155 gates as above).
 Route::prefix('projects')->name('hr-projects.')->middleware(AuthorizeResourceAccess::class)->controller(HrProjectActionsController::class)->group(function (): void {
@@ -741,16 +741,16 @@ Route::prefix('projects')->name('hr-projects.')->middleware(AuthorizeResourceAcc
 HrProjectResource::routes('projects');
 ProjectTasksRelationManager::routes(HrProjectResource::class, except: ['associate', 'dissociate', 'bulkDissociate', 'associatable']);
 
-HrTaskResource::routes('tasks', except: ['restore', 'forceDelete']);
+HrTaskResource::routes('tasks');
 
-TimesheetResource::routes('timesheets', except: ['restore', 'forceDelete']);
+TimesheetResource::routes('timesheets');
 
 // The Blog, after the Filament demo's Blog, at the demo's `/blog/...` urls. Categories and Authors are manage records resources: their modals run v5's presets on the list page's call route.
 Route::prefix('blog/posts')->name('blog.posts.')->middleware(AuthorizeResourceAccess::class)->controller(PostActionsController::class)->group(function (): void {
     Route::post('image', 'upload')->middleware('throttle:30,1')->name('image')->defaults('resource', PostResource::class);
     Route::post('attachments', 'attach')->middleware('throttle:30,1')->name('attachments')->defaults('resource', PostResource::class);
 });
-PostResource::routes('blog/posts', except: ['restore', 'forceDelete']);
+PostResource::routes('blog/posts');
 
 BlogCategoryResource::routes('blog/categories');
 
