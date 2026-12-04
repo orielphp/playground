@@ -1,6 +1,12 @@
 <?php
 
 use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route as LaravelRoute;
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Notifications\Notification;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A table's own regions, a filter placed in one, the saved view shortcut bar, the chrome bags
@@ -35,7 +41,7 @@ function recordTableRegionsRequests(mixed $page): void
                 var entry = this.__trEntry;
                 entry.body = typeof body === 'string' ? body : null;
                 window.__trSent.push(entry);
-                this.addEventListener('loadend', function () { setTimeout(function () { entry.done = true; }, 0); });
+                this.addEventListener('loadend', function () { entry.status = this.status; setTimeout(function () { entry.done = true; }, 0); });
                 return send.call(this, body);
             };
             var fetchImpl = window.fetch;
@@ -186,3 +192,55 @@ it('posts the reader\'s column layout to the page and draws it again on the next
         ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="role"]\').length', 1)
         ->assertScript('document.querySelectorAll(\'th[data-oriel-col-key="created_at"]\').length', 0);
 });
+
+/** Puts a refusal in front of this page's column save: the page has no gate of its own, so the test names the 403 (carrying the toast in the answer's inline bag, as core's own write answers do, when the server speaks) for that one route. */
+function refuseTableRegionsColumnSave(?Notification $toast = null): void
+{
+    $route = collect(Route::getRoutes()->getRoutes())->first(fn (LaravelRoute $route): bool => $route->uri() === 'oriel-table-regions/_oriel/columns/{orielTable}/{orielRegion?}');
+
+    // Route::middleware() casts to strings, so the closure goes in through the action, as a controller's middleware does.
+    $route->setAction([...$route->getAction(), 'middleware' => [...$route->middleware(), function (Request $request, Closure $next) use ($toast): Response {
+        return $toast === null ? abort(403) : response()->json(['oriel' => ['notifications' => [$toast->toArray()]]], 403);
+    }]]);
+}
+
+const TR_TOASTS = '[...document.querySelectorAll(\'[data-sonner-toast]\')].map((toast) => toast.textContent.trim())';
+
+// D37: the column save speaks through the shared write failure function, as the cell edit and the reorder do. The unit tests prove the toast calls; the browser proves the answer the client decoded and the toast it drew.
+it('says the refusal string when the column save is answered 403, and not the generic failure', function (string $mode) {
+    seedTableRegionsCrew();
+    refuseTableRegionsColumnSave();
+
+    $page = withoutMotion(visit(TR_URL)->{$mode}());
+    recordTableRegionsRequests($page);
+
+    $page->click('[data-slot="table-column-manager-trigger"]')
+        ->click('[aria-label="Toggle Email"]')
+        ->click('[data-slot="table-column-manager-apply"]');
+
+    eventually(fn () => expect($page->script('window.__trSent.filter((r) => r.method === "POST" && r.url.endsWith("/_oriel/columns/crew") && r.done).map((r) => r.status)'))->toBe([403]));
+    eventually(fn () => expect($page->script(TR_TOASTS))->toBe(['You are not allowed to make that change.']));
+
+    expect($page->script('document.getElementById("inertia-error-dialog")'))->toBeNull();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
+it('shows the server\'s own toast alone when the refused column save carries one', function (string $mode) {
+    seedTableRegionsCrew();
+    refuseTableRegionsColumnSave(Notification::make()->title('Layouts are locked this season')->warning());
+
+    $page = withoutMotion(visit(TR_URL)->{$mode}());
+    recordTableRegionsRequests($page);
+
+    $page->click('[data-slot="table-column-manager-trigger"]')
+        ->click('[aria-label="Toggle Email"]')
+        ->click('[data-slot="table-column-manager-apply"]');
+
+    eventually(fn () => expect($page->script('window.__trSent.filter((r) => r.method === "POST" && r.url.endsWith("/_oriel/columns/crew") && r.done).map((r) => r.status)'))->toBe([403]));
+    eventually(fn () => expect($page->script(TR_TOASTS))->toBe(['Layouts are locked this season']));
+
+    expect($page->script('document.getElementById("inertia-error-dialog")'))->toBeNull();
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
