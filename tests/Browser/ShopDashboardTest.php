@@ -145,3 +145,36 @@ it('applies a status filter as it is picked, with a GET that carries it under fi
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });
+
+/** Records every POST the page sends: its path, its query and its decoded JSON body. */
+const SHOP_DASHBOARD_POSTS = <<<'JS'
+    (() => {
+        window.__posts = [];
+        const open = XMLHttpRequest.prototype.open;
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) { this.__call = { method: String(method).toUpperCase(), url: new URL(String(url), location.href) }; return open.apply(this, arguments); };
+        XMLHttpRequest.prototype.send = function (body) {
+            if (this.__call && this.__call.method === 'POST') {
+                window.__posts.push({ path: this.__call.url.pathname, search: this.__call.url.search });
+            }
+            return send.apply(this, arguments);
+        };
+    })()
+JS;
+
+// D35: the cancellation rate tile carries an action that runs a closure on the page's call route. The click sends that address with the region the tile is drawn in, and the toast the closure sent arrives.
+it('runs the cancellation rate tile\'s action: the call is posted to its address and the closure\'s toast arrives', function (string $mode) {
+    shopDashboardSeed();
+
+    $page = withoutMotion(visit('/shop')->{$mode}());
+    resizeAndSettle($page, 1280, 900)->assertSee('Flagged Orders')->assertSee('Count cancelled');
+    $page->assertNoAccessibilityIssues();
+    $page->script(SHOP_DASHBOARD_POSTS);
+
+    $page->click('[data-slot="stat"] button:has-text("Count cancelled")')
+        ->assertSeeIn('[data-sonner-toast]', 'Cancelled orders in the shop: 1');
+
+    expect($page->script('window.__posts'))->toBe([['path' => '/shop/_oriel/call/count-cancelled', 'search' => '?region=widgets-footer-0']]);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);

@@ -1399,3 +1399,35 @@ it('loads the header band at once and the footer band, below the fold, only once
         ->and(array_column($requests, 'background'))->toBe([true, true])
         ->and(collect($requests[1]['headers'])->first(fn (array $header): bool => strtolower($header[0]) === 'x-oriel-background'))->toBe(['X-Oriel-Background', '1']);
 });
+
+/** Records every POST the page sends: its path, its query and its decoded JSON body. */
+const PROJECT_VIEW_POSTS = <<<'JS'
+    (() => {
+        window.__posts = [];
+        const open = XMLHttpRequest.prototype.open;
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) { this.__call = { method: String(method).toUpperCase(), url: new URL(String(url), location.href) }; return open.apply(this, arguments); };
+        XMLHttpRequest.prototype.send = function (body) {
+            if (this.__call && this.__call.method === 'POST') {
+                window.__posts.push({ path: this.__call.url.pathname, search: this.__call.url.search });
+            }
+            return send.apply(this, arguments);
+        };
+    })()
+JS;
+
+// D35: the budget entry carries an action that runs a closure on the view page's call route with the project as its record. The click sends that address, and the toast the closure sent arrives.
+it('runs the budget entry\'s action: the call is posted to the view page\'s call route and the closure\'s toast arrives', function (string $mode) {
+    $project = seedViewableProject();
+
+    $page = withoutMotion(visit("/oriel-projects/{$project->id}")->{$mode}())->assertSee('View Wire protocol v2')->assertPresent('[data-slot="entry-action"]');
+    $page->assertNoAccessibilityIssues();
+    $page->script(PROJECT_VIEW_POSTS);
+
+    $page->click('[data-slot="entry-action"] button')
+        ->assertSeeIn('[data-sonner-toast]', 'Reviewed the budget of Wire protocol v2');
+
+    expect($page->script('window.__posts'))->toBe([['path' => "/oriel-projects/{$project->id}/_oriel/call/review-budget", 'search' => '']]);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);

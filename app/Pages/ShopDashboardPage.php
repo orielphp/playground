@@ -20,12 +20,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Pages\Dashboard\Concerns\HasFiltersForm;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -173,6 +175,11 @@ class ShopDashboardPage extends Page
                 ->chart($series('itemsPerOrder'))
                 ->color('info'),
             Stat::make('Cancellation Rate', fn (): string => $figures()['cancellationRate'].'%')
+                // A tile's action runs on the page's call route and has no record (Oriel's own surface, v5 has no Stat::action()).
+                ->action(
+                    Action::make('Count cancelled')->key('count-cancelled')->color('gray')
+                        ->action(fn () => Notification::make()->title('Cancelled orders in the shop: '.Order::query()->where('status', OrderStatus::Cancelled)->count())->success()->send()),
+                )
                 ->description(fn (): string => "{$figures()['cancelled']} cancelled orders")
                 ->descriptionIcon('circle-x')
                 ->chart($series('cancellationRate'))

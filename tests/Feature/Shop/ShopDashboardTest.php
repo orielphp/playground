@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 
 // The Shop dashboard at the envelope layer: each widget's numbers over the seeded shop under a
 // frozen clock, which filter moves which widget, and the cancellation rate's colour threshold.
@@ -316,4 +317,23 @@ it('finds each customer\'s orders and each order\'s items through an index, not 
     }
 
     expect($scans)->toBe([]);
+});
+
+// D35: a stat's action with a closure is routed to the page's call route. The test clicks nothing: it reads the address the tile carries, posts to it and reads the toast off the next page the reader receives.
+it('answers the cancellation rate stat\'s action with a toast counting the cancelled orders', function () {
+    Order::factory()->count(2)->create(['status' => OrderStatus::Cancelled]);
+    Order::factory()->create(['status' => OrderStatus::New]);
+
+    $stat = collect(shopDashboardBand())->flatten(1)->flatMap(fn (array $node): array => findNodesOfType($node, 'stat'))->first(fn (array $node): bool => $node['props']['label'] === 'Cancellation Rate');
+    $action = $stat['props']['action'];
+
+    expect($action['props']['label'])->toBe('Count cancelled')
+        ->and($action['props']['action'])->toBe('/shop/_oriel/call/count-cancelled?region=widgets-footer-0');
+
+    $this->from('/shop')->post($action['props']['action'])->assertRedirect('/shop');
+
+    $this->get('/shop')->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('oriel.notifications', 1)
+        ->where('oriel.notifications.0.title', 'Cancelled orders in the shop: 2')
+        ->where('oriel.notifications.0.status', 'success'));
 });

@@ -1268,3 +1268,27 @@ it('draws the list in a constant number of queries, whatever the row count', fun
 
     expect($queriesFor(10))->toBe($queriesFor(2));
 });
+
+// D35: an entry's action with a closure is routed to the view page's call route and receives the infolist's record. The test reads the address the entry carries, posts to it and reads the toast off the next page the reader receives.
+it('answers the budget entry\'s action with a toast naming the project, and draws no action on an unbudgeted project', function () {
+    $project = Project::factory()->create(['name' => 'Apollo', 'budget' => 1200]);
+    $unbudgeted = Project::factory()->create(['budget' => null]);
+
+    $entry = collect(findNodesOfType(projectPageProps("/oriel-projects/{$project->id}")['envelope']['schema'], 'text-entry'))->first(fn (array $node): bool => $node['props']['label'] === 'Budget');
+    $address = $entry['props']['action']['props']['action'];
+
+    expect($entry['props']['action']['props']['label'])->toBe('Review')
+        ->and($address)->toBe("/oriel-projects/{$project->id}/_oriel/call/review-budget");
+
+    $this->from("/oriel-projects/{$project->id}")->post($address)->assertRedirect("/oriel-projects/{$project->id}");
+
+    $this->get("/oriel-projects/{$project->id}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('oriel.notifications', 1)
+        ->where('oriel.notifications.0.title', 'Reviewed the budget of Apollo')
+        ->where('oriel.notifications.0.status', 'success'));
+
+    $bare = collect(findNodesOfType(projectPageProps("/oriel-projects/{$unbudgeted->id}")['envelope']['schema'], 'text-entry'))->first(fn (array $node): bool => $node['props']['label'] === 'Budget');
+
+    expect($bare['props'])->not->toHaveKey('action');
+    $this->post("/oriel-projects/{$unbudgeted->id}/_oriel/call/review-budget")->assertNotFound();
+});

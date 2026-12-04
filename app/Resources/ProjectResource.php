@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -197,7 +198,13 @@ class ProjectResource extends Resource
                     ->schema([
                         IconEntry::make('is_featured')->label('Featured'),
                         ColorEntry::make('colour')->label('Colour'),
-                        TextEntry::make('budget')->money('USD')->weight('semibold')->placeholder('Unbudgeted'),
+                        TextEntry::make('budget')->money('USD')->weight('semibold')->placeholder('Unbudgeted')
+                            // An entry's action runs on the page's call route with the infolist's record, as a column's cell action does (ADR-0170).
+                            ->action(
+                                Action::make('Review')->key('review-budget')->color('gray')
+                                    ->visible(fn (Project $record): bool => $record->budget !== null)
+                                    ->action(fn (Project $record) => Notification::make()->title("Reviewed the budget of {$record->name}")->success()->send()),
+                            ),
                         TextEntry::make('owner.name')
                             ->label('Owner')
                             ->icon('user')
