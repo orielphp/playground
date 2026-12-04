@@ -172,23 +172,27 @@ DatabaseNotifications::routes();
 // An index-only resource: this registers just users.index at /oriel-users, and every mutation
 // below stays a plain app route (resources with modal editing).
 UserResource::routes('oriel-users');
-Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
-Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
-Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'changeRoleBulk'])->name('oriel-users.bulk-change-role');
-// The prefill GET for the bulk form above. A separate route rather than content negotiation on the
-// POST: this is a read that resolves the selection and answers values, and keeping it addressable
-// lets the browser test assert the request.
-Route::get('oriel-users/bulk-change-role/prefill', [OrielUserController::class, 'changeRoleBulkPrefill'])->name('oriel-users.bulk-change-role-prefill');
 // The saved views endpoints, registered by the app inside whatever middleware should guard them;
 // Oriel owns the wire, capture, boundary and picker, but no route and no table. The save carries
 // the members table's live query string on its URL, which is how the server captures the reader's
 // state. The delete's {key} is the view's key, substituted by the client.
 Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
 Route::delete('saved-views/{key}', [SavedViewController::class, 'destroy'])->name('saved-views.destroy');
-Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
-Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
-Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
-Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deactivate'])->name('oriel-users.deactivate');
+// The users page's mutations are app routes beside the index-only resource: the group asks the users resource's viewAny first (ADR-0155).
+Route::middleware(AuthorizeResourceAccess::class.':'.UserResource::class)->group(function (): void {
+    Route::post('oriel-users', [OrielUserController::class, 'store'])->name('oriel-users.store');
+    Route::post('oriel-users/bulk-deactivate', [OrielUserController::class, 'deactivateBulk'])->name('oriel-users.bulk-deactivate');
+    Route::post('oriel-users/bulk-change-role', [OrielUserController::class, 'changeRoleBulk'])->name('oriel-users.bulk-change-role');
+    // The prefill GET for the bulk form above. A separate route rather than content negotiation on the
+    // POST: this is a read that resolves the selection and answers values, and keeping it addressable
+    // lets the browser test assert the request.
+    Route::get('oriel-users/bulk-change-role/prefill', [OrielUserController::class, 'changeRoleBulkPrefill'])->name('oriel-users.bulk-change-role-prefill');
+
+    Route::get('oriel-users/{user}', [OrielUserController::class, 'show'])->name('oriel-users.show');
+    Route::put('oriel-users/{user}', [OrielUserController::class, 'update'])->name('oriel-users.update');
+    Route::post('oriel-users/{user}/remind', [OrielUserController::class, 'remind'])->name('oriel-users.remind');
+    Route::post('oriel-users/{user}/deactivate', [OrielUserController::class, 'deactivate'])->name('oriel-users.deactivate');
+});
 
 // The create-option endpoint. Three selects point createOptionUrl() here (the user-edit modal's
 // Team, the wizard's first step, the create-team demo), and the handler is the same validate,
