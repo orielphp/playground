@@ -10,6 +10,7 @@ use App\Resources\RelationManagers\CollaboratorsRelationManager;
 use App\Resources\RelationManagers\ProjectLabelsRelationManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
@@ -172,6 +173,19 @@ it('detaches a collaborator, removing the pivot row and leaving the user intact'
 
     expect($project->collaborators()->count())->toBe(0)
         ->and(User::find($user->id))->not->toBeNull();
+});
+
+// ALIGN-3: the single detach ends as the drawn action ends it. The showcase sets no wording of its own, so the reader gets the fixed toast and the project's page, and the next page the reader receives carries it.
+it('answers a collaborator detach with the Detached toast and the project\'s page', function () {
+    $project = collabSeedProject();
+    $user = User::factory()->create();
+    $project->collaborators()->attach($user->id, ['role' => 'viewer']);
+
+    $this->from("/oriel-projects/{$project->id}/edit")->delete("/oriel-projects/{$project->id}/collaborators/{$user->id}/detach")->assertRedirect();
+
+    $this->get("/oriel-projects/{$project->id}/edit")->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('oriel.notifications', 1)
+        ->where('oriel.notifications.0.title', 'Detached'));
 });
 
 it('bulk detaches the explicitly selected collaborators', function () {
