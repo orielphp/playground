@@ -137,7 +137,7 @@ function galleryEditorReady($page)
 
 /**
  * Records, in the page, each link of the editor's save as it happens: the click, the crop's canvas,
- * the blob, and the dialog leaving the DOM. CI failed this test twice with a save that never
+ * its encoding, and the dialog leaving the DOM. CI failed this test twice with a save that never
  * finished and no way to see where it stopped, and the failure prints this record.
  */
 function gallerySaveTrace($page): void
@@ -148,17 +148,17 @@ function gallerySaveTrace($page): void
             const note = (step) => trace.push([step, Math.round(performance.now())]);
             const selection = customElements.get('cropper-selection').prototype;
             const toCanvas = selection.$toCanvas;
-            const toBlob = HTMLCanvasElement.prototype.toBlob;
+            const toDataURL = HTMLCanvasElement.prototype.toDataURL;
 
             selection.$toCanvas = function (...args) {
                 note('toCanvas called');
 
                 return toCanvas.apply(this, args).finally(() => note('toCanvas settled'));
             };
-            HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
-                note('toBlob called');
+            HTMLCanvasElement.prototype.toDataURL = function (...args) {
+                note('toDataURL called');
 
-                return toBlob.call(this, (blob) => { note('toBlob answered ' + (blob === null ? 'null' : blob.size)); callback(blob); }, ...rest);
+                return toDataURL.apply(this, args);
             };
             document.querySelector('[data-slot=oriel-editor-save]').addEventListener('click', () => note('save clicked'), true);
             new MutationObserver(() => {
@@ -393,7 +393,7 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
     gallerySaveTrace($page);
     $page->keys('[data-slot=oriel-editor-save]', 'Enter');
 
-    // Save is a chain of waits (the crop's blob, the panel's ratio check and resize, the upload's own decode),
+    // Save is a chain of waits (the crop's canvas, the panel's ratio check and resize, the upload's own decode),
     // so each link is waited on by what it leaves behind: the dialog closes over the saved file, then the
     // route receives it. One wait for the whole chain asks the slowest link to fit in what is left of a window.
     try {
@@ -419,6 +419,25 @@ it('crops, rotates and saves from the keyboard alone, keeping focus in the dialo
     // POSITIVE CONTROL: the first upload, cropped on pick with no turn and no mask, keeps red on the left.
     expect(array_slice(gallerySent($page)[0]['pixels']['corner'], 0, 4))->toBe([255, 0, 0, 255]);
 })->with(['light', 'dark']);
+
+it('saves the edited crop without waiting on canvas.toBlob, which Chromium leaves to idle tasks a busy page can starve for seven seconds', function () {
+    $page = galleryPage();
+
+    galleryPick($page, 'avatar', "window.__gallery.image(300, 300, 'a.png')");
+    $page->script("document.querySelector('[data-slot=oriel-file-edit]').click(); true");
+    galleryEditorReady($page);
+
+    // A toBlob that never answers stands for that worst case: the save must not depend on it.
+    $page->script("HTMLCanvasElement.prototype.toBlob = function () {}; document.querySelector('[data-action=rotate-right]').click(); document.querySelector('[data-slot=oriel-editor-save]').click(); true");
+
+    awaitDialogClosed($page);
+    eventually(function () use ($page): void {
+        $sent = gallerySent($page);
+
+        expect($sent)->toHaveCount(2)
+            ->and($sent[1]['name'])->toEndWith('-v1.png');
+    });
+});
 
 it('draws the circle cropper round, puts zoom, turn and move back with Reset, and refits the image to a resized window on the same pixels', function (string $mode) {
     $page = galleryPage(mode: $mode);
