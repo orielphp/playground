@@ -242,75 +242,78 @@ LockedTaskResource::routes('oriel-tasks-locked');
 CollaboratorsRelationManager::routes(ProjectResource::class, 'oriel-projects', except: ['store']);
 ProjectLabelsRelationManager::routes(ProjectResource::class, 'oriel-projects');
 
-// The app-owned inline-cell edit endpoint. Every editable projects column posts here; the handler
-// checks the named column against the table's declared list before writing. The cell action's
-// archive route is an ordinary Inertia visit; the edit does not navigate.
-Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
+// Every route below the resource's own routes() that the project pages call asks the project's viewAny first (ADR-0155), through one group.
+Route::middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class)->group(function (): void {
+    // The app-owned inline-cell edit endpoint. Every editable projects column posts here; the handler
+    // checks the named column against the table's declared list before writing. The cell action's
+    // archive route is an ordinary Inertia visit; the edit does not navigate.
+    Route::patch('oriel-projects/{project}/cell', ProjectCellController::class)->name('oriel-projects.cell');
 
-// The per-row options endpoint the reviewer cell fetches from: a read-only GET addressed by the
-// row key, answered from the column's declared source through Table::editOptions(), so the offered
-// set cannot exceed what the cell edit accepts.
-Route::get('oriel-projects/{project}/reviewer-options', ProjectReviewerOptionsController::class)
-    ->name('oriel-projects.reviewer-options');
+    // The per-row options endpoint the reviewer cell fetches from: a read-only GET addressed by the
+    // row key, answered from the column's declared source through Table::editOptions(), so the offered
+    // set cannot exceed what the cell edit accepts.
+    Route::get('oriel-projects/{project}/reviewer-options', ProjectReviewerOptionsController::class)
+        ->name('oriel-projects.reviewer-options');
 
-// The row-scoped create-option route the reviewer cell posts to (its createOptionUrl carries
-// {key}): an ordinary visit that flashes CreatedOption, routed back by the cell's token.
-Route::post('oriel-projects/{project}/reviewers', ProjectReviewerCreateController::class)
-    ->name('oriel-projects.reviewers.store');
+    // The row-scoped create-option route the reviewer cell posts to (its createOptionUrl carries
+    // {key}): an ordinary visit that flashes CreatedOption, routed back by the cell's token.
+    Route::post('oriel-projects/{project}/reviewers', ProjectReviewerCreateController::class)
+        ->name('oriel-projects.reviewers.store');
 
-// The same inline-edit endpoint one level down, for the tasks region: parent-scoped, and its
-// response carries the refresh effect, since an inline edit stales the region's summary without
-// navigating.
-Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
+    // The same inline-edit endpoint one level down, for the tasks region: parent-scoped, and its
+    // response carries the refresh effect, since an inline edit stales the region's summary without
+    // navigating.
+    Route::patch('oriel-projects/{project}/tasks/{task}/cell', TaskCellController::class)->name('oriel-projects.tasks.cell');
 
-// The app-owned reorder endpoint. The table declares where to post through reorderUsing(), and
-// this route is the gate. Parent-scoped, so a claim about another project's tasks cannot reach
-// this project's sequence column.
-Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
-// The confirmed reminder in a task row's edit modal content: it names its row through {key}.
-Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
-Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
-// "Draft a pitch" in the Compare projects table: its live() field validates on blur through
-// Precognition, which answers here without running anything, and nothing submits for real.
-Route::post('oriel-projects/{project}/pitch', fn () => back())
-    ->middleware(HandlePrecognitiveRequests::class)
-    ->name('oriel-projects.pitch');
-// The selection envelope reaches a plain toolbar action, so this route reads the same {records,
-// mode, deselected} body a bulk route reads.
-Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
+    // The app-owned reorder endpoint. The table declares where to post through reorderUsing(), and
+    // this route is the gate. Parent-scoped, so a claim about another project's tasks cannot reach
+    // this project's sequence column.
+    Route::patch('oriel-projects/{project}/tasks/reorder', TaskReorderController::class)->name('oriel-projects.tasks.reorder');
+    // The confirmed reminder in a task row's edit modal content: it names its row through {key}.
+    Route::post('oriel-projects/{project}/tasks/{task}/remind', TaskReminderController::class)->name('oriel-projects.tasks.remind');
+    Route::post('oriel-projects/{project}/archive', ProjectArchiveController::class)->name('oriel-projects.archive');
+    // "Draft a pitch" in the Compare projects table: its live() field validates on blur through
+    // Precognition, which answers here without running anything, and nothing submits for real.
+    Route::post('oriel-projects/{project}/pitch', fn () => back())
+        ->middleware(HandlePrecognitiveRequests::class)
+        ->name('oriel-projects.pitch');
+    // The selection envelope reaches a plain toolbar action, so this route reads the same {records,
+    // mode, deselected} body a bulk route reads.
+    Route::post('oriel-projects/bulk-archive', ProjectBulkArchiveController::class)->name('oriel-projects.bulk-archive');
 
-// The generic async options endpoint, an ordinary app route the stack multiple() select queries
-// through its explicit optionsUrl().
-Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
+    // The generic async options endpoint, an ordinary app route the stack multiple() select queries
+    // through its explicit optionsUrl().
+    Route::get('oriel-projects-stack-options', StackOptionsController::class)->name('oriel-projects.stack-options');
 
-// The project form's searchable Owner select creates a person without leaving the form.
-Route::post('oriel-projects-owners', [OrielProjectOwnerController::class, 'store'])->name('oriel-projects.owners.store');
-Route::get('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'edit'])->name('oriel-projects.owners.edit');
-Route::post('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'update'])->name('oriel-projects.owners.update');
-// The app-owned markdown endpoints: the preview turns reader markdown into sanitized HTML through
-// the package's boundary, and the attachment route stores a file and answers a durable public URL.
-// The preview is throttled because it costs a parse per click, the attachment route because it
-// writes bytes.
-Route::post('oriel-projects/markdown/preview', [ProjectMarkdownController::class, 'preview'])
-    ->middleware('throttle:60,1')
-    ->name('oriel-projects.markdown.preview');
-Route::post('oriel-projects/markdown/attachments', [ProjectMarkdownController::class, 'attach'])
-    ->middleware('throttle:30,1')
-    ->name('oriel-projects.markdown.attach');
+    // The project form's searchable Owner select creates a person without leaving the form.
+    Route::post('oriel-projects-owners', [OrielProjectOwnerController::class, 'store'])->name('oriel-projects.owners.store');
+    Route::get('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'edit'])->name('oriel-projects.owners.edit');
+    Route::post('oriel-projects-owners/{user}', [OrielProjectOwnerController::class, 'update'])->name('oriel-projects.owners.update');
+    // The app-owned markdown endpoints: the preview turns reader markdown into sanitized HTML through
+    // the package's boundary, and the attachment route stores a file and answers a durable public URL.
+    // The preview is throttled because it costs a parse per click, the attachment route because it
+    // writes bytes.
+    Route::post('oriel-projects/markdown/preview', [ProjectMarkdownController::class, 'preview'])
+        ->middleware('throttle:60,1')
+        ->name('oriel-projects.markdown.preview');
+    Route::post('oriel-projects/markdown/attachments', [ProjectMarkdownController::class, 'attach'])
+        ->middleware('throttle:30,1')
+        ->name('oriel-projects.markdown.attach');
 
-// One route where the markdown sibling has two: a rich editor needs no preview endpoint, since its
-// surface already shows the finished document. Same URL contract and throttle reasoning.
-Route::post('oriel-projects/rich/attachments', [ProjectRichController::class, 'attach'])
-    ->middleware('throttle:30,1')
-    ->name('oriel-projects.rich.attach');
+    // One route where the markdown sibling has two: a rich editor needs no preview endpoint, since its
+    // surface already shows the finished document. Same URL contract and throttle reasoning.
+    Route::post('oriel-projects/rich/attachments', [ProjectRichController::class, 'attach'])
+        ->middleware('throttle:30,1')
+        ->name('oriel-projects.rich.attach');
 
-// The app-owned upload endpoint. The throttle is the application's call: Oriel ships no limiter
-// and defines what happens when one refuses. A real application adds its policy middleware here;
-// this playground's pages are open to guests, so the endpoint's server-side field whitelist is the
-// authorization it demonstrates.
-Route::post('oriel-projects/upload', ProjectUploadController::class)
-    ->middleware('throttle:30,1')
-    ->name('oriel-projects.upload');
+    // The app-owned upload endpoint. The throttle is the application's call: Oriel ships no limiter
+    // and defines what happens when one refuses. A real application adds its policy middleware here;
+    // this playground's pages are open to guests, so the endpoint's server-side field whitelist is the
+    // authorization it demonstrates.
+    Route::post('oriel-projects/upload', ProjectUploadController::class)
+        ->middleware('throttle:30,1')
+        ->name('oriel-projects.upload');
+});
 
 // The database-notifications reader: a Page plus two app-owned mark-as-read routes. Oriel
 // registers none of these and ships no migration for the table: `php artisan
@@ -368,7 +371,7 @@ OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 // page's own table declaration; the options url carries no {key}, the related set being table-wide.
 Page::route('oriel-select-cells', OrielSelectCellsPage::class, 'oriel-select-cells');
 Route::patch('oriel-select-cells/{project}/cell', [SelectCellsController::class, 'update'])->name('oriel-select-cells.cell')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
-Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options');
+Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'ownerOptions'])->name('oriel-select-cells.owner-options')->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 
 // A table a phone and a desktop both read, and the records as a grid of cards.
 Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
