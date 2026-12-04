@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\User;
-use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Facades\Route;
