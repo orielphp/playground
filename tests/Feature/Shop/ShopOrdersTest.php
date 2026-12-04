@@ -415,3 +415,43 @@ it('counts the stats over the table\'s tab', function () {
     expect($stats(''))->toBe([2, 1, '$20.00'])
         ->and($stats('?tab=shipped'))->toBe([1, 0, '$30.00']);
 });
+
+// D34: the New order page asks viewAny of the customers and products its selects read (CreateOrder::canAccess()), and every route bound to that page answers 403 with it, the store included. The other pages of the resource are not its business.
+
+/** @return array<string, array{0: string, 1: string}> */
+function createOrderPageRoutes(): array
+{
+    return [
+        'page' => ['get', '/shop/orders/create'],
+        'store' => ['post', '/shop/orders'],
+        'call route' => ['post', '/shop/orders/create/_oriel/call/anything'],
+        'reactive' => ['post', '/shop/orders/create/_oriel/reactive'],
+    ];
+}
+
+it('answers 403 on the New order page and on each route bound to it for a reader refused the customers or the products, and stores nothing', function (string $model, string $method, string $url) {
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'viewAny' && $arguments[0] === $model ? false : null);
+
+    $this->json($method, $url, shopOrderPayload())->assertForbidden();
+
+    expect(Order::query()->count())->toBe(0);
+})->with(function (): iterable {
+    foreach ([Customer::class, Product::class] as $model) {
+        foreach (createOrderPageRoutes() as $name => [$method, $url]) {
+            yield class_basename($model).' '.$name => [$model, $method, $url];
+        }
+    }
+});
+
+it('lets an allowed reader store the order, and leaves the edit page open to a reader the New order page refuses', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get('/shop/orders/create')->assertOk();
+    $this->post('/shop/orders', shopOrderPayload())->assertRedirect();
+
+    $order = Order::query()->sole();
+    Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'viewAny' && $arguments[0] === Customer::class ? false : null);
+
+    $this->get("/shop/orders/{$order->id}/edit")->assertOk();
+});
