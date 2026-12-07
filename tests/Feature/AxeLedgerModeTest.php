@@ -83,6 +83,7 @@ function wholeRunLines(): array
                 'nodes' => [['html' => match ($exception['id']) {
                     'reka-names-a-tag-chip-with-its-own-text' => '<span data-reka-collection-item>',
                     'axe-cannot-judge-one-letter-initials-under-a-toast' => '<span data-slot="shell-user-initials">A</span>',
+                    'axe-reads-a-stacked-label-as-text-around-a-row-link' => '<a href="/x/edit" data-slot="table-row-link">Jo Rau</a>',
                     default => '<div>',
                 }, 'place' => $exception['place'] ?? null, 'checks' => [['messageKey' => $exception['messageKey'] === '-' ? null : $exception['messageKey']]]]],
             ]],

@@ -179,6 +179,30 @@ final class AxeIncompleteGate
                 'expiry' => 'As above.',
             ],
             [
+                'id' => 'axe-reads-a-stacked-label-as-text-around-a-row-link',
+                'rule' => 'link-in-text-block',
+                'messageKey' => 'bgOverlap',
+                'node' => '/data-slot="table-row-link"/',
+                'why' => 'In a stacked row the cell is a block holding the column label (`table-cell-label`, a block `div`) '
+                    .'above the row link. axe applies `link-in-text-block` to a link when the text around it in its block is '
+                    .'longer than the link text. Its walk reads `display` from inline styles only, so the label counts as running '
+                    .'text although it sits on its own line, and a name shorter than the label brings the rule in. Measured in '
+                    .'`/shop/orders` at 390x844: a name of 7 characters triggers it, the label\'s own 8 do not. The row link '
+                    .'carries no underline, so the rule goes on to its colour check, which needs the link\'s background. axe '
+                    .'reads that from the elements painted at the link\'s box and reports `bgOverlap` when the top one is not '
+                    .'the link itself, and the top one is the link\'s own text, the `span`s the cell content is drawn in inside '
+                    .'the `<a>`. It reports no ratio. The same in light and dark, scrolled into view or not.',
+                'falsifier' => 'Asserted, not argued: `ShopPhoneLayoutTest` "draws a stacked row link on a line of its own" '
+                    .'requires the label to be a block above the link, nothing else in the cell and one line for the link, '
+                    .'the topmost element at its centre to be inside the link, the rule to be raised for the short name only '
+                    .'(a longer one is the control) and to fail for none, and the link text to pass `color-contrast`. A row link '
+                    .'that shares a line with other text, or any `link-in-text-block` finding on a node that is not a row link, '
+                    .'is outside this entry and fails the suite.',
+                'expiry' => 'Retire when axe tells block siblings by computed display, or resolves a link\'s background through '
+                    .'its own descendants; the rule then passes, or the matcher stops matching and `deadExceptions()` fails '
+                    .'until the entry goes.',
+            ],
+            [
                 'id' => 'reka-names-a-tag-chip-with-its-own-text',
                 'rule' => 'aria-prohibited-attr',
                 'messageKey' => 'noRoleSingular',

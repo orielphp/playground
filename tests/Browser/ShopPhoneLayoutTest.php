@@ -55,9 +55,64 @@ it('stacks the orders and products lists on a phone, with each row\'s menu on th
 
     $page->assertNoAccessibilityIssues();
 })->with([
-    'orders' => ['/shop/orders', fn () => Order::factory()->count(3)->create()],
+    // A customer name shorter than the "Customer" label is what brings axe's link-in-text-block rule to the row link
+    // (the next test), so the scan always meets it instead of one random name in a thousand.
+    'orders' => ['/shop/orders', function () {
+        Order::factory()->for(Customer::factory()->state(['name' => 'Jo Rau']))->create();
+        Order::factory()->count(2)->create();
+    }],
     'products' => ['/shop/products', fn () => Product::factory()->count(3)->create(['name' => 'A product with a fairly long name'])],
 ]);
+
+it('draws a stacked row link on a line of its own, which axe reads as running text only where the link is shorter than the label', function () {
+    // Seven characters or fewer against the 8 of "Customer", and one name longer than the label as the control.
+    Order::factory()->for(Customer::factory()->state(['name' => 'Jo Rau']))->create();
+    Order::factory()->for(Customer::factory()->state(['name' => 'Kale Green']))->create();
+
+    $page = withoutMotion(visit('/shop/orders'));
+    resizeAndSettle($page, 390, 844)->assertPresent('[data-slot="table-row-link"]');
+    $page->script('document.querySelector(\'[data-slot="table-row-link"]\').scrollIntoView({ block: "center" })');
+
+    // The label is a block above the link and nothing else shares the link's line, so there is no running text.
+    // The element axe finds painted on top of the link at its centre is the link's own text.
+    expect($page->script(<<<'JS'
+        (() => [...document.querySelectorAll('[data-slot="table-row-link"]')].sort((a, b) => a.textContent.localeCompare(b.textContent)).map((link) => {
+            const cell = link.closest('td');
+            const label = cell.querySelector('[data-slot="table-cell-label"]');
+            const box = link.getBoundingClientRect();
+            const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            const words = [...cell.childNodes].filter((node) => node !== label && node !== link).map((node) => node.textContent.trim()).join('');
+            return {
+                link: link.textContent.trim(),
+                labelIsBlock: getComputedStyle(label).display === 'block',
+                labelAboveLink: label.getBoundingClientRect().bottom <= box.top + 0.5,
+                otherTextInCell: words,
+                lines: link.getClientRects().length,
+                topmostIsTheLinksOwnText: top !== link && link.contains(top),
+            };
+        }))()
+        JS))->toBe(array_map(fn (string $name): array => [
+        'link' => $name, 'labelIsBlock' => true, 'labelAboveLink' => true, 'otherTextInCell' => '', 'lines' => 1, 'topmostIsTheLinksOwnText' => true,
+    ], ['Jo Rau', 'Kale Green']));
+
+    // axe's rule for links inside text applies to the short name only, and fails on neither, while the
+    // link's text passes the contrast rule against the background it is drawn on.
+    $scan = settledScript(withAxe($page), <<<'JS'
+        (async () => {
+            const result = await window.axe.run();
+            const nodes = (list, id) => list.filter((rule) => rule.id === id).flatMap((rule) => rule.nodes.flatMap((node) => node.any.map((check) => ({ link: document.querySelector(node.target.join(' '))?.textContent.trim(), key: check.data?.messageKey }))));
+            return {
+                inText: nodes(result.incomplete, 'link-in-text-block'),
+                failed: nodes(result.violations, 'link-in-text-block'),
+                contrastViolations: result.violations.filter((rule) => rule.id === 'color-contrast').length,
+                contrastPasses: result.passes.filter((rule) => rule.id === 'color-contrast').flatMap((rule) => rule.nodes).filter((node) => node.html.includes('table-row-link') || node.target.join(' ').includes('table-row-link')).length,
+            };
+        })()
+        JS, AXE_SCAN_TIMEOUT);
+
+    expect($scan)->toMatchArray(['inText' => [['link' => 'Jo Rau', 'key' => 'bgOverlap']], 'failed' => [], 'contrastViolations' => 0])
+        ->contrastPasses->toBeGreaterThan(0);
+});
 
 it('keeps the order edit page\'s items and payments usable on a phone', function () {
     $order = Order::factory()->create();
