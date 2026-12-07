@@ -5,6 +5,7 @@ namespace App\Resources\Blog;
 use App\Models\Blog\PostCategory;
 use App\Resources\Blog\Pages\ManageCategories;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -81,7 +82,12 @@ class CategoryResource extends Resource
     public static function infolist(Infolist $infolist): Infolist
     {
         return $infolist->schema([
-            TextEntry::make('name')->label('Name')->inlineLabel(),
+            TextEntry::make('name')->label('Name')->inlineLabel()
+                // In a row's modal the entry's action runs on the list's call route with that row's key (ADR-0170).
+                ->action(
+                    Action::make('Review')->key('review-category')->color('gray')
+                        ->action(fn (PostCategory $record) => Notification::make()->title("Reviewed the category {$record->name}")->success()->send()),
+                ),
             TextEntry::make('slug')->label('Slug')->copyable()->inlineLabel(),
             TextEntry::make('description')->label('Description')->html()->placeholder('No description')->inlineLabel(),
             IconEntry::make('is_visible')->label('Visibility')->inlineLabel(),

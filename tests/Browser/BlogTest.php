@@ -244,6 +244,29 @@ it('opens a category\'s View modal from v5\'s tableAction address, and closing i
     expect($page->script('window.__blogRequests'))->toBe([]);
 });
 
+// D35 (round 38, daabc9b): an entry's action in a row's View modal is posted with that row's key. The click sends the call route ending in the second row's id, not the unfilled {key}, not its percent encoded form and not the first row's.
+it('runs the name entry\'s action in the View modal of a row that is not the first, posting the call route with that row\'s key', function (string $mode) {
+    $first = PostCategory::factory()->create(['name' => 'Backend', 'slug' => 'backend']);
+    $second = PostCategory::factory()->create(['name' => 'Frontend', 'slug' => 'frontend']);
+
+    $page = withoutMotion(visit('/blog/categories')->{$mode}())->assertSee('Frontend')
+        ->click('[data-slot="table-body"] tr:has-text("Frontend") td >> nth=1');
+
+    awaitDialogOpen($page)->assertSeeIn('[role="dialog"] [data-slot="dialog-title"]', 'View Frontend')->assertPresent('[role="dialog"] [data-slot="entry-action"]');
+    $page->assertNoAccessibilityIssues();
+    $page->script(BLOG_RECORD_REQUESTS);
+
+    $page->click('[role="dialog"] [data-slot="entry-action"] button')
+        ->assertSeeIn('[data-sonner-toast]', 'Reviewed the category Frontend');
+
+    $posts = array_values(array_filter((array) $page->script('window.__blogRequests'), fn (mixed $request): bool => ((array) $request)['method'] === 'POST'));
+
+    expect(array_map(fn (mixed $request): string => ((array) $request)['path'], $posts))->toBe(["/blog/categories/_oriel/call/review-category/{$second->id}"])
+        ->and($second->id)->not->toBe($first->id);
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+})->with(['light' => 'inLightMode', 'dark' => 'inDarkMode']);
+
 it('lists only the post\'s comments on its Comments page, editing and deleting on the page\'s call route', function () {
     $post = Post::factory()->create(['title' => 'Writing CSS That Lasts']);
     $comment = Comment::factory()->create(['commentable_type' => Post::class, 'commentable_id' => $post->id, 'title' => 'Nice read']);

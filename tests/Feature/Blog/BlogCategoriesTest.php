@@ -4,6 +4,7 @@ use App\Models\Blog\PostCategory;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\Page;
 
@@ -141,4 +142,33 @@ it('finds a category in global search, linking to the list with its View modal o
     expect($results)->toBe([['title' => 'Frontend craft', 'url' => "/blog/categories?tableAction=view&tableActionRecord={$category->id}"]])
         ->and($mounted['action'])->toBe('view')
         ->and($mounted['row']['name'])->toBe('Frontend craft');
+});
+
+// D35: a row's View modal draws an entry whose action runs a closure. The modal's answer carries the call route with the row's key still to fill, and the call answers for the row whose key it is given.
+it('answers the name entry\'s action in a row\'s View modal for the row whose key it is posted with', function () {
+    $first = PostCategory::factory()->create(['name' => 'Backend', 'slug' => 'backend']);
+    $second = PostCategory::factory()->create(['name' => 'Frontend', 'slug' => 'frontend']);
+
+    $answer = $this->post('/blog/categories/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_RECORD_KEY => (string) $second->id, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true],
+    ], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+    $entry = collect(findFirstNodeOfType($answer, 'infolist')['children'])->first(fn (array $entry): bool => $entry['props']['label'] === 'Name');
+    $address = $entry['props']['action']['props']['action'];
+
+    expect($entry['props']['action']['props']['label'])->toBe('Review')
+        ->and($address)->toBe('/blog/categories/_oriel/call/review-category/{key}');
+
+    foreach ([$second, $first] as $category) {
+        $this->from('/blog/categories')->post(str_replace('{key}', (string) $category->id, $address))->assertRedirect('/blog/categories');
+
+        $this->get('/blog/categories')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('oriel.notifications', 1)
+            ->where('oriel.notifications.0.title', "Reviewed the category {$category->name}")
+            ->where('oriel.notifications.0.status', 'success'));
+    }
 });
