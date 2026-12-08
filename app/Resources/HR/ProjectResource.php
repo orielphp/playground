@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\CustomColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -185,7 +186,7 @@ class ProjectResource extends Resource
                 TextColumn::make('department.name')->label('Department')->sortable()->toggleable()->placeholder('No department'),
                 TextColumn::make('budget')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
                 TextColumn::make('spent')->money('USD')->alignEnd()->sortable()->summarize(Sum::make()->money('USD')),
-                TextColumn::make('progress')->alignEnd()->state(fn (Project $record): string => self::progress($record)),
+                CustomColumn::make('progress')->component('playground:progress-bar')->alignEnd()->state(fn (Project $record): int => self::progress($record)),
                 TextColumn::make('start_date')->date()->sortable()->toggleable(),
                 TextColumn::make('end_date')->date()->sortable()->toggleable(),
             ])
@@ -209,10 +210,10 @@ class ProjectResource extends Resource
             ]);
     }
 
-    /** The demo's progress: actual over estimated hours, which may pass 100%. */
-    public static function progress(Project $record): string
+    /** The demo's progress, in percent: actual over estimated hours, which may pass 100. */
+    public static function progress(Project $record): int
     {
-        return (float) $record->estimated_hours > 0 ? number_format((float) $record->actual_hours / (float) $record->estimated_hours * 100).'%' : '0%';
+        return (float) $record->estimated_hours > 0 ? (int) round((float) $record->actual_hours / (float) $record->estimated_hours * 100) : 0;
     }
 
     /**
