@@ -823,3 +823,46 @@ describe('accessibility', function () {
             ->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
 });
+
+/**
+ * The shell's content limit (ADR-0173) measured at the wrapper itself: its width, and its offsets
+ * from the edges of the shell content's box once the padding is taken off.
+ *
+ * @return array{width: float, left: float, right: float, inner: float}
+ */
+function shellContentLimit($page): array
+{
+    return $page->script('(() => {
+        const box = document.querySelector(\'[data-slot="shell-content"]\');
+        const limit = document.querySelector(\'[data-slot="shell-content-limit"]\').getBoundingClientRect();
+        const outer = box.getBoundingClientRect();
+        const style = getComputedStyle(box);
+        const left = outer.left + parseFloat(style.paddingLeft);
+        const right = outer.right - parseFloat(style.paddingRight);
+
+        return { width: limit.width, left: limit.left - left, right: right - limit.right, inner: right - left };
+    })()');
+}
+
+describe('the content limit', function () {
+    it('holds the main area to 80rem and centres it in the inset on a wide screen, and a page declaring Full spans the inset', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->{$mode}()), 1920, 1080);
+        $limited = shellContentLimit($page);
+
+        expect($limited['inner'])->toBeGreaterThan(1280.0)
+            ->and($limited['width'])->toBeLessThanOrEqual(1280.5)
+            ->and($limited['width'])->toBeGreaterThan(1200.0)
+            ->and($limited['left'])->toBeGreaterThan(0.0)
+            ->and(abs($limited['left'] - $limited['right']))->toBeLessThan(1.0);
+        expect(shellBox($page, '[data-slot="shell-header"]')['width'])->toBe(shellBox($page, '[data-slot="shell-content"]')['width']);
+
+        $fullPage = resizeAndSettle(withoutMotion(visit('/oriel-content-width')->{$mode}()), 1920, 1080);
+        $full = shellContentLimit($fullPage);
+
+        expect($full['width'])->toBeGreaterThan(1280.5)
+            ->and(abs($full['width'] - $full['inner']))->toBeLessThan(1.0)
+            ->and($full['left'])->toBeLessThan(1.0);
+        $page->assertNoAccessibilityIssues();
+        $fullPage->assertNoAccessibilityIssues();
+    })->with(['inLightMode', 'inDarkMode']);
+});
