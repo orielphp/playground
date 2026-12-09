@@ -53,6 +53,7 @@ use App\Pages\HrDashboardPage;
 use App\Pages\OrielActionsPage;
 use App\Pages\OrielCallRoutePage;
 use App\Pages\OrielCheckPage;
+use App\Pages\OrielColumnFooterPage;
 use App\Pages\OrielColumnGroupsPage;
 use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielContentWidthPage;
@@ -384,6 +385,9 @@ Route::get('oriel-select-cells/owner-options', [SelectCellsController::class, 'o
 // A table a phone and a desktop both read, and the records as a grid of cards.
 Page::route('oriel-responsive', OrielResponsivePage::class, 'oriel-responsive');
 Page::route('oriel-responsive-cards', OrielResponsiveCardsPage::class, 'oriel-responsive-cards');
+
+// Controls under a column, in the table's footer row (ADR-0174).
+Page::route('oriel-column-footer', OrielColumnFooterPage::class, 'oriel-column-footer');
 
 // v5's ColumnGroup: headings over runs of columns, narrowed by the manager and the viewport.
 Page::route('oriel-column-groups', OrielColumnGroupsPage::class, 'oriel-column-groups');
