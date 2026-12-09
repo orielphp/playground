@@ -263,3 +263,38 @@ it('paints a status callout icon in the status colour rather than the foreground
         // and the foreground happen to coincide.
         ->and($colours['warning'])->not->toBe($colours['foreground']);
 });
+
+/**
+ * The after-header region wraps under the title block when the row cannot hold both (v5's
+ * `flex-wrap` header content), and sits at the right of it when it can. Geometry at both widths,
+ * since a squeezed title and a wrapped region pass every presence assertion.
+ */
+it('wraps a section\'s after-header region below its title on a phone and keeps it beside the title on desktop', function () {
+    $page = withoutMotion(visit('/oriel-container-chrome')->inLightMode());
+
+    $read = 'JSON.parse(JSON.stringify((() => {'
+        .' const card = '.sectionByHeading('Reporting period').';'
+        .' const text = card.querySelector("[data-slot=card-title]").parentElement.getBoundingClientRect();'
+        .' const after = card.querySelector("[data-oriel-section-after-header]").getBoundingClientRect();'
+        .' const header = card.querySelector("[data-slot=card-header]").getBoundingClientRect();'
+        .' return { textTop: text.top, textBottom: text.bottom, textWidth: text.width, afterTop: after.top, afterLeft: after.left,'
+        .'   afterRight: after.right, headerRight: header.right, headerLeft: header.left }; })()))';
+
+    resizeAndSettle($page, 1280);
+    $wide = $page->script($read);
+
+    // Beside the title, flush to the header's inner right edge (the card's 16px inline padding).
+    expect($wide['afterTop'])->toBeLessThan($wide['textBottom'])
+        ->and(round($wide['headerRight'] - $wide['afterRight']))->toBe(16.0)
+        ->and($wide['textWidth'])->toBeGreaterThan(400);
+
+    resizeAndSettle($page, 390);
+    $phone = $page->script($read);
+
+    // Below the title block, and the title keeps the header's whole width rather than what is left.
+    expect($phone['afterTop'])->toBeGreaterThanOrEqual($phone['textBottom'])
+        ->and($phone['afterLeft'])->toBeLessThan($phone['textWidth'] + $phone['headerLeft'])
+        ->and($phone['textWidth'])->toBeGreaterThan(300);
+
+    $page->assertNoJavaScriptErrors();
+});

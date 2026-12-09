@@ -7,7 +7,9 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\EmptyState;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Icon;
 use Oriel\Oriel\Schema\Components\Image;
 use Oriel\Oriel\Schema\Components\Section;
@@ -60,6 +62,24 @@ class OrielContainerChromePage extends Page
                         Action::make('Cancel delivery')->url('/oriel-container-chrome')->grow(false),
                     ])->alignment('end'),
                 ]),
+
+            // A field in the after-header region, which the browser suite measures at phone width:
+            // the region wraps under the title block instead of squeezing it.
+            Form::make()->schema([
+                Section::make('Reporting period')
+                    ->description('Figures on this page cover the period picked here')
+                    ->afterHeader([
+                        Select::make('period')
+                            ->label('Period')
+                            ->hiddenLabel()
+                            ->options(['week' => 'Last week', 'month' => 'Last month'])
+                            ->extraFieldWrapperAttributes(['class' => 'w-56']),
+                    ])
+                    ->key('chrome-after-header')
+                    ->schema([
+                        Text::make('Totals for the chosen period.'),
+                    ]),
+            ]),
 
             Section::make('Recent activity')
                 ->compact()
