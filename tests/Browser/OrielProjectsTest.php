@@ -648,6 +648,43 @@ it('centers an alignCenter column header over its own cells', function () {
         ->and(abs($headerLabel - $bodyControl))->toBeLessThanOrEqual(2);
 });
 
+it('centres an alignCenter checkbox column under its header text', function () {
+    // The vendored cell drops its end padding around a checkbox and the box is a block level flex
+    // box, so a centred checkbox sat left of its header text. The header's painted text box, not
+    // the th box, is what the control must line up with.
+    $project = Project::factory()->create(['name' => 'Wire protocol v2']);
+    Task::factory()->count(2)->create(['project_id' => $project->id]);
+
+    $page = resizeAndSettle(showManagers(visit("/oriel-projects/{$project->id}/edit")->inLightMode()), 1400)
+        ->assertVisible('[data-slot="table-edit-checkbox"] >> nth=0');
+
+    $centres = $page->script(<<<'JS'
+        (() => {
+            const header = document.querySelector('thead [data-oriel-col-key="done"]');
+            const range = document.createRange();
+            range.selectNodeContents(header.querySelector('span'));
+            const text = range.getBoundingClientRect();
+
+            return [
+                text.left + text.width / 2,
+                ...[...header.closest('table').querySelectorAll('[data-slot="table-edit-checkbox"]')].map((box) => {
+                    const rect = box.getBoundingClientRect();
+
+                    return rect.left + rect.width / 2;
+                }),
+            ];
+        })()
+    JS);
+
+    expect($centres)->toHaveCount(3);
+
+    foreach (array_slice($centres, 1) as $box) {
+        expect(abs($centres[0] - $box))->toBeLessThanOrEqual(1);
+    }
+
+    $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+});
+
 /** A project rich enough to feed every entry type the demo infolist declares. */
 function seedViewableProject(): Project
 {
