@@ -57,6 +57,7 @@ use App\Pages\OrielColumnFooterPage;
 use App\Pages\OrielColumnGroupsPage;
 use App\Pages\OrielContainerChromePage;
 use App\Pages\OrielContentWidthPage;
+use App\Pages\OrielCustomColorPage;
 use App\Pages\OrielCustomDataPage;
 use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferLoadingPage;
@@ -152,6 +153,9 @@ Route::get('oriel-check', OrielCheckPage::class)->name('oriel-check');
 
 // A page that declares Width::Full as its content width.
 Route::get('oriel-content-width', OrielContentWidthPage::class)->name('oriel-content-width');
+
+// App-defined color names, drawn from tokens in resources/css/app.css.
+Route::get('oriel-custom-color', OrielCustomColorPage::class)->name('oriel-custom-color');
 
 // Record sub navigation at the start, the end and the top, by ?position=.
 Route::get('oriel-sub-navigation', OrielSubNavigationPage::class)->name('oriel-sub-navigation');

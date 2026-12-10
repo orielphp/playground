@@ -193,3 +193,23 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+ * App-defined colors (ADR-0178): the two required tokens, with the optional text token on `ember`.
+ * `OrielCustomColorPage` is the page that draws them.
+ */
+:root {
+    --color-brand: oklch(0.45 0.2 300);
+    --color-brand-foreground: oklch(0.985 0 0);
+    --color-ember: oklch(0.7 0.18 50);
+    --color-ember-foreground: oklch(0.2 0.05 50);
+    --color-ember-text: oklch(0.45 0.14 45);
+}
+
+.dark {
+    --color-brand: oklch(0.75 0.15 300);
+    --color-brand-foreground: oklch(0.2 0.05 300);
+    --color-ember: oklch(0.75 0.16 55);
+    --color-ember-foreground: oklch(0.2 0.05 50);
+    --color-ember-text: oklch(0.8 0.14 55);
+}

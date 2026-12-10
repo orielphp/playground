@@ -23,6 +23,7 @@
         "Tests\\Browser\\OrielCompoundDepthTest": 7.9946,
         "Tests\\Browser\\OrielContainerChromeTest": 13.6422,
         "Tests\\Browser\\OrielCreateOptionTest": 50.1165,
+        "Tests\\Browser\\OrielCustomColorTest": 6.0,
         "Tests\\Browser\\OrielCustomColumnTest": 6.0,
         "Tests\\Browser\\OrielCustomDataTest": 13.7797,
         "Tests\\Browser\\OrielDashboardTest": 73.5235,
