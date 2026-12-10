@@ -165,6 +165,8 @@ class OrielContainerChromePage extends Page
                 ->schema([
                     Icon::make('circle-check')->color('success')->size('lg')->label('Paid')->key('prime-icon'),
                     Icon::make('circle-alert')->color('warning')->size('lg')->key('prime-icon-decorative'),
+                    Icon::make('info')->color('primary')->size('lg')->label('Primary')->key('prime-icon-primary'),
+                    Text::make('Quoted in the primary colour')->color('primary')->key('prime-text-primary'),
                     Image::make('/favicon.svg', 'The Oriel mark')->imageSize(48)->key('prime-image'),
                     UnorderedList::make([
                         Text::make('Ships on Tuesday'),

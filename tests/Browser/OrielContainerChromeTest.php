@@ -265,6 +265,35 @@ it('paints a status callout icon in the status colour rather than the foreground
 });
 
 /**
+ * An explicit `primary` on text or a bare icon draws the primary token and an unset colour inherits
+ * (ADR-0010 amendment 2026-12-10). The playground's own primary is a near-neutral that equals the
+ * foreground in dark mode, so the token is set to a distinct colour on the root first: otherwise
+ * "primary" and "inherited" could not be told apart, and the test would pass on a renderer that
+ * drew nothing. The colours are compared as the browser computes them.
+ */
+it('draws an explicit primary in the primary token and an unset colour in the surrounding colour', function (string $mode) {
+    $visit = visit('/oriel-container-chrome');
+    $page = withoutMotion($mode === 'dark' ? $visit->inDarkMode() : $visit->inLightMode());
+
+    $colours = $page->script(
+        '(() => { document.documentElement.style.setProperty("--primary", "rgb(5, 150, 105)");'
+        .' const probe = document.createElement("span"); probe.style.color = "var(--primary)";'
+        .' document.body.appendChild(probe); const token = getComputedStyle(probe).color; probe.remove();'
+        .' const item = (text) => [...document.querySelectorAll("span")].find((el) => el.textContent.trim() === text);'
+        .' const primary = item("Quoted in the primary colour"); const unset = item("Ships on Tuesday");'
+        .' return { token, primary: getComputedStyle(primary).color, unset: getComputedStyle(unset).color,'
+        .'   surrounding: getComputedStyle(unset.closest("li")).color,'
+        .'   icon: getComputedStyle(document.querySelector("svg[aria-label=\"Primary\"]")).color }; })()'
+    );
+
+    expect($colours['primary'])->toBe($colours['token'])
+        ->and($colours['icon'])->toBe($colours['token'])
+        ->and($colours['unset'])->toBe($colours['surrounding'])
+        // The control: the token differs from the surrounding colour in both modes.
+        ->and($colours['token'])->not->toBe($colours['surrounding']);
+})->with(['light', 'dark']);
+
+/**
  * The after-header region wraps under the title block when the row cannot hold both (v5's
  * `flex-wrap` header content), and sits at the right of it when it can. Geometry at both widths,
  * since a squeezed title and a wrapped region pass every presence assertion.
