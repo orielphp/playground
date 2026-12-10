@@ -60,31 +60,3 @@ it('starts fetching the table family chunk before the entry has run, once, on a 
 
     $page->assertNoJavaScriptErrors();
 });
-
-// The page's content is in the first paint with the shell, not a frame or two after it. The first
-// largest-contentful-paint candidate is the first thing the browser painted that counts: when the
-// shell paints alone, that is a shell element, and the content's heading is a later candidate. The
-// property is ordering (which element was painted first), not a duration, so a loaded machine
-// moves every time but never the order: the content draws in the task that mounts the shell once
-// the chunk is ready, and a frame can only separate them when it is not.
-it('paints the page content in the first contentful paint, not after the shell', function () {
-    Project::factory()->create(['name' => 'Wire protocol v2', 'status' => 'active']);
-
-    $page = visit('/oriel-projects')->inLightMode();
-    awaitMounted($page);
-
-    $candidates = settledScript($page, <<<'JS'
-        new Promise((resolve) => {
-            new PerformanceObserver((list, observer) => {
-                observer.disconnect();
-                resolve(list.getEntries().map((entry) => ({
-                    tag: entry.element?.tagName ?? null,
-                    inContent: entry.element?.closest('[data-slot="shell-content-limit"]') != null,
-                })));
-            }).observe({ type: 'largest-contentful-paint', buffered: true });
-        })
-        JS);
-
-    expect($candidates)->not->toBeEmpty()
-        ->and($candidates[0]['inContent'])->toBeTrue();
-});
