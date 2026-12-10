@@ -36,6 +36,9 @@ const unreadNotifications = computed(() => {
 
 const { appearance, updateAppearance } = useAppearance();
 
+// A page opts into the top navigation with `?shell=top`, so the browser tests can reach it.
+const topNavigation = computed(() => page.url.includes('shell=top'));
+
 // Toaster placement is the host's call, since Oriel has no core surface for it, so it reads a page
 // prop rather than the wire: the playground's equivalent of v5's global Notifications::alignment(),
 // which the notification-breadth page overrides per visit so both axes are drivable.
@@ -65,6 +68,7 @@ const rowSize = (collapsed: boolean) =>
         search-url="/oriel/search"
         :default-open="page.props.sidebarOpen"
         :appearance="appearance"
+        :top-navigation="topNavigation"
         :user="shellUser"
         :toaster="toasterPlacement"
         @update:appearance="updateAppearance"

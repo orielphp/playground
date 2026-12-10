@@ -85,6 +85,7 @@
         "Tests\\Browser\\OrielSelectCellsTest": 13.0191,
         "Tests\\Browser\\OrielSelectionSugarTest": 10.2747,
         "Tests\\Browser\\OrielShellTest": 50.3,
+        "Tests\\Browser\\OrielShellTopNavigationTest": 16.0,
         "Tests\\Browser\\OrielSliderTest": 14.003,
         "Tests\\Browser\\OrielSoftDeleteTest": 11.3697,
         "Tests\\Browser\\OrielSubNavigationTest": 12.0,
