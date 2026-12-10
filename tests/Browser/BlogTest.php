@@ -189,18 +189,21 @@ it('holds the rich editor\'s toolbar and surface boxes while its chunk is held, 
             return { lazy: field.hasAttribute('data-oriel-lazy'), mounted: !!field.querySelector('.ProseMirror'), toolbar: rect(surface.previousElementSibling), surface: rect(surface), field: rect(field) };
         })()
         JS);
-    $fontsLoaded = fn ($page): mixed => $page->script('document.fonts.status === "loaded" && [...document.fonts].some((face) => face.status === "loaded")');
     $page = gateChunks(resizeAndSettle(visit('/'), $width), 'RichEditor2.vue');
     $page->navigate("/blog/posts/{$post->id}/edit", ['waitUntil' => 'domcontentloaded']);
 
     // Positive control: the chunk is held and the placeholder is what is drawn. Read once the web font has arrived: its swap
-    // re-wraps the page title (one 36px line) and moves every box below it, a shift the chunk has no part in.
-    $before = eventually(function () use ($page, $boxes, $fontsLoaded): array {
+    // re-wraps the page title (one 36px line) and moves every box below it, a shift the chunk has no part in. The page draws
+    // its title only when the form family lands, and the face is requested at the first frame after that draw, so the font
+    // is waited on after the draw and after two frames, or `fonts.ready` resolves before the request exists.
+    eventually(function () use ($page, $boxes): void {
         expect(chunkGate($page)['held'])->not->toBeEmpty()
-            ->and($fontsLoaded($page))->toBeTrue();
-
-        return tap($boxes($page), fn (array $drawn) => expect($drawn['lazy'])->toBeTrue());
+            ->and($boxes($page)['lazy'])->toBeTrue();
     });
+    expect(settledScript($page, '(async () => { await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); await document.fonts.ready; return [...document.fonts].some((face) => face.status === "loaded"); })()'))->toBeTrue();
+    $before = $boxes($page);
+
+    expect($before['lazy'])->toBeTrue();
     $page->script('window.__shifts = []; new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().map((entry) => entry.value))).observe({ type: "layout-shift" }); true');
 
     chunkGate($page, release: 'RichEditor2.vue');

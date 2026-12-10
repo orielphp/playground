@@ -210,6 +210,11 @@ expect()->extend('toBeOne', function () {
  * script() read straight after a visit races the mount; one lost it on the two vCPU runner
  * under --parallel. The assertions retry and wait by themselves; script() reads once.
  *
+ * The shell is a persistent layout, so `#app > *` is there before the page: since ADR-0175 the page
+ * holds its first draw until the table or form chunk its tree needs has landed. It therefore also
+ * waits for the page's own content (the shell's content area, or the simple page's card) to hold an
+ * element, so a read straight after it finds the fields and the table.
+ *
  * @template T
  *
  * @param  T  $page
@@ -218,6 +223,14 @@ expect()->extend('toBeOne', function () {
 function awaitMounted($page)
 {
     $page->assertPresent('#app > *');
+
+    eventually(fn () => expect($page->script(<<<'JS'
+        (() => {
+            const content = document.querySelector('[data-slot="shell-content-limit"], [data-slot="simple-main"]');
+
+            return content === null || content.childElementCount > 0;
+        })()
+        JS))->toBeTrue());
 
     return $page;
 }
