@@ -33,6 +33,7 @@
         "Tests\\Browser\\OrielDocsGalleryTest": 4.3298,
         "Tests\\Browser\\OrielExportTest": 13.3834,
         "Tests\\Browser\\OrielExtraAttributesTest": 33.6764,
+        "Tests\\Browser\\OrielFamilyPreloadTest": 3.0,
         "Tests\\Browser\\OrielFieldFrameTest": 12.251,
         "Tests\\Browser\\OrielFieldTunersTest": 12.9148,
         "Tests\\Browser\\OrielFilterSearchTest": 35.2011,
