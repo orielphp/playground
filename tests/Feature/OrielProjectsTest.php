@@ -891,9 +891,9 @@ it('serializes the colour column as a named swatch cell', function () {
 
     expect($column['type'])->toBe('color')
         ->and($column['copyable'])->toBeTrue()
-        ->and($column['copyMessage'])->toBe('Copied the colour')
+        ->and($column['copyMessage'])->toBe('Copied the color')
         ->and($table['props']['rows'][0]['colour'])
-        ->toBe(['value' => '#ffffff', 'label' => 'Apollo colour, #ffffff']);
+        ->toBe(['value' => '#ffffff', 'label' => 'Apollo color, #ffffff']);
 });
 
 it('emits the summary and clipboard chrome for this table', function () {

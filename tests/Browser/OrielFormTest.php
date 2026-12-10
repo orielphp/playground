@@ -90,7 +90,7 @@ it('renders an action-bearing toast in dark mode', function () {
 });
 
 it('draws each picker\'s frame at its final size while the picker\'s chunk is held, so nothing moves when it lands', function () {
-    $labels = ['Best time to call', 'Follow-up slot', 'Daily reminder', 'Your brand colour'];
+    $labels = ['Best time to call', 'Follow-up slot', 'Daily reminder', 'Your brand color'];
     $page = gateChunks(visit('/'), 'Picker2.vue');
     $page->navigate('/oriel-form', ['waitUntil' => 'domcontentloaded']);
 
@@ -128,7 +128,7 @@ it('says a picker could not be drawn when its chunk fails, and the rest of the f
 
     // Positive control: the gate failed the chunk the notice stands for, and the other pickers landed.
     expect(chunkGate($page)['seen'])->not->toBeEmpty()
-        ->and(array_column(fieldBoxes($page, ['Best time to call', 'Your brand colour']), 'lazy'))->toBe([false, false]);
+        ->and(array_column(fieldBoxes($page, ['Best time to call', 'Your brand color']), 'lazy'))->toBe([false, false]);
 
     $page->fill('[placeholder="Ada Lovelace"]', 'Grace Hopper')
         ->assertValue('[placeholder="Ada Lovelace"]', 'Grace Hopper')

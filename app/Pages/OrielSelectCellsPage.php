@@ -65,7 +65,7 @@ class OrielSelectCellsPage extends Page
                     ->extraInputAttributes(['data-testid' => 'status-control', 'data-demo-bag' => 'input'])
                     ->updateStateUsing(self::CELL_URL, 'patch'),
                 SelectColumn::make('colour')
-                    ->label('Colour')
+                    ->label('Color')
                     ->options(['#2563eb' => 'Blue', '#f59e0b' => 'Amber', '#16a34a' => 'Green', '#dc2626' => 'Red'])
                     ->native()
                     ->placeholder('None')

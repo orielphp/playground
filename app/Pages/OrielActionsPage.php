@@ -185,7 +185,7 @@ class OrielActionsPage extends Page
                         ->action(route('oriel-actions.notify', absolute: false))
                         ->slideOver()
                         ->modalHeading('Edit in a slide-over')
-                        ->modalDescription('The same modal contract, anchored to the edge instead of centred.')
+                        ->modalDescription('The same modal contract, anchored to the edge instead of centered.')
                         ->schema([
                             TextInput::make('name')->label('Name'),
                         ]),

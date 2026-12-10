@@ -197,7 +197,7 @@ class OrielFormPage extends Page
                     ->label('Daily reminder')
                     ->seconds(false),
                 ColorPicker::make('brand_colour')
-                    ->label('Your brand colour')
+                    ->label('Your brand color')
                     ->default('#2563eb'),
                 // A Hidden carries a value the reader never sees. It refuses label() and
                 // helperText() rather than accepting them and never drawing them.

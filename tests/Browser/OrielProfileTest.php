@@ -100,7 +100,7 @@ it('aggregates a child-key error under the interests checkbox list (ADR-0027 D2)
     // joining an invite-only programme), because every value a checkbox list can send is one of
     // its own options, so nothing else the reader does can fail a wildcard rule.
     $page->click('label:has-text("Do not contact")')
-        ->click('label:has-text("Beta programme")')
+        ->click('label:has-text("Beta program")')
         // birthday is required and lives in the Dates panel.
         ->click('[data-oriel-tab-trigger="dates"]')
         ->fill('input[type="date"]', '1990-05-01')

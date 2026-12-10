@@ -155,7 +155,7 @@ class OrielProfilePage extends Page
                                                         'offers' => 'Offers',
                                                         'research' => 'Research invites',
                                                         'events' => 'Product events',
-                                                        'beta' => 'Beta programme',
+                                                        'beta' => 'Beta program',
                                                     ])
                                                     ->searchable()
                                                     ->bulkToggleable()

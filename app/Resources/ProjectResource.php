@@ -197,7 +197,7 @@ class ProjectResource extends Resource
                     ->description('The decorated entry types')
                     ->schema([
                         IconEntry::make('is_featured')->label('Featured'),
-                        ColorEntry::make('colour')->label('Colour'),
+                        ColorEntry::make('colour')->label('Color'),
                         TextEntry::make('budget')->money('USD')->weight('semibold')->placeholder('Unbudgeted')
                             // An entry's action runs on the page's call route with the infolist's record, as a column's cell action does (ADR-0170).
                             ->action(
@@ -731,10 +731,10 @@ class ProjectResource extends Resource
                     ->alignEnd(),
                 // The ring keeps white/near-black swatches visible against the table background.
                 ColorColumn::make('colour')
-                    ->label('Colour')
-                    ->alt(fn (?string $state, Project $record): string => $record->name.' colour, '.$state)
+                    ->label('Color')
+                    ->alt(fn (?string $state, Project $record): string => $record->name.' color, '.$state)
                     ->copyable()
-                    ->copyMessage('Copied the colour'),
+                    ->copyMessage('Copied the color'),
                 // Hidden by default (fits the table at common widths); still one click away via the column manager.
                 TextColumn::make('due_date')->label('Due')->date()->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

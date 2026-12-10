@@ -45,7 +45,7 @@ class OrielCustomDataPage extends Page
 
             Text::make('This catalogue is not a database table. The table reads your sort, search, filter and page, checks each against what it declares, and hands them to a closure that fetches one page, the way a client for a remote API would.'),
 
-            Section::make('Library catalogue')
+            Section::make('Library catalog')
                 ->description('Tick titles on more than one page, then reserve them together.')
                 ->schema([self::catalogueTable()]),
 
