@@ -146,6 +146,57 @@ it('applies a status filter as it is picked, with a GET that carries it under fi
         ->assertNoJavaScriptErrors();
 });
 
+// A filter change is a full visit of the same page, which answers without the lazy widgets until their band loads again. A widget already drawn keeps its content, marked busy, and is swapped in place when the new content arrives; no skeleton is drawn over it (ADR-0070 amendment, 2026-12-10).
+it('keeps the drawn widgets, marked busy, while a filter change reloads them, and swaps them in place', function () {
+    shopDashboardSeed();
+
+    $cancellation = "[...document.querySelectorAll('[data-slot=stat]')].find((stat) => stat.querySelector('[data-slot=stat-label]').textContent.trim() === 'Cancellation Rate').querySelector('[data-slot=stat-value]').textContent.trim()";
+    $count = fn (string $selector): string => 'document.querySelectorAll('.json_encode($selector).').length';
+    $page = withoutMotion(visit('/shop'))->assertScript($cancellation, '33.3%');
+
+    // Every widget is drawn before the change, so a skeleton afterwards is one the change brought.
+    eventually(fn () => expect($page->script($count('[data-slot="region-skeleton"]')))->toBe(0));
+
+    // Installed before the change: every skeleton added to the page, and the band's reload held in the browser so the wait is observable.
+    $page->script(holdBackgroundReads('^never$'));
+    $page->script(<<<'JS'
+        (() => {
+            window.__skeletons = 0;
+            new MutationObserver((records) => {
+                for (const record of records) {
+                    for (const node of record.addedNodes) {
+                        if (node.nodeType === 1 && (node.matches('[data-slot="region-skeleton"]') || node.querySelector('[data-slot="region-skeleton"]'))) window.__skeletons++;
+                    }
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+            return true;
+        })()
+    JS);
+
+    $page->click('[data-oriel-select$="orderStatuses"] input')
+        ->click('[role="option"] >> text="Cancelled"')
+        ->keys('[data-oriel-select$="orderStatuses"] input', 'Escape')
+        ->keys('[data-oriel-select$="orderStatuses"] input', 'Tab');
+
+    // The visit has answered and the reload is held: the widgets wait, marked busy.
+    eventually(fn () => expect($page->script($count('[data-slot="region-stale"][aria-busy="true"]')))->toBeGreaterThan(0));
+    eventually(fn () => expect(array_filter(backgroundReadRequests($page), fn (array $read): bool => $read['held'] && $read['partial'] !== null))->not->toBeEmpty());
+
+    $page->assertScript($cancellation, '33.3%')
+        ->assertScript($count('[data-slot="stat"]'), 4)
+        ->assertScript('window.__skeletons', 0);
+
+    // The new content replaces it, in place and with no skeleton on the way.
+    $page->script('(() => { window.__bgRelease(); return true; })()');
+    eventually(fn () => expect($page->script($cancellation))->toBe('100%'));
+
+    $page->assertScript($count('[data-slot="region-stale"]'), 0)
+        ->assertScript($count('[data-slot="region-skeleton"]'), 0)
+        ->assertScript('window.__skeletons', 0)
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+});
+
 /** Records every POST the page sends: its path, its query and its decoded JSON body. */
 const SHOP_DASHBOARD_POSTS = <<<'JS'
     (() => {
