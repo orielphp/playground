@@ -15,7 +15,9 @@ const props = defineProps<{
 const percent = computed(() => {
     const max = props.max ?? 100;
 
-    return max > 0 ? Math.min(100, Math.max(0, ((props.value ?? 0) / max) * 100)) : 0;
+    return max > 0
+        ? Math.min(100, Math.max(0, ((props.value ?? 0) / max) * 100))
+        : 0;
 });
 </script>
 
@@ -38,6 +40,6 @@ const percent = computed(() => {
                 :style="{ width: `${percent}%` }"
             />
         </div>
-        <span class="tabular-nums text-foreground">{{ value ?? 0 }}%</span>
+        <span class="text-foreground tabular-nums">{{ value ?? 0 }}%</span>
     </div>
 </template>
