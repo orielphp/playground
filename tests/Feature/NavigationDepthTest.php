@@ -35,3 +35,18 @@ it('sends an isActiveWhen item active on every page its closure names, resolved 
         ->and(navigationItem('/oriel-wizard', 'Form demos')['active'])->toBeTrue()
         ->and(navigationItem('/oriel-check', 'Form demos')['active'])->toBeFalse();
 });
+
+it('declares the demo groups with an icon each, in the order the sidebar draws them', function () {
+    $groups = [];
+    $this->get('/oriel-check')->assertOk()->assertInertia(function (AssertableInertia $page) use (&$groups): void {
+        $groups = array_filter($page->toArray()['props']['orielNavigation']['groups'], fn (array $group): bool => isset($group['label']));
+    });
+
+    expect(array_column($groups, 'icon', 'label'))->toBe([
+        'Shop' => 'shopping-bag',
+        'HR' => 'users',
+        'Projects' => 'folder-kanban',
+        'Blog' => 'newspaper',
+        'Components' => 'puzzle',
+    ]);
+});

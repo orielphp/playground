@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Oriel\Oriel\Navigation\NavigationGroup;
 use Oriel\Oriel\Navigation\NavigationItem;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Oriel;
@@ -125,6 +126,14 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureOriel(): void
     {
+        Oriel::navigationGroups([
+            NavigationGroup::make('Shop')->icon('shopping-bag'),
+            NavigationGroup::make('HR')->icon('users'),
+            NavigationGroup::make('Projects')->icon('folder-kanban'),
+            NavigationGroup::make('Blog')->icon('newspaper'),
+            NavigationGroup::make('Components')->icon('puzzle'),
+        ]);
+
         Oriel::navigationItems([
             NavigationItem::make('Oriel documentation')->url('https://oriel.mintlify.site', true)->icon('book-open')->group('Components')->sort(1000),
             NavigationItem::make('Form demos')->url('/oriel-form')->icon('file-text')->group('Components')->sort(1001)
