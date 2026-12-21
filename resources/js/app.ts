@@ -251,7 +251,9 @@ createInertiaApp({
     // Overlays stay on the body, the path every other application takes. `?overlays=wrapper` opts a
     // page into the themed wrapper in app.blade.php, so the teleport browser test can reach it.
     withApp(app) {
-        const wrapper = new URLSearchParams(window.location.search).get('overlays') === 'wrapper';
+        const wrapper =
+            new URLSearchParams(window.location.search).get('overlays') ===
+            'wrapper';
 
         app.use(createOriel(wrapper ? { teleportTo: '#oriel-overlays' } : {}));
     },
