@@ -70,6 +70,12 @@ class PostResource extends Resource
 
     protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
 
+    /** The tabs at the top, unless a page asks for another position with `?subnav=`: the render hooks shots show them all. */
+    public static function getSubNavigationPosition(): SubNavigationPosition
+    {
+        return SubNavigationPosition::tryFrom(request()->string('subnav')->toString()) ?? parent::getSubNavigationPosition();
+    }
+
     public static function getPages(): array
     {
         return [...parent::getPages(), 'comments' => ManagePostComments::class, 'view' => ViewPost::class, 'edit' => EditPost::class];

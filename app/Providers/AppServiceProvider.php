@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Pages\OrielRenderHooksPage;
+use App\Resources\Blog\PostResource;
+use App\Resources\HR\Pages\ListExpenses;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
@@ -19,8 +23,8 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
 use Oriel\Oriel\Support\TablesRenderHook;
-use App\Pages\OrielRenderHooksPage;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureOriel();
         $this->configureRenderHooks();
+        $this->configureStripHooks();
         $this->configureOpenSite();
     }
 
@@ -60,6 +65,25 @@ class AppServiceProvider extends ServiceProvider
                 Badge::make($hook->slot())->color('info'),
                 ...($hook === TablesRenderHook::ToolbarAfter ? [Action::make('Sync brands')->key('sync-brands')->color('gray')->action(fn () => null)] : []),
             ], OrielRenderHooksPage::class);
+        }
+    }
+
+    /**
+     * The sub navigation and tab hooks, a badge each, drawn only when the page is asked with `?hooks`,
+     * so the Blog's and the expenses' own tests and shots keep their pages as they are.
+     */
+    protected function configureStripHooks(): void
+    {
+        $badge = fn (PanelsRenderHook $hook): Closure => fn (): ?Badge => request()->has('hooks') ? Badge::make($hook->value)->color('info') : null;
+
+        foreach (PanelsRenderHook::cases() as $hook) {
+            if (str_starts_with($hook->value, 'page.sub-navigation.')) {
+                OrielView::registerRenderHook($hook, $badge($hook), PostResource::class);
+            }
+
+            if (str_contains($hook->value, '.tabs.')) {
+                OrielView::registerRenderHook($hook, $badge($hook), ListExpenses::class);
+            }
         }
     }
 
