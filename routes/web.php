@@ -104,6 +104,8 @@ use App\Pages\OrielWizardPage;
 use App\Pages\OrielWorkspaceSettingsPage;
 use App\Pages\ShopDashboardPage;
 use App\Pages\WelcomePage;
+use App\Pages\WorkspaceAboutPage;
+use App\Pages\WorkspaceOverviewPage;
 use App\Resources\Blog\AuthorResource;
 use App\Resources\Blog\CategoryResource as BlogCategoryResource;
 use App\Resources\Blog\PostResource;
@@ -137,6 +139,7 @@ use App\Resources\Shop\RelationManagers\OrderPaymentsRelationManager;
 use App\Resources\Shop\RelationManagers\ProductCommentsRelationManager;
 use App\Resources\TaskResource;
 use App\Resources\UserResource;
+use App\Resources\WorkspaceLabelResource;
 use App\Support\AxeGateRecorder;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -163,6 +166,11 @@ Route::get('oriel-rtl-parts', OrielRtlPartsPage::class)->name('oriel-rtl-parts')
 
 // Record sub navigation at the start, the end and the top, by ?position=.
 Route::get('oriel-sub-navigation', OrielSubNavigationPage::class)->name('oriel-sub-navigation');
+
+// A cluster: two pages and a resource list under /workspace, one sidebar item, one sub navigation.
+Route::get('workspace/overview', WorkspaceOverviewPage::class)->name('workspace-overview');
+Route::get('workspace/about', WorkspaceAboutPage::class)->name('workspace-about');
+WorkspaceLabelResource::routes();
 
 // The container chrome, and the callout that consumes it.
 Route::get('oriel-container-chrome', OrielContainerChromePage::class)->name('oriel-container-chrome');
