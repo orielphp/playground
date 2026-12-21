@@ -615,7 +615,8 @@ describe('the signed in reader\'s user menu and notifications', function () {
         eventually(fn () => expect($page->script('document.querySelector(\'[data-slot="shell-user-menu"]\')?.contains(document.activeElement) ?? false'))->toBeTrue());
         $page->assertSeeIn('[data-slot="shell-user-menu"] [data-slot="shell-user-menu-item"]', 'Profile')
             ->assertCount('[data-slot="shell-user-menu"] [role="menuitemradio"]', 0);
-        assertOpenOverlayAccessible($page, '[data-slot="shell-user-menu"]');
+        // The menu is non modal, so nothing behind it is aria-hidden and the ordinary scan covers the page.
+        $page->assertNoAccessibilityIssues();
 
         $page->keys(':focus', ['Escape']);
         eventually(fn () => expect($page->script('document.activeElement?.dataset.slot'))->toBe('shell-user-menu-trigger'));
