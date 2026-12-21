@@ -103,7 +103,10 @@ class AppServiceProvider extends ServiceProvider
 
             // The badge is asked for by the page's query; the action is not, because the call route
             // builds the page again without it and must find the action the page drew.
-            OrielView::registerRenderHook($hook, fn (): array => [
+            // The user menu's profile points draw as menu items, so they take an action, never a badge.
+            OrielView::registerRenderHook($hook, fn (): array => $hook->isMenuItems() ? [
+                Action::make('Hook: '.$hook->value)->key(str_replace('.', '-', $hook->value))->color('gray')->action(fn () => Notification::make()->title($hook->value)->success()->send()),
+            ] : [
                 ...(request()->has('hooks') ? [Badge::make($hook->value)->color('info')] : []),
                 ...($hook === PanelsRenderHook::Footer ? [
                     Action::make('Leave a note')->key('leave-note')->color('gray')

@@ -39,13 +39,16 @@ it('fills the expenses list\'s tab slots when asked with hooks', function () {
 
 it('sends the shell hook points as reserved regions for the page they are scoped to, filled with badges only when asked with hooks', function () {
     $points = ['body-start', 'body-end', 'layout-start', 'layout-end', 'content-before', 'content-after', 'content-start', 'content-end', 'footer'];
+    $shell = ['sidebar-start', 'sidebar-logo-before', 'sidebar-logo-after', 'sidebar-nav-start', 'sidebar-nav-end', 'sidebar-footer', 'topbar-before', 'topbar-after', 'topbar-start', 'topbar-end', 'topbar-logo-before', 'topbar-logo-after', 'user-menu-before', 'user-menu-after', 'user-menu-profile-before', 'user-menu-profile-after', 'global-search-before', 'global-search-after', 'global-search-start', 'global-search-end'];
+    $profile = ['hook-user-menu-profile-before', 'hook-user-menu-profile-after'];
     $regions = fn (string $url): array => test()->get($url)->assertOk()->viewData('page')['props']['regions'] ?? [];
-    $names = [...array_map(fn (string $point): string => "hook-{$point}", $points), '_oriel'];
+    $badged = array_map(fn (string $point): string => "hook-{$point}", [...$points, ...array_diff($shell, ['user-menu-profile-before', 'user-menu-profile-after'])]);
+    $names = [...$badged, ...$profile, '_oriel'];
 
-    // The badges answer nothing without ?hooks, the footer's action always: the regions exist, empty, for the scoped page alone.
+    // The badges answer nothing without ?hooks, the footer's action and the two profile menu items always: the regions exist, empty, for the scoped page alone.
     expect(array_keys($regions('/oriel-render-hooks')))->toEqualCanonicalizing($names)
-        ->and(array_keys(array_filter(array_diff_key($regions('/oriel-render-hooks'), ['_oriel' => 1]))))->toBe(['hook-footer'])
-        ->and(array_keys(array_filter($regions('/oriel-render-hooks?hooks'))))->toEqualCanonicalizing([...array_slice($names, 0, 9), '_oriel'])
+        ->and(array_keys(array_filter(array_diff_key($regions('/oriel-render-hooks'), ['_oriel' => 1]))))->toEqualCanonicalizing(['hook-footer', ...$profile])
+        ->and(array_keys(array_filter($regions('/oriel-render-hooks?hooks'))))->toEqualCanonicalizing([...$badged, ...$profile, '_oriel'])
         ->and($regions('/oriel-filter-placement?hooks'))->toBe([])
         ->and(array_keys($regions('/login?hooks')))->toEqualCanonicalizing(['hook-simple-layout-start', 'hook-simple-layout-end', '_oriel']);
 });
