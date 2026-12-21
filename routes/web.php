@@ -65,7 +65,6 @@ use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielDocsGalleryPage;
 use App\Pages\OrielFilterPlacementPage;
-use App\Pages\OrielRenderHooksPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielFusedGroupPage;
 use App\Pages\OrielGalleryPage;
@@ -84,10 +83,12 @@ use App\Pages\OrielProfilePage;
 use App\Pages\OrielQueryBuilderPage;
 use App\Pages\OrielReactivePage;
 use App\Pages\OrielRelationshipPage;
+use App\Pages\OrielRenderHooksPage;
 use App\Pages\OrielResponsiveCardsPage;
 use App\Pages\OrielResponsivePage;
 use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
+use App\Pages\OrielRtlPartsPage;
 use App\Pages\OrielScriptUrlsPage;
 use App\Pages\OrielSelectCellsPage;
 use App\Pages\OrielSessionStatePage;
@@ -158,6 +159,7 @@ Route::get('oriel-content-width', OrielContentWidthPage::class)->name('oriel-con
 
 // App-defined color names, drawn from tokens in resources/css/app.css.
 Route::get('oriel-custom-color', OrielCustomColorPage::class)->name('oriel-custom-color');
+Route::get('oriel-rtl-parts', OrielRtlPartsPage::class)->name('oriel-rtl-parts');
 
 // Record sub navigation at the start, the end and the top, by ?position=.
 Route::get('oriel-sub-navigation', OrielSubNavigationPage::class)->name('oriel-sub-navigation');

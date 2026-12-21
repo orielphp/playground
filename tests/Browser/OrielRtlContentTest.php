@@ -10,7 +10,7 @@ use App\Models\Project;
  * opens toward and where a drawer slides from. The direction is set after the page has loaded, as
  * the shell's own tests do, so the renderer has to follow it live.
  */
-const RTLC_FLIPPED = 'matrix(-1, 0, 0, 1, 0, 0)';
+const RTLC_FLIPPED = '180deg';
 
 function rtlcPage($page)
 {
@@ -25,9 +25,15 @@ function rtlcBox($page, string $selector): ?array
     return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right }; })()');
 }
 
-function rtlcTransform($page, string $selector): ?string
+function rtlcRotate($page, string $selector): ?string
 {
-    return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); return e ? getComputedStyle(e).transform : null; })()');
+    return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); return e ? getComputedStyle(e).rotate : null; })()');
+}
+
+/** One computed style of an element, or of its pseudo element when $pseudo is given. */
+function rtlcStyle($page, string $selector, string $property, string $pseudo = ''): ?string
+{
+    return $page->script('(() => { const e = document.querySelector('.json_encode($selector).'); return e ? getComputedStyle(e, '.json_encode($pseudo ?: null).').getPropertyValue('.json_encode($property).') : null; })()');
 }
 
 describe('a table', function () {
@@ -40,12 +46,12 @@ describe('a table', function () {
         $edge = fn (string $selector) => $page->script('(() => { const b = document.querySelector('.json_encode($selector).').getBoundingClientRect(); const row = document.querySelector('.json_encode($selector).').closest("[data-slot=card]").getBoundingClientRect(); return { start: b.x - row.x, end: row.right - b.right }; })()');
 
         $page->assertPresent($previous)->assertPresent($next);
-        expect(rtlcTransform($page, $previous.' svg'))->toBe('none');
+        expect(rtlcRotate($page, $previous.' svg'))->toBe('none');
         $ltr = $edge($previous);
         rtlcPage($page);
 
-        eventually(fn () => expect(rtlcTransform($page, $previous.' svg'))->toBe(RTLC_FLIPPED));
-        expect(rtlcTransform($page, $next.' svg'))->toBe(RTLC_FLIPPED)
+        eventually(fn () => expect(rtlcRotate($page, $previous.' svg'))->toBe(RTLC_FLIPPED));
+        expect(rtlcRotate($page, $next.' svg'))->toBe(RTLC_FLIPPED)
             ->and($ltr['end'] < $ltr['start'])->toBeTrue()
             ->and($edge($previous)['start'] < $edge($previous)['end'])->toBeTrue()
             ->and($page->script('document.documentElement.scrollWidth'))->toBe(1280);
@@ -64,7 +70,7 @@ describe('a table', function () {
         rtlcPage($page);
 
         eventually(fn () => expect($order()['previous'])->toBeGreaterThan($order()['next']));
-        expect(rtlcTransform($page, $first.' svg'))->toBe(RTLC_FLIPPED);
+        expect(rtlcRotate($page, $first.' svg'))->toBe(RTLC_FLIPPED);
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     });
 
@@ -105,17 +111,20 @@ describe('a form', function () {
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
 
-    it('opens a select popover aligned to the trigger from the inline start', function (string $mode) {
+    it('opens a select popover aligned to the trigger from the inline start, as far off as in left to right', function (string $mode) {
         $page = resizeAndSettle(withoutMotion(visit('/oriel-form')->{$mode}()), 1280, 900);
-        rtlcPage($page);
         $trigger = '[data-oriel-select="topic"]';
 
         $page->click($trigger)->assertVisible('[role="listbox"]');
-        $trigger_box = rtlcBox($page, $trigger);
-        $list = rtlcBox($page, '[role="listbox"]');
+        $ltr = abs(rtlcBox($page, '[role="listbox"]')['x'] - rtlcBox($page, $trigger)['x']);
+        $page->keys($trigger, 'Escape')->assertMissing('[role="listbox"]');
+        rtlcPage($page);
 
+        $page->click($trigger)->assertVisible('[role="listbox"]');
         // Popper aligns the list's inline start edge with the trigger's: the right edges in RTL.
-        expect(abs($list['right'] - $trigger_box['right']))->toBeLessThanOrEqual(4);
+        $rtl = abs(rtlcBox($page, '[role="listbox"]')['right'] - rtlcBox($page, $trigger)['right']);
+
+        expect(abs($rtl - $ltr))->toBeLessThanOrEqual(1);
         assertOpenOverlayAccessible($page);
         $page->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
@@ -131,7 +140,7 @@ describe('a form', function () {
         expect($content['x'])->toBeGreaterThanOrEqual($trigger['x'])
             ->and($content['right'])->toBeLessThanOrEqual($trigger['right'])
             ->and(rtlcBox($page, '[data-slot="calendar-prev-button"]')['x'])->toBeGreaterThan(rtlcBox($page, '[data-slot="calendar-next-button"]')['x'])
-            ->and(rtlcTransform($page, '[data-slot="calendar-prev-button"] svg'))->toBe(RTLC_FLIPPED);
+            ->and(rtlcRotate($page, '[data-slot="calendar-prev-button"] svg'))->toBe(RTLC_FLIPPED);
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
 });
@@ -149,8 +158,15 @@ describe('a modal and a slide-over', function () {
             expect($close['x'] - $dialog['x'])->toBeLessThan($dialog['right'] - $close['right']);
         }
 
-        $page->click('[role="dialog"] [data-oriel-select="method"]')->assertVisible('[role="listbox"]');
-        expect(abs(rtlcBox($page, '[role="listbox"]')['right'] - rtlcBox($page, '[role="dialog"] [data-oriel-select="method"]')['right']))->toBeLessThanOrEqual(4);
+        $method = '[role="dialog"] [data-oriel-select="method"]';
+        $page->click($method)->assertVisible('[role="listbox"]');
+        $rtl = abs(rtlcBox($page, '[role="listbox"]')['right'] - rtlcBox($page, $method)['right']);
+        $page->script('document.documentElement.dir = "ltr"');
+        $page->keys($method, 'Escape');
+        $page->click($method)->assertVisible('[role="listbox"]');
+        $ltr = abs(rtlcBox($page, '[role="listbox"]')['x'] - rtlcBox($page, $method)['x']);
+
+        expect(abs($rtl - $ltr))->toBeLessThanOrEqual(1);
         assertOpenOverlayAccessible($page);
         $page->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
@@ -197,5 +213,86 @@ describe('a toast', function () {
         $page->click('Send test notification')->assertVisible('[data-sonner-toast][data-type="success"]');
         eventually(fn () => expect(rtlcBox($page, '[data-sonner-toast]')['x'])->toBeLessThan(640));
         $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+});
+
+describe('the vendored parts the right to left migration mirrors', function () {
+    it('pads a pager button around its icon on the inline sides', function (string $mode) {
+        Project::factory()->count(25)->create();
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-projects')->{$mode}()), 1280, 900);
+        $previous = '[data-slot="pagination-previous"]';
+        $page->assertPresent($previous);
+
+        expect([rtlcStyle($page, $previous, 'padding-left'), rtlcStyle($page, $previous, 'padding-right')])->toBe(['6px', '10px']);
+        rtlcPage($page);
+
+        // ps-1.5! is the start padding, so the right edge in right to left.
+        eventually(fn () => expect([rtlcStyle($page, $previous, 'padding-left'), rtlcStyle($page, $previous, 'padding-right')])->toBe(['10px', '6px']));
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('rounds a button group on its outer ends', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-rtl-parts')->{$mode}()), 1280, 900);
+        $page->assertSee('Right to left parts');
+        $corners = fn () => $page->script('(() => { const buttons = [...document.querySelectorAll("[data-slot=button-group] > *")]; const radius = (b) => { const s = getComputedStyle(b); return { left: parseFloat(s.borderTopLeftRadius), right: parseFloat(s.borderTopRightRadius) }; }; return { first: radius(buttons[0]), last: radius(buttons[buttons.length - 1]), middle: radius(buttons[1]), count: buttons.length }; })()');
+        $ltr = $corners();
+        expect($ltr['count'])->toBe(3)
+            ->and($ltr['first']['left'])->toBeGreaterThan(0)->and($ltr['first']['right'])->toEqual(0)
+            ->and($ltr['last']['right'])->toBeGreaterThan(0)->and($ltr['last']['left'])->toEqual(0);
+        rtlcPage($page);
+
+        // The first button is the rightmost in right to left, so its right corners are the rounded ones.
+        eventually(fn () => expect($corners()['first']['right'])->toBeGreaterThan(0));
+        $rtl = $corners();
+        expect($rtl['first']['left'])->toEqual(0)
+            ->and($rtl['last']['left'])->toBeGreaterThan(0)->and($rtl['last']['right'])->toEqual(0)
+            ->and($rtl['middle']['left'])->toEqual(0)->and($rtl['middle']['right'])->toEqual(0);
+
+        $page->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('puts the select item check and the calendar caption on the inline sides', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-form')->{$mode}()), 1280, 900);
+        rtlcPage($page);
+
+        $page->click('[data-oriel-select="topic"]')->assertVisible('[role="listbox"]');
+        $item = '[role="listbox"] [data-slot="select-item"]';
+
+        // pe-8 ps-1.5 and an end-2 check: padding is wider on the left, and the check sits in that gutter.
+        expect([rtlcStyle($page, $item, 'padding-left'), rtlcStyle($page, $item, 'padding-right')])->toBe(['32px', '6px']);
+        expect(rtlcBox($page, $item.' > span:first-child')['x'])->toBeLessThan(rtlcBox($page, $item)['x'] + 16);
+        $page->assertNoJavaScriptErrors();
+
+        $calendar = resizeAndSettle(withoutMotion(visit('/oriel-projects/create')->{$mode}()), 1280, 900);
+        rtlcPage($calendar);
+        $calendar->click('[data-slot="popover-trigger"]')->assertVisible('[data-slot="calendar"]');
+        $caption = '[data-slot="calendar"] div.absolute.inset-0.items-center';
+
+        expect([rtlcStyle($calendar, $caption, 'padding-left'), rtlcStyle($calendar, $caption, 'padding-right')])->toBe(['0px', '8px']);
+        $calendar->assertNoAccessibilityIssues()->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('aligns a confirmation dialog header to the inline start', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-actions')->{$mode}()), 1280, 900);
+        rtlcPage($page);
+
+        $page->click('internal:role=button[name="Reset demo data"i]')->assertVisible('[role="alertdialog"]');
+        $header = '[role="alertdialog"] [data-slot="alert-dialog-header"]';
+
+        expect(rtlcStyle($page, $header, 'text-align'))->toBe('start');
+        $page->assertNoJavaScriptErrors();
+    })->with(['inLightMode', 'inDarkMode']);
+
+    it('travels a switch thumb toward the inline end when it is checked', function (string $mode) {
+        $page = resizeAndSettle(withoutMotion(visit('/oriel-form')->{$mode}()), 1280, 900);
+        rtlcPage($page);
+        $thumb = rtlcBox($page, '[data-slot="switch"] [data-slot="switch-thumb"]');
+        $track = rtlcBox($page, '[data-slot="switch"]');
+
+        // Unchecked sits at the inline start: the right in right to left.
+        expect($track['right'] - ($thumb['x'] + $thumb['width']))->toBeLessThan($thumb['x'] - $track['x']);
+        $page->click('[data-slot="switch"]');
+        eventually(fn () => expect(rtlcBox($page, '[data-slot="switch"] [data-slot="switch-thumb"]')['x'] - $track['x'])->toBeLessThan($track['right'] - (rtlcBox($page, '[data-slot="switch"] [data-slot="switch-thumb"]')['x'] + $thumb['width'])));
+        $page->assertNoJavaScriptErrors();
     })->with(['inLightMode', 'inDarkMode']);
 });

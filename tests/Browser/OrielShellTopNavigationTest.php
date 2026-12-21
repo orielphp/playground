@@ -119,7 +119,8 @@ describe('top navigation on a phone', function () {
 describe('right to left', function () {
     it('puts the sidebar on the right with the page beside it, and back on the left for a left to right document', function (string $mode) {
         $page = resizeAndSettle(withoutMotion(visit('/oriel-check')->{$mode}()), 1440, 900);
-        topNavRtl($page)->assertAttribute(TOPNAV_SIDEBAR, 'data-side', 'right');
+        // The attribute names the logical start side, which the geometry below puts on the right.
+        topNavRtl($page)->assertAttribute(TOPNAV_SIDEBAR, 'data-side', 'left');
 
         $sidebar = topNavBox($page, '[data-slot="sidebar-container"]');
         $main = topNavBox($page, 'main');
