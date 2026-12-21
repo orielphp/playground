@@ -20,5 +20,7 @@ it('lists every oriel page outside the showcase groups under Components, last, b
             '/oriel-container-chrome', '/oriel-deferred', '/oriel-docs-gallery', '/oriel-dashboard', '/oriel-visible-regions',
             // Shell.
             '/oriel-check', '/oriel-notifications', '/oriel-sub-navigation',
+            // Custom items declared through Oriel::navigationItems(), sorted after the pages.
+            'https://oriel.mintlify.site', '/oriel-form',
         ]);
 });
