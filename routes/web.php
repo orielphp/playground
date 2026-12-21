@@ -89,6 +89,7 @@ use App\Pages\OrielRichTailPage;
 use App\Pages\OrielRowGroupsPage;
 use App\Pages\OrielScriptUrlsPage;
 use App\Pages\OrielSelectCellsPage;
+use App\Pages\OrielSessionStatePage;
 use App\Pages\OrielSliderPage;
 use App\Pages\OrielSubNavigationPage;
 use App\Pages\OrielTableRegionsPage;
@@ -370,6 +371,7 @@ Page::route('oriel-visible-regions', OrielVisibleRegionsPage::class, 'oriel-visi
 // The two pagination modes that skip the count. Reads only, so nothing beside the page route.
 Page::route('oriel-pagination', OrielPaginationModesPage::class, 'oriel-pagination');
 Page::route('oriel-table-scope', OrielTableScopePage::class, 'oriel-table-scope');
+Page::route('oriel-session-state', OrielSessionStatePage::class, 'oriel-session-state');
 
 // A relation manager over a soft deleting model: its page, then its own routes beneath the users
 // prefix (restore, force delete and their bulk forms). The page sits at its own path so it cannot be

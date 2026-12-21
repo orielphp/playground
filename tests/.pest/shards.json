@@ -88,6 +88,7 @@
         "Tests\\Browser\\OrielShellTest": 50.3,
         "Tests\\Browser\\OrielRtlContentTest": 14.0,
         "Tests\\Browser\\OrielShellTopNavigationTest": 16.0,
+        "Tests\\Browser\\OrielSessionStateTest": 3.0,
         "Tests\\Browser\\OrielSliderTest": 14.003,
         "Tests\\Browser\\OrielSoftDeleteTest": 11.3697,
         "Tests\\Browser\\OrielSubNavigationTest": 12.0,
