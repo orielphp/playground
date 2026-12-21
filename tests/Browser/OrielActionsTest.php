@@ -393,7 +393,7 @@ const CLICK_THROUGH_PROBE_JS = <<<'JS'
             overlays: document.querySelectorAll('[data-slot="dialog-overlay"], [data-slot="sheet-overlay"]').length,
             scrolled: Math.round(scroller.scrollTop),
             bodyOverflow: getComputedStyle(document.body).overflow,
-            ariaHiddenSiblings: document.querySelectorAll('body > [aria-hidden="true"]').length,
+            ariaHiddenSiblings: document.querySelectorAll('[data-aria-hidden="true"]').length,
             reachesOverlayOverPage: overPage !== null && overPage.closest('[data-slot="dialog-overlay"]') !== null,
             panelPresent: panel !== null,
             clickThroughMarked: panel !== null && panel.hasAttribute('data-oriel-click-through'),
