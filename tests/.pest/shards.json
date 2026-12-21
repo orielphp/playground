@@ -74,6 +74,7 @@
         "Tests\\Browser\\OrielRepeaterModesTest": 27.4189,
         "Tests\\Browser\\OrielRepeaterTest": 68.706,
         "Tests\\Browser\\OrielResourceHeaderTest": 16.3046,
+        "Tests\\Browser\\OrielRenderHooksTest": 2.5,
         "Tests\\Browser\\OrielResponsiveTableTest": 41.7291,
         "Tests\\Browser\\OrielRetireOnEditTest": 14.0239,
         "Tests\\Browser\\OrielRichEditorTest": 26.1042,
