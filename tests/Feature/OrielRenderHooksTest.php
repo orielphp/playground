@@ -36,3 +36,16 @@ it('fills the expenses list\'s tab slots when asked with hooks', function () {
     expect($table('/hr/expenses')['slots'] ?? [])->not->toHaveKey('tabs-start')
         ->and(array_keys($table('/hr/expenses?hooks')['slots']))->toEqualCanonicalizing(['tabs-start', 'tabs-end']);
 });
+
+it('sends the shell hook points as reserved regions for the page they are scoped to, filled with badges only when asked with hooks', function () {
+    $points = ['body-start', 'body-end', 'layout-start', 'layout-end', 'content-before', 'content-after', 'content-start', 'content-end', 'footer'];
+    $regions = fn (string $url): array => test()->get($url)->assertOk()->viewData('page')['props']['regions'] ?? [];
+    $names = [...array_map(fn (string $point): string => "hook-{$point}", $points), '_oriel'];
+
+    // The badges answer nothing without ?hooks, the footer's action always: the regions exist, empty, for the scoped page alone.
+    expect(array_keys($regions('/oriel-render-hooks')))->toEqualCanonicalizing($names)
+        ->and(array_keys(array_filter(array_diff_key($regions('/oriel-render-hooks'), ['_oriel' => 1]))))->toBe(['hook-footer'])
+        ->and(array_keys(array_filter($regions('/oriel-render-hooks?hooks'))))->toEqualCanonicalizing([...array_slice($names, 0, 9), '_oriel'])
+        ->and($regions('/oriel-filter-placement?hooks'))->toBe([])
+        ->and(array_keys($regions('/login?hooks')))->toEqualCanonicalizing(['hook-simple-layout-start', 'hook-simple-layout-end', '_oriel']);
+});

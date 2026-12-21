@@ -15,7 +15,9 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 /**
  * The table control hooks: one table with every control v5 draws, and a render hook beside each of
  * them (registered in AppServiceProvider, scoped to this page). A hook is a place to put a node,
- * so each one here is a small badge that names the point it fills.
+ * so each one here is a small badge that names the point it fills. The shell's own points (body,
+ * layout, content, footer) carry a badge too when the page is asked with `?hooks`, and the footer
+ * an action that leaves a note.
  */
 class OrielRenderHooksPage extends Page
 {

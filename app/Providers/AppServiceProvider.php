@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Pages\LoginPage;
 use App\Pages\OrielRenderHooksPage;
 use App\Resources\Blog\PostResource;
 use App\Resources\HR\Pages\ListExpenses;
@@ -19,8 +20,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Support\OrielView;
 use Oriel\Oriel\Support\PanelsRenderHook;
@@ -39,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureOriel();
         $this->configureRenderHooks();
         $this->configureStripHooks();
+        $this->configureChromeHooks();
         $this->configureOpenSite();
     }
 
@@ -84,6 +88,29 @@ class AppServiceProvider extends ServiceProvider
             if (str_contains($hook->value, '.tabs.')) {
                 OrielView::registerRenderHook($hook, $badge($hook), ListExpenses::class);
             }
+        }
+    }
+
+    /**
+     * The shell's hook points, a badge at each on the render hooks page (the simple layout's two on the
+     * login page), badges drawn only when asked with `?hooks`. The footer also
+     * holds an action, which opens a modal and answers through the page's call route.
+     */
+    protected function configureChromeHooks(): void
+    {
+        foreach (PanelsRenderHook::CHROME as $hook) {
+            $simple = str_starts_with($hook->value, 'simple-layout.');
+
+            // The badge is asked for by the page's query; the action is not, because the call route
+            // builds the page again without it and must find the action the page drew.
+            OrielView::registerRenderHook($hook, fn (): array => [
+                ...(request()->has('hooks') ? [Badge::make($hook->value)->color('info')] : []),
+                ...($hook === PanelsRenderHook::Footer ? [
+                    Action::make('Leave a note')->key('leave-note')->color('gray')
+                        ->schema([TextInput::make('note')->required()])
+                        ->action(fn (array $data) => Notification::make()->title('Noted: '.$data['note'])->success()->send()),
+                ] : []),
+            ], $simple ? LoginPage::class : OrielRenderHooksPage::class);
         }
     }
 
