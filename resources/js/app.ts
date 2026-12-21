@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import {
+    Anchor,
     Archive,
     BadgeCheck,
     Ban,
@@ -114,6 +115,7 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 // the navigation statics on the pages and resources name their own icons, and the core registry is
 // a small curated set, so the names are registered here.
 registerIcons({
+    anchor: Anchor,
     heading: Heading,
     text: Text,
     quote: Quote,
