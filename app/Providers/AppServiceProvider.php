@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Oriel\Oriel\Navigation\NavigationItem;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Oriel;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -123,6 +125,12 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureOriel(): void
     {
+        Oriel::navigationItems([
+            NavigationItem::make('Oriel documentation')->url('https://oriel.mintlify.site', true)->icon('book-open')->group('Components')->sort(1000),
+            NavigationItem::make('Form demos')->url('/oriel-form')->icon('file-text')->group('Components')->sort(1001)
+                ->isActiveWhen(fn (): bool => request()->is('oriel-form', 'oriel-wizard')),
+        ]);
+
         Table::configureUsing(function (Table $table): void {
             if ($table->deferredLoadingKey() === 'users') {
                 $table->paginationPageOptions([10, 25, 100]);

@@ -20,6 +20,8 @@ class OrielNotificationsPage extends Page
 
     protected static ?string $navigationIcon = 'bell';
 
+    protected static ?string $activeNavigationIcon = 'bell-ring';
+
     protected static ?string $navigationGroup = 'Components';
 
     protected static ?int $navigationSort = 500;
