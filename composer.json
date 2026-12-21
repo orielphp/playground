@@ -87,6 +87,9 @@
             "@lint:check",
             "@format:check",
             "@types:check",
+            "npm run lint:check",
+            "npm run types:check",
+            "npm run test:js",
             "@php artisan test --exclude-testsuite=Browser"
         ],
         "test:browser": [
