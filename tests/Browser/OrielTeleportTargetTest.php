@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * createOriel({ teleportTo }): the playground names #oriel-overlays, which sits inside the themed
- * wrapper #oriel-theme. An overlay that stayed on the body would sit outside the wrapper and miss
- * every token the wrapper redefines, which is the whole reason for the option.
+ * createOriel({ teleportTo }): a page opts in with ?overlays=wrapper, which names #oriel-overlays,
+ * inside the themed wrapper #oriel-theme. An overlay that stayed on the body would sit outside the
+ * wrapper and miss every token the wrapper redefines, which is the whole reason for the option.
+ * Without the query the app boots with no option, which is the path every other application takes.
  *
  * One flow, because each fact is only true of the same open dialog: a dialog and a select inside it
  * take the wrapper's token, focus stays trapped, Escape closes the select and then the dialog, the
@@ -14,7 +15,7 @@ declare(strict_types=1);
 const WRAPPER_RED = 'rgb(255, 0, 0)';
 
 it('draws a dialog and a select inside the themed wrapper, trapped, stacked and mirrored', function (string $mode) {
-    $page = withoutMotion(visit('/oriel-reactive')->{$mode}());
+    $page = withoutMotion(visit('/oriel-reactive?overlays=wrapper')->{$mode}());
 
     // The wrapper redefines the token the overlays paint with. A probe on the body, outside the
     // wrapper, is the control: it reads the same token and must not see the override.
@@ -74,5 +75,15 @@ it('draws a dialog and a select inside the themed wrapper, trapped, stacked and 
     // Escape closes the dialog.
     $page->keys($dialog, 'Escape');
     eventually(fn () => expect($page->script('document.querySelector("[role=dialog]") === null'))->toBeTrue());
+    $page->assertNoJavaScriptErrors();
+})->with(['inLightMode', 'inDarkMode']);
+
+it('leaves the overlays on the body when the page does not opt in', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-reactive')->{$mode}());
+
+    $page->click('[data-slot="table-body"] tr:first-child button:has-text("Refund")')->assertVisible('[role="dialog"]');
+    awaitDialogOpen($page);
+
+    expect($page->script('(() => { const d = document.querySelector("[role=dialog]"); return [d.closest("#oriel-overlays") === null, d.closest("#oriel-theme") === null]; })()'))->toBe([true, true]);
     $page->assertNoJavaScriptErrors();
 })->with(['inLightMode', 'inDarkMode']);

@@ -248,9 +248,12 @@ createInertiaApp({
     progress: {
         color: '#4B5563',
     },
-    // Overlays go inside the themed wrapper in app.blade.php, so they take its tokens.
+    // Overlays stay on the body, the path every other application takes. `?overlays=wrapper` opts a
+    // page into the themed wrapper in app.blade.php, so the teleport browser test can reach it.
     withApp(app) {
-        app.use(createOriel({ teleportTo: '#oriel-overlays' }));
+        const wrapper = new URLSearchParams(window.location.search).get('overlays') === 'wrapper';
+
+        app.use(createOriel(wrapper ? { teleportTo: '#oriel-overlays' } : {}));
     },
 });
 
