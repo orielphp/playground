@@ -15,7 +15,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\TablesRenderHook;
+use App\Pages\OrielRenderHooksPage;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureOriel();
+        $this->configureRenderHooks();
         $this->configureOpenSite();
     }
 
@@ -43,6 +49,18 @@ class AppServiceProvider extends ServiceProvider
 
         // Every write the open site answers, guest or signed in, is bounded per address; a read is not.
         RateLimiter::for('writes', fn (Request $request): Limit => $request->isMethodSafe() ? Limit::none() : Limit::perMinute(60)->by((string) $request->ip()));
+    }
+
+    /** One badge at each table control hook, on the render hooks page only, so no other table changes. */
+    protected function configureRenderHooks(): void
+    {
+        // The first four cases are the regions, which the table regions page already shows.
+        foreach (array_slice(TablesRenderHook::cases(), 4) as $hook) {
+            OrielView::registerRenderHook($hook, fn (): array => [
+                Badge::make($hook->slot())->color('info'),
+                ...($hook === TablesRenderHook::ToolbarAfter ? [Action::make('Sync brands')->key('sync-brands')->color('gray')->action(fn () => null)] : []),
+            ], OrielRenderHooksPage::class);
+        }
     }
 
     /**

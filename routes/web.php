@@ -65,6 +65,7 @@ use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielDocsGalleryPage;
 use App\Pages\OrielFilterPlacementPage;
+use App\Pages\OrielRenderHooksPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielFusedGroupPage;
 use App\Pages\OrielGalleryPage;
@@ -342,6 +343,9 @@ Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->
 
 // The ten filter placements (nine live FiltersLayout cases, AboveContent twice), one table each.
 Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-filter-placement');
+
+// The table control hooks: one table, a render hook beside each control.
+Page::route('oriel-render-hooks', OrielRenderHooksPage::class, 'oriel-render-hooks');
 
 // The query builder on a Projects table. The bulk endpoint re-resolves a tracking-mode selection
 // through the shared table factory, so the rule tree riding the POST decides the acted-on set.
