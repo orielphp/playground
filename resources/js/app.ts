@@ -102,7 +102,7 @@ import {
     X,
     Zap,
 } from '@lucide/vue';
-import { registerIcons } from '@orielphp/vue3';
+import { createOriel, registerIcons } from '@orielphp/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -247,6 +247,10 @@ createInertiaApp({
     },
     progress: {
         color: '#4B5563',
+    },
+    // Overlays go inside the themed wrapper in app.blade.php, so they take its tokens.
+    withApp(app) {
+        app.use(createOriel({ teleportTo: '#oriel-overlays' }));
     },
 });
 

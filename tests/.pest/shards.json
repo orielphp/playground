@@ -103,6 +103,7 @@
         "Tests\\Browser\\OrielTableSelectTest": 25.0441,
         "Tests\\Browser\\OrielTaskAssignmentTest": 10.6396,
         "Tests\\Browser\\OrielTaskReorderTest": 33.5374,
+        "Tests\\Browser\\OrielTeleportTargetTest": 12.0,
         "Tests\\Browser\\OrielTeamMembershipTest": 7.6526,
         "Tests\\Browser\\OrielUploadTest": 12.3099,
         "Tests\\Browser\\OrielUsersTest": 144.8306,

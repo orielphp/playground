@@ -175,6 +175,12 @@
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
-        <x-inertia::app />
+        {{-- The themed wrapper an app redefines tokens on. display: contents keeps it out of the layout,
+             and #oriel-overlays inside it is where createOriel({ teleportTo }) sends dialogs, popovers,
+             menus and selects, so they inherit the wrapper's tokens instead of the body's. --}}
+        <div id="oriel-theme" style="display: contents">
+            <x-inertia::app />
+            <div id="oriel-overlays"></div>
+        </div>
     </body>
 </html>
