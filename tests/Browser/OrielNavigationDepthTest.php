@@ -28,7 +28,7 @@ it('moves the current mark, the active icon and the isActiveWhen answer with a v
     // The isActiveWhen item answers true on a page its closure names, not by its own url.
     $page->click(NAV_ITEM.'[href="/oriel-wizard"]');
     $page->assertPathIs('/oriel-wizard');
-    eventually(fn () => expect($page->script('[...document.querySelectorAll(\''.NAV_ITEM.'[aria-current="page"]\')].map((a) => a.getAttribute("href")).sort()'))->toBe(['/oriel-form', '/oriel-wizard']));
+    eventually(fn () => expect($page->script('[...document.querySelectorAll(\''.NAV_ITEM.'[aria-current="page"]\')].map((a) => a.getAttribute("href")).sort()'))->toBe(['/oriel-form#demos', '/oriel-wizard']));
     expect($page->script($iconOf('/oriel-notifications')))->not->toContain('lucide-bell-ring');
 
     // The external item is a plain anchor into a new tab.

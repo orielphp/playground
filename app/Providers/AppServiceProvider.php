@@ -136,7 +136,7 @@ class AppServiceProvider extends ServiceProvider
 
         Oriel::navigationItems([
             NavigationItem::make('Oriel documentation')->url('https://oriel.mintlify.site', true)->icon('book-open')->group('Components')->sort(1000),
-            NavigationItem::make('Form demos')->url('/oriel-form')->icon('file-text')->group('Components')->sort(1001)
+            NavigationItem::make('Form demos')->url('/oriel-form#demos')->icon('file-text')->group('Components')->sort(1001)
                 ->isActiveWhen(fn (): bool => request()->is('oriel-form', 'oriel-wizard')),
         ]);
 

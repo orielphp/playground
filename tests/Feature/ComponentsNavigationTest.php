@@ -21,6 +21,6 @@ it('lists every oriel page outside the showcase groups under Components, last, b
             // Shell.
             '/oriel-check', '/oriel-notifications', '/oriel-sub-navigation',
             // Custom items declared through Oriel::navigationItems(), sorted after the pages.
-            'https://oriel.mintlify.site', '/oriel-form',
+            'https://oriel.mintlify.site', '/oriel-form#demos',
         ]);
 });
