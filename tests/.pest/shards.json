@@ -94,7 +94,7 @@
         "Tests\\Browser\\OrielSessionStateTest": 3.0,
         "Tests\\Browser\\OrielSliderTest": 14.003,
         "Tests\\Browser\\OrielSoftDeleteTest": 11.3697,
-        "Tests\\Browser\\OrielSubNavigationTest": 12.0,
+        "Tests\\Browser\\OrielSubNavigationTest": 16.0,
         "Tests\\Browser\\OrielTableCompletionsTest": 34.1088,
         "Tests\\Browser\\OrielTableGroupingTest": 39.6848,
         "Tests\\Browser\\OrielTableRegionsTest": 9.8851,
