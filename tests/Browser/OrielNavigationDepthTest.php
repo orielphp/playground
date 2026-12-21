@@ -28,7 +28,7 @@ it('moves the current mark, the active icon and the isActiveWhen answer with a v
     // The isActiveWhen item answers true on a page its closure names, not by its own url.
     $page->click(NAV_ITEM.'[href="/oriel-wizard"]');
     $page->assertPathIs('/oriel-wizard');
-    eventually(fn () => expect($page->script('[...document.querySelectorAll(\''.NAV_ITEM.'[aria-current="page"]\')].map((a) => a.getAttribute("href")).sort()'))->toBe(['/oriel-form#demos', '/oriel-wizard']));
+    eventually(fn () => expect($page->script('[...document.querySelectorAll(\''.NAV_ITEM.'[aria-current="page"]\')].map((a) => a.getAttribute("href")).sort()'))->toBe(['/oriel-wizard', '/oriel-wizard#steps']));
     expect($page->script($iconOf('/oriel-notifications')))->not->toContain('lucide-bell-ring');
 
     // The external item is a plain anchor into a new tab.
@@ -96,4 +96,45 @@ it('collapses a group, keeps it collapsed across a reload, and scans clean open 
     $reopened = $page->script(navBlogLinks());
     expect($reopened['content'])->toBeGreaterThan(40)
         ->and($reopened['focusable'])->toBe(3);
+})->with(['light', 'dark']);
+
+/** Where the parent's link and its first child's link sit, as the browser lays them out. */
+function navParentGeometry(): string
+{
+    return <<<'JS'
+        (() => {
+            const rect = (href) => { const a = document.querySelector('a[data-slot="shell-item"][href="' + href + '"]'); return a === null ? null : a.getBoundingClientRect(); };
+            const parent = rect('/oriel-form#demos');
+            const child = rect('/oriel-wizard#steps');
+            const sub = document.querySelector('[data-slot="sidebar-menu-sub"]');
+            return {
+                children: sub === null ? 0 : sub.querySelectorAll('a').length,
+                subVisible: sub !== null && sub.getClientRects().length > 0,
+                parentVisible: parent !== null && parent.width > 0,
+                inset: child === null || parent === null ? null : (document.documentElement.dir === 'rtl' ? parent.right - child.right : child.left - parent.left),
+                current: [...document.querySelectorAll('a[data-slot="shell-item"][aria-current="page"]')].map((a) => a.getAttribute('href')).sort(),
+            };
+        })()
+    JS;
+}
+
+it('draws the children under their parent, indented from the logical start, and hides them in the rail', function (string $mode) {
+    $page = withoutMotion(visit('/oriel-wizard'));
+
+    // Left to right: the child's link starts to the right of its parent's, and the parent holding it is not itself current.
+    $ltr = $page->script(navParentGeometry());
+    expect($ltr['children'])->toBe(2)
+        ->and($ltr['inset'])->toBeGreaterThan(12)
+        ->and($ltr['current'])->toBe(['/oriel-wizard', '/oriel-wizard#steps']);
+    $page->assertNoAccessibilityIssues();
+
+    // Right to left: the same indent on the other side.
+    $page->script('document.documentElement.dir = "rtl"');
+    $rtl = $page->script(navParentGeometry());
+    expect($rtl['inset'])->toBeGreaterThan(12);
+
+    // The rail has no room for a sub menu: the parent stays, the children go.
+    $page->script('document.documentElement.dir = "ltr"');
+    $page->click('[data-slot="sidebar-trigger"]');
+    eventually(fn () => expect($page->script(navParentGeometry()))->toMatchArray(['subVisible' => false, 'parentVisible' => true]));
 })->with(['light', 'dark']);

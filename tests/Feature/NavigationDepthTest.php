@@ -50,3 +50,11 @@ it('declares the demo groups with an icon each, in the order the sidebar draws t
         'Components' => 'puzzle',
     ]);
 });
+
+it('nests the Form demos children under it, each active on its own page', function () {
+    $parent = navigationItem('/oriel-wizard', 'Form demos');
+
+    expect(array_column($parent['children'], 'label'))->toBe(['Plain form', 'Wizard steps'])
+        ->and(array_column($parent['children'], 'active'))->toBe([false, true])
+        ->and(navigationItem('/oriel-form', 'Form demos')['children'][0]['active'])->toBeTrue();
+});

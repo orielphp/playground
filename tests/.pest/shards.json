@@ -57,7 +57,7 @@
         "Tests\\Browser\\OrielManagerPinsTest": 6.809,
         "Tests\\Browser\\OrielMarkdownEditorTest": 24.8477,
         "Tests\\Browser\\OrielModalFocusReturnTest": 3.0,
-        "Tests\\Browser\\OrielNavigationDepthTest": 8.0,
+        "Tests\\Browser\\OrielNavigationDepthTest": 10.0,
         "Tests\\Browser\\OrielNotificationsTest": 49.0221,
         "Tests\\Browser\\OrielOrphanNoticeTest": 11.7837,
         "Tests\\Browser\\OrielOwnedProjectsTest": 11.66,

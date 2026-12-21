@@ -138,6 +138,10 @@ class AppServiceProvider extends ServiceProvider
             NavigationItem::make('Oriel documentation')->url('https://oriel.mintlify.site', true)->icon('book-open')->group('Components')->sort(1000),
             NavigationItem::make('Form demos')->url('/oriel-form#demos')->icon('file-text')->group('Components')->sort(1001)
                 ->isActiveWhen(fn (): bool => request()->is('oriel-form', 'oriel-wizard')),
+            NavigationItem::make('Plain form')->url('/oriel-form#plain')->group('Components')->parentItem('Form demos')->sort(1002)
+                ->isActiveWhen(fn (): bool => request()->is('oriel-form')),
+            NavigationItem::make('Wizard steps')->url('/oriel-wizard#steps')->group('Components')->parentItem('Form demos')->sort(1003)
+                ->isActiveWhen(fn (): bool => request()->is('oriel-wizard')),
         ]);
 
         Table::configureUsing(function (Table $table): void {
