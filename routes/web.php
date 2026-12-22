@@ -64,6 +64,7 @@ use App\Pages\OrielDeferLoadingPage;
 use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielDocsGalleryPage;
+use App\Pages\OrielFilterActionPage;
 use App\Pages\OrielFilterPlacementPage;
 use App\Pages\OrielFormPage;
 use App\Pages\OrielFusedGroupPage;
@@ -353,6 +354,7 @@ Route::get('oriel-notifications/{notification}', OrielNotificationPage::class)->
 
 // The ten filter placements (nine live FiltersLayout cases, AboveContent twice), one table each.
 Page::route('oriel-filter-placement', OrielFilterPlacementPage::class, 'oriel-filter-placement');
+Page::route('oriel-filter-action', OrielFilterActionPage::class, 'oriel-filter-action');
 
 // The table control hooks: one table, a render hook beside each control.
 Page::route('oriel-render-hooks', OrielRenderHooksPage::class, 'oriel-render-hooks');

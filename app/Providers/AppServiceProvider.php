@@ -131,7 +131,7 @@ class AppServiceProvider extends ServiceProvider
             NavigationGroup::make('HR')->icon('users'),
             NavigationGroup::make('Projects')->icon('folder-kanban'),
             NavigationGroup::make('Blog')->icon('newspaper'),
-            NavigationGroup::make('Components')->icon('puzzle'),
+            NavigationGroup::make('Components')->icon('puzzle')->extraSidebarAttributes(['data-nav-group' => 'components'])->extraTopbarAttributes(['data-nav-group' => 'components']),
         ]);
 
         Oriel::navigationItems([
