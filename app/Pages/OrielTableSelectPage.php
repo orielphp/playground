@@ -16,10 +16,12 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 class OrielTableSelectPage extends Page
 {
@@ -64,6 +66,12 @@ class OrielTableSelectPage extends Page
                     Text::make('The picker opens over the action\'s own dialog. Escape closes the picker first, and choosing a project fills the field the action submits.'),
                 ])
                 ->schema([self::assignAction()]),
+            Section::make('In a repeater')
+                ->description('A picker and a dependent search in every row')
+                ->aside([
+                    Text::make('Each row picks a project from a table, then searches that project\'s tasks. The search reads the row it sits in, and every row shares one table.'),
+                ])
+                ->schema([self::planWorkAction()]),
         ];
     }
 
@@ -84,6 +92,42 @@ class OrielTableSelectPage extends Page
             ])
             ->action(function (array $data): void {
                 Notification::make()->title('Assigned project '.$data['assigned_project_id'])->success()->send();
+            });
+    }
+
+    /** A repeater whose rows each pick a project and one of its tasks. */
+    public static function planWorkAction(): Action
+    {
+        return Action::make('Plan work')
+            ->key('plan-work')
+            ->modalHeading('Plan work')
+            ->modalSubmitActionLabel('Plan')
+            ->schema([
+                Repeater::make('work')
+                    ->addActionLabel('Add a row')
+                    ->defaultItems(1)
+                    ->schema([
+                        ModalTableSelect::make('project_id')
+                            ->label('Project')
+                            ->placeholder('No project')
+                            ->tableConfiguration(ProjectsModalPickerTable::class)
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => Project::query()->whereKey($value)->first()?->name)
+                            ->required(),
+                        Select::make('task_id')
+                            ->label('Task')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search, Get $get): array => Task::query()
+                                ->where('project_id', $get('project_id'))
+                                ->whereLike('title', '%'.addcslashes($search, '%_\\').'%')
+                                ->orderBy('title')
+                                ->limit(10)
+                                ->pluck('title', 'id')
+                                ->all())
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => Task::query()->whereKey($value)->first()?->title),
+                    ]),
+            ])
+            ->action(function (array $data): void {
+                Notification::make()->title('Planned '.count(Arr::array($data, 'work')).' rows')->success()->send();
             });
     }
 
