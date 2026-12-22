@@ -50,3 +50,13 @@ it('draws no chip, and no error, for a date the query string made up', function 
     expect(collect($tables['placement-dropdown']['filters'])->firstWhere('name', 'registered')['indicators'])
         ->toBe([['label' => 'Registered until Dec 31, 2030', 'removeField' => 'to']]);
 });
+
+it('sends the arranged form, the hidden layout and the dropdown height', function () {
+    $tables = filterPlacementTables('/oriel-filter-placement');
+
+    expect($tables['placement-arranged']['filtersFormSchema'][0]['type'])->toBe('section')
+        ->and(collect($tables['placement-arranged']['filtersFormSchema'])->pluck('type')->all())->toBe(['section', 'table-filter-slot'])
+        ->and(collect($tables['placement-arranged']['filters'])->firstWhere('name', 'role'))->toHaveKey('columnStart')
+        ->and($tables['placement-hidden']['filtersLayout'])->toBe('hidden')
+        ->and($tables['placement-dropdown']['filtersFormMaxHeight'])->toBe('24rem');
+});

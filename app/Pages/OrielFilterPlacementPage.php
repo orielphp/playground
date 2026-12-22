@@ -19,13 +19,13 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The filter placement gallery: ten tables, one per live `FiltersLayout` case (AboveContent twice, once with a widened filter),
+ * The filter placement gallery: twelve tables, one per `FiltersLayout` case (AboveContent three times: with a widened filter and with an arranged form) plus Hidden,
  * each with the same two filters, so the only difference is where the filter form renders. A placement is a geometry
- * claim, and ten are only comparable side by side.
+ * claim, and twelve are only comparable side by side.
  *
  * The first filter carries real schema, a from/to range over a `Grid`, built from the ordinary
  * layout vocabulary because a filter form is a form. Every table declares its own
- * `queryStringIdentifier()`, so ten tables on one page do not collide and a test can open one
+ * `queryStringIdentifier()`, so twelve tables on one page do not collide and a test can open one
  * placement without disturbing the others.
  */
 class OrielFilterPlacementPage extends Page
@@ -41,9 +41,8 @@ class OrielFilterPlacementPage extends Page
     protected static ?int $navigationSort = 100;
 
     /**
-     * The ten placements in reading order: the two boxed ones, the always-visible family,
-     * then the width-bounded side blocks. `FiltersLayout::Hidden` is absent because Oriel does not
-     * reproduce it (it is inert in v5).
+     * The twelve placements in reading order: the two boxed ones, the always-visible family,
+     * then the width-bounded side blocks, then Hidden, which draws no form at all.
      *
      * @return list<array{id: string, layout: FiltersLayout, heading: string, description: string}>
      */
@@ -55,11 +54,13 @@ class OrielFilterPlacementPage extends Page
             ['id' => 'above', 'layout' => FiltersLayout::AboveContent, 'heading' => 'Above content', 'description' => 'Always visible between the header region and the toolbar. Deferred Apply is now visible state: the fields hold what you typed, the chips and the rows hold what you applied.'],
             ['id' => 'above-collapsed', 'layout' => FiltersLayout::AboveContentCollapsible, 'heading' => 'Above content, collapsible', 'description' => 'The same block behind its own toggle rather than the toolbar trigger.'],
             ['id' => 'spanned', 'layout' => FiltersLayout::AboveContent, 'heading' => 'Above content, one filter widened', 'description' => 'columnSpan(2) on the date range, in a form of four columns from lg.'],
+            ['id' => 'arranged', 'layout' => FiltersLayout::AboveContent, 'heading' => 'Above content, arranged', 'description' => 'filtersFormSchema() puts the date range in a section of its own, and columnStart() starts the role filter on the second column.'],
             ['id' => 'below', 'layout' => FiltersLayout::BelowContent, 'heading' => 'Below content', 'description' => 'After the pagination bar, inside the table container. v5 renders no trigger for this one, and neither does Oriel.'],
             ['id' => 'before', 'layout' => FiltersLayout::BeforeContent, 'heading' => 'Before content', 'description' => 'A width-bounded block before the table rather than a full-width one. This is the layout that makes filtersFormWidth() mean something.'],
             ['id' => 'before-collapsed', 'layout' => FiltersLayout::BeforeContentCollapsible, 'heading' => 'Before content, collapsible', 'description' => 'The same side block behind a toggle.'],
             ['id' => 'after', 'layout' => FiltersLayout::AfterContent, 'heading' => 'After content', 'description' => 'A width-bounded block after the whole table container.'],
             ['id' => 'after-collapsed', 'layout' => FiltersLayout::AfterContentCollapsible, 'heading' => 'After content, collapsible', 'description' => 'The same, behind a toggle.'],
+            ['id' => 'hidden', 'layout' => FiltersLayout::Hidden, 'heading' => 'Hidden', 'description' => 'No filter control at all. The filters still apply from the address, so the chips show: try ?hidden[filter][role][values][]=admin.'],
         ];
     }
 
@@ -107,6 +108,19 @@ class OrielFilterPlacementPage extends Page
                 ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 4]);
         }
 
+        if ($id === 'arranged') {
+            return $table
+                ->filters([
+                    $this->registeredFilter(),
+                    SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple()->columnStart(['lg' => 2]),
+                ])
+                ->filtersLayout($layout)
+                ->filtersFormColumns(['default' => 1, 'lg' => 3])
+                ->filtersFormSchema(fn (array $filters): array => [
+                    Section::make('Arranged by the author')->schema([$filters['registered']])->columnSpanFull(),
+                ]);
+        }
+
         if (in_array($layout, [FiltersLayout::AboveContent, FiltersLayout::AboveContentCollapsible, FiltersLayout::BelowContent], true)) {
             // The always-visible family lays its controls out in a grid, and v5
             // ramps that count by breakpoint. Set explicitly here so the demo
@@ -120,11 +134,16 @@ class OrielFilterPlacementPage extends Page
             // eight tables carry none, which makes them the control.
             return $table
                 ->filtersLayout($layout)
+                ->filtersFormMaxHeight('24rem')
                 ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger
                     ->label('Narrow this down')
                     ->icon('funnel'))
                 ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
                 ->filtersRemoveAllAction(fn (string $default): string => 'Start over');
+        }
+
+        if ($layout === FiltersLayout::Hidden) {
+            return $table->filtersLayout($layout);
         }
 
         return $table->filtersLayout($layout)->filtersFormWidth(Width::TwoExtraLarge);
