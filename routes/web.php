@@ -623,7 +623,7 @@ Route::post('oriel-slider', [OrielSliderController::class, 'store'])
     ->name('oriel-slider.store');
 
 // The modal table select: a task's project picked from a table in the field's slide-over.
-Route::get('oriel-table-select', OrielTableSelectPage::class)->name('oriel-table-select');
+Page::route('oriel-table-select', OrielTableSelectPage::class, 'oriel-table-select');
 Route::post('oriel-table-select', [OrielTableSelectController::class, 'store'])
     ->middleware(HandlePrecognitiveRequests::class)
     ->name('oriel-table-select.store');

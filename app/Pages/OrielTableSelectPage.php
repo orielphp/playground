@@ -5,12 +5,15 @@ namespace App\Pages;
 use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
+use App\Tables\ProjectsModalPickerTable;
 use App\Tables\ProjectsPickerTable;
 use App\Tables\UsersPickerTable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -55,7 +58,33 @@ class OrielTableSelectPage extends Page
                     Text::make('The collaborators picker holds many people at once, up to six. Everyone it saves becomes a viewer, because its pivot data is written on every row it keeps. The labels list syncs the same way, one checkbox per label.'),
                 ])
                 ->schema([self::projectForm($project)->fill($project->attributesToArray())->fillRelationships($project)]),
+            Section::make('In an action')
+                ->description('The same picker inside an action\'s modal')
+                ->aside([
+                    Text::make('The picker opens over the action\'s own dialog. Escape closes the picker first, and choosing a project fills the field the action submits.'),
+                ])
+                ->schema([self::assignAction()]),
         ];
+    }
+
+    /** A project picked in an action's modal, as a call route closure receives it. */
+    public static function assignAction(): Action
+    {
+        return Action::make('Assign a project')
+            ->key('assign-project')
+            ->modalHeading('Assign a project')
+            ->modalSubmitActionLabel('Assign')
+            ->schema([
+                ModalTableSelect::make('assigned_project_id')
+                    ->label('Project')
+                    ->placeholder('No project')
+                    ->tableConfiguration(ProjectsModalPickerTable::class)
+                    ->getOptionLabelUsing(fn (mixed $value): ?string => Project::query()->whereKey($value)->first()?->name)
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                Notification::make()->title('Assigned project '.$data['assigned_project_id'])->success()->send();
+            });
     }
 
     /** The one declaration the page draws and the request validates. */

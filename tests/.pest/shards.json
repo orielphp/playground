@@ -100,6 +100,7 @@
         "Tests\\Browser\\OrielTableGroupingTest": 39.6848,
         "Tests\\Browser\\OrielTableRegionsTest": 9.8851,
         "Tests\\Browser\\OrielTableScopeTest": 4.6721,
+        "Tests\\Browser\\OrielTableSelectActionTest": 12.0,
         "Tests\\Browser\\OrielTableSelectTest": 25.0441,
         "Tests\\Browser\\OrielTaskAssignmentTest": 10.6396,
         "Tests\\Browser\\OrielTaskReorderTest": 33.5374,
