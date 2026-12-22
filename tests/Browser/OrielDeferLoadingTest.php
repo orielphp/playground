@@ -527,16 +527,12 @@ it('keeps the newer page\'s rows when a region poll sent before a page change in
     }, 10_000);
 });
 
-// A lazy badge is asked for by its own name after the strip draws, so the request that fills it is
-// the property under test.
-it('asks for a layout tab\'s lazy badge and draws its count', function () {
+// The request naming the badge is asserted in the renderer and Feature suites; this is what the reader sees.
+it('draws a layout tab\'s lazy badge once its follow-up answers', function () {
     seedDeferLoadingBrowserDemo();
 
-    $page = visit('/oriel-defer-loading');
-    $page->script(recordDeferLoadingRequests());
-    $page->assertSee('Open work');
-
-    $page->assertSeeIn('[role="tab"]:has-text("Open work")', '3')
+    awaitMounted(visit('/oriel-defer-loading'))
+        ->assertSeeIn('[role="tab"]:has-text("Open work")', '3')
         ->assertNoJavaScriptErrors()
         ->assertNoAccessibilityIssues();
 });
