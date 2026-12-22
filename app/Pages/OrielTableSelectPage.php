@@ -95,7 +95,7 @@ class OrielTableSelectPage extends Page
             });
     }
 
-    /** A repeater whose rows each pick a project and one of its tasks. */
+    /** A repeater whose rows each pick a project, offered by the row's stage, and one of its tasks. */
     public static function planWorkAction(): Action
     {
         return Action::make('Plan work')
@@ -107,10 +107,15 @@ class OrielTableSelectPage extends Page
                     ->addActionLabel('Add a row')
                     ->defaultItems(1)
                     ->schema([
+                        Select::make('stage')
+                            ->label('Stage')
+                            ->placeholder('Any stage')
+                            ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
                         ModalTableSelect::make('project_id')
                             ->label('Project')
                             ->placeholder('No project')
                             ->tableConfiguration(ProjectsModalPickerTable::class)
+                            ->tableArguments(fn (Get $get): array => ['status' => $get('stage')])
                             ->getOptionLabelUsing(fn (mixed $value): ?string => Project::query()->whereKey($value)->first()?->name)
                             ->required(),
                         Select::make('task_id')

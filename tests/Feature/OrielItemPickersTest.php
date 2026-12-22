@@ -39,16 +39,43 @@ function itpEnvelope(): array
     return $props['envelope'];
 }
 
-it('draws the row\'s picker and task search, the search as a POST', function (): void {
+/** The Plan work action's node for a field of its template row. */
+function itpField(string $name): array
+{
+    $action = itpFind(itpEnvelope(), fn (array $node): bool => ($node['props']['modal']['heading'] ?? null) === 'Plan work');
+
+    return itpFind($action, fn (array $node): bool => ($node['props']['name'] ?? null) === 'work.*.'.$name);
+}
+
+it('draws no picker table for a row, only where to post for it, and searches by POST', function (): void {
     Project::factory()->create();
     Task::factory()->create();
 
-    $action = itpFind(itpEnvelope(), fn (array $node): bool => ($node['props']['modal']['heading'] ?? null) === 'Plan work');
-    $picker = itpFind($action, fn (array $node): bool => ($node['props']['name'] ?? null) === 'work.*.project_id');
-    $task = itpFind($action, fn (array $node): bool => ($node['props']['name'] ?? null) === 'work.*.task_id');
+    $picker = itpField('project_id');
 
-    expect(itpFind($picker, fn (array $node): bool => ($node['type'] ?? null) === 'table')['props']['id'])->toBe('work-project-id-table-select')
-        ->and($task['props']['optionsPost'])->toBeTrue();
+    expect(itpFind($picker, fn (array $node): bool => ($node['type'] ?? null) === 'table'))->toBeNull()
+        ->and($picker['props']['tablePost'])->toContain('/_oriel/options/')
+        ->and(itpField('task_id')['props']['optionsPost'])->toBeTrue();
+});
+
+it('offers each row the projects of its own stage, and accepts no other', function (): void {
+    $active = Project::factory()->create(['name' => 'Alpha', 'status' => 'active']);
+    $done = Project::factory()->create(['name' => 'Beta', 'status' => 'done']);
+    Task::factory()->create(['project_id' => $active->id]);
+
+    $url = itpField('project_id')['props']['tablePost'];
+    $state = ['work' => [['stage' => 'active'], ['stage' => 'done'], []]];
+    $names = fn (string $path): array => collect($this->postJson($url, ['path' => $path, 'table' => true, '_oriel_reactive' => ['state' => $state]])->assertOk()->json('table.props.rows'))->pluck('name')->sort()->values()->all();
+
+    expect($names('work.0.project_id'))->toContain('Alpha')->not->toContain('Beta')
+        ->and($names('work.1.project_id'))->toContain('Beta')->not->toContain('Alpha')
+        ->and($names('work.2.project_id'))->toContain('Alpha', 'Beta');
+
+    $call = itpFind(itpEnvelope(), fn (array $node): bool => ($node['props']['modal']['heading'] ?? null) === 'Plan work')['props']['action'];
+    $plan = fn (int $project) => $this->from('/oriel-table-select')->post($call, ['work' => [['stage' => 'active', 'project_id' => $project]]]);
+
+    $plan($done->id)->assertSessionHasErrors('work.0.project_id');
+    $plan($active->id)->assertSessionHasNoErrors();
 });
 
 it('searches the tasks of the row\'s own project, and no other row\'s', function (): void {
