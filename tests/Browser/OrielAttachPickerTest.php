@@ -34,3 +34,17 @@ it('attaches the person chosen from the picker\'s table', function () {
 
     expect($project->collaborators()->pluck('users.id')->all())->toBe([$grace->id]);
 });
+
+it('passes axe with the picker stacked over the attach form, in both modes', function (string $mode) {
+    $project = Project::factory()->create();
+    User::factory()->create(['name' => 'Grace Hopper', 'demo' => true]);
+
+    $page = withoutMotion(visit("/oriel-attach-picker/{$project->id}")->{$mode}());
+
+    $page->click('Attach')
+        ->assertVisible('[role="dialog"]:has-text("Attach Collaborator")')
+        ->click('[role="dialog"] [data-oriel-table-select-trigger]')
+        ->assertSeeIn('[data-oriel-table-select-modal]', 'Grace Hopper')
+        ->assertNoAccessibilityIssues()
+        ->assertNoJavaScriptErrors();
+})->with(['inLightMode', 'inDarkMode']);
