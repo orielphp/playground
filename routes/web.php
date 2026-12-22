@@ -61,6 +61,7 @@ use App\Pages\OrielCustomColorPage;
 use App\Pages\OrielCustomDataPage;
 use App\Pages\OrielDashboardPage;
 use App\Pages\OrielDeferLoadingPage;
+use App\Pages\OrielAttachPickerPage;
 use App\Pages\OrielDeferredFormPage;
 use App\Pages\OrielDeferredPage;
 use App\Pages\OrielDocsGalleryPage;
@@ -396,6 +397,9 @@ Page::route('oriel-owned-projects/{user}', OrielOwnedProjectsPage::class, 'oriel
 
 // One relation manager's table carrying saved views, the stacked layout and a deferred region.
 Page::route('oriel-manager-pins/{project}', OrielManagerPinsPage::class, 'oriel-manager-pins');
+
+// The attach form's picker drawn as a table. The writes go to the collaborators manager's routes.
+Page::route('oriel-attach-picker/{project}', OrielAttachPickerPage::class, 'oriel-attach-picker');
 OwnedProjectsRelationManager::routes(UserResource::class, 'oriel-users');
 
 // The SelectColumn tail. The edit and the owner options are app-owned routes answered from the

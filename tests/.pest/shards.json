@@ -13,6 +13,7 @@
         "Tests\\Browser\\OrielActionGroupAnchorTest": 2.4742,
         "Tests\\Browser\\OrielActionsTest": 100.999,
         "Tests\\Browser\\OrielApplicationFieldTest": 13.5367,
+        "Tests\\Browser\\OrielAttachPickerTest": 8.0,
         "Tests\\Browser\\OrielBigIntegersTest": 7.5424,
         "Tests\\Browser\\OrielBroadcastTest": 2.0,
         "Tests\\Browser\\OrielBuilderTest": 76.2586,
