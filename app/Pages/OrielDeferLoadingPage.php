@@ -118,6 +118,12 @@ class OrielDeferLoadingPage extends Page
                             Stat::make('Largest budget', fn (): string => number_format(is_numeric($largest = Project::query()->max('budget')) ? (float) $largest : 0.0)),
                         ]),
                     ]),
+                Tab::make('Open work')
+                    ->badge(fn (): int => Task::query()->where('done', false)->count())
+                    ->lazyLoadedBadge()
+                    ->schema([
+                        Text::make('The badge above is counted on a second request, after the page has drawn.'),
+                    ]),
             ]),
         ];
     }

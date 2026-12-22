@@ -195,3 +195,19 @@ it('stores a saved view under its own table key and scopes the unique label to i
     expect(SavedView::query()->where('table_key', OrielDeferLoadingPage::VIEWS_TABLE_KEY)->count())->toBe(1)
         ->and(SavedView::query()->where('table_key', 'members')->count())->toBe(0);
 });
+
+it('counts a layout tab\'s lazy badge only on the follow-up naming it', function (): void {
+    seedDeferLoadingDemo();
+
+    $tab = fn (array $body): array => deferLoadingNode($body, 'tabs')['children'][2]['props'];
+
+    [$first] = deferLoadingRun(fn () => deferLoadingVisit());
+
+    expect($tab($first))->not->toHaveKey('badge')
+        ->and($tab($first)['badgeWithheld'])->toBeTrue();
+
+    $key = deferLoadingNode($first, 'tabs')['children'][2]['key'];
+    [$follow] = deferLoadingRun(fn () => deferLoadingVisit(deferLoadingPartialHeaders(['envelope'], ['badge:'.$key])));
+
+    expect($tab($follow)['badge'])->toBe(['label' => '2']);
+});
