@@ -52,6 +52,7 @@
         "Tests\\Browser\\OrielItemActionsTest": 23.294,
         "Tests\\Browser\\OrielItemChromeTest": 17.6797,
         "Tests\\Browser\\OrielItemFlagsTest": 19.5532,
+        "Tests\\Browser\\OrielItemPickersTest": 3.0,
         "Tests\\Browser\\OrielLayoutTest": 38.3919,
         "Tests\\Browser\\OrielLeafFieldsTest": 11.2756,
         "Tests\\Browser\\OrielLockedTypeSelectorTest": 15.234,
