@@ -22,43 +22,13 @@ jobs:
         mode: [light, dark]
 
     env:
-      SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
       ORIEL_AXE_MODE: ${{ matrix.mode }}
 
     steps:
-      - name: Sibling token missing (this lane cannot degrade)
-        if: env.SIBLING_TOKEN == ''
-        run: |
-          echo "::error::ORIEL_CHECKOUT_TOKEN is absent, and this workflow has no reduced lane:"
-          echo "the composer path repo (../oriel) and the npm file: link (../oriel-vue3) are"
-          echo "install-time requirements, so nothing can run without both siblings."
-          echo "Fix: re-issue a fine-grained PAT (resource owner orielphp, Contents: Read on"
-          echo "orielphp/oriel and orielphp/vue3) and set it as ORIEL_CHECKOUT_TOKEN in BOTH"
-          echo "the Actions and the Dependabot secrets stores."
-          exit 1
-
       - name: Checkout playground
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: oriel-playground
-          persist-credentials: false
-
-      - name: Checkout oriel (core package)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: orielphp/oriel
-          ref: main
-          path: oriel
-          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
-          persist-credentials: false
-
-      - name: Checkout oriel-vue3 (renderer)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: orielphp/vue3
-          ref: main
-          path: oriel-vue3
-          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
 
       - name: Setup PHP
@@ -73,12 +43,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build renderer
-        working-directory: oriel-vue3
-        run: |
-          npm install
-          npm run build
-
+      # The committed state first: the playground alone, both packages from Packagist and npm.
       - name: Install PHP dependencies
         working-directory: oriel-playground
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -94,6 +59,42 @@ jobs:
       - name: Generate application key
         working-directory: oriel-playground
         run: php artisan key:generate
+
+      - name: Build assets from the registry packages
+        working-directory: oriel-playground
+        run: npm run build
+
+      - name: Boot the app on the registry packages
+        working-directory: oriel-playground
+        run: php artisan route:list
+
+      # Then the newest main of core and renderer, linked over the registry copies, so unreleased
+      # changes are tested before a release.
+      - name: Checkout oriel (core package)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orielphp/oriel
+          ref: main
+          path: oriel
+          persist-credentials: false
+
+      - name: Checkout oriel-vue3 (renderer)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orielphp/vue3
+          ref: main
+          path: oriel-vue3
+          persist-credentials: false
+
+      - name: Build renderer
+        working-directory: oriel-vue3
+        run: |
+          npm install
+          npm run build
+
+      - name: Link the sibling checkouts
+        working-directory: oriel-playground
+        run: composer dev:link
 
       - name: Build assets
         working-directory: oriel-playground

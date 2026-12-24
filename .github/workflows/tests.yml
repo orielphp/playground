@@ -17,11 +17,6 @@ on:
 permissions:
   contents: read
 
-# Checked on real Dependabot runs: the secret is present from the Dependabot store, the guard
-# skips, and the siblings are checked out at main. Still unverified: the job skipping whole on a
-# fork PR, and the guard failing loudly when the PAT lapses. The renderer's ci.yml carries the
-# full truth table.
-
 jobs:
   ci:
     name: ${{ matrix.lane == 'browser' && format('browser {0}/3', matrix.shard) || 'checks' }}
@@ -41,70 +36,11 @@ jobs:
           - { lane: browser, shard: 2 }
           - { lane: browser, shard: 3 }
 
-    # Skipped whole on a fork pull request, and shaped unlike the renderer's gate. The renderer
-    # can run a reduced lane without the private siblings, since only three of its test files
-    # read them. This job cannot run at all: `oriel/oriel` resolves through a composer `path`
-    # repo at `../oriel` and `@orielphp/vue3` through `file:../oriel-vue3`, so both are install-time
-    # requirements, and without them composer stops at repository loading with "The `url`
-    # supplied for the path (../oriel) repository does not exist". A gated-step version would
-    # report green having run nothing, which is worse than a red; a skipped job says what
-    # happened.
-    #
-    # A fork PR is the one context where no secret can exist and no honest lane is available.
-    # A Dependabot PR is not covered by this condition and must not be: its branch lives in this
-    # repo, so `head.repo.fork` is false for it, and it gets the full lane from the Dependabot
-    # secrets store.
-    if: github.event.pull_request.head.repo.fork != true
-
-    # See the renderer's ci.yml for why a secret is mapped to `env` rather than
-    # read in a step-level `if:` (the `secrets` context is not available there).
-    env:
-      SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
-
     steps:
-      # No reduced lane means no quiet skip. Fork PRs are skipped at the job level above, so any
-      # absence reaching this point is a real fault, most likely the fine-grained PAT lapsing.
-      # Failing first, with the reason, beats failing four steps later with
-      # `fatal: repository ... not found`.
-      - name: Sibling token missing (this lane cannot degrade)
-        if: env.SIBLING_TOKEN == ''
-        run: |
-          echo "::error::ORIEL_CHECKOUT_TOKEN is absent, and this workflow has no reduced lane:"
-          echo "the composer path repo (../oriel) and the npm file: link (../oriel-vue3) are"
-          echo "install-time requirements, so nothing can run without both siblings."
-          echo "Fix: re-issue a fine-grained PAT (resource owner orielphp, Contents: Read on"
-          echo "orielphp/oriel and orielphp/vue3) and set it as ORIEL_CHECKOUT_TOKEN in BOTH"
-          echo "the Actions and the Dependabot secrets stores."
-          exit 1
-
-      # The three repos sit as sibling subdirectories of the workspace, as they do locally, so the
-      # committed composer `path` repo (../oriel) and the npm `file:../oriel-vue3` link resolve on
-      # CI with no manifest changes and no composer.local.json.
       - name: Checkout playground
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: oriel-playground
-          persist-credentials: false
-
-      # The default GITHUB_TOKEN is scoped to this repo and cannot read a different private repo.
-      # orielphp/oriel and orielphp/vue3 are private, so the token fallback below resolves to the
-      # ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT).
-      - name: Checkout oriel (core package)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: orielphp/oriel
-          ref: main
-          path: oriel
-          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
-          persist-credentials: false
-
-      - name: Checkout oriel-vue3 (renderer)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: orielphp/vue3
-          ref: main
-          path: oriel-vue3
-          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
 
       - name: Setup PHP
@@ -119,14 +55,7 @@ jobs:
         with:
           node-version: '22'
 
-      # The renderer is consumed as its built dist (never src), so build it before the playground
-      # resolves the file: link.
-      - name: Build renderer
-        working-directory: oriel-vue3
-        run: |
-          npm install
-          npm run build
-
+      # The committed state first: the playground alone, both packages from Packagist and npm.
       - name: Install PHP dependencies
         working-directory: oriel-playground
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -143,6 +72,42 @@ jobs:
         working-directory: oriel-playground
         run: php artisan key:generate
 
+      - name: Build assets from the registry packages
+        working-directory: oriel-playground
+        run: npm run build
+
+      - name: Boot the app on the registry packages
+        working-directory: oriel-playground
+        run: php artisan route:list
+
+      # Then the newest main of core and renderer, linked over the registry copies, so unreleased
+      # changes are tested before a release.
+      - name: Checkout oriel (core package)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orielphp/oriel
+          ref: main
+          path: oriel
+          persist-credentials: false
+
+      - name: Checkout oriel-vue3 (renderer)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orielphp/vue3
+          ref: main
+          path: oriel-vue3
+          persist-credentials: false
+
+      - name: Build renderer
+        working-directory: oriel-vue3
+        run: |
+          npm install
+          npm run build
+
+      - name: Link the sibling checkouts
+        working-directory: oriel-playground
+        run: composer dev:link
+
       - name: Build assets
         working-directory: oriel-playground
         run: npm run build
@@ -157,7 +122,7 @@ jobs:
         working-directory: oriel-playground
         run: php artisan test --exclude-testsuite=Browser
 
-      # The playground's own Vue components and app.ts against the renderer's dist built above.
+      # The playground's own Vue components and app.ts against the linked renderer's built dist.
       - name: JavaScript tests
         if: matrix.lane == 'checks'
         working-directory: oriel-playground
