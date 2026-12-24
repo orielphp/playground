@@ -23,6 +23,7 @@ mode() {
 }
 
 [ -d vendor ] && [ -d node_modules ] || fail 'run composer install and npm install first'
+trap 'echo "oriel-link: the app is in $(mode) mode"' EXIT
 
 case "${1:-}" in
     link)
@@ -35,13 +36,13 @@ case "${1:-}" in
         ln -s ../../../oriel "$php"
         ln -s ../../../oriel-vue3 "$js"
         # The optimized classmap still lists the registry copy's files.
-        "${COMPOSER_BINARY:-composer}" dump-autoload --no-interaction
+        composer dump-autoload --no-interaction
         want=linked
         ;;
     unlink)
         if [ -L "$php" ]; then rm "$php"; fi
         if [ -L "$js" ]; then rm "$js"; fi
-        "${COMPOSER_BINARY:-composer}" reinstall oriel/oriel --no-interaction
+        composer install --no-interaction
         npm install --no-save
         want=registry
         ;;
@@ -50,6 +51,4 @@ case "${1:-}" in
         ;;
 esac
 
-got=$(mode)
-echo "oriel-link: the app is in $got mode"
-[ "$got" = "$want" ] || exit 1
+[ "$(mode)" = "$want" ] || exit 1
