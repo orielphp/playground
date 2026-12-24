@@ -31,7 +31,7 @@ it('states the version package-lock.json installs for each npm row', function ()
 
         $current = $installed["node_modules/{$name}"]['version'] ?? null;
 
-        // The linked renderer has no registry version, and the header rows name no package.
+        // The header rows name no package.
         if ($current !== null && $current !== $version) {
             $stale[$name] = "notices {$version}, installed {$current}";
         }

@@ -1,5 +1,5 @@
-// Every package the linked renderer imports bare and this app also declares. Vite follows the
-// @orielphp/vue3 symlink to the sibling checkout, so without a dedupe entry a name resolves from
+// Every package the renderer imports bare and this app also declares. When the renderer is linked
+// (composer dev:link), Vite follows the @orielphp/vue3 symlink to the sibling checkout, so without a dedupe entry a name resolves from
 // that checkout's node_modules and the bundle carries a second copy (for the tiptap family, a
 // second ProseMirror). vue, reka-ui, @inertiajs/vue3 and vue-sonner must stay single for
 // context to work: a second Inertia instance leaves OrielForm's useForm disconnected from the

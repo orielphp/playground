@@ -10,7 +10,7 @@ The playground is a demo application for Oriel and is not published. This file l
 | `@inertiajs/vue3` | 3.11.0 | MIT | https://github.com/inertiajs/inertia |
 | `@laravel/passkeys` | 0.4.1 | MIT | https://github.com/laravel/passkeys |
 | `@lucide/vue` | 1.82.0 | ISC | https://github.com/lucide-icons/lucide |
-| `@orielphp/vue3` | linked from `../oriel-vue3` | MIT | https://github.com/orielphp/vue3 |
+| `@orielphp/vue3` | 0.1.0 | MIT | https://github.com/orielphp/vue3 |
 | `@tiptap/core` | 3.35.0 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/extension-details` | 3.35.0 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/extension-highlight` | 3.35.0 | MIT | https://github.com/ueberdosis/tiptap |

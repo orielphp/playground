@@ -52,13 +52,14 @@ export default defineConfig({
                     groups: [
                         {
                             name: 'vendor',
-                            test: /node_modules/,
+                            test: /node_modules[\\/](?!@orielphp[\\/]vue3[\\/]dist[\\/])/,
                             tags: ['$initial'],
                             priority: 2,
                         },
                         {
                             name: 'oriel',
-                            test: /oriel-vue3/,
+                            // The installed package, or the sibling checkout when linked.
+                            test: /(oriel-vue3|@orielphp[\\/]vue3)[\\/]dist[\\/]/,
                             tags: ['$initial'],
                             priority: 1,
                         },
@@ -68,7 +69,7 @@ export default defineConfig({
         },
     },
     resolve: {
-        // One copy of every package the linked renderer shares with this app (vite.dedupe.ts).
+        // One copy of every package the renderer shares with this app (vite.dedupe.ts).
         dedupe,
     },
     optimizeDeps: {

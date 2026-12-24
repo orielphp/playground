@@ -85,7 +85,7 @@ class OrielCheckPage extends Page
     }
 
     /**
-     * Playground-only convenience: the linked renderer's version straight
+     * Playground-only convenience: the installed renderer's version straight
      * from node_modules. Real apps would not report a frontend package
      * version from the server.
      */

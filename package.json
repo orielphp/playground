@@ -41,7 +41,7 @@
         "@inertiajs/vue3": "~3.11.0",
         "@laravel/passkeys": "^0.4.1",
         "@lucide/vue": "^1.82.0",
-        "@orielphp/vue3": "file:../oriel-vue3",
+        "@orielphp/vue3": "^0.1.0",
         "@tiptap/core": "^3.35.0",
         "@tiptap/extension-details": "^3.35.0",
         "@tiptap/extension-highlight": "^3.35.0",
